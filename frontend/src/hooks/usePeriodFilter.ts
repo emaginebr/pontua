@@ -8,6 +8,7 @@ import {
   formatMonthLabel,
   formatYmdDayMonth,
   formatYmdNumeric,
+  formatYmdShort,
   todayInZone,
 } from "../utils/dateTime";
 import { normalizePeriod, periodToQuery, shiftMonth } from "../utils/period";
@@ -23,7 +24,7 @@ export interface PeriodFilterState {
   period: Period;
   /** Query a repassar para a API */
   query: DateRangeQuery;
-  /** "Novembro de 2026" ou "01/11 – 15/11/2026" */
+  /** "Novembro de 2026", "01/11 – 15/11/2026" ou, para um dia só, "seg, 24 nov" */
   label: string;
   /** Hoje no fuso da empresa (`yyyy-MM-dd`) */
   today: string;
@@ -107,10 +108,13 @@ export const usePeriodFilter = ({ allowFuture = false }: UsePeriodFilterOptions 
 
   const clearRange = useCallback(() => writePeriod({}), [writePeriod]);
 
+  // Um dia só ("Um dia" do filtro avançado envia start = end): "seg, 24 nov"
   const label =
     period.kind === "month"
       ? formatMonthLabel(period.month)
-      : `${formatYmdDayMonth(period.start)} – ${formatYmdNumeric(period.end)}`;
+      : period.start === period.end
+        ? formatYmdShort(period.start)
+        : `${formatYmdDayMonth(period.start)} – ${formatYmdNumeric(period.end)}`;
 
   return {
     period,

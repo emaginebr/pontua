@@ -12,13 +12,16 @@ using Pontua.DTO.Companies;
 using Pontua.DTO.Invitations;
 using Pontua.DTO.Positions;
 using Pontua.DTO.Settings;
+using Pontua.DTO.Teams;
 using Pontua.Infra.Interfaces.Repository;
 
 namespace Pontua.Domain.Services;
 
 /// <summary>
 /// Convites (R-13): token aleatório de 32 bytes em base64url, gravado em claro (o link pode ser recopiado),
-/// reutilizável até expirar ou ser revogado.
+/// reutilizável até expirar ou ser revogado. Convites com equipe (R-07 da 003): o responsável cria com ou sem equipe;
+/// o gerente só com uma equipe que gerencia e só vê/revoga os convites das suas equipes. O aceite inclui o membro na
+/// equipe do convite (se ela não estiver excluída), e o convite continua válido se o autor perder a gerência.
 /// </summary>
 public class InvitationService : IInvitationService
 {
@@ -31,11 +34,15 @@ public class InvitationService : IInvitationService
     public const string EXPIRED_MESSAGE = "Este convite expirou. Peça um novo link ao responsável pela empresa.";
     public const string REVOKED_MESSAGE = "Este convite foi revogado. Peça um novo link ao responsável pela empresa.";
     public const string INVITE_PATH = "/convite/";
+    public const string FORBIDDEN_MESSAGE = "Somente o responsável ou um gerente de equipe pode gerenciar convites.";
+    public const string TEAM_REQUIRED_MESSAGE = "Informe a equipe do convite.";
+    public const string NOT_TEAM_INVITATION_MESSAGE = "Este convite não é de uma equipe que você gerencia.";
 
     private readonly IInvitationRepository<Invitation> _invitationRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly IPositionRepository<Position> _positionRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
+    private readonly ITeamRepository<Team, TeamMember, TeamManager> _teamRepository;
     private readonly IUserRepository<User> _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyAccessPolicy _accessPolicy;
@@ -49,7 +56,8 @@ public class InvitationService : IInvitationService
         IInvitationRepository<Invitation> invitationRepository,
         ICompanyRepository<Company> companyRepository,
         IPositionRepository<Position> positionRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
+        ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
         IUserRepository<User> userRepository,
         IUnitOfWork unitOfWork,
         ICompanyAccessPolicy accessPolicy,
@@ -63,6 +71,7 @@ public class InvitationService : IInvitationService
         _companyRepository = companyRepository;
         _positionRepository = positionRepository;
         _memberRepository = memberRepository;
+        _teamRepository = teamRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _accessPolicy = accessPolicy;
@@ -73,16 +82,22 @@ public class InvitationService : IInvitationService
         _logger = logger;
     }
 
-    public async Task<List<InvitationInfo>> ListAsync(long companyId, long userId, DateRangeQuery? query, string? status)
+    public async Task<List<InvitationInfo>> ListAsync(
+        long companyId, long userId, DateRangeQuery? query, string? status, long? teamId = null)
     {
-        await _accessPolicy.RequireOwnerAsync(companyId, userId);
+        var access = await RequireInvitationManagerAsync(companyId, userId);
         var statusFilter = ParseStatusFilter(status);
+        if (teamId != null && !access.IsOwner && !access.ManagedTeamIds.Contains(teamId.Value))
+            throw new ForbiddenException(CompanyAccessPolicy.NOT_TEAM_MANAGER_MESSAGE);
 
         var company = await RequireCompanyAsync(companyId);
         var range = DateRangeResolver.Resolve(query, _companyClock.TodayLocal(company.TimeZone));
         var (fromUtc, toUtc) = _companyClock.UtcBounds(range.Start, range.End, company.TimeZone);
 
-        var invitations = await _invitationRepository.ListByCompanyAsync(companyId, fromUtc, toUtc);
+        var invitations = (await _invitationRepository.ListByCompanyAsync(companyId, fromUtc, toUtc))
+            .Where(i => access.IsOwner || (i.TeamId != null && access.ManagedTeamIds.Contains(i.TeamId.Value)))
+            .Where(i => teamId == null || i.TeamId == teamId)
+            .ToList();
         var now = _clock.UtcNow;
         if (statusFilter != null)
             invitations = invitations.Where(i => StatusOf(i, now) == statusFilter).ToList();
@@ -92,17 +107,31 @@ public class InvitationService : IInvitationService
         var positions = (await _positionRepository.ListByCompanyAsync(companyId)).ToDictionary(p => p.PositionId);
         var creators = (await _userRepository.GetByIdsAsync(invitations.Select(i => i.CreatedByUserId)))
             .ToDictionary(u => u.UserId, u => u.Name);
+        var teamIds = invitations.Where(i => i.TeamId != null).Select(i => i.TeamId!.Value).Distinct().ToList();
+        var teams = teamIds.Count == 0
+            ? new Dictionary<long, Team>()
+            : (await _teamRepository.ListByIdsAsync(teamIds)).ToDictionary(t => t.TeamId);
 
         return invitations
             .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.InvitationId)
-            .Select(i => ToInfo(i, positions.GetValueOrDefault(i.PositionId), creators.GetValueOrDefault(i.CreatedByUserId), now))
+            .Select(i => ToInfo(
+                i,
+                positions.GetValueOrDefault(i.PositionId),
+                i.TeamId == null ? null : teams.GetValueOrDefault(i.TeamId.Value),
+                creators.GetValueOrDefault(i.CreatedByUserId),
+                now))
             .ToList();
     }
 
     public async Task<InvitationInfo> CreateAsync(long companyId, long userId, InvitationInsertInfo info)
     {
-        await _accessPolicy.RequireOwnerAsync(companyId, userId);
+        var access = await RequireInvitationManagerAsync(companyId, userId);
         await _insertValidator.EnsureValidAsync(info);
+
+        // Gerente: equipe obrigatória e gerenciada por ele (R-07); responsável: equipe opcional, mas existente.
+        if (!access.IsOwner && info.TeamId == null)
+            throw new Exceptions.ValidationException("teamId", TEAM_REQUIRED_MESSAGE);
+        var team = info.TeamId == null ? null : await _accessPolicy.RequireManagesTeamAsync(access, info.TeamId.Value);
 
         var position = await _positionRepository.GetByIdAsync(companyId, info.PositionId!.Value)
             ?? throw new NotFoundException(PositionService.POSITION_NOT_FOUND_MESSAGE);
@@ -112,6 +141,7 @@ public class InvitationService : IInvitationService
         {
             CompanyId = companyId,
             PositionId = position.PositionId,
+            TeamId = team?.TeamId,
             Token = GenerateToken(),
             ExpiresAt = now.AddDays(info.ExpiresInDays ?? InvitationInsertInfo.DEFAULT_EXPIRES_IN_DAYS),
             RevokedAt = null,
@@ -121,16 +151,18 @@ public class InvitationService : IInvitationService
         });
 
         var creator = await _userRepository.GetByIdAsync(userId);
-        _logger.LogInformation("Convite {InvitationId} para o cargo {PositionId} criado na empresa {CompanyId} pelo usuário {UserId}.",
-            invitation.InvitationId, position.PositionId, companyId, userId);
-        return ToInfo(invitation, position, creator?.Name, now);
+        _logger.LogInformation("Convite {InvitationId} para o cargo {PositionId} e a equipe {TeamId} criado na empresa {CompanyId} pelo usuário {UserId}.",
+            invitation.InvitationId, position.PositionId, team?.TeamId, companyId, userId);
+        return ToInfo(invitation, position, team, creator?.Name, now);
     }
 
     public async Task RevokeAsync(long companyId, long userId, long invitationId)
     {
-        await _accessPolicy.RequireOwnerAsync(companyId, userId);
+        var access = await RequireInvitationManagerAsync(companyId, userId);
         var invitation = await _invitationRepository.GetByIdAsync(companyId, invitationId)
             ?? throw new NotFoundException(INVITATION_NOT_FOUND_MESSAGE);
+        if (!access.IsOwner && (invitation.TeamId == null || !access.ManagedTeamIds.Contains(invitation.TeamId.Value)))
+            throw new ForbiddenException(NOT_TEAM_INVITATION_MESSAGE);
 
         if (invitation.RevokedAt != null)
             return;
@@ -146,11 +178,13 @@ public class InvitationService : IInvitationService
         var invitation = await RequireByTokenAsync(token);
         var company = await RequireCompanyAsync(invitation.CompanyId);
         var position = await _positionRepository.GetByIdAsync(invitation.CompanyId, invitation.PositionId);
+        var team = invitation.TeamId == null ? null : await _teamRepository.GetByIdAsync(invitation.CompanyId, invitation.TeamId.Value);
 
         return new InvitationPublicInfo
         {
             CompanyName = company.Name,
             PositionName = position?.Name ?? string.Empty,
+            TeamName = team?.Name,
             Status = StatusOf(invitation, _clock.UtcNow),
             ExpiresAt = invitation.ExpiresAt
         };
@@ -181,6 +215,9 @@ public class InvitationService : IInvitationService
         var today = _companyClock.TodayLocal(company.TimeZone);
         var reactivated = member != null;
 
+        // Equipe do convite, se ainda não excluída (R-07). O autor pode ter perdido a gerência: o convite vale.
+        var team = invitation.TeamId == null ? null : await _teamRepository.GetByIdAsync(company.CompanyId, invitation.TeamId.Value);
+
         await _unitOfWork.BeginTransactionAsync();
         try
         {
@@ -191,7 +228,6 @@ public class InvitationService : IInvitationService
                     CompanyId = company.CompanyId,
                     UserId = userId,
                     Status = MemberStatus.Active,
-                    IsManager = false,
                     JoinedAt = now,
                     ActiveSince = today,
                     CreatedAt = now,
@@ -217,6 +253,15 @@ public class InvitationService : IInvitationService
                 CreatedAt = now
             });
 
+            // Membro novo ou reativado não tem vínculos ativos (a desativação os encerra, FR-010).
+            if (team != null)
+            {
+                await _teamRepository.AddCollaboratorsAsync(new[]
+                {
+                    new TeamMember { TeamId = team.TeamId, MemberId = member.MemberId, AddedAt = now, AddedByUserId = userId }
+                });
+            }
+
             // Incremento atômico no banco: aceites simultâneos (de usuários diferentes) não perdem contagem.
             await _invitationRepository.IncrementAcceptedCountAsync(invitation.InvitationId);
 
@@ -239,15 +284,16 @@ public class InvitationService : IInvitationService
         }
 
         _logger.LogInformation(
-            "Convite {InvitationId} aceito pelo usuário {UserId}: membro {MemberId} {Action} na empresa {CompanyId} com o cargo {PositionId}.",
-            invitation.InvitationId, userId, member.MemberId, reactivated ? "reativado" : "criado", company.CompanyId, position.PositionId);
+            "Convite {InvitationId} aceito pelo usuário {UserId}: membro {MemberId} {Action} na empresa {CompanyId} com o cargo {PositionId} e a equipe {TeamId}.",
+            invitation.InvitationId, userId, member.MemberId, reactivated ? "reativado" : "criado", company.CompanyId, position.PositionId, team?.TeamId);
 
         return new CompanySummary
         {
             CompanyId = company.CompanyId,
             Name = company.Name,
             IsOwner = company.OwnerUserId == userId,
-            IsManager = member.IsManager,
+            // Membro novo ou reativado: a desativação encerra as gerências (FR-010), então nunca gerencia equipes aqui.
+            ManagesTeams = false,
             MemberId = member.MemberId,
             PositionName = position.Name
         };
@@ -270,10 +316,11 @@ public class InvitationService : IInvitationService
 
     public string BuildUrl(string token) => $"{_appSettings.FrontendBaseUrl.TrimEnd('/')}{INVITE_PATH}{token}";
 
-    private InvitationInfo ToInfo(Invitation invitation, Position? position, string? createdBy, DateTime now) => new()
+    private InvitationInfo ToInfo(Invitation invitation, Position? position, Team? team, string? createdBy, DateTime now) => new()
     {
         InvitationId = invitation.InvitationId,
         Position = new PositionRef { PositionId = invitation.PositionId, Name = position?.Name ?? string.Empty },
+        Team = team == null ? null : new TeamRef { TeamId = team.TeamId, Name = team.Name },
         Token = invitation.Token,
         Url = BuildUrl(invitation.Token),
         Status = StatusOf(invitation, now),
@@ -282,6 +329,15 @@ public class InvitationService : IInvitationService
         CreatedBy = createdBy ?? string.Empty,
         CreatedAt = invitation.CreatedAt
     };
+
+    /// <summary>Responsável ou gerente de ao menos uma equipe (🧭); membro comum → 403; sem vínculo → 404.</summary>
+    private async Task<AccessContext> RequireInvitationManagerAsync(long companyId, long userId)
+    {
+        var access = await _accessPolicy.RequireMemberAsync(companyId, userId);
+        if (!access.CanSuperviseAnyone)
+            throw new ForbiddenException(FORBIDDEN_MESSAGE);
+        return access;
+    }
 
     private static string? ParseStatusFilter(string? status)
     {

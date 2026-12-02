@@ -27,7 +27,7 @@
     "loadErrorDescription": "Verifique sua conexão e tente de novo.",
     "roles": {
       "owner": "Responsável",
-      "manager": "Gestor",
+      "manager": "Gerente",
       "member": "Membro"
     },
     "weekdays": {
@@ -52,8 +52,10 @@
       "bottomLabel": "Navegação principal",
       "sideLabel": "Menu principal",
       "clock": "Ponto",
+      "home": "Início",
       "history": "Histórico",
       "approvals": "Aprovações",
+      "teams": "Equipes",
       "company": "Empresa",
       "account": "Minha conta",
       "pendingSuffix_zero": ", nenhuma pendência",
@@ -87,15 +89,24 @@
       "clear": "Limpar filtro avançado",
       "modalTitle": "Filtro avançado",
       "modalDescription": "Escolha a data inicial e a final (até 366 dias).",
+      "modalDescriptionDay": "Escolha o dia.",
+      "mode": "Tipo de período",
+      "modeDay": "Um dia",
+      "modeRange": "Intervalo",
+      "day": "Data",
       "start": "Data inicial",
       "end": "Data final",
       "apply": "Aplicar",
       "reset": "Limpar",
       "shortcuts": "Atalhos de período",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "lastMonday": "Última segunda",
       "thisWeek": "Esta semana",
       "lastWeek": "Semana passada",
       "last30": "Últimos 30 dias",
       "errors": {
+        "invalidDay": "Informe a data.",
         "invalidStart": "Informe a data inicial.",
         "invalidEnd": "Informe a data final.",
         "order": "A data final deve ser depois da inicial.",
@@ -218,6 +229,14 @@
       "stepNext": "próxima, prevista",
       "stepTodo": "prevista"
     },
+    "noPunch": {
+      "title": "Seu cargo não registra ponto",
+      "text": "Você está na {{company}} no cargo <strong>{{position}}</strong>, que não registra ponto. Não é preciso marcar entrada nem saída.",
+      "textNoPosition": "Seu cargo na {{company}} não registra ponto. Não é preciso marcar entrada nem saída.",
+      "history": "Ver histórico",
+      "company": "Empresa",
+      "help": "Se isso não estiver certo, fale com o responsável pela empresa."
+    },
     "outsideWorkday": {
       "strong": "Hoje não é dia útil para você.",
       "text": "As marcações de hoje ficam pendentes até o responsável aprovar."
@@ -268,6 +287,10 @@
       "rejectedToast_zero": "{{count}} marcações feitas sem conexão foram recusadas.",
       "rejectedToast_one": "Uma marcação feita sem conexão foi recusada.",
       "rejectedToast_other": "{{count}} marcações feitas sem conexão foram recusadas.",
+      "notAllowedToast_zero": "{{count}} marcações feitas sem conexão não foram registradas.",
+      "notAllowedToast_one": "Uma marcação feita sem conexão não foi registrada.",
+      "notAllowedToast_other": "{{count}} marcações feitas sem conexão não foram registradas.",
+      "notAllowedDescription": "Seu cargo não registra ponto na data da marcação.",
       "rejectedTitle": "Uma marcação feita sem conexão foi recusada.",
       "rejectedDetail": "{{date}} às {{time}} — {{reason}}.",
       "rejectedCompany": "Empresa: {{name}}.",
@@ -321,9 +344,9 @@
       "expected": "Previsto",
       "balance": "Saldo",
       "pendingNote": "Marcações pendentes não entram no total.",
-      "pendingCount_zero": "Nenhuma marcação pendente no período.",
-      "pendingCount_one": "{{count}} marcação pendente no período.",
-      "pendingCount_other": "{{count}} marcações pendentes no período.",
+      "pendingCount_zero": "Marcações pendentes não entram no total.",
+      "pendingCount_one": "{{count}} marcação pendente no período · pendentes não entram no total.",
+      "pendingCount_other": "{{count}} marcações pendentes no período · pendentes não entram no total.",
       "weeks": "Semanas",
       "partial": "(semana parcial no período)"
     },
@@ -447,6 +470,8 @@
     },
     "positionFilter": "Cargo",
     "allPositions": "Todos os cargos",
+    "teamFilter": "Equipe",
+    "allTeams": "Todas as equipes",
     "offline": "Sem conexão: aprovar e rejeitar ficam disponíveis quando a internet voltar.",
     "empty": "Nenhuma pendência neste período",
     "emptyText": "Quando alguém pedir uma marcação manual ou faltar uma marcação em dia útil, aparece aqui.",
@@ -478,8 +503,8 @@
     "reviewedBy": "{{status}} por {{by}} em {{date}} às {{time}}",
     "approved": "Marcação aprovada",
     "rejected": "Marcação rejeitada",
-    "conflict": "Esta marcação já foi analisada",
-    "conflictText": "A lista foi atualizada.",
+    "conflict": "Esta marcação já foi decidida",
+    "conflictText": "Outra pessoa analisou antes. A lista foi atualizada.",
     "rejectTitle": "Rejeitar marcação?",
     "rejectDescription": "{{name}} · {{punch}} · {{date}}.",
     "rejectCorrectionNote": "A marcação original ({{time}}) continua valendo.",
@@ -515,7 +540,7 @@
       "button": "Transferir responsabilidade",
       "confirmTitle": "Transferir a responsabilidade para {{name}}?",
       "consequencesTitle": "O que acontece:",
-      "consequence1": "{{name}} passa a ser o responsável pela {{company}} (e deixa de ser gestor, se era).",
+      "consequence1": "{{name}} passa a ser o responsável pela {{company}} (e deixa de ser gerente de equipe, se era).",
       "consequence2": "Você perde o acesso a cargos, convites, membros e configurações imediatamente.",
       "consequence3": "Só {{name}} poderá devolver a responsabilidade.",
       "typeName": "Digite {{name}} para confirmar",
@@ -585,7 +610,11 @@
         },
         "members": {
           "title": "Membros",
-          "text": "Equipe, cargos e gestores"
+          "text": "Cargos, equipes e papéis"
+        },
+        "teams": {
+          "title": "Equipes",
+          "text": "Colaboradores e gerentes de cada equipe"
         },
         "settings": {
           "title": "Configurações",
@@ -631,6 +660,23 @@
     "save": "Salvar cargo",
     "fields": {
       "name": "Nome do cargo"
+    },
+    "noPunch": {
+      "label": "Não registra ponto",
+      "description": "Para cargos como diretoria e sócios. Quem tem este cargo não marca ponto, não aparece como “sem marcação” e não tem saldo de horas.",
+      "summary": "Não registra ponto",
+      "summaryFrom": "Não registra ponto · a partir de {{date}}",
+      "effectiveHelp": "Os dias anteriores continuam como estão.",
+      "savedHelp": "Este cargo já não registra ponto. Para voltar a registrar, desligue o interruptor e defina a jornada.",
+      "savedHelpSince": "Este cargo não registra ponto desde {{date}}. Para voltar a registrar, desligue o interruptor e defina a jornada.",
+      "noSchedule": "Sem dias úteis, períodos nem carga horária: a jornada não é usada por este cargo.",
+      "asideText": "Membros deste cargo não veem a área de marcação na tela principal e não aparecem como “sem marcação”.",
+      "membersOn_zero": "Os <strong>{{count}} membros</strong> deste cargo deixam de registrar ponto a partir de <strong>{{date}}</strong>. Marcações pendentes de antes dessa data continuam aprováveis.",
+      "membersOn_one": "O <strong>{{count}} membro</strong> deste cargo deixa de registrar ponto a partir de <strong>{{date}}</strong>. Marcações pendentes de antes dessa data continuam aprováveis.",
+      "membersOn_other": "Os <strong>{{count}} membros</strong> deste cargo deixam de registrar ponto a partir de <strong>{{date}}</strong>. Marcações pendentes de antes dessa data continuam aprováveis.",
+      "membersOff_zero": "A partir de <strong>{{date}}</strong>, os <strong>{{count}} membros</strong> voltam a registrar ponto com a jornada abaixo.",
+      "membersOff_one": "A partir de <strong>{{date}}</strong>, o <strong>{{count}} membro</strong> volta a registrar ponto com a jornada abaixo.",
+      "membersOff_other": "A partir de <strong>{{date}}</strong>, os <strong>{{count}} membros</strong> voltam a registrar ponto com a jornada abaixo."
     },
     "defaults": {
       "entry": "Entrada",
@@ -740,6 +786,10 @@
     "new": "Gerar convite",
     "newTitle": "Novo convite",
     "newDescription": "Quem abrir o link entra na empresa com o cargo escolhido.",
+    "newDescriptionTeam": "Quem abrir o link entra na empresa com o cargo escolhido, já nesta equipe.",
+    "teamLine": "Equipe: {{team}}",
+    "teamPreview": "Quem aceitar entra na {{company}} como {{position}}, já na equipe {{team}}.",
+    "createdTextTeam": "Quem abrir este link entra na {{company}} como {{position}}, na equipe {{team}}. Vale até {{date}}.",
     "create": "Gerar convite",
     "creating": "Gerando…",
     "created": "Convite gerado",
@@ -771,7 +821,8 @@
     "copyFailed": "Não foi possível copiar. Selecione o link e copie manualmente.",
     "share": {
       "title": "Convite para o Pontua",
-      "text": "Você foi convidado para {{company}} como {{position}}. Abra o link para entrar:"
+      "text": "Você foi convidado para {{company}} como {{position}}. Abra o link para entrar:",
+      "textTeam": "Você foi convidado para {{company}} como {{position}}, na equipe {{team}}. Abra o link para entrar:"
     },
     "revoke": "Revogar",
     "revokeLabel": "Revogar convite de {{position}}",
@@ -783,6 +834,10 @@
     "fields": {
       "position": "Cargo",
       "positionPlaceholder": "Escolha o cargo",
+      "positionNoPunch": "{{position}} — não registra ponto",
+      "team": "Equipe",
+      "teamHelp": "Quem aceitar entra direto nesta equipe.",
+      "noTeam": "Sem equipe",
       "days": "Validade (dias)",
       "daysHelp": "De {{min}} a {{max}} dias."
     },
@@ -823,6 +878,7 @@
     "activeTab": "Ativos ({{count}})",
     "inactiveTab": "Inativos ({{count}})",
     "positionFilter": "Cargo",
+    "teamFilter": "Equipe",
     "emptyActive": "Nenhum membro ativo",
     "emptyInactive": "Nenhum membro inativo",
     "emptyText": "Gere um convite para a equipe entrar na empresa.",
@@ -832,6 +888,7 @@
       "caption": "Membros da empresa",
       "name": "Nome",
       "position": "Cargo",
+      "teams": "Equipes",
       "role": "Papel",
       "since": "Desde",
       "status": "Situação",
@@ -862,6 +919,12 @@
       "errors": {
         "position": "Escolha o novo cargo.",
         "date": "Informe a data de início."
+      },
+      "blocked": {
+        "self": "Você não pode trocar o seu próprio cargo.",
+        "owner": "Você não pode trocar o cargo do responsável pela empresa.",
+        "manager": "Você não pode trocar o cargo de quem também gerencia uma equipe sua.",
+        "teamManager": "Você não pode trocar o cargo de outro gerente desta equipe."
       }
     },
     "schedule": {
@@ -882,23 +945,13 @@
       "history": "Jornadas próprias",
       "backToPosition": "Volta à jornada do cargo"
     },
-    "manager": {
-      "label": "Gestor dos cargos",
-      "count_zero": "{{count}} cargos",
-      "count_one": "{{count}} cargo",
-      "count_other": "{{count}} cargos",
-      "make": "Tornar gestor",
-      "edit": "Editar cargos supervisionados",
-      "title": "Gestor: {{name}}",
-      "description": "O gestor vê o painel de aprovações e os membros só dos cargos escolhidos.",
-      "toggle": "{{name}} é gestor",
-      "positions": "Cargos que supervisiona",
-      "save": "Salvar",
-      "saved": "{{name}} agora é gestor",
-      "removed": "{{name}} deixou de ser gestor",
-      "errors": {
-        "positions": "Escolha pelo menos um cargo para o gestor supervisionar."
-      }
+    "teams": {
+      "label": "Equipes",
+      "none": "Sem equipe",
+      "managerChip": "{{name}} · gerente",
+      "noTeam": "sem equipe",
+      "managerSubtitle": "Colaboradores da {{teams}}",
+      "managerSubtitleNext": "da {{name}}"
     },
     "deactivate": {
       "button": "Desativar {{name}}",
@@ -919,6 +972,241 @@
       "titleSelf": "Não é possível desativar você",
       "text": "{{name}} é o responsável pela {{company}}. A responsabilidade precisa ser transferida antes.",
       "textSelf": "Você é o responsável pela {{company}}. Transfira a responsabilidade para outro membro antes de sair da empresa."
+    }
+  },
+  "inicio": {
+    "title": "Início",
+    "tabs": {
+      "label": "Tela principal",
+      "ponto": "Meu ponto",
+      "equipes": "Equipes",
+      "pendingSuffix_zero": ", nenhuma pendência",
+      "pendingSuffix_one": ", {{count}} pendência",
+      "pendingSuffix_other": ", {{count}} pendências"
+    }
+  },
+  "equipes": {
+    "title": "Equipes",
+    "loading": "Carregando equipes…",
+    "listLabel": "Equipes da empresa",
+    "new": "Nova equipe",
+    "count_zero": "{{count}} equipes",
+    "count_one": "{{count}} equipe",
+    "count_other": "{{count}} equipes",
+    "collaborators_zero": "{{count}} colaboradores",
+    "collaborators_one": "{{count}} colaborador",
+    "collaborators_other": "{{count}} colaboradores",
+    "managers_zero": "{{count}} gerentes",
+    "managers_one": "{{count}} gerente",
+    "managers_other": "{{count}} gerentes",
+    "managersList_zero": "Gerentes: {{names}}",
+    "managersList_one": "Gerente: {{names}}",
+    "managersList_other": "Gerentes: {{names}}",
+    "noManager": "Sem gerente",
+    "empty": "Nenhuma equipe ainda",
+    "emptyText": "Crie equipes e escolha gerentes para dividir as aprovações.",
+    "unassignedHint": "Membros sem equipe aparecem no grupo \"Sem equipe\" da tela principal. Só você aprova as marcações deles.",
+    "created": "Equipe {{name}} criada",
+    "renamed": "Equipe renomeada para {{name}}",
+    "deleted": "Equipe {{name}} excluída",
+    "listJoin": "{{first}} e {{last}}",
+    "actions": {
+      "title": "Ações",
+      "label": "Ações da equipe {{name}}",
+      "rename": "Renomear",
+      "delete": "Excluir equipe"
+    },
+    "form": {
+      "createTitle": "Nova equipe",
+      "renameTitle": "Renomear equipe",
+      "createDescription": "Depois de criar, inclua colaboradores e escolha os gerentes.",
+      "renameDescription": "O novo nome aparece para todos os colaboradores e gerentes.",
+      "name": "Nome da equipe",
+      "create": "Criar equipe",
+      "save": "Salvar nome",
+      "errors": {
+        "required": "Dê um nome à equipe.",
+        "length": "O nome pode ter no máximo {{max}} caracteres.",
+        "duplicate": "Já existe uma equipe com este nome."
+      }
+    },
+    "delete": {
+      "title": "Excluir a equipe {{name}}?",
+      "collaborators_zero": "A equipe não tem colaboradores.",
+      "collaborators_one": "O colaborador sai desta equipe, mas continua na empresa e nas outras equipes.",
+      "collaborators_other": "Os {{count}} colaboradores saem desta equipe, mas continuam na empresa e nas outras equipes.",
+      "managers_zero": "A equipe não tem gerentes.",
+      "managers_one": "O gerente perde os poderes sobre ela.",
+      "managers_other": "Os {{count}} gerentes perdem os poderes sobre ela.",
+      "invitations": "Os convites ativos da equipe são revogados.",
+      "history": "As marcações e o histórico de cada pessoa não mudam.",
+      "confirm": "Excluir equipe",
+      "deleting": "Excluindo…"
+    },
+    "situation": {
+      "working": "Em jornada",
+      "missing": "Sem marcação",
+      "complete": "Completo",
+      "dayOff": "Folga",
+      "noPunch": "Não registra ponto"
+    },
+    "search": {
+      "collaborator": "Buscar colaborador",
+      "placeholder": "Nome",
+      "clear": "Limpar busca",
+      "found_zero": "Nenhum colaborador encontrado com “{{term}}”",
+      "found_one": "{{count}} colaborador encontrado com “{{term}}”",
+      "found_other": "{{count}} colaboradores encontrados com “{{term}}”",
+      "empty": "Ninguém encontrado com “{{term}}”."
+    },
+    "picker": {
+      "includeTitle": "Incluir colaboradores",
+      "managerTitle": "Designar gerente",
+      "team": "Equipe {{name}}",
+      "search": "Buscar por nome",
+      "loading": "Carregando membros…",
+      "legend": "Membros encontrados",
+      "selected": "Selecionados:",
+      "unselect": "Tirar {{name}} da seleção",
+      "selectedCount_zero": "{{count}} selecionadas",
+      "selectedCount_one": "{{count}} selecionada",
+      "selectedCount_other": "{{count}} selecionadas",
+      "include_zero": "Incluir {{count}} pessoas",
+      "include_one": "Incluir {{count}} pessoa",
+      "include_other": "Incluir {{count}} pessoas",
+      "includeNone": "Incluir",
+      "designate": "Designar gerente",
+      "including": "Incluindo…",
+      "designating": "Designando…",
+      "selectHint_multiple": "Selecione ao menos uma pessoa.",
+      "selectHint_single": "Escolha quem vai gerenciar a equipe.",
+      "noPosition": "Sem cargo",
+      "alsoIn": "também em {{teams}}",
+      "noTeam": "sem equipe",
+      "limit": "Mostrando os {{max}} primeiros. Refine a busca.",
+      "emptySearch": "Ninguém encontrado com “{{term}}”",
+      "emptySearchText": "Só aparecem membros ativos da empresa que ainda não estão nesta equipe. Para trazer alguém de fora, gere um convite.",
+      "emptyAll": "Todos os membros ativos já estão nesta equipe.",
+      "emptyManagers": "Não há outros membros ativos para designar."
+    },
+    "detail": {
+      "title": "Equipe",
+      "notFound": "Equipe não encontrada",
+      "notFoundText": "A equipe não existe ou você não tem acesso a ela.",
+      "collaboratorsTitle": "Colaboradores",
+      "managersTitle": "Gerentes",
+      "include": "Incluir colaboradores",
+      "designate": "Designar gerente",
+      "remove": "Remover",
+      "removeLabel": "Remover {{name}} da equipe",
+      "removeManagerLabel": "Remover a gerência de {{name}}",
+      "emptyCollaborators": "Esta equipe ainda não tem colaboradores.",
+      "noManagersOwner": "Esta equipe está sem gerente. Só você administra até designar alguém.",
+      "onlyOwnerDesignates": "Só o responsável designa ou remove gerentes.",
+      "assignedBy": "Designado por {{name}} em {{date}}",
+      "assignedAt": "Designado em {{date}}",
+      "notCollaborator": "Não é colaborador desta equipe",
+      "included_zero": "{{count}} pessoas incluídas na {{team}}",
+      "included_one": "{{count}} pessoa incluída na {{team}}",
+      "included_other": "{{count}} pessoas incluídas na {{team}}",
+      "managerAdded": "{{name}} agora é gerente da {{team}}",
+      "managerRemoved": "{{name}} deixou de ser gerente da {{team}}",
+      "removed": "{{name}} saiu da {{team}}",
+      "removeTitle": "Remover {{name}} da {{team}}?",
+      "removeStays": "Continua na empresa e em {{teams}}.",
+      "removeNoTeam": "Continua na empresa e fica sem equipe.",
+      "removeStillManager": "{{name}} continua gerente da {{team}}.",
+      "removeConfirm": "Remover da equipe",
+      "removing": "Removendo…",
+      "removeManagerTitle": "Remover a gerência de {{name}}?",
+      "removeManagerText": "{{name}} perde imediatamente os poderes sobre a {{team}}.",
+      "removeManagerConfirm": "Remover gerência",
+      "changePosition": "Trocar cargo",
+      "changePositionLabel": "Trocar cargo de {{name}}",
+      "actionsLabel": "Ações de {{name}}",
+      "viewPunches": "Ver pontos"
+    },
+    "invites": {
+      "title": "Convites da equipe",
+      "empty": "Nenhum convite ativo para esta equipe."
+    },
+    "card": {
+      "label": "{{name}}: {{people}}, {{missing}}, {{pending}}",
+      "members_zero": "{{count}} membros",
+      "members_one": "{{count}} membro",
+      "members_other": "{{count}} membros",
+      "unassignedMembers_zero": "{{count}} membros ativos que não estão em nenhuma equipe",
+      "unassignedMembers_one": "{{count}} membro ativo que não está em nenhuma equipe",
+      "unassignedMembers_other": "{{count}} membros ativos que não estão em nenhuma equipe",
+      "unassignedText": "Membros ativos que não estão em nenhuma equipe",
+      "missing_zero": "{{count}} sem marcação",
+      "missing_one": "{{count}} sem marcação",
+      "missing_other": "{{count}} sem marcação",
+      "missingToday_zero": "{{count}} sem marcação hoje",
+      "missingToday_one": "{{count}} sem marcação hoje",
+      "missingToday_other": "{{count}} sem marcação hoje",
+      "pending_zero": "{{count}} pendências",
+      "pending_one": "{{count}} pendência",
+      "pending_other": "{{count}} pendências"
+    },
+    "row": {
+      "you": "você",
+      "manager": "gerente",
+      "punchesToday_zero": "{{count}} marcações hoje",
+      "punchesToday_one": "{{count}} marcação hoje",
+      "punchesToday_other": "{{count}} marcações hoje"
+    },
+    "view": {
+      "today": "Hoje, {{date}}",
+      "manage": "Gerenciar equipe",
+      "manageAll": "Gerenciar equipes",
+      "allTeams": "Todas as equipes",
+      "unassigned": "Sem equipe",
+      "loadingCollaborators": "Carregando colaboradores…",
+      "countsHint": "Quem está em duas equipes conta nas duas. Pendências de qualquer data; \"sem marcação\" é só de hoje.",
+      "emptyUnassigned": "Todos os membros ativos estão em alguma equipe.",
+      "emptySituation": "Ninguém nesta situação hoje.",
+      "showAll": "Ver todos",
+      "situation": "Situação",
+      "chips": {
+        "todos": "Todos ({{count}})",
+        "sem-marcacao": "Sem marcação ({{count}})",
+        "com-pendencia": "Com pendência ({{count}})"
+      },
+      "columns": {
+        "collaborator": "Colaborador",
+        "situation": "Situação de hoje",
+        "pending": "Pendências"
+      }
+    },
+    "collaborator": {
+      "title": "Pontos do colaborador",
+      "notFound": "Colaborador não encontrado",
+      "notFoundText": "O endereço não corresponde a um colaborador das suas equipes.",
+      "selfName": "{{name}} (você)",
+      "todayLabel": "Hoje:",
+      "periodTitle": "Marcações do período",
+      "filter": "Situação",
+      "filters": {
+        "todas": "Todas",
+        "pendentes": "Pendentes",
+        "manuais": "Manuais"
+      },
+      "showAll": "Ver todas",
+      "emptyPending": "Nenhuma marcação pendente neste período.",
+      "emptyManual": "Nenhuma marcação manual neste período.",
+      "emptyManualText": "{{name}} não pediu inclusões nem correções neste período.",
+      "ownPunch": "Você não pode aprovar a própria marcação. Outro gerente da equipe ou o responsável aprova.",
+      "noPunchSince": "{{name}} <strong>não registra ponto desde {{date}}</strong> (cargo {{position}}). As marcações de antes disso continuam abaixo.",
+      "noPunch": "{{name}} não registra ponto no cargo {{position}}. As marcações de antes disso continuam abaixo."
+    },
+    "migration": {
+      "title": "Os gestores por cargo foram substituídos por equipes.",
+      "text": "As designações de gestor deixaram de valer e ninguém além de você aprova marcações agora. Crie equipes e escolha os gerentes de cada uma para voltar a dividir as aprovações.",
+      "create": "Criar equipes",
+      "dismiss": "Dispensar aviso",
+      "dismissing": "Dispensando…",
+      "dismissed": "Aviso dispensado"
     }
   },
   "pwa": {

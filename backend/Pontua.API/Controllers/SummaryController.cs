@@ -40,7 +40,7 @@ public class SummaryController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Resumo de horas de um membro (o próprio, o responsável ou o gestor do cargo do membro).</summary>
+    /// <summary>Resumo de horas de um membro (o próprio, o responsável ou o gerente de uma equipe do membro).</summary>
     [HttpGet("members/{memberId:long}/summary")]
     [ProducesResponseType(typeof(HoursSummary), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]

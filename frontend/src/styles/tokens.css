@@ -70,6 +70,11 @@
   --pt-neutral: #4a5a6a;          /* Cancelada, Substituída, Extra, Inativo */
   --pt-neutral-soft: #edf1f5;
   --pt-banner-offline: #33384d;   /* banner "Sem conexão" (texto branco 11,58:1) */
+  /* Feature 003 — "isento de ponto": cargo que não registra ponto (selo "Não registra ponto",
+     NoPunchNotice, interruptor no editor de cargo). Verde-azulado: distinto de success (verde),
+     offline (índigo) e neutral (cinza), para não ser lido como "aprovado" nem como "folga". */
+  --pt-exempt: #0e6767;           /* texto/ícone (6,66:1 em surface; 5,75:1 em exempt-soft) */
+  --pt-exempt-soft: #e0f2f1;
 
   /* Foco — laranja "ponteiro", distinto de toda cor de estado */
   --pt-focus: #c2410c;            /* ≥ 4,07:1 sobre qualquer superfície clara */
@@ -149,6 +154,9 @@
   --pt-punch-ring: 8px;             /* anel de progresso do dia ao redor do botão */
   --pt-badge-h: 24px;
   --pt-counter-min: 20px;           /* contador de pendências */
+  --pt-tabs-h: 48px;                /* HomeTabs (feature 003) */
+  --pt-tab-indicator: 3px;          /* barra da aba ativa */
+  --pt-checkbox: 24px;              /* caixa visual do MemberPickerModal (alvo = linha de 56 px) */
 
   /* ---------------------------------------------------------------------------
      7. CAMADAS (z-index)

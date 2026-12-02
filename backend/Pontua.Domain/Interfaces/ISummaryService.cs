@@ -9,6 +9,6 @@ public interface ISummaryService
     /// <summary>Resumo do chamador (membro ativo).</summary>
     Task<HoursSummary> GetMySummaryAsync(long companyId, long userId, DateRangeQuery? query);
 
-    /// <summary>Resumo de um membro (o próprio, o responsável ou gestor do cargo do membro — FR-028).</summary>
+    /// <summary>Resumo de um membro (o próprio, o responsável ou gerente de uma equipe do membro — FR-028).</summary>
     Task<HoursSummary> GetSummaryAsync(long companyId, long userId, long memberId, DateRangeQuery? query);
 }

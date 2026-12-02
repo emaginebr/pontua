@@ -278,18 +278,335 @@ GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberI
 Authorization: Bearer {{anaToken}}
 
 ###############################################################################
-### 7. Gestão de membros e transferência (US7)
+### 6b. Equipes e gerentes (feature 003 — specs/003-equipes-gerentes/quickstart.md §2–§5)
 ###############################################################################
 
-# João vira gestor do cargo Atendente.
-PUT {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberId}}/manager
+# Ana (responsável) cria a equipe "Suporte" → 201 TeamInfo.
+# @name createSuporte
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
 Authorization: Bearer {{anaToken}}
 Content-Type: application/json
 
-{ "isManager": true, "positionIds": [ {{atendenteId}} ] }
+{ "name": "Suporte" }
 
 ###
-# João vê só os atendentes (e não ele mesmo) no painel.
+@suporteId = {{createSuporte.response.body.$.teamId}}
+
+# Nome repetido (sem diferenciar maiúsculas) → 409.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "suporte" }
+
+###
+# Membro comum criando equipe → 403.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "name": "Vendas" }
+
+###
+# Renomear (só o responsável) → TeamInfo.
+PUT {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "Suporte" }
+
+###
+# Designar João gerente (não precisa ser colaborador) → TeamDetail. De novo → 409.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/managers
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "memberId": {{joaoMemberId}} }
+
+###
+# Candidatos (membros ativos que ainda não são colaboradores), com busca por nome.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/candidates?search=jo
+Authorization: Bearer {{joaoToken}}
+
+###
+# João (gerente) inclui colaboradores (1–50; quem já é colaborador é ignorado; inativo → 422) → TeamDetail.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/members
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "memberIds": [ {{joaoMemberId}}, {{anaMemberId}} ] }
+
+###
+# Detalhe: gerentes (assignedBy) e colaboradores (isManager, otherTeams, addedBy).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+# Remove Ana só desta equipe → 204.
+DELETE {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/members/{{anaMemberId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+# Equipes visíveis: responsável vê todas; gerente vê as que gerencia; membro comum → 403.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{joaoToken}}
+
+###
+# Visão de equipes de hoje (rotas literais): resumo por equipe; "Sem equipe" (teamId null) só para o responsável.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/overview
+Authorization: Bearer {{anaToken}}
+
+###
+# Situação de hoje dos colaboradores (daySituation: working|missing|complete|dayOff|noPunch).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/collaborators
+Authorization: Bearer {{joaoToken}}
+
+###
+# Membros ativos sem equipe (só o responsável; gerente → 403).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/unassigned/collaborators
+Authorization: Bearer {{anaToken}}
+
+###
+# Convite da equipe pelo gerente (teamId obrigatório para gerente; equipe de outro gerente → 403).
+# @name teamInvitation
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "positionId": {{atendenteId}}, "teamId": {{suporteId}}, "expiresInDays": 7 }
+
+###
+# Público: teamName = "Suporte". O aceite inclui o novo membro na equipe.
+GET {{Pontua.API_HostAddress}}/api/invitations/{{teamInvitation.response.body.$.token}}
+
+###
+# Convites das equipes do gerente, filtrados pela equipe.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations?month={{month}}&teamId={{suporteId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations/{{teamInvitation.response.body.$.invitationId}}/revoke
+Authorization: Bearer {{joaoToken}}
+
+###
+# Membros e painel filtrados pela equipe (gerente só com equipe que gerencia).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members?teamId={{suporteId}}
+Authorization: Bearer {{anaToken}}
+
+###
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/approvals?start={{panelStart}}&end={{panelEnd}}&teamId={{suporteId}}
+Authorization: Bearer {{anaToken}}
+
+###
+# Gerente trocando o próprio cargo → 403 (também para o responsável e outro gerente da mesma equipe).
+PUT {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberId}}/position
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "positionId": {{atendenteId}} }
+
+###
+# Pontos do colaborador filtrados: all (padrão) | pending | manual; outro valor → 400.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberId}}/punches?month={{month}}&filter=pending
+Authorization: Bearer {{anaToken}}
+
+###
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/punches/me?month={{month}}&filter=manual
+Authorization: Bearer {{joaoToken}}
+
+###
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/punches/me?month={{month}}&filter=pendentes
+Authorization: Bearer {{joaoToken}}
+
+###
+# Excluir uma equipe (só o responsável): remove vínculos, revoga convites ativos e libera o nome → 204.
+# @name createTemp
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "Temporária" }
+
+###
+DELETE {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{createTemp.response.body.$.teamId}}
+Authorization: Bearer {{anaToken}}
+
+###############################################################################
+### 6b. Equipes e gerentes (feature 003 — specs/003-equipes-gerentes/quickstart.md §2–§5)
+###############################################################################
+
+# Ana (responsável) cria a equipe "Suporte" → 201 TeamInfo.
+# @name createSuporte
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "Suporte" }
+
+###
+@suporteId = {{createSuporte.response.body.$.teamId}}
+
+# Nome repetido (sem diferenciar maiúsculas) → 409.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "suporte" }
+
+###
+# Membro comum criando equipe → 403.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "name": "Vendas" }
+
+###
+# Renomear (só o responsável) → TeamInfo.
+PUT {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "Suporte" }
+
+###
+# Designar João gerente (não precisa ser colaborador) → TeamDetail. De novo → 409.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/managers
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "memberId": {{joaoMemberId}} }
+
+###
+# Candidatos (membros ativos que ainda não são colaboradores), com busca por nome.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/candidates?search=jo
+Authorization: Bearer {{joaoToken}}
+
+###
+# João (gerente) inclui colaboradores (1–50; quem já é colaborador é ignorado; inativo → 422) → TeamDetail.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/members
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "memberIds": [ {{joaoMemberId}}, {{anaMemberId}} ] }
+
+###
+# Detalhe: gerentes (assignedBy) e colaboradores (isManager, otherTeams, addedBy).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+# Remove Ana só desta equipe → 204.
+DELETE {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/members/{{anaMemberId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+# Equipes visíveis: responsável vê todas; gerente vê as que gerencia; membro comum → 403.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{joaoToken}}
+
+###
+# Visão de equipes de hoje (rotas literais): resumo por equipe; "Sem equipe" (teamId null) só para o responsável.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/overview
+Authorization: Bearer {{anaToken}}
+
+###
+# Situação de hoje dos colaboradores (daySituation: working|missing|complete|dayOff|noPunch).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{suporteId}}/collaborators
+Authorization: Bearer {{joaoToken}}
+
+###
+# Membros ativos sem equipe (só o responsável; gerente → 403).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/unassigned/collaborators
+Authorization: Bearer {{anaToken}}
+
+###
+# Convite da equipe pelo gerente (teamId obrigatório para gerente; equipe de outro gerente → 403).
+# @name teamInvitation
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "positionId": {{atendenteId}}, "teamId": {{suporteId}}, "expiresInDays": 7 }
+
+###
+# Público: teamName = "Suporte". O aceite inclui o novo membro na equipe.
+GET {{Pontua.API_HostAddress}}/api/invitations/{{teamInvitation.response.body.$.token}}
+
+###
+# Convites das equipes do gerente, filtrados pela equipe.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations?month={{month}}&teamId={{suporteId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations/{{teamInvitation.response.body.$.invitationId}}/revoke
+Authorization: Bearer {{joaoToken}}
+
+###
+# Membros e painel filtrados pela equipe (gerente só com equipe que gerencia).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members?teamId={{suporteId}}
+Authorization: Bearer {{anaToken}}
+
+###
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/approvals?start={{panelStart}}&end={{panelEnd}}&teamId={{suporteId}}
+Authorization: Bearer {{anaToken}}
+
+###
+# Gerente trocando o próprio cargo → 403 (também para o responsável e outro gerente da mesma equipe).
+PUT {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberId}}/position
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "positionId": {{atendenteId}} }
+
+###
+# Pontos do colaborador filtrados: all (padrão) | pending | manual; outro valor → 400.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberId}}/punches?month={{month}}&filter=pending
+Authorization: Bearer {{anaToken}}
+
+###
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/punches/me?month={{month}}&filter=manual
+Authorization: Bearer {{joaoToken}}
+
+###
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/punches/me?month={{month}}&filter=pendentes
+Authorization: Bearer {{joaoToken}}
+
+###
+# Excluir uma equipe (só o responsável): remove vínculos, revoga convites ativos e libera o nome → 204.
+# @name createTemp
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "Temporária" }
+
+###
+DELETE {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams/{{createTemp.response.body.$.teamId}}
+Authorization: Bearer {{anaToken}}
+
+###############################################################################
+### 7. Gestão de membros e transferência (US7)
+###############################################################################
+
+# Gestor por cargo foi substituído por equipes (feature 003): João foi designado gerente de "Suporte" na seção 6b
+# (POST .../teams/{teamId}/managers) e vê só os colaboradores dela no painel.
+
+# Cargo que não registra ponto (003, US1): com recordsPunches=false só effectiveFrom importa (PUT .../schedule
+# com o mesmo corpo ativa/desativa a opção com vigência).
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "name": "Diretoria", "schedule": { "recordsPunches": false } }
+
+###
+# Dispensa o aviso de migração dos gestores por cargo (só o responsável) → 204.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams-migration-notice/dismiss
+Authorization: Bearer {{anaToken}}
+
+###
+# João (gerente de equipe) vê só os colaboradores das suas equipes (e não ele mesmo) no painel.
 GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/approvals?start={{panelStart}}&end={{panelEnd}}
 Authorization: Bearer {{joaoToken}}
 
@@ -322,7 +639,7 @@ GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/members/{{joaoMemberI
 Authorization: Bearer {{anaToken}}
 
 ###
-# Transferir a responsabilidade para João (ele perde a designação de gestor).
+# Transferir a responsabilidade para João (vínculos de equipe não mudam).
 POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/transfer-ownership
 Authorization: Bearer {{anaToken}}
 Content-Type: application/json

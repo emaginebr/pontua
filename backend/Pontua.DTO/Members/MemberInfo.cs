@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Pontua.DTO.Positions;
 using Pontua.DTO.Schedules;
+using Pontua.DTO.Teams;
 
 namespace Pontua.DTO.Members;
 
@@ -33,11 +34,13 @@ public class MemberInfo
     [JsonPropertyName("isOwner")]
     public bool IsOwner { get; set; }
 
-    [JsonPropertyName("isManager")]
-    public bool IsManager { get; set; }
+    /// <summary>Equipes ativas de que o membro é colaborador, por nome.</summary>
+    [JsonPropertyName("teams")]
+    public List<TeamRef> Teams { get; set; } = new();
 
-    [JsonPropertyName("managedPositionIds")]
-    public List<long> ManagedPositionIds { get; set; } = new();
+    /// <summary>Equipes ativas que o membro gerencia, por nome.</summary>
+    [JsonPropertyName("managedTeams")]
+    public List<TeamRef> ManagedTeams { get; set; } = new();
 
     /// <summary>Cargo vigente hoje (nulo se não houver).</summary>
     [JsonPropertyName("position")]

@@ -52,7 +52,8 @@ public static class Startup
         services.AddScoped<IUserRepository<User>, UserRepository>();
         services.AddScoped<ICompanyRepository<Company>, CompanyRepository>();
         services.AddScoped<IPositionRepository<Position>, PositionRepository>();
-        services.AddScoped<IMemberRepository<Member, MemberPosition, ManagerPosition>, MemberRepository>();
+        services.AddScoped<IMemberRepository<Member, MemberPosition>, MemberRepository>();
+        services.AddScoped<ITeamRepository<Team, TeamMember, TeamManager>, TeamRepository>();
         services.AddScoped<IScheduleRepository<Schedule>, ScheduleRepository>();
         services.AddScoped<IInvitationRepository<Invitation>, InvitationRepository>();
         services.AddScoped<IPunchRepository<Punch, PunchStatusChange>, PunchRepository>();
@@ -81,6 +82,8 @@ public static class Startup
         services.AddScoped<IPunchService, PunchService>();          // US4 e US5 (manual, cancelamento)
         services.AddScoped<ISummaryService, SummaryService>();      // US4
         services.AddScoped<IApprovalService, ApprovalService>();    // US6
+        services.AddScoped<ITeamService, TeamService>();            // 003: US2 e US3 (equipes, colaboradores, gerentes)
+        services.AddScoped<ITeamOverviewService, TeamOverviewService>(); // 003: US4 (visão de equipes)
 
         // JSON da API: camelCase, enums como string camelCase, horários HH:mm.
         services.Configure<JsonOptions>(options => options.JsonSerializerOptions.ConfigurePontuaJson());

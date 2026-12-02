@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BriefcaseBusiness, ChevronRight, Settings, UserPlus, Users } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, Settings, UserPlus, Users, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { StaleDataNotice } from "../components/StaleDataNotice";
@@ -9,10 +9,10 @@ import { useRole } from "../hooks/useRole";
 import { findBrazilTimeZone } from "../utils/timeZones";
 
 interface Shortcut {
-  key: "positions" | "invitations" | "members" | "settings";
+  key: "positions" | "invitations" | "members" | "teams" | "settings";
   to: string;
   icon: LucideIcon;
-  /** `owner` = só responsável; `supervisor` = responsável ou gestor */
+  /** `owner` = só responsável; `supervisor` = responsável ou gerente de equipe */
   role: "owner" | "supervisor";
 }
 
@@ -20,12 +20,14 @@ const SHORTCUTS: Shortcut[] = [
   { key: "positions", to: "/empresa/cargos", icon: BriefcaseBusiness, role: "owner" },
   { key: "invitations", to: "/empresa/convites", icon: UserPlus, role: "owner" },
   { key: "members", to: "/empresa/membros", icon: Users, role: "supervisor" },
+  { key: "teams", to: "/empresa/equipes", icon: UsersRound, role: "supervisor" },
   { key: "settings", to: "/empresa/configuracoes", icon: Settings, role: "owner" },
 ];
 
 /**
  * Hub "Empresa" (`/empresa`; US3, FR-011): informações para todos e atalhos de configuração só
- * para quem pode usá-los (cargos, convites e configurações: responsável; membros: também gestor).
+ * para quem pode usá-los (cargos, convites e configurações: responsável; membros e equipes: também
+ * gerente de equipe — feature 003).
  */
 const CompanyPage = () => {
   const { t } = useTranslation();

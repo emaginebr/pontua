@@ -14,12 +14,13 @@ import { MemberProvider } from "../Contexts/MemberContext";
 import { PositionProvider } from "../Contexts/PositionContext";
 import { PunchProvider } from "../Contexts/PunchContext";
 import { PunchQueueProvider } from "../Contexts/PunchQueueContext";
+import { TeamProvider } from "../Contexts/TeamContext";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { usePunchQueue } from "../hooks/usePunchQueue";
 import { AUTH_STORAGE_KEY } from "../Services/authSession";
 import type { AuthSession, UserInfo } from "../types/auth";
-import type { CompanyInfo, CompanySummary } from "../types/company";
+import type { CompanyInfo, CompanySummary, MyAccessInfo } from "../types/company";
 import type { MemberInfo } from "../types/member";
 
 type AxeResults = Awaited<ReturnType<typeof axe>>;
@@ -48,9 +49,20 @@ export const companySummary = (overrides: Partial<CompanySummary> = {}): Company
   companyId: 3,
   name: "Padaria Sol",
   isOwner: true,
-  isManager: false,
+  managesTeams: false,
   memberId: 12,
   positionName: "Responsável",
+  ...overrides,
+});
+
+/** Acesso do chamador (padrão: responsável que registra ponto, sem equipes). */
+export const myAccessInfo = (overrides: Partial<MyAccessInfo> = {}): MyAccessInfo => ({
+  memberId: 12,
+  isOwner: true,
+  managedTeams: [],
+  teamIds: [],
+  recordsPunchesToday: true,
+  teamsMigrationNotice: false,
   ...overrides,
 });
 
@@ -61,7 +73,7 @@ export const companyInfo = (overrides: Partial<CompanyInfo> = {}): CompanyInfo =
   timeZone: "America/Sao_Paulo",
   manualRetroDays: 30,
   owner: { memberId: 12, userId: 7, name: "Ana Silva" },
-  myAccess: { memberId: 12, isOwner: true, isManager: false, managedPositionIds: [] },
+  myAccess: myAccessInfo(),
   createdAt: "2026-11-01T12:00:00Z",
   ...overrides,
 });
@@ -73,8 +85,8 @@ export const memberInfo = (overrides: Partial<MemberInfo> = {}): MemberInfo => (
   email: "ana@ex.com",
   status: "active",
   isOwner: true,
-  isManager: false,
-  managedPositionIds: [],
+  teams: [],
+  managedTeams: [],
   position: { positionId: 1, name: "Responsável" },
   hasOwnSchedule: false,
   joinedAt: "2026-11-01T12:00:00Z",
@@ -107,8 +119,10 @@ export const AppProviders = ({ children }: { children: ReactNode }) => (
                 <HistoryProvider>
                   <ApprovalProvider>
                     <MemberProvider>
-                      {children}
-                      <ReadyProbe />
+                      <TeamProvider>
+                        {children}
+                        <ReadyProbe />
+                      </TeamProvider>
                     </MemberProvider>
                   </ApprovalProvider>
                 </HistoryProvider>

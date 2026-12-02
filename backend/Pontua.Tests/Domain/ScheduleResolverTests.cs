@@ -240,4 +240,66 @@ public class ScheduleResolverTests
 
         result.Should().BeNull();
     }
+
+    // ---------- Cargo sem ponto (003, R-01) ----------
+
+    private static Schedule NoPunch(long positionId, DateOnly effectiveFrom) => new()
+    {
+        ScheduleId = Interlocked.Increment(ref _nextScheduleId),
+        PositionId = positionId,
+        RecordsPunches = false,
+        Mode = ScheduleMode.Weekly,
+        WeeklyMinutes = 0,
+        EffectiveFrom = effectiveFrom
+    };
+
+    [Fact]
+    public void Resolve_ShouldReturnNoPunchDay_WhenPositionVersionDoesNotRecordPunches()
+    {
+        var noPunch = NoPunch(ATENDENTE, NOV_1);
+
+        var result = _sut.Resolve(MEMBER, MONDAY, new[] { PositionOf(MEMBER, ATENDENTE, NOV_1) }, new[] { noPunch });
+
+        result.Should().NotBeNull();
+        result!.RecordsPunches.Should().BeFalse();
+        result.ScheduleId.Should().Be(noPunch.ScheduleId);
+        result.PositionId.Should().Be(ATENDENTE);
+        result.IsMemberSchedule.Should().BeFalse();
+        result.IsWorkDay.Should().BeFalse();
+        result.DailyMinutes.Should().Be(0);
+        result.Periods.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Resolve_ShouldIgnoreMemberOwnSchedule_WhenPositionDoesNotRecordPunches()
+    {
+        var own = DefaultWeekly(null, MEMBER, NOV_1);
+        var positionVersions = new[] { DefaultWeekly(ATENDENTE, null, NOV_1), NoPunch(ATENDENTE, WEDNESDAY) };
+
+        var monday = _sut.Resolve(MEMBER, MONDAY, new[] { PositionOf(MEMBER, ATENDENTE, NOV_1) }, positionVersions.Append(own));
+        var wednesday = _sut.Resolve(MEMBER, WEDNESDAY, new[] { PositionOf(MEMBER, ATENDENTE, NOV_1) }, positionVersions.Append(own));
+
+        monday!.IsMemberSchedule.Should().BeTrue("antes da vigência sem ponto vale a jornada própria");
+        monday.RecordsPunches.Should().BeTrue();
+        wednesday!.IsMemberSchedule.Should().BeFalse("o cargo sem ponto manda");
+        wednesday.RecordsPunches.Should().BeFalse();
+        wednesday.IsWorkDay.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ResolveRange_ShouldSwitchPunchingOnAndOff_WhenPositionChangesWithEffectiveDate()
+    {
+        // Atendente (com ponto) até terça; Diretoria (sem ponto) de quarta a quinta; Atendente de novo na sexta.
+        var history = new[]
+        {
+            PositionOf(MEMBER, ATENDENTE, NOV_1),
+            PositionOf(MEMBER, CAIXA, WEDNESDAY),
+            PositionOf(MEMBER, ATENDENTE, WEDNESDAY.AddDays(2))
+        };
+        var schedules = new[] { DefaultWeekly(ATENDENTE, null, NOV_1), NoPunch(CAIXA, NOV_1) };
+
+        var days = _sut.ResolveRange(new[] { MEMBER }, MONDAY, MONDAY.AddDays(4), history, schedules)[MEMBER];
+
+        days.OrderBy(d => d.Key).Select(d => d.Value!.RecordsPunches).Should().Equal(true, true, false, false, true);
+    }
 }

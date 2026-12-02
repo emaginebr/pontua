@@ -4,7 +4,7 @@ Tarefa T003 · direção [Expediente](./DESIGN_DIRECTION.md) · tokens [`tokens.
 (classes Tailwind via [`tailwind-theme.css`](./tailwind-theme.css)) · telas em
 [`screens/`](./screens/index.html).
 
-Este documento é a especificação para o `frontend-react-developer` (T020+). Ele descreve
+Este documento é a especificação para o `react-developer` (T020+). Ele descreve
 **props, estados, variantes, tokens e acessibilidade**; não contém `.tsx`. Os nomes de classe
 citados são utilitários do Tailwind gerados pelo `@theme` (ex.: `bg-surface`, `text-muted`,
 `rounded-card`). Os mockups usam classes próprias (`.btn`, `.badge`…) apenas para demonstração.
@@ -85,7 +85,7 @@ com nome e e-mail do usuário.
 #### CompanySwitcher
 
 - Botão 44 px: nome da empresa (`title-sm`, quebra em até 2 linhas, nunca corta) + papel em
-  `caption text-muted` ("Responsável", "Gestor", "Membro") + `ChevronsUpDown`.
+  `caption text-muted` ("Responsável", "Gerente", "Membro" — feature 003) + `ChevronsUpDown`.
 - Abre `Modal` (folha no celular) "Trocar de empresa": lista de empresas como `radio` (linha de
   56 px, nome + papel, `Check` na ativa), botão secundário "Criar empresa" e link "Tenho um convite".
 - Com fila offline de outra empresa: linha mostra `CloudUpload` + "1 aguardando envio".
@@ -298,7 +298,7 @@ Cartão: avatar de iniciais 40 px (`primary-soft`/`primary`) + nome (`title-sm`)
 - Após aprovar: a linha troca para selo "Aprovada" na hora (otimista), botões somem, toast
   "Marcação aprovada". Se outra pessoa já analisou (409): toast de aviso "Esta marcação já foi
   analisada por Carlos." e a linha atualiza.
-- Gestor vendo a própria marcação: sem botões, `caption` "Você não pode aprovar a própria
+- Gerente vendo a própria marcação: sem botões, `caption` "Você não pode aprovar a própria
   marcação."
 
 ### 5.3 RejectModal
@@ -502,8 +502,387 @@ botão secundário "Tentar de novo" (`RefreshCw`). `role="alert"`.
 | Componente | Especificação |
 |---|---|
 | **Avatar** | iniciais (2 letras) `caption` 700, 40 px (lista) / 56 px (detalhe), `primary-soft`/`primary`; inativo `neutral-soft`/`neutral`. `aria-hidden` (o nome está ao lado). |
-| **RoleBadge** | [`Crown` Responsável · `primary`], [`ShieldCheck` Gestor · `success`], [Membro · `neutral`], [Inativo · `neutral`, `Ban`]. |
+| **RoleBadge** | [`Crown` Responsável · `primary`], [`ShieldCheck` Gerente · `success`] (era "Gestor" até a feature 003), [Membro · `neutral`], [Inativo · `neutral`, `Ban`]. |
 | **InvitationRow** | cargo (`title-sm`) + selo de situação [Ativo `success` / Expirado `neutral` / Revogado `danger`] + "Vale até 02/12" + "2 aceitaram" + ações `Share2` "Compartilhar", `Copy` "Copiar link", "Revogar" (danger-ghost). |
 | **ShareInvite** | após gerar: cartão `primary-soft` com o link em campo somente leitura (fonte mono, quebra) + "Compartilhar" (Web Share API; oculto sem suporte) + "Copiar link" (vira "Copiado" com `Check` por 2 s, `aria-live`). |
 | **MemberRow** | Avatar + nome + cargo + RoleBadge + `ChevronRight`; ≥ 1024 em tabela com colunas Nome · Cargo · Papel · Desde · Situação. |
 | **SkipLink** | "Pular para o conteúdo", visível só no foco, topo-esquerda, `bg-primary` texto branco. |
+
+---
+
+## 12. Equipes — feature 003
+
+Tarefa T001 da feature [`003-equipes-gerentes`](../../specs/003-equipes-gerentes/spec.md) ·
+contratos [`ui-routes.md`](../../specs/003-equipes-gerentes/contracts/ui-routes.md) e
+[`api.md`](../../specs/003-equipes-gerentes/contracts/api.md) · mockups
+[`home.html`](./screens/home.html), [`collaborator-punches.html`](./screens/collaborator-punches.html),
+[`teams.html`](./screens/teams.html), [`position-editor.html`](./screens/position-editor.html)
+(variantes 4 e 5) e [`members.html`](./screens/members.html).
+
+A direção continua **Expediente**; nada muda no sistema visual além de uma cor nova
+("isento de ponto") e três tokens de componente. As regras da §0 (hover, foco, pressionado,
+desabilitado, carregando, erro) valem para tudo abaixo; as tabelas só listam o que é específico.
+
+### 12.0 Tokens novos
+
+| Token (`tokens.css`) | Valor | Utilitário Tailwind | Uso |
+|---|---|---|---|
+| `--pt-exempt` | `#0E6767` | `text-exempt`, `bg-exempt` | texto/ícone de "Não registra ponto"; trilho do interruptor ligado |
+| `--pt-exempt-soft` | `#E0F2F1` | `bg-exempt-soft` | fundo do selo, do `NoPunchNotice` e do aviso no editor de cargo |
+| `--pt-tabs-h` | 48 px | `h-tabs` | altura da `HomeTabs` |
+| `--pt-tab-indicator` | 3 px | `h-(--pt-tab-indicator)` | barra da aba ativa |
+| `--pt-checkbox` | 24 px | `size-checkbox` | caixa visual do `MemberPickerModal` (o alvo é a linha de 56 px) |
+
+Contraste (detalhe em [`REVIEW.md`](./REVIEW.md#feature-003--revisão-de-contraste-t006)):
+`exempt` 6,66:1 em `surface`, 5,23:1 no pior caso (`surface-3`), 5,75:1 em `exempt-soft`.
+Por que uma cor nova: "não registra ponto" é uma condição permanente do cargo, não um resultado
+(verde), uma espera (âmbar), uma falta de conexão (índigo) nem uma folga (cinza). Com cinza,
+diretores pareceriam "inativos"; com verde, pareceriam "aprovados".
+
+### 12.1 HomePage (`/`) — composição
+
+| `hasClock` (`recordsPunchesToday`) | `hasTeamsView` (`isOwner ∨ managedTeams.length`) | Renderiza |
+|---|---|---|
+| sim | não | `ClockPanel` sozinho (tela de ponto atual, sem abas) — nada muda para o membro comum |
+| sim | sim | `HomeTabs` + dois `tabpanel`: "Meu ponto" (`ClockPanel`) e "Equipes" (`TeamsView`) |
+| não | sim | `TeamsView` sozinho, sem abas; `h1` visualmente oculto "Início" |
+| não | não | `NoPunchNotice` |
+
+- **Primeiro destino da navegação**: rótulo "Ponto" (`Clock`) quando `hasClock && !hasTeamsView`;
+  nos outros três casos "Início" (`House`). Rota continua `/`. O `aria-label` muda junto.
+- **"Equipes" na navegação** (`/empresa/equipes`, `Users`): só no `SideNav` (≥ 1024), entre
+  "Aprovações" e "Empresa". A `BottomNav` continua com no máximo 4 destinos; no celular o
+  acesso é pela aba "Equipes" da tela principal ("Gerenciar equipe") e pelo hub `/empresa`
+  (novo item "Equipes", `Users`, logo abaixo de "Membros").
+- **Carregando `myAccess`**: skeleton neutro (barra de 48 px + cartão de 200 px), nunca o
+  relógio "por engano" — evita mostrar ponto a quem não registra.
+- `?acao=registrar` sem `hasClock`: ignorado em silêncio (sem toast).
+
+### 12.2 HomeTabs
+
+Props: `value: "ponto" | "equipes"`, `onChange(value)`, `teamsPending?: number` (soma de
+`pendingPunches` do `overview`; some quando 0 ou desconhecido).
+
+| Parte | Especificação |
+|---|---|
+| Contêiner | `div role="tablist" aria-label="Tela principal"`; < 1024: largura total, sangrando até as bordas (anula o padding do `main`), `bg-surface`, borda inferior `separator`, **grudado** abaixo da TopBar (`sticky top-topbar z-sticky`); ≥ 1024: alinhado à esquerda, sem fundo, não grudado |
+| Aba | `button role="tab"`, `id="aba-ponto"`/`"aba-equipes"`, `aria-controls` → painel; `h-tabs` (48 px); < 1024 `flex-1`; ≥ 1024 `min-w-[168px]` com `rounded-t-md`; ícone 20 px (`Clock` "Meu ponto", `Users` "Equipes") + rótulo `text-button` |
+| Ativa | `aria-selected="true"`, `tabIndex=0`, texto/ícone `primary` peso 750 + barra inferior 3 px `primary` (inset 12 px dos lados, `rounded-t`) — duas pistas além da cor: barra e peso |
+| Inativa | `aria-selected="false"`, `tabIndex=-1`, `text-muted` 650 |
+| Hover / pressionado | `surface-2` / `surface-3` (só o fundo; a barra não muda) |
+| Foco | anel `focus` 3 px **interno** (`outline-offset: -5px`) para não ser cortado pelo contêiner grudado |
+| Desabilitado | não existe — as abas nunca são desabilitadas (offline, cada painel mostra seu próprio aviso) |
+| Contador | `PendingCounter` (§1.1) à direita do rótulo "Equipes"; número `aria-hidden` + texto oculto ", 5 pendências" dentro da aba (nome acessível: "Equipes, 5 pendências") |
+
+Painéis: `div role="tabpanel" id="painel-ponto" aria-labelledby="aba-ponto" tabIndex=0`. **Os dois
+ficam montados**; o inativo recebe `hidden` (estado de filtros, busca e equipe aberta preservado —
+US6-5).
+
+Teclado (ativação automática — trocar de painel é instantâneo e não faz requisição nova):
+`←`/`→` vão para a aba anterior/próxima (circular) e já a selecionam; `Home`/`End` primeira/última;
+`Tab` sai da tablist direto para o painel. URL: `?aba=ponto|equipes` com `replace` (não empilha
+histórico); padrão "ponto" (FR-020). Trocar de aba não move a rolagem do painel que volta.
+
+### 12.3 TeamsView
+
+Decide entre lista de equipes e resumo direto. Props: nenhuma (lê `useRole` e a URL
+`?equipe=:teamId|sem-equipe` e `?busca=`).
+
+| Situação | Conteúdo |
+|---|---|
+| Gerente de 1 equipe (não responsável) | direto o **resumo** da equipe: cabeçalho com nome da equipe (`h2 title`), subtítulo "12 colaboradores · 2 sem marcação hoje · 5 pendências", link secundário "Gerenciar equipe" (`Settings2`) → `/empresa/equipes/:id`; depois `SearchField` e lista de `CollaboratorRow` |
+| Gerente de ≥ 2 equipes, ou responsável | `h2` "Equipes" + subtítulo "Hoje, ter 25 nov"; grade de `TeamCard` (1 coluna < 1024; `auto-fill minmax(300px,1fr)` ≥ 1024); responsável vê o cartão "Sem equipe" por último (só se a API o devolver) |
+| Equipe aberta a partir da lista | botão "Voltar" (`ChevronLeft` + "Equipes") acima do cabeçalho do resumo; o foco vai para o `h2` da equipe; voltar devolve o foco ao cartão de origem |
+| Aviso de migração (responsável, `teamsMigrationNotice`) | `TeamsMigrationNotice` (§12.9) no topo, acima de tudo |
+
+**SearchField** (busca por nome): rótulo **visível** "Buscar colaborador" acima do campo
+(`TextField` §7.1), `input type="search"` com placeholder "Nome", ícone `Search` 20 px à
+esquerda (padding 44 px), botão `X` 44 px "Limpar busca" à direita quando houver texto. Filtra no
+cliente (lista já carregada), sem acento e sem caixa ("joao" acha "João"); `?busca=` na URL.
+Resultado num parágrafo `aria-live="polite"` ("4 colaboradores encontrados com “ca”"; visível
+quando há busca, oculto sem busca). Sem resultado: `EmptyState` compacto "Ninguém encontrado com
+“xyz”." + "Limpar busca".
+
+**Filtro rápido** (recomendado para SC-001, também no cliente): rótulo "Situação" + grupo de
+chips (§4.2 `chip`) `role="radiogroup"` com `role="radio"`/`aria-checked` e setas do teclado:
+"Todos (12)" · "Sem marcação (2)" · "Com pendência (3)". Selecionado = `primary-soft` + borda
+`primary` + ícone `Check` 16 px (forma além da cor). Chips e não `SegmentedControl` porque os
+rótulos com número não cabem em 3 colunas a 360 px — os chips quebram em linha. `?situacao=` na
+URL. Opção com 0 continua visível com "(0)". < 1024: busca e chips empilhados; ≥ 1024: lado a
+lado (50/50).
+
+Ordem da lista: por nome (API). O próprio gerente aparece com "(você)".
+
+| Estado | Visual |
+|---|---|
+| Carregando | 3 cartões skeleton (lista) ou 6 linhas skeleton (resumo); `aria-busy` + "Carregando equipes…" oculto; aparece após 300 ms |
+| Vazio — responsável sem equipes | `EmptyState` `Users` "Nenhuma equipe ainda" · "Crie equipes e escolha gerentes para dividir as aprovações." · botão secundário "Criar equipe" → `/empresa/equipes`. O cartão "Sem equipe" continua aparecendo abaixo se houver membros |
+| Vazio — equipe sem colaboradores | `EmptyState` `UserPlus` "Esta equipe ainda não tem colaboradores." · "Incluir colaboradores" (abre `MemberPickerModal`) |
+| Erro | `ErrorState` (§10.3) dentro do painel; a outra aba continua funcionando |
+| Sem conexão | `StaleDataNotice` "Sem conexão — dados de 25/11 às 07:58." no topo; contadores e situações mostram o cache; "Gerenciar equipe" e o picker ficam desabilitados com "Disponível com conexão" |
+
+### 12.4 TeamCard
+
+Props: `team: TeamOverview` (`teamId | null`, `name`, `collaborators`, `missingToday`,
+`pendingPunches`), `href`.
+
+- O cartão inteiro é **um link** (`a`), `rounded-card`, `bg-surface`, borda `separator`,
+  `shadow-sm`, padding 14/16 px, altura natural ≥ 96 px (alvo muito acima de 44 px).
+- Linha 1: nome (`title-sm` 700, quebra em até 2 linhas, nunca corta) + `ChevronRight` 20 px
+  `text-muted` à direita.
+- Linha 2 (métricas, quebram em linha): `Users` "12 colaboradores" (`body-sm` 600
+  `text-muted`) · quando `missingToday > 0`: selo [`CalendarX` 2 sem marcação · `danger`] ·
+  quando `pendingPunches > 0`: selo [`Hourglass` 5 pendências · `warning`]. Contador **zero não
+  vira selo**: aparece como texto `text-muted` "0 sem marcação" / "0 pendências" (o gerente lê
+  "nada a fazer" sem ruído de cor).
+- Singular/plural: "1 colaborador", "1 pendência", "1 sem marcação".
+- Nome acessível (`aria-label` no link): "Loja Centro: 12 colaboradores, 2 sem marcação hoje,
+  5 pendências". Os textos visuais ficam `aria-hidden` para não duplicar.
+
+| Estado | Visual |
+|---|---|
+| Padrão | como acima |
+| Hover | `shadow-md` |
+| Foco | anel `focus` 3 px + recuo 2 px em volta do cartão |
+| Pressionado | `bg-surface-3` |
+| Carregando | skeleton: barra 60 % (nome) + 3 pílulas 24 px |
+| Variante "Sem equipe" (`teamId: null`) | borda **tracejada** 1 px `border`, sem sombra; ícone `CircleDashed` antes do nome "Sem equipe"; legenda `caption text-muted` "Membros ativos que não estão em nenhuma equipe"; sem o contador de pendências se a API não o devolver; link `?equipe=sem-equipe`. Sempre o último da grade |
+
+### 12.5 CollaboratorRow
+
+Props: `item: CollaboratorStatus`, `href` (`/equipes/:teamId/colaboradores/:memberId`),
+`isSelf: boolean`.
+
+Linha-link de ≥ 64 px dentro de um cartão-lista (`ul.card`, separador entre itens):
+
+```
+< 1024   [Avatar 40] Nome (você)                         [›]
+                     Cargo · Gerente
+                     [Selo situação] [Hourglass 1 pendência]
+≥ 1024   [Avatar] Nome / Cargo · Gerente | Situação de hoje | Pendências | ›
+         (cabeçalho visual "Colaborador · Situação de hoje · Pendências" aria-hidden)
+```
+
+- Nome `body` 650; cargo `caption text-muted`; "Gerente" (quando `isManager`) vem depois do
+  cargo como texto `caption` com `ShieldCheck` 14 px `success` — não é um terceiro selo.
+- Situação: `DaySituationBadge` (§12.6). Pendências: selo [`Hourglass` N pendência(s) ·
+  `warning`] só quando > 0; com 0, ≥ 1024 mostra "—" `text-subtle` com texto oculto
+  "sem pendências"; < 1024 não mostra nada.
+- `punchesToday` vai na legenda em `working`/`complete`: "Atendente · 2 marcações hoje".
+- Nome acessível: "Bia Souza, Atendente, Em jornada, 1 pendência" (`aria-label` no link).
+- Estados: hover `surface-2`; pressionado `surface-3`; foco anel em volta da linha (recuo
+  −3 px para não ser cortado pelo cartão); carregando = skeleton de linha; colaborador
+  `noPunch` usa o mesmo layout (nunca cinza "desabilitado": a linha continua clicável — US5-5).
+
+### 12.6 DaySituationBadge
+
+Selo de 24 px igual ao `PunchBadge` (§3.1): `rounded-sm`, padding 0 8 px, ícone 14 px traço
+2,25 + `caption` 650. Prop `situation: "working" | "missing" | "complete" | "dayOff" | "noPunch"`.
+
+| `situation` | Rótulo | Ícone lucide | Cores (texto/ícone · fundo) | Contraste |
+|---|---|---|---|---|
+| `working` | Em jornada | `Timer` | `primary` · `primary-soft` | 6,67:1 |
+| `missing` | Sem marcação | `CalendarX` | `danger` · `danger-soft` | 5,75:1 |
+| `complete` | Completo | `CircleCheck` | `success` · `success-soft` | 5,44:1 |
+| `dayOff` | Folga | `CalendarOff` | `neutral` · `neutral-soft` | 6,25:1 |
+| `noPunch` | Não registra ponto | `TimerOff` | `exempt` · `exempt-soft` | 5,75:1 |
+
+- Texto **sempre** visível (nunca só ícone, nem em ≥ 1024). Ícone `aria-hidden`.
+- Cada ícone tem forma própria (relógio, calendário riscado, círculo com check, calendário
+  cortado, relógio cortado): mesmo em escala de cinza os cinco são distinguíveis.
+- `title` não é usado; se for preciso explicar, o texto vai na legenda da linha.
+- `missing` só existe em dia útil com marcação esperada; `noPunch` nunca vira `missing` (SC-004).
+- Também usado no cabeçalho de `CollaboratorPunchesPage` (situação de hoje) e, com `noPunch`, no
+  `DayCard` (§12.12) e na lista de cargos ("Não registra ponto" ao lado do nome do cargo).
+
+### 12.7 MemberPickerModal
+
+`Modal` (§8.1; folha inferior < 1024, diálogo 480 px ≥ 1024) para incluir membros existentes na
+equipe. Props: `teamId`, `teamName`, `mode: "multiple" | "single"` (padrão `multiple`),
+`source: "candidates" | "activeMembers"`, `excludeIds?`, `onConfirm(memberIds)`.
+
+- `multiple` + `candidates` = **"Incluir colaboradores"** (`GET teams/{id}/candidates?search=`).
+- `single` + `activeMembers` = **"Designar gerente"** (só responsável; fonte
+  `GET members?status=active` menos os gerentes atuais; botão "Designar gerente"). Em `single` as
+  linhas são `radio` (círculo 24 px com ponto interno), não caixas.
+
+Estrutura:
+
+1. Título "Incluir colaboradores" + subtítulo `body-sm text-muted` "Equipe Loja Centro".
+2. `SearchField` "Buscar por nome" com foco inicial; busca no servidor com *debounce* de 300 ms
+   a partir de 0 caracteres (lista inicial = primeiros 50 por nome).
+3. Selecionados (só `multiple`, quando ≥ 1): fila de chips `primary-soft` "Caio Reis ×" (botão
+   `X` 44 px, `aria-label="Tirar Caio Reis da seleção"`), para revisar sem rolar.
+4. Lista `fieldset` (`legend` oculta "Membros encontrados") de linhas `label` de 56 px:
+   caixa 24 px (borda 2 px `border`; marcada = `bg-primary` + `Check` branco — forma além da cor)
+   + `Avatar` 40 + nome (`body` 650) + legenda `caption text-muted` "Atendente · também em Loja
+   Norte" (de `MemberPick.teams`; sem equipe: "Atendente · sem equipe"). Linha marcada: fundo
+   `primary-soft`. A linha inteira é o alvo; o `input` nativo continua no DOM (teclado: `Tab`
+   percorre, `Espaço` marca).
+5. Aviso `caption`: "Mostrando os 50 primeiros. Refine a busca." quando vier 50.
+6. Rodapé: primário **"Incluir 3 pessoas"** (singular "Incluir 1 pessoa"; com 0: desabilitado
+   "Incluir" + `caption` "Selecione ao menos uma pessoa." ligado por `aria-describedby`) +
+   terciário "Cancelar". Contagem em `aria-live="polite"`: "3 selecionadas".
+
+| Estado | Visual |
+|---|---|
+| Carregando busca | 4 linhas skeleton; `aria-busy` na lista; o campo continua editável |
+| Vazio (busca) | `EmptyState` compacto `Search` "Ninguém encontrado com “ped”." + "Limpar busca" |
+| Vazio (todos já na equipe) | `EmptyState` `UserPlus` "Todos os membros ativos já estão nesta equipe." + link "Gerar convite" (fecha e rola até Convites) |
+| Erro | `ErrorState` compacto dentro da lista ("Tentar de novo"); seleção preservada |
+| Enviando | botão "Incluindo…" com `LoaderCircle`, `aria-busy`; lista e busca `inert` |
+| Sucesso | fecha; toast "3 pessoas incluídas na Loja Centro"; foco volta ao botão "Incluir colaboradores" |
+| Erro 422 (alguém foi desativado nesse meio-tempo) | `Notice` `danger` no topo do modal: "Caio Reis não está mais ativo e não foi incluído." — os demais são incluídos; a linha some |
+| Sem conexão | o gatilho já fica desabilitado ("Disponível com conexão"); se cair com o modal aberto, `Notice` `offline` e botão desabilitado |
+
+Ao incluir quem já está em outra equipe **não há confirmação extra** (US3-2 é o comportamento
+esperado): a legenda "também em …" já informa.
+
+### 12.8 NoPunchNotice
+
+Tela principal de quem não registra ponto e não gerencia (FR-026). Cartão centralizado
+(`max-w-form`), padding 32 px:
+
+- círculo 72 px `exempt-soft` com `TimerOff` 40 px `exempt` (decorativo);
+- `h1` `title-lg` "Seu cargo não registra ponto";
+- `body text-muted`: "Você está na Padaria Sol no cargo **Diretoria**, que não registra ponto.
+  Não é preciso marcar entrada nem saída." — variáveis: empresa, cargo;
+- atalhos (botões secundários 48 px, largura total < 1024, lado a lado ≥ 1024): "Ver histórico"
+  (`History`, `/historico` — mostra marcações de antes da mudança de cargo) e "Empresa"
+  (`Building2`, `/empresa`);
+- `caption text-muted`: "Se isso não estiver certo, fale com o responsável pela empresa."
+
+Sem estados de erro próprios (depende só de `myAccess`); carregando = skeleton do §12.1.
+
+### 12.9 TeamsMigrationNotice (aviso de migração dispensável)
+
+Só para o responsável com `myAccess.teamsMigrationNotice = true` (FR-027). Aparece no topo da
+`TeamsView` e no topo de `/empresa/equipes`.
+
+- `Notice` variante `warning` (`warning-soft`, `TriangleAlert` `warning`), `role="region"` com
+  `aria-labelledby` no título (não `alert`: é persistente e não deve ser anunciado a cada visita).
+- Título `body-sm` 700: "Os gestores por cargo foram substituídos por equipes."
+- Texto: "As designações de gestor deixaram de valer e ninguém além de você aprova marcações
+  agora. Crie equipes e escolha os gerentes de cada uma para voltar a dividir as aprovações."
+- Ações (44 px): primário `sm` "Criar equipes" (`Users`, → `/empresa/equipes`; na própria
+  `/empresa/equipes` vira "Criar equipe" e abre o modal) + terciário "Dispensar aviso".
+- "Dispensar aviso": `POST …/teams-migration-notice/dismiss`; carregando "Dispensando…";
+  sucesso: o aviso some, foco vai para o `h2` seguinte, toast "Aviso dispensado"; erro: toast
+  `danger` e o aviso fica. Offline: "Dispensar aviso" desabilitado + "Disponível com conexão".
+- Não tem `X` de fechar sem efeito: dispensar é definitivo e precisa ser explícito.
+
+### 12.10 Interruptor "Não registra ponto" (`RecordsPunchesSwitch`, no ScheduleEditor)
+
+Primeiro bloco do formulário de cargo, logo abaixo de "Nome do cargo" (§6.1 passa a ter este
+item 1b). Props: `checked`, `onChange`, `membersCount`, `isNew`.
+
+- Linha-rótulo inteira clicável (≥ 56 px): título `title-sm` "Não registra ponto" + descrição
+  `body-sm text-muted` "Para cargos como diretoria e sócios. Quem tem este cargo não marca
+  ponto, não aparece como “sem marcação” e não tem saldo de horas." + `switch` à direita
+  (trilho 44 × 28, alvo 44 × 44; desligado `bg-border`, ligado **`bg-exempt`** com o botão à
+  direita). `button role="switch" aria-checked aria-describedby` → descrição.
+- **Ligado**: as seções Modo, Dias úteis, Períodos e Carga **saem do DOM** (não só ficam
+  desabilitadas — FR-001); no lugar entra o resumo `exempt-soft` com `TimerOff`: "Não registra
+  ponto · a partir de 02/12/2026" (`aria-live="polite"`).
+- **Vigência** ("Vale a partir de", `type="date"`, padrão hoje, ajuda "Os dias anteriores
+  continuam como estão.") aparece sempre que o interruptor estiver ligado e, na edição, sempre
+  que o valor for diferente do salvo (FR-004).
+- **Edição com membros** (`membersCount > 0`) e mudança de estado: `Notice` `warning` acima do
+  rodapé — ligar: "Os 5 membros deste cargo deixam de registrar ponto a partir de 02/12/2026.
+  Marcações pendentes de antes dessa data continuam aprováveis."; desligar: "A partir de
+  02/12/2026, os 5 membros voltam a registrar ponto com a jornada abaixo." (a jornada volta a
+  ser obrigatória e os campos reaparecem com os últimos valores salvos ou vazios).
+- Estados: foco no `switch` (anel 3 px em volta do trilho); desabilitado offline
+  (`aria-disabled` + "Disponível com conexão"); carregando = botão "Salvando…" no rodapé;
+  erro do servidor no `Notice` `danger` do topo (§6.1).
+- Na lista de cargos (`PositionCard`) e na troca de cargo: selo [`TimerOff` Não registra
+  ponto · `exempt`] no lugar do resumo da jornada.
+
+### 12.11 Gestão de equipes (`/empresa/equipes`, `/empresa/equipes/:teamId`)
+
+**TeamsPage (lista)** — `PageHeader` "Equipes" + primário `sm` "Nova equipe" (`Plus`, só 👑).
+Cada `TeamRow` (linha-link 64 px): nome `title-sm` + legenda "12 colaboradores · Gerentes: João
+Lima, Carla Mendes" (sem gerente: selo [`TriangleAlert` Sem gerente · `warning`]) + menu
+`Ellipsis` (44 px, `aria-label="Ações da equipe Loja Centro"`, só 👑) com "Renomear"
+(`Pencil`) e "Excluir equipe" (`Trash2`, `danger`). Gerente vê só as suas, sem menu.
+Vazio: `EmptyState` `Users` "Nenhuma equipe ainda" + "Nova equipe".
+
+**TeamFormModal** ("Nova equipe" / "Renomear equipe") — campo "Nome da equipe" (obrigatório,
+até 80 caracteres, contador); erros "Dê um nome à equipe." e 409 "Já existe uma equipe com este
+nome." no campo; primário "Criar equipe" / "Salvar nome".
+
+**DeleteTeamConfirm** — `ConfirmModal tone="danger"`: título "Excluir a equipe Loja Centro?";
+lista de consequências: "Os 12 colaboradores saem desta equipe, mas continuam na empresa e nas
+outras equipes.", "Os 2 gerentes perdem os poderes sobre ela.", "Os 3 convites ativos da equipe
+são revogados."; botão "Excluir equipe"; foco inicial em "Cancelar".
+
+**TeamDetailPage** — `PageHeader` com "Voltar · Equipes", `h1` nome + subtítulo "12
+colaboradores · 2 gerentes". Três seções em cartões (< 1024 empilhadas; ≥ 1024 colaboradores à
+esquerda, gerentes + convites numa coluna de 360 px à direita):
+
+1. **Colaboradores** — cabeçalho com secundário `sm` "Incluir colaboradores" (`UserPlus`, abre
+   `MemberPickerModal`) e `SearchField` quando > 10. `TeamMemberRow` (64 px): Avatar + nome +
+   legenda "Atendente · também em Loja Norte" + "Gerente" (`ShieldCheck`) se for gerente.
+   Ações: ≥ 1024 botões terciários `sm` visíveis "Trocar cargo" (`Briefcase`) e "Remover"
+   (`UserMinus`, `danger-ghost`); < 1024 um botão `Ellipsis` que abre folha "Ações de Bia Souza"
+   (`menu-list`, linhas de 56 px). **Ação não permitida** (FR-014: o próprio gerente, o
+   responsável, outro gerente da mesma equipe) fica **visível e desabilitada** com o motivo na
+   própria linha: "Você não pode trocar o cargo de outro gerente desta equipe." / "…o seu
+   próprio cargo." / "…do responsável pela empresa.". Remover da equipe é permitido para
+   qualquer colaborador (inclusive gerente, que continua gerente).
+2. **Gerentes** — lista de linhas com `ShieldCheck` + nome + "Designado por Ana Silva em
+   02/12/2026"; 👑: secundário `sm` "Designar gerente" (`ShieldPlus`, picker `single`) e por
+   linha "Remover gerência" (`ShieldMinus`, `danger-ghost`, confirmação "João perde
+   imediatamente os poderes sobre a Loja Centro."). Gerente vê a lista sem ações + `caption`
+   "Só o responsável designa gerentes." Sem gerentes: `Notice` `warning` "Esta equipe está sem
+   gerente. Só você administra até designar alguém."
+3. **Convites da equipe** — reaproveita `InvitationRow` (§11) filtrado por `teamId`; primário
+   `sm` "Gerar convite" abre o formulário de convite com a equipe **fixa** (campo somente leitura
+   "Equipe: Loja Centro" + `Select` de cargo + validade) e depois `ShareInvite`. Vazio: "Nenhum
+   convite ativo para esta equipe."
+
+Remover colaborador: `ConfirmModal danger` "Remover Bia Souza da Loja Centro?" + "Ela continua
+na empresa e na equipe Loja Norte." (ou "…e fica sem equipe.") + "Remover da equipe". Toast
+"Bia Souza saiu da Loja Centro".
+
+### 12.12 CollaboratorPunchesPage (`/equipes/:teamId/colaboradores/:memberId`)
+
+- Cabeçalho: "Voltar" (`ChevronLeft` + nome da equipe, ou "Sem equipe") → `Avatar` 56 + `h1`
+  nome + legenda "Padeiro · Produção" + `DaySituationBadge` de hoje.
+- Filtros: `PeriodFilter` (§4.1; padrão mês corrente) + `SegmentedControl`
+  `role="radiogroup" aria-label="Situação"` **"Todas · Pendentes · Manuais"** (`?filtro=`),
+  logo abaixo, como em Aprovações. O `AdvancedFilterModal` ganha no topo um `SegmentedControl`
+  "Um dia · Intervalo": "Um dia" mostra só "Data" (vira `from = to`); "Intervalo" mostra as duas
+  datas (§4.2). O rótulo do `PeriodFilter` mostra "seg, 24 nov" (um dia) ou "01/11 – 15/11/2026".
+- Totais: `HoursSummary` (§3.4) + linha `caption` "2 marcações pendentes no período ·
+  pendentes não entram no total." < 1024 no topo; ≥ 1024 coluna direita grudada (340 px).
+- Dias: `DayCard` (§3.3) com as marcações. Marcação **pendente de outra pessoa**: a linha ganha
+  fundo `warning-soft`, justificativa em bloco e as ações **Aprovar** (`success-solid`) /
+  **Rejeitar** (`btn-reject`) do §5.2, 44 px, 50/50 < 1024, à direita ≥ 1024, `aria-label`
+  "Aprovar Saída 18:00 de Rafael Pereira". Rejeitar abre `RejectModal` (§5.3). Após decidir:
+  atualização otimista, toast e recarga do dia (lição N-02); 409 → toast de aviso "Esta
+  marcação já foi analisada por Carla." (US3-7a).
+- Gerente vendo **a si mesmo** (é colaborador da equipe): sem botões; `caption` "Você não pode
+  aprovar a própria marcação. Outro gerente da equipe ou o responsável aprova."
+- **Variante `DayCard` "Não registra ponto"** (dias com `recordsPunches = false`): como "Folga"
+  (recolhido, cabeçalho `text-muted`, sem saldo), com selo [`TimerOff` Não registra ponto ·
+  `exempt`]; dias consecutivos agrupados ("01–05 dez"). Sem "Incluir marcação".
+- Colaborador hoje sem ponto: `Notice` com fundo `exempt-soft` + `TimerOff` no topo: "Rafael não
+  registra ponto desde 01/12/2026 (cargo Diretoria). As marcações de antes disso continuam
+  abaixo." — `HoursSummary` mostra previsto 00:00 nos dias sem ponto.
+- Vazio por filtro: `EmptyState` `ClipboardCheck` "Nenhuma marcação pendente neste período." +
+  secundário "Ver todas" (volta `filtro=todas`); manuais: "Nenhuma marcação manual neste período.".
+- Carregando/erro/offline: como Histórico (§10, §9.2); aprovar/rejeitar desabilitados offline
+  com "Disponível com conexão".
+
+### 12.13 Ajustes em componentes existentes
+
+| Componente | Mudança |
+|---|---|
+| `RoleBadge` (§11) | "Gestor" vira [`ShieldCheck` **Gerente** · `success`] — papel de quem gerencia ≥ 1 equipe. Ordem de precedência: Responsável > Gerente > Membro |
+| `CompanySwitcher` (§1.1) | papel exibido "Responsável", "Gerente" ou "Membro" (`managesTeams`) |
+| `MemberRow` / detalhe do membro | **sem** "Tornar gestor(a)" e sem modal de gestor. Detalhe ganha a linha "Equipes" (`dl`) com chips `tchip` por equipe — colaborador: "Loja Centro"; gerente: "Produção" + `ShieldCheck` 14 px `success` e texto "· gerente"; nenhuma: "Sem equipe" `text-muted`. Lista ganha `Select`/chip "Todas as equipes" (`teamId`). Gerente vê só colaboradores das suas equipes e só a ação "Trocar cargo" (quando permitida) |
+| `ApprovalMemberCard` (§5.2) | legenda "Atendente · Loja Centro" (equipes do membro); filtro "Equipe" (chip `Users` "Todas as equipes") ao lado de "Cargo" |
+| `InvitationRow` / convite público | mostra "Equipe: Loja Centro" quando houver; formulário do responsável ganha `Select` opcional "Equipe (opcional)" |
+| `DayCard` no Histórico próprio | variante "Não registra ponto" (§12.12) e "Incluir marcação" oculto nesses dias |
+| Conteúdo da aba "Meu ponto" | **Atenção ao nome**: `ui-routes.md` chama de `ClockPanel` o conteúdo extraído da `ClockPage`, mas §2.1 já usa `ClockPanel` para o cartão navy do relógio. Sugestão: o extraído se chama `ClockTabContent` (ou `PunchArea`) e contém `ClockPanel` + `PunchButton` + `TodayTimeline`. Sem mudança visual; dentro da aba, o `h1` da página é "Início" (oculto) e as seções mantêm seus `h2` |

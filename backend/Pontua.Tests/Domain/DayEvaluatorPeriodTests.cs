@@ -285,4 +285,55 @@ public class DayEvaluatorPeriodTests
         DayEvaluator.PeriodNameOf(day, correction).Should().BeNull();
         day.Periods.Select(slot => slot.Punch).Should().Equal(entrada, null, null, null);
     }
+
+    // ---------- Cargo sem ponto (003, R-02) ----------
+
+    private static ResolvedSchedule NoPunchDay() => new()
+    {
+        Date = MONDAY,
+        ScheduleId = 2,
+        Mode = ScheduleMode.Weekly,
+        RecordsPunches = false,
+        IsWorkDay = false,
+        DailyMinutes = 0,
+        WeeklyMinutes = 0
+    };
+
+    [Fact]
+    public void Evaluate_ShouldBeNotWorkDayWithZeroExpectedAndNeverMissing_WhenPositionDoesNotRecordPunches()
+    {
+        var day = DayEvaluator.Evaluate(MONDAY, NoPunchDay(), Array.Empty<Punch>());
+
+        day.RecordsPunches.Should().BeFalse();
+        day.IsWorkDay.Should().BeFalse();
+        day.ExpectedMinutes.Should().Be(0);
+        day.Missing.Should().BeFalse();
+        day.BalanceMinutes.Should().Be(0);
+        day.Periods.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Evaluate_ShouldKeepCountingExistingPunches_WhenPositionStoppedRecordingPunches()
+    {
+        var entrada = Normal("08:00");
+        var saida = Normal("12:00");
+        var pending = Manual("13:00");
+
+        var day = DayEvaluator.Evaluate(MONDAY, NoPunchDay(), new[] { entrada, saida, pending });
+
+        day.RecordsPunches.Should().BeFalse();
+        day.WorkedMinutes.Should().Be(240, "o histórico não é apagado");
+        day.ExpectedMinutes.Should().Be(0);
+        day.HasPending.Should().BeTrue("pendências antigas continuam aprováveis");
+        day.Punches.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void Evaluate_ShouldRecordPunchesByDefault_WhenThereIsNoSchedule()
+    {
+        var day = DayEvaluator.Evaluate(MONDAY, null, Array.Empty<Punch>());
+
+        day.RecordsPunches.Should().BeTrue();
+        day.Missing.Should().BeFalse();
+    }
 }

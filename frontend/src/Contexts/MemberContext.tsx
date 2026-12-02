@@ -4,7 +4,7 @@ import i18n from "../i18n";
 import { useCompany } from "../hooks/useCompany";
 import { toErrorMessage } from "../Services/apiClient";
 import { memberService } from "../Services/memberService";
-import type { ManagerInput, MemberInfo, MemberPositionInput, MemberStatusFilter } from "../types/member";
+import type { MemberInfo, MemberPositionInput, MemberStatusFilter } from "../types/member";
 import type { ScheduleInfo, ScheduleInput } from "../types/schedule";
 
 export interface MemberContextType {
@@ -17,7 +17,7 @@ export interface MemberContextType {
   stale: boolean;
   fetchedAt: string | null;
   // Métodos
-  load: (status?: MemberStatusFilter, positionId?: number | null) => Promise<void>;
+  load: (status?: MemberStatusFilter, positionId?: number | null, teamId?: number | null) => Promise<void>;
   /** Carrega o detalhe e guarda em `selected` */
   get: (memberId: number) => Promise<MemberInfo>;
   changePosition: (memberId: number, data: MemberPositionInput) => Promise<MemberInfo>;
@@ -25,7 +25,6 @@ export interface MemberContextType {
   clearSchedule: (memberId: number, effectiveFrom?: string | null) => Promise<void>;
   deactivate: (memberId: number) => Promise<void>;
   reactivate: (memberId: number) => Promise<void>;
-  setManager: (memberId: number, data: ManagerInput) => Promise<MemberInfo>;
   clearError: () => void;
 }
 
@@ -71,13 +70,13 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const load = useCallback(
-    async (status: MemberStatusFilter = "active", positionId?: number | null): Promise<void> => {
+    async (status: MemberStatusFilter = "active", positionId?: number | null, teamId?: number | null): Promise<void> => {
       if (companyId === null) return;
       const ticket = ++requestId.current;
       try {
         setLoading(true);
         setError(null);
-        const result = await memberService.list(companyId, status, positionId);
+        const result = await memberService.list(companyId, status, positionId, teamId);
         if (ticket !== requestId.current) return;
         setMembers(result.data);
         setStale(result.stale);
@@ -197,20 +196,6 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
     [requireCompany, refreshDetail, handleError],
   );
 
-  const setManager = useCallback(
-    async (memberId: number, data: ManagerInput): Promise<MemberInfo> => {
-      try {
-        setError(null);
-        const member = await memberService.setManager(requireCompany(), memberId, data);
-        applyMember(member);
-        return member;
-      } catch (err) {
-        return handleError(err);
-      }
-    },
-    [requireCompany, applyMember, handleError],
-  );
-
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<MemberContextType>(
@@ -228,7 +213,6 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
       clearSchedule,
       deactivate,
       reactivate,
-      setManager,
       clearError,
     }),
     [
@@ -245,7 +229,6 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
       clearSchedule,
       deactivate,
       reactivate,
-      setManager,
       clearError,
     ],
   );

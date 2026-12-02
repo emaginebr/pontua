@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipes · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Equipes (<code>/empresa/equipes</code>, <code>/empresa/equipes/:teamId</code>)</h1><p class="lead">US2, US3 · FR-005 a FR-017. O responsável cria, renomeia e exclui equipes e designa gerentes; o gerente administra a própria equipe (incluir e remover colaboradores, trocar cargo, convites). Ação não permitida fica visível e desabilitada, com o motivo escrito. Especificação em <a href="../components.md#1211-gestão-de-equipes-empresaequipes-empresaequipesteamid">components.md §12.7 e §12.11</a>.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html" aria-current="page">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+
+  <section class="variant" data-tpl="t-list" data-sizes="360x860,1280x820">
+    <h2>1. Lista de equipes — responsável</h2>
+    <p>Cada linha: nome, colaboradores e gerentes; equipe sem gerente tem o selo "Sem gerente". Menu "Ações da equipe" (Renomear, Excluir) só para o responsável. O gerente vê só as equipes que gerencia, sem menu e sem "Nova equipe".</p>
+  </section>
+  <section class="variant" data-tpl="t-form" data-sizes="360x780,1280x820">
+    <h2>2. Nova equipe — nome já usado (409)</h2>
+    <p>Mesmo modal para "Renomear equipe" (título e botão "Salvar nome"). Erro no próprio campo, com ícone e texto.</p>
+  </section>
+  <section class="variant" data-tpl="t-delete" data-sizes="360x780">
+    <h2>3. Excluir equipe (ConfirmModal destrutivo)</h2>
+    <p>FR-009: consequências explícitas. Foco inicial em "Cancelar".</p>
+  </section>
+  <section class="variant" data-tpl="t-detail" data-sizes="360x1900,1280x1140">
+    <h2>4. Gestão da equipe — responsável</h2>
+    <p>Colaboradores (incluir, trocar cargo, remover), Gerentes (designar, remover gerência) e Convites da equipe. No celular, as ações de cada colaborador ficam num botão "Mais ações"; no computador, visíveis na linha. Colaborador em várias equipes mostra "também em …".</p>
+  </section>
+  <section class="variant" data-tpl="t-manager" data-sizes="360x860,1280x900">
+    <h2>5. Gerente — ações de um colaborador que também é gerente</h2>
+    <p>Roberto Alves (gerente) abre as ações de Carla Mendes, que é gerente da mesma equipe: "Trocar cargo" aparece desabilitado com o motivo (FR-014); "Remover da equipe" continua disponível. Gerente não vê "Designar gerente".</p>
+  </section>
+  <section class="variant" data-tpl="t-picker" data-sizes="360x860,1280x860">
+    <h2>6. Incluir colaboradores (MemberPickerModal) — busca e seleção múltipla</h2>
+    <p>Busca no servidor (membros ativos que ainda não estão na equipe). Caixas de 24 px com marca de verificação (não só cor), linha inteira de 56 px como alvo, equipes atuais de cada pessoa, chips dos selecionados e botão com a contagem. Foco de teclado demonstrado na caixa de Caio Reis.</p>
+  </section>
+  <section class="variant" data-tpl="t-picker-empty" data-sizes="360x780">
+    <h2>7. Picker — ninguém encontrado</h2>
+    <p>Estado vazio da busca; botão de incluir desabilitado com o motivo.</p>
+  </section>
+  <section class="variant" data-tpl="t-invite" data-sizes="360x780">
+    <h2>8. Gerar convite da equipe</h2>
+    <p>FR-012: a equipe vem fixa (somente leitura); o gerente escolhe o cargo. Quem aceita entra na empresa já nesta equipe.</p>
+  </section>
+</div>
+
+<!-- ======================= 1. Lista ======================= -->
+<template id="t-list" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><div><h1>Equipes</h1><p class="sub">5 equipes · 2 membros sem equipe</p></div><button class="btn btn-primary btn-sm"><i data-i="plus"></i>Nova equipe</button></div></div>
+  <ul class="card list">
+    <li class="row" style="padding-right:4px"><a class="lrow grow" href="#/empresa/equipes/5"><span class="grow"><span class="b" style="display:block">Entregas</span><span class="sm muted">4 colaboradores · Gerente: Paulo Teixeira</span></span></a><button class="iconbtn" aria-label="Ações da equipe Entregas"><i data-i="ellipsis"></i></button></li>
+    <li class="row" style="padding-right:4px"><a class="lrow grow" href="#/empresa/equipes/8"><span class="grow"><span class="b" style="display:block">Eventos</span><span class="sm muted">0 colaboradores</span><span class="badge bg-pending" style="margin-top:4px"><i data-i="triangle-alert"></i>Sem gerente</span></span></a><button class="iconbtn" aria-label="Ações da equipe Eventos"><i data-i="ellipsis"></i></button></li>
+    <li class="row" style="padding-right:4px"><a class="lrow grow" href="#/empresa/equipes/3"><span class="grow"><span class="b" style="display:block">Loja Centro</span><span class="sm muted">12 colaboradores · Gerentes: Carla Mendes, Roberto Alves</span></span></a><button class="iconbtn" aria-label="Ações da equipe Loja Centro"><i data-i="ellipsis"></i></button></li>
+    <li class="row" style="padding-right:4px"><a class="lrow grow" href="#/empresa/equipes/4"><span class="grow"><span class="b" style="display:block">Loja Norte</span><span class="sm muted">7 colaboradores · Gerente: Roberto Alves</span></span></a><button class="iconbtn" aria-label="Ações da equipe Loja Norte"><i data-i="ellipsis"></i></button></li>
+    <li class="row" style="padding-right:4px"><a class="lrow grow" href="#/empresa/equipes/7"><span class="grow"><span class="b" style="display:block">Produção</span><span class="sm muted">6 colaboradores · Gerente: João Lima</span></span></a><button class="iconbtn" aria-label="Ações da equipe Produção"><i data-i="ellipsis"></i></button></li>
+  </ul>
+  <p class="cap muted">Membros sem equipe aparecem no grupo "Sem equipe" da tela principal. Só você aprova as marcações deles.</p>
+</template>
+
+<!-- ======================= 2. Nova equipe ======================= -->
+<template id="t-form" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-overlay="o-form">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Equipes</h1></div></div>
+  <ul class="card list"><li><a class="lrow" href="#"><span class="b">Entregas</span></a></li><li><a class="lrow" href="#"><span class="b">Loja Centro</span></a></li></ul>
+</template>
+<template id="o-form">
+  <div class="sheet-h"><h2 id="{T}">Nova equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field invalid"><label for="tn">Nome da equipe</label><input class="input" id="tn" value="Loja centro" aria-invalid="true" aria-describedby="tn-err tn-c">
+    <div class="row between" style="align-items:flex-start"><p class="err" id="tn-err"><i data-i="circle-alert" class="s16"></i>Já existe uma equipe com este nome.</p><span class="cap muted" id="tn-c">11/80</span></div></div>
+  <p class="help">Depois de criar, inclua colaboradores e escolha os gerentes.</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Criar equipe</button></div>
+</template>
+
+<!-- ======================= 3. Excluir ======================= -->
+<template id="t-delete" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-overlay="o-delete">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Equipes</a><div class="page-head"><h1>Loja Centro</h1></div></div>
+</template>
+<template id="o-delete">
+  <div class="sheet-h"><h2 id="{T}">Excluir a equipe Loja Centro?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <ul class="stack sm" style="gap:8px">
+    <li class="row" style="align-items:flex-start"><i data-i="users" class="s16" style="margin-top:2px;color:var(--pt-text-muted)"></i><span>Os 12 colaboradores saem desta equipe, mas continuam na empresa e nas outras equipes.</span></li>
+    <li class="row" style="align-items:flex-start"><i data-i="shield-minus" class="s16" style="margin-top:2px;color:var(--pt-text-muted)"></i><span>Os 2 gerentes perdem os poderes sobre ela.</span></li>
+    <li class="row" style="align-items:flex-start"><i data-i="link" class="s16" style="margin-top:2px;color:var(--pt-text-muted)"></i><span>Os 3 convites ativos da equipe são revogados.</span></li>
+  </ul>
+  <p class="cap muted">As marcações e o histórico de cada pessoa não mudam.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Cancelar</button><button class="btn btn-danger btn-block"><i data-i="trash-2"></i>Excluir equipe</button></div>
+</template>
+
+<!-- ======================= 4. Gestão da equipe (responsável) ======================= -->
+<template id="t-detail" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9">
+  <div><a class="back" href="#/empresa/equipes"><i data-i="chevron-left"></i>Equipes</a>
+    <div class="page-head"><div><h1>Loja Centro</h1><p class="sub">12 colaboradores · 2 gerentes</p></div><button class="iconbtn bordered" aria-label="Ações da equipe Loja Centro"><i data-i="ellipsis"></i></button></div></div>
+  <div class="l2r">
+    <section class="card" aria-labelledby="col-t">
+      <div class="card-h" style="flex-wrap:wrap"><h2 id="col-t">Colaboradores</h2><button class="btn btn-secondary btn-sm"><i data-i="user-plus" class="s16"></i>Incluir colaboradores</button></div>
+      <div style="padding:12px 16px 4px"><div class="field"><label for="bc">Buscar colaborador</label><div class="search"><i data-i="search"></i><input class="input" id="bc" type="search" placeholder="Nome"></div></div></div>
+      <ul class="list">
+        <li class="mrow"><span class="avatar" aria-hidden="true">BS</span><span class="who"><span class="nm">Bia Souza</span><span class="mt">Atendente · também em Loja Norte</span></span>
+          <span class="acts-d"><button class="btn btn-tertiary btn-sm" aria-label="Trocar cargo de Bia Souza"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm" aria-label="Remover Bia Souza da equipe"><i data-i="user-minus" class="s16"></i>Remover</button></span>
+          <button class="iconbtn acts-m" aria-label="Ações de Bia Souza"><i data-i="ellipsis"></i></button></li>
+        <li class="mrow"><span class="avatar" aria-hidden="true">CR</span><span class="who"><span class="nm">Caio Reis</span><span class="mt">Atendente</span></span>
+          <span class="acts-d"><button class="btn btn-tertiary btn-sm" aria-label="Trocar cargo de Caio Reis"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm" aria-label="Remover Caio Reis da equipe"><i data-i="user-minus" class="s16"></i>Remover</button></span>
+          <button class="iconbtn acts-m" aria-label="Ações de Caio Reis"><i data-i="ellipsis"></i></button></li>
+        <li class="mrow"><span class="avatar" aria-hidden="true">CM</span><span class="who"><span class="nm">Carla Mendes</span><span class="mt">Atendente · <i data-i="shield-check" class="s14" style="color:var(--pt-success)"></i> Gerente</span></span>
+          <span class="acts-d"><button class="btn btn-tertiary btn-sm" aria-label="Trocar cargo de Carla Mendes"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm" aria-label="Remover Carla Mendes da equipe"><i data-i="user-minus" class="s16"></i>Remover</button></span>
+          <button class="iconbtn acts-m" aria-label="Ações de Carla Mendes"><i data-i="ellipsis"></i></button></li>
+        <li class="mrow"><span class="avatar" aria-hidden="true">LA</span><span class="who"><span class="nm">Lucas Andrade</span><span class="mt">Caixa · também em Entregas</span></span>
+          <span class="acts-d"><button class="btn btn-tertiary btn-sm" aria-label="Trocar cargo de Lucas Andrade"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm" aria-label="Remover Lucas Andrade da equipe"><i data-i="user-minus" class="s16"></i>Remover</button></span>
+          <button class="iconbtn acts-m" aria-label="Ações de Lucas Andrade"><i data-i="ellipsis"></i></button></li>
+        <li class="mrow"><span class="avatar" aria-hidden="true">RC</span><span class="who"><span class="nm">Ricardo Campos</span><span class="mt">Diretoria · <span class="badge bg-exempt" style="min-height:20px;padding:0 6px"><i data-i="timer-off"></i>Não registra ponto</span></span></span>
+          <span class="acts-d"><button class="btn btn-tertiary btn-sm" aria-label="Trocar cargo de Ricardo Campos"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm" aria-label="Remover Ricardo Campos da equipe"><i data-i="user-minus" class="s16"></i>Remover</button></span>
+          <button class="iconbtn acts-m" aria-label="Ações de Ricardo Campos"><i data-i="ellipsis"></i></button></li>
+      </ul>
+      <div style="padding:4px 8px 8px;border-top:1px solid var(--pt-separator)"><button class="btn btn-tertiary btn-sm">Mostrar os outros 7</button></div>
+    </section>
+
+    <div class="stack-lg">
+      <section class="card" aria-labelledby="ger-t">
+        <div class="card-h" style="flex-wrap:wrap"><h2 id="ger-t">Gerentes</h2><button class="btn btn-secondary btn-sm"><i data-i="shield-plus" class="s16"></i>Designar gerente</button></div>
+        <ul class="list">
+          <li class="mrow"><i data-i="shield-check" style="color:var(--pt-success)"></i><span class="who"><span class="nm">Carla Mendes</span><span class="mt">Designada por Mariana Costa em 02/12/2026</span></span><button class="btn btn-danger-ghost btn-sm" aria-label="Remover a gerência de Carla Mendes">Remover</button></li>
+          <li class="mrow"><i data-i="shield-check" style="color:var(--pt-success)"></i><span class="who"><span class="nm">Roberto Alves</span><span class="mt">Não é colaborador desta equipe · designado em 02/12/2026</span></span><button class="btn btn-danger-ghost btn-sm" aria-label="Remover a gerência de Roberto Alves">Remover</button></li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="cv-t">
+        <div class="card-h" style="flex-wrap:wrap"><h2 id="cv-t">Convites da equipe</h2><button class="btn btn-primary btn-sm"><i data-i="user-plus" class="s16"></i>Gerar convite</button></div>
+        <ul class="list">
+          <li><div class="mhead" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Atendente</span><span class="badge bg-approved"><i data-i="circle-check"></i>Ativo</span></div><p class="sm muted" style="margin-top:2px">Vale até 09/12 · 0 aceitaram · gerado por Carla Mendes</p></div></div>
+            <div class="day-f"><button class="btn btn-tertiary btn-sm"><i data-i="share-2" class="s16"></i>Compartilhar</button><button class="btn btn-tertiary btn-sm"><i data-i="copy" class="s16"></i>Copiar link</button><button class="btn btn-danger-ghost btn-sm" style="margin-left:auto" aria-label="Revogar convite de Atendente">Revogar</button></div></li>
+          <li><div class="mhead" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Caixa</span><span class="badge bg-neutral"><i data-i="ban"></i>Expirado</span></div><p class="sm muted" style="margin-top:2px">Venceu em 28/11 · 1 aceitou</p></div></div></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 5. Gerente — ações de outro gerente ======================= -->
+<template id="t-manager" data-nav="equipes" data-role="manager" data-teamsnav="1" data-home="inicio" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br" data-overlay="o-actions">
+  <div><a class="back" href="#/empresa/equipes"><i data-i="chevron-left"></i>Equipes</a>
+    <div class="page-head"><div><h1>Loja Centro</h1><p class="sub">12 colaboradores · 2 gerentes</p></div></div></div>
+  <div class="l2r">
+    <section class="card" aria-labelledby="col2-t">
+      <div class="card-h" style="flex-wrap:wrap"><h2 id="col2-t">Colaboradores</h2><button class="btn btn-secondary btn-sm"><i data-i="user-plus" class="s16"></i>Incluir colaboradores</button></div>
+      <ul class="list">
+        <li class="mrow"><span class="avatar" aria-hidden="true">BS</span><span class="who"><span class="nm">Bia Souza</span><span class="mt">Atendente · também em Loja Norte</span></span><span class="acts-d"><button class="btn btn-tertiary btn-sm"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm"><i data-i="user-minus" class="s16"></i>Remover</button></span><button class="iconbtn acts-m" aria-label="Ações de Bia Souza"><i data-i="ellipsis"></i></button></li>
+        <li class="mrow"><span class="avatar" aria-hidden="true">CM</span><span class="who"><span class="nm">Carla Mendes</span><span class="mt">Atendente · <i data-i="shield-check" class="s14" style="color:var(--pt-success)"></i> Gerente</span></span><span class="acts-d"><span class="stack" style="gap:0;align-items:flex-end"><button class="btn btn-tertiary btn-sm" aria-disabled="true" aria-describedby="why-cm" style="background:none"><i data-i="lock" class="s16"></i>Trocar cargo</button><span class="cap muted" id="why-cm">É gerente desta equipe</span></span><button class="btn btn-danger-ghost btn-sm"><i data-i="user-minus" class="s16"></i>Remover</button></span><button class="iconbtn acts-m demo-focus" aria-label="Ações de Carla Mendes"><i data-i="ellipsis"></i></button></li>
+        <li class="mrow"><span class="avatar" aria-hidden="true">LA</span><span class="who"><span class="nm">Lucas Andrade</span><span class="mt">Caixa · também em Entregas</span></span><span class="acts-d"><button class="btn btn-tertiary btn-sm"><i data-i="briefcase" class="s16"></i>Trocar cargo</button><button class="btn btn-danger-ghost btn-sm"><i data-i="user-minus" class="s16"></i>Remover</button></span><button class="iconbtn acts-m" aria-label="Ações de Lucas Andrade"><i data-i="ellipsis"></i></button></li>
+      </ul>
+    </section>
+    <section class="card" aria-labelledby="ger2-t">
+      <div class="card-h"><h2 id="ger2-t">Gerentes</h2></div>
+      <ul class="list">
+        <li class="mrow"><i data-i="shield-check" style="color:var(--pt-success)"></i><span class="who"><span class="nm">Carla Mendes</span><span class="mt">Designada em 02/12/2026</span></span></li>
+        <li class="mrow"><i data-i="shield-check" style="color:var(--pt-success)"></i><span class="who"><span class="nm">Roberto Alves (você)</span><span class="mt">Designado em 02/12/2026</span></span></li>
+      </ul>
+      <p class="cap muted" style="padding:0 16px 14px">Só o responsável designa ou remove gerentes.</p>
+    </section>
+  </div>
+</template>
+<template id="o-actions">
+  <div class="sheet-h"><h2 id="{T}">Ações de Carla Mendes</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <ul class="menu-list">
+    <li><button aria-disabled="true" aria-describedby="why-m"><i data-i="lock"></i><span class="grow">Trocar cargo<span class="why" id="why-m">Você não pode trocar o cargo de outro gerente desta equipe.</span></span></button></li>
+    <li><button><i data-i="history"></i><span class="grow">Ver pontos</span><i data-i="chevron-right" class="s16 muted"></i></button></li>
+    <li><button class="danger"><i data-i="user-minus"></i><span class="grow">Remover da equipe<span class="why">Carla continua gerente da Loja Centro.</span></span></button></li>
+  </ul>
+</template>
+
+<!-- ======================= 6. Picker ======================= -->
+<template id="t-picker" data-nav="equipes" data-role="manager" data-teamsnav="1" data-home="inicio" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br" data-overlay="o-picker">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Equipes</a><div class="page-head"><h1>Loja Centro</h1></div></div>
+</template>
+<template id="o-picker">
+  <div class="sheet-h"><div class="grow" style="padding-top:8px"><h2 id="{T}" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Incluir colaboradores</h2><p class="sm muted">Equipe Loja Centro</p></div><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="ps">Buscar por nome</label><div class="search"><i data-i="search"></i><input class="input" id="ps" type="search" value="a"><button class="iconbtn" aria-label="Limpar busca"><i data-i="x" class="s16"></i></button></div></div>
+  <div class="selbar" aria-label="Selecionados"><span class="cap muted">Selecionados:</span><span class="selchip">Ana Paula Dias<button aria-label="Tirar Ana Paula Dias da seleção"><i data-i="x" class="s14"></i></button></span><span class="selchip">Davi Rocha<button aria-label="Tirar Davi Rocha da seleção"><i data-i="x" class="s14"></i></button></span></div>
+  <fieldset><legend class="sr">Membros encontrados</legend>
+    <ul class="pick">
+      <li><label class="on"><input type="checkbox" checked><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">AD</span><span class="grow"><span class="nm">Ana Paula Dias</span><span class="mt">Atendente · sem equipe</span></span></label></li>
+      <li><label><input type="checkbox"><span class="cbx demo-focus" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">CR</span><span class="grow"><span class="nm">Caio Ramos</span><span class="mt">Padeiro · também em Produção</span></span></label></li>
+      <li><label class="on"><input type="checkbox" checked><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">DR</span><span class="grow"><span class="nm">Davi Rocha</span><span class="mt">Entregador · também em Entregas</span></span></label></li>
+      <li><label><input type="checkbox"><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">MA</span><span class="grow"><span class="nm">Marta Alves</span><span class="mt">Caixa · também em Loja Norte e Eventos</span></span></label></li>
+    </ul></fieldset>
+  <p class="sr" aria-live="polite">2 selecionadas</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="user-plus"></i>Incluir 2 pessoas</button></div>
+</template>
+
+<!-- ======================= 7. Picker vazio ======================= -->
+<template id="t-picker-empty" data-nav="equipes" data-role="manager" data-teamsnav="1" data-home="inicio" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br" data-overlay="o-picker-empty">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Equipes</a><div class="page-head"><h1>Loja Centro</h1></div></div>
+</template>
+<template id="o-picker-empty">
+  <div class="sheet-h"><div class="grow" style="padding-top:8px"><h2 id="{T}" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Incluir colaboradores</h2><p class="sm muted">Equipe Loja Centro</p></div><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="ps2">Buscar por nome</label><div class="search"><i data-i="search"></i><input class="input" id="ps2" type="search" value="pedro"><button class="iconbtn" aria-label="Limpar busca"><i data-i="x" class="s16"></i></button></div></div>
+  <div class="empty" style="padding:16px 8px" role="status"><span class="circ"><i data-i="search" class="s40"></i></span><h3>Ninguém encontrado com “pedro”</h3><p>Só aparecem membros ativos da empresa que ainda não estão nesta equipe. Para trazer alguém de fora, gere um convite.</p><button class="btn btn-secondary btn-sm">Limpar busca</button></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><div class="stack" style="gap:4px"><button class="btn btn-primary btn-block" disabled aria-describedby="pk-why">Incluir</button><p class="cap muted" id="pk-why" style="text-align:center">Selecione ao menos uma pessoa.</p></div></div>
+</template>
+
+<!-- ======================= 8. Convite da equipe ======================= -->
+<template id="t-invite" data-nav="equipes" data-role="manager" data-teamsnav="1" data-home="inicio" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br" data-overlay="o-invite">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Equipes</a><div class="page-head"><h1>Loja Centro</h1></div></div>
+</template>
+<template id="o-invite">
+  <div class="sheet-h"><h2 id="{T}">Gerar convite</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="ie">Equipe</label><input class="input" id="ie" readonly value="Loja Centro"></div>
+  <div class="field"><label for="ic">Cargo</label><select class="input" id="ic"><option>Atendente</option><option>Caixa</option><option>Diretoria — não registra ponto</option></select></div>
+  <div class="field"><label for="iv">Validade</label><select class="input" id="iv"><option>7 dias</option><option>15 dias</option><option>30 dias</option></select></div>
+  <div class="notice n-info"><i data-i="info"></i><span>Quem aceitar entra na <strong>Padaria Sol</strong> como <strong>Atendente</strong>, já na equipe <strong>Loja Centro</strong>.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="link"></i>Gerar link</button></div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

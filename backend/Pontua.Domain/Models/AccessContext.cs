@@ -3,8 +3,8 @@ using Pontua.Domain.Exceptions;
 namespace Pontua.Domain.Models;
 
 /// <summary>
-/// Acesso do usuário a uma empresa, resolvido por requisição (R-03). Usuário sem vínculo ativo recebe 404
-/// (não revela a existência da empresa); membro sem permissão recebe 403.
+/// Acesso do usuário a uma empresa, resolvido por requisição (R-03; equipes: R-06 da 003). Usuário sem vínculo ativo
+/// recebe 404 (não revela a existência da empresa); membro sem permissão recebe 403.
 /// </summary>
 public sealed class AccessContext
 {
@@ -22,10 +22,14 @@ public sealed class AccessContext
     /// <summary>Responsável pela empresa.</summary>
     public bool IsOwner { get; init; }
 
-    public bool IsManager { get; init; }
+    /// <summary>Equipes ativas (não excluídas) que o membro gerencia.</summary>
+    public IReadOnlyCollection<long> ManagedTeamIds { get; init; } = Array.Empty<long>();
 
-    /// <summary>Cargos supervisionados pelo gestor (vazio se não for gestor).</summary>
-    public IReadOnlyCollection<long> ManagedPositionIds { get; init; } = Array.Empty<long>();
+    /// <summary>Equipes ativas de que o membro é colaborador.</summary>
+    public IReadOnlyCollection<long> TeamIds { get; init; } = Array.Empty<long>();
+
+    /// <summary>O cargo vigente hoje registra ponto (R-01). <c>true</c> quando não há cargo.</summary>
+    public bool RecordsPunchesToday { get; init; } = true;
 
     /// <summary>Exige vínculo ativo; senão 404. Devolve o <c>MemberId</c>.</summary>
     public long RequireMember()
@@ -35,7 +39,7 @@ public sealed class AccessContext
         return MemberId.Value;
     }
 
-    /// <summary>Exige ser o responsável; sem vínculo → 404, membro comum ou gestor → 403.</summary>
+    /// <summary>Exige ser o responsável; sem vínculo → 404, membro comum ou gerente → 403.</summary>
     public long RequireOwner()
     {
         var memberId = RequireMember();
@@ -44,6 +48,9 @@ public sealed class AccessContext
         return memberId;
     }
 
-    /// <summary>Responsável ou gestor de ao menos um cargo (acesso ao painel e às listagens de supervisão).</summary>
-    public bool CanSuperviseAnyone => IsActive && (IsOwner || (IsManager && ManagedPositionIds.Count > 0));
+    /// <summary>Gerente de ao menos uma equipe ativa.</summary>
+    public bool ManagesTeams => ManagedTeamIds.Count > 0;
+
+    /// <summary>Responsável ou gerente de ao menos uma equipe (acesso ao painel e às listagens de supervisão).</summary>
+    public bool CanSuperviseAnyone => IsActive && (IsOwner || ManagesTeams);
 }

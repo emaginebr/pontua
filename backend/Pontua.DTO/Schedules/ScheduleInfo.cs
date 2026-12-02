@@ -18,6 +18,10 @@ public class ScheduleInfo
     [JsonPropertyName("weeklyMinutes")]
     public int WeeklyMinutes { get; set; }
 
+    /// <summary><c>false</c> = versão de cargo sem ponto (sem dias, carga 0).</summary>
+    [JsonPropertyName("recordsPunches")]
+    public bool RecordsPunches { get; set; } = true;
+
     [JsonPropertyName("days")]
     public List<ScheduleDayInfo> Days { get; set; } = new();
 

@@ -11,7 +11,7 @@ estão incluídos nas fases das histórias correspondentes.
 **Organization**: tarefas agrupadas por história de usuário (US1–US7 da spec).
 
 **Agente executor (Princípio VIII)**: **todas** as tarefas deste arquivo ficam em `backend/` e
-DEVEM ser executadas pelo agente `dotnet-senior-developer`, seguindo as skills
+DEVEM ser executadas pelo agente `dotnet-developer`, seguindo as skills
 `dotnet-architecture`, `dotnet-fluent-validation` e `dotnet-test`. A sessão principal só
 orquestra e revisa.
 
@@ -283,7 +283,7 @@ pelo passo correspondente do quickstart.md.
 
 ### Execução pelos agentes
 
-Todas as fases são delegadas ao `dotnet-senior-developer` (uma chamada por fase ou por
+Todas as fases são delegadas ao `dotnet-developer` (uma chamada por fase ou por
 história), com a sessão principal revisando o resultado e marcando as tarefas concluídas.
 
 ---

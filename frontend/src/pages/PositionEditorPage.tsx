@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
-import { Save, Trash2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+import { Save, TimerOff, Trash2 } from "lucide-react";
 import { Button } from "../components/Button";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { DaySituationBadge } from "../components/DaySituationBadge";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
+import { RecordsPunchesSwitch } from "../components/RecordsPunchesSwitch";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
 import { StaleDataNotice } from "../components/StaleDataNotice";
@@ -18,7 +20,8 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { usePositions } from "../hooks/usePositions";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { PositionInfo } from "../types/position";
-import { DEFAULT_TIME_ZONE, formatYmdNumeric, todayInZone } from "../utils/dateTime";
+import type { NoPunchScheduleInput, ScheduleInfo } from "../types/schedule";
+import { DEFAULT_TIME_ZONE, formatYmdNumeric, isValidYmd, todayInZone } from "../utils/dateTime";
 import { notifySuccess } from "../utils/notify";
 import {
   POSITION_NAME_MAX_LENGTH,
@@ -36,14 +39,21 @@ import type { MappedApiErrors, ScheduleDraft, ScheduleErrors } from "../utils/sc
 
 const ID_PREFIX = "jornada";
 const NAME_FIELD_ID = "cargo-nome";
+const NO_PUNCH_SWITCH_ID = "cargo-sem-ponto";
+const NO_PUNCH_FROM_ID = "cargo-sem-ponto-vigencia";
 
 /** Status da API ao excluir cargo: 422 com membros ativos, 409 com histórico. */
 const DELETE_BLOCKED_STATUSES = [409, 422];
 
+/** Versão que registra ponto (versões antigas sem o campo contam como "registra"). */
+const recordsPunches = (version: ScheduleInfo | null | undefined): boolean => version?.recordsPunches !== false;
+
 /**
  * Editor de cargo e jornada (`/empresa/cargos/novo` e `/empresa/cargos/:positionId`, mockup
  * position-editor.html; US3, FR-018): nome, jornada semanal/diária, vigência, histórico de
- * versões e exclusão com explicação de 422/409.
+ * versões e exclusão com explicação de 422/409. Feature 003 (FR-001/FR-004): interruptor
+ * "Não registra ponto" — ligado, a jornada sai do DOM e só a data de vigência é enviada
+ * (`{ recordsPunches: false, effectiveFrom }`).
  */
 const PositionEditorPage = () => {
   const { t } = useTranslation();
@@ -66,6 +76,12 @@ const PositionEditorPage = () => {
   const [initialInput, setInitialInput] = useState<string>("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [errors, setErrors] = useState<ScheduleErrors>({});
+  const [noPunch, setNoPunch] = useState(false);
+  const [savedNoPunch, setSavedNoPunch] = useState(false);
+  /** Vigência da versão "não registra ponto" em vigor no cargo salvo (A-7) */
+  const [savedNoPunchSince, setSavedNoPunchSince] = useState<string | null>(null);
+  const [noPunchFrom, setNoPunchFrom] = useState(today);
+  const [noPunchError, setNoPunchError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -82,11 +98,27 @@ const PositionEditorPage = () => {
       setLoadingPosition(true);
       setLoadError(null);
       const info = await get(positionId);
-      const base = info.currentSchedule ?? info.scheduleHistory?.[0] ?? null;
+      const history = info.scheduleHistory ?? [];
+      const current = info.currentSchedule ?? history[0] ?? null;
+      const exempt = info.recordsPunches === false || (current !== null && !recordsPunches(current));
+      // Cargo sem ponto: ao desligar, a jornada volta com a última versão com horário (ou o padrão)
+      const base = exempt ? (history.find((version) => recordsPunches(version) && version.days.length > 0) ?? null) : current;
       const nextDraft = draftFromSchedule(base, today);
+      // Versão sem ponto em vigor: a atual ou, sem ela, a mais recente já iniciada no histórico
+      const noPunchVersion = exempt
+        ? current !== null && !recordsPunches(current)
+          ? current
+          : ([...history]
+              .filter((version) => !recordsPunches(version) && version.effectiveFrom <= today)
+              .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] ?? null)
+        : null;
       setPosition(info);
       setName(info.name);
       setDraft(nextDraft);
+      setNoPunch(exempt);
+      setSavedNoPunch(exempt);
+      setSavedNoPunchSince(noPunchVersion?.effectiveFrom ?? null);
+      setNoPunchFrom(today);
       setInitialInput(JSON.stringify(toScheduleInput({ ...nextDraft, effectiveFrom: "" }, false)));
     } catch (err) {
       setLoadError(toErrorMessage(err));
@@ -114,23 +146,41 @@ const PositionEditorPage = () => {
     return null;
   };
 
+  /** Mudou o estado do interruptor em relação ao salvo (na criação: ligado). */
+  const noPunchChanged = isNew ? noPunch : noPunch !== savedNoPunch;
+  /** Data de vigência do "Não registra ponto" é editável (edição ligando o interruptor). */
+  const noPunchFromEditable = !isNew && noPunch && !savedNoPunch;
+
+  const validateNoPunchFrom = (value: string): string | null => {
+    if (!noPunchFromEditable) return null;
+    if (!isValidYmd(value)) return t("cargos:errors.effectiveRequired");
+    if (value < today) return t("cargos:errors.effectivePast");
+    return null;
+  };
+
   const scheduleChanged =
     isNew || JSON.stringify(toScheduleInput({ ...draft, effectiveFrom: "" }, false)) !== initialInput;
   const effectiveChanged = !isNew && draft.effectiveFrom !== today;
+  /** A jornada com horário precisa ser gravada (inclui voltar a registrar ponto). */
+  const mustSaveSchedule = !noPunch && (isNew || scheduleChanged || effectiveChanged || savedNoPunch);
 
-  const runValidation = (nextDraft: ScheduleDraft, nextName: string) => {
-    const scheduleErrors = isNew || scheduleChanged || effectiveChanged
-      ? validateScheduleDraft(nextDraft, today, !isNew)
-      : {};
+  const runValidation = (nextDraft: ScheduleDraft, nextName: string, nextNoPunchFrom: string = noPunchFrom) => {
+    const scheduleErrors = mustSaveSchedule ? validateScheduleDraft(nextDraft, today, !isNew) : {};
     setErrors(scheduleErrors);
     const nextNameError = validateName(nextName);
     setNameError(nextNameError);
-    return { scheduleErrors, nextNameError };
+    const nextNoPunchError = noPunch ? validateNoPunchFrom(nextNoPunchFrom) : null;
+    setNoPunchError(nextNoPunchError);
+    return { scheduleErrors, nextNameError, nextNoPunchError };
   };
 
-  const focusFirstError = (scheduleErrors: ScheduleErrors, hasNameError: boolean) => {
+  const focusFirstError = (scheduleErrors: ScheduleErrors, hasNameError: boolean, hasNoPunchError = false) => {
     if (hasNameError) {
       document.getElementById(NAME_FIELD_ID)?.focus();
+      return;
+    }
+    if (hasNoPunchError) {
+      document.getElementById(NO_PUNCH_FROM_ID)?.focus();
       return;
     }
     const first = orderedErrorKeys(draft, scheduleErrors)[0];
@@ -145,23 +195,36 @@ const PositionEditorPage = () => {
     else if (Object.keys(errors).length > 0) setErrors({});
   };
 
+  const handleNoPunchChange = (checked: boolean) => {
+    setNoPunch(checked);
+    setErrors({});
+    setNoPunchError(null);
+    setFormError(null);
+  };
+
+  const noPunchInput = (): NoPunchScheduleInput => ({
+    recordsPunches: false,
+    effectiveFrom: isNew ? today : noPunchFrom,
+  });
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
     setFormError(null);
-    const { scheduleErrors, nextNameError } = runValidation(draft, name);
-    if (nextNameError || Object.keys(scheduleErrors).length > 0) {
-      focusFirstError(scheduleErrors, Boolean(nextNameError));
+    const { scheduleErrors, nextNameError, nextNoPunchError } = runValidation(draft, name);
+    if (nextNameError || nextNoPunchError || Object.keys(scheduleErrors).length > 0) {
+      focusFirstError(scheduleErrors, Boolean(nextNameError), Boolean(nextNoPunchError));
       return;
     }
     setSaving(true);
     try {
       if (isNew) {
-        await create({ name: name.trim(), schedule: toScheduleInput(draft, false) });
+        await create({ name: name.trim(), schedule: noPunch ? noPunchInput() : toScheduleInput(draft, false) });
         notifySuccess(t("cargos:created", { name: name.trim() }));
       } else if (positionId !== null && position) {
         if (name.trim() !== position.name) await rename(positionId, name.trim());
-        if (scheduleChanged || effectiveChanged) await saveSchedule(positionId, toScheduleInput(draft));
+        if (noPunch && noPunchChanged) await saveSchedule(positionId, noPunchInput());
+        else if (mustSaveSchedule) await saveSchedule(positionId, toScheduleInput(draft));
         notifySuccess(t("cargos:saved", { name: name.trim() }));
       }
       navigate("/empresa/cargos");
@@ -169,6 +232,22 @@ const PositionEditorPage = () => {
       const mapped: MappedApiErrors = isApiError(err)
         ? mapApiScheduleErrors(err.erros, draft)
         : { fields: {}, name: null, general: [] };
+      if (noPunch) {
+        // Sem jornada na tela: só a vigência tem campo; o resto vai para o aviso do topo
+        const { effectiveFrom, ...others } = mapped.fields;
+        const general = [...mapped.general, ...Object.values(others)];
+        if (mapped.name) setNameError(mapped.name);
+        if (effectiveFrom && noPunchFromEditable) setNoPunchError(effectiveFrom);
+        else if (effectiveFrom) general.push(effectiveFrom);
+        const hasField = Boolean(mapped.name) || Boolean(effectiveFrom && noPunchFromEditable);
+        if (hasField) {
+          if (general.length > 0) setFormError(general.join(" "));
+          focusFirstError({}, Boolean(mapped.name), Boolean(effectiveFrom && noPunchFromEditable));
+        } else {
+          setFormError(general.length > 0 ? general.join(" ") : toErrorMessage(err));
+        }
+        return;
+      }
       const fieldCount = Object.keys(mapped.fields).length;
       if (mapped.name) setNameError(mapped.name);
       if (fieldCount > 0) setErrors(mapped.fields);
@@ -200,7 +279,7 @@ const PositionEditorPage = () => {
     }
   };
 
-  const errorCount = Object.keys(errors).length + (nameError ? 1 : 0);
+  const errorCount = (noPunch ? 0 : Object.keys(errors).length) + (nameError ? 1 : 0) + (noPunch && noPunchError ? 1 : 0);
   const shape = useMemo(() => shapeFromDraft(draft), [draft]);
   const title = isNew ? t("cargos:newTitle") : (position?.name ?? t("cargos:editorTitle"));
   const offline = !isOnline;
@@ -233,6 +312,28 @@ const PositionEditorPage = () => {
   }
 
   const history = position?.scheduleHistory ?? [];
+  const membersCount = position?.activeMembers ?? 0;
+  /** Data mostrada no resumo e no aviso aos membros. */
+  const changeDate = noPunch ? (isNew ? today : noPunchFrom) : draft.effectiveFrom;
+  const changeDateText = isValidYmd(changeDate) ? formatYmdNumeric(changeDate) : null;
+  const showMembersWarning = !isNew && membersCount > 0 && noPunchChanged && changeDateText !== null;
+  /** Data do "Não registra ponto": a vigência digitada quando muda; senão, a da versão em vigor. */
+  const savedSinceText = savedNoPunchSince && isValidYmd(savedNoPunchSince) ? formatYmdNumeric(savedNoPunchSince) : null;
+  const noPunchDateText = noPunchChanged ? changeDateText : savedSinceText;
+
+  /**
+   * Faixa `exempt-soft` do "Resumo" — a única da tela (A-7: o cartão do meio não a repete) — com a
+   * data: "Não registra ponto · a partir de 02/12/2026". `aria-live`: anuncia a troca da data.
+   */
+  const noPunchSummary = (
+    <p
+      aria-live="polite"
+      className="flex items-center gap-2.5 rounded-control bg-exempt-soft px-3.5 py-3 font-[650] text-text"
+    >
+      <TimerOff aria-hidden="true" className="size-5 shrink-0 text-exempt" />
+      {noPunchDateText ? t("cargos:noPunch.summaryFrom", { date: noPunchDateText }) : t("cargos:noPunch.summary")}
+    </p>
+  );
 
   return (
     <>
@@ -256,7 +357,7 @@ const PositionEditorPage = () => {
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
           <div className="flex flex-col gap-4">
-            <section className="rounded-card border border-separator bg-surface p-4 shadow-sm">
+            <section className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm">
               <TextField
                 id={NAME_FIELD_ID}
                 label={t("cargos:fields.name")}
@@ -269,17 +370,65 @@ const PositionEditorPage = () => {
                 }}
                 error={nameError}
               />
+              <RecordsPunchesSwitch
+                id={NO_PUNCH_SWITCH_ID}
+                checked={noPunch}
+                onChange={handleNoPunchChange}
+                disabled={saving || offline}
+                disabledReason={offline ? t("comum:availableOnline") : null}
+              />
             </section>
 
-            <ScheduleEditor
-              value={draft}
-              onChange={handleDraftChange}
-              errors={errors}
-              today={today}
-              idPrefix={ID_PREFIX}
-              showEffectiveFrom={!isNew}
-              disabled={saving}
-            />
+            {noPunch ? (
+              <section className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm">
+                {isNew || noPunchFromEditable ? (
+                  <TextField
+                    id={NO_PUNCH_FROM_ID}
+                    label={t("cargos:editor.effectiveFrom")}
+                    type="date"
+                    min={today}
+                    readOnly={isNew}
+                    help={isNew ? t("cargos:editor.effectiveNewHelp") : t("cargos:noPunch.effectiveHelp")}
+                    value={isNew ? today : noPunchFrom}
+                    onChange={(event) => {
+                      setNoPunchFrom(event.target.value);
+                      if (submitted) setNoPunchError(validateNoPunchFrom(event.target.value));
+                    }}
+                    error={noPunchError}
+                  />
+                ) : (
+                  // A-7: só o texto, com a data (sem repetir a faixa do "Resumo")
+                  <p className="text-body-sm text-muted">
+                    {savedSinceText
+                      ? t("cargos:noPunch.savedHelpSince", { date: savedSinceText })
+                      : t("cargos:noPunch.savedHelp")}
+                  </p>
+                )}
+                <p className="text-body-sm text-muted">{t("cargos:noPunch.noSchedule")}</p>
+              </section>
+            ) : (
+              <ScheduleEditor
+                value={draft}
+                onChange={handleDraftChange}
+                errors={errors}
+                today={today}
+                idPrefix={ID_PREFIX}
+                showEffectiveFrom={!isNew}
+                disabled={saving}
+              />
+            )}
+
+            {showMembersWarning && (
+              <Notice variant="warning">
+                <Trans
+                  t={t}
+                  i18nKey={noPunch ? "cargos:noPunch.membersOn" : "cargos:noPunch.membersOff"}
+                  count={membersCount}
+                  values={{ date: changeDateText }}
+                  components={{ strong: <strong /> }}
+                />
+              </Notice>
+            )}
 
             {!isNew && history.length > 0 && (
               <section aria-labelledby="historico-jornada" className="rounded-card border border-separator bg-surface p-4 shadow-sm">
@@ -294,7 +443,11 @@ const PositionEditorPage = () => {
                           ? t("cargos:history.future", { date: formatYmdNumeric(version.effectiveFrom) })
                           : t("cargos:history.from", { date: formatYmdNumeric(version.effectiveFrom) })}
                       </span>
-                      <ScheduleSummary schedule={shapeFromInfo(version)} />
+                      {recordsPunches(version) ? (
+                        <ScheduleSummary schedule={shapeFromInfo(version)} />
+                      ) : (
+                        <DaySituationBadge situation="noPunch" />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -304,11 +457,20 @@ const PositionEditorPage = () => {
 
           <aside className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm lg:sticky lg:top-6">
             <h2 className="text-title-sm text-text">{t("cargos:summary.title")}</h2>
-            <ScheduleSummary schedule={shape} variant="card" />
+            {noPunch ? (
+              <>
+                {noPunchSummary}
+                <p className="text-body-sm text-muted">{t("cargos:noPunch.asideText")}</p>
+              </>
+            ) : (
+              <ScheduleSummary schedule={shape} variant="card" />
+            )}
             {!isNew && position && (
               <p className="text-body-sm text-muted">
                 {t("cargos:members", { count: position.activeMembers })}
-                {draft.effectiveFrom ? ` · ${t("cargos:summary.effective", { date: formatYmdNumeric(draft.effectiveFrom) })}` : ""}
+                {!noPunch && draft.effectiveFrom
+                  ? ` · ${t("cargos:summary.effective", { date: formatYmdNumeric(draft.effectiveFrom) })}`
+                  : ""}
               </p>
             )}
             <Button

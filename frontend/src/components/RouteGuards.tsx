@@ -89,7 +89,7 @@ const AccessDenied = () => {
 };
 
 export interface RequireRoleProps {
-  /** `owner` = só responsável · `supervisor` = responsável ou gestor */
+  /** `owner` = só responsável · `supervisor` = responsável ou gerente de ao menos uma equipe */
   role: "owner" | "supervisor";
 }
 

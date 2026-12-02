@@ -4,12 +4,16 @@ import type {
   ManualPunchInput,
   OfflinePunchItem,
   OfflineSyncResult,
+  PunchDayFilter,
   PunchInfo,
 } from "../types/punch";
 import { apiFetch, apiRequest } from "./apiClient";
 import type { ApiResponse, QueryValue } from "./apiClient";
 
 const companyPath = (companyId: number): string => `/api/companies/${companyId}`;
+
+/** `filter` da API; o padrão (`all`) fica fora da URL (mesma chave de cache de antes). */
+const filterQuery = (filter: PunchDayFilter): QueryValue => (filter === "all" ? undefined : filter);
 
 /** `DateRange` da API (`month` ou `start`/`end`). */
 export const rangeQuery = (range: DateRangeQuery): Record<string, QueryValue> => ({
@@ -37,18 +41,26 @@ class PunchService {
     });
   }
 
-  /** Histórico por dia do chamador (network-first: sem conexão devolve o último dado guardado). */
-  async getMyDays(companyId: number, range: DateRangeQuery): Promise<ApiResponse<DayRecord[]>> {
+  /**
+   * Histórico por dia do chamador (network-first: sem conexão devolve o último dado guardado).
+   * `filter` (feature 003): `pending`/`manual` trazem só os dias filtrados; `all` não vai na URL.
+   */
+  async getMyDays(companyId: number, range: DateRangeQuery, filter: PunchDayFilter = "all"): Promise<ApiResponse<DayRecord[]>> {
     return apiRequest<DayRecord[]>(`${companyPath(companyId)}/punches/me`, {
-      query: rangeQuery(range),
+      query: { ...rangeQuery(range), filter: filterQuery(filter) },
       cache: "network-first",
     });
   }
 
-  /** Histórico por dia de um membro (responsável, gestor do cargo ou o próprio). */
-  async getMemberDays(companyId: number, memberId: number, range: DateRangeQuery): Promise<ApiResponse<DayRecord[]>> {
+  /** Histórico por dia de um membro (responsável, gerente de uma equipe do membro ou o próprio). */
+  async getMemberDays(
+    companyId: number,
+    memberId: number,
+    range: DateRangeQuery,
+    filter: PunchDayFilter = "all",
+  ): Promise<ApiResponse<DayRecord[]>> {
     return apiRequest<DayRecord[]>(`${companyPath(companyId)}/members/${memberId}/punches`, {
-      query: rangeQuery(range),
+      query: { ...rangeQuery(range), filter: filterQuery(filter) },
       cache: "network-first",
     });
   }

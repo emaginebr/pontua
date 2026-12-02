@@ -12,7 +12,14 @@ public class ScheduleInput
     public const string MODE_WEEKLY = "weekly";
     public const string MODE_DAILY = "daily";
 
-    /// <summary><c>weekly</c> ou <c>daily</c>.</summary>
+    /// <summary>
+    /// Padrão <c>true</c>. <c>false</c> (só em jornada de cargo) = o cargo não registra ponto a partir de
+    /// <see cref="EffectiveFrom"/>; os demais campos são ignorados e podem ser omitidos.
+    /// </summary>
+    [JsonPropertyName("recordsPunches")]
+    public bool RecordsPunches { get; set; } = true;
+
+    /// <summary><c>weekly</c> ou <c>daily</c> (ignorado quando <see cref="RecordsPunches"/> é <c>false</c>).</summary>
     [JsonPropertyName("mode")]
     public string Mode { get; set; } = string.Empty;
 

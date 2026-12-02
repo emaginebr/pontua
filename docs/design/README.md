@@ -1,6 +1,6 @@
 # Pontua — Design (feature `002-pontua-frontend-pwa`, Fase 1a)
 
-Ponto de consumo único para o `frontend-react-developer`. Direção visual: **Expediente**.
+Ponto de consumo único para o `react-developer`. Direção visual: **Expediente**.
 
 | Artefato | Finalidade | Tarefa | Origem |
 |---|---|---|---|
@@ -16,6 +16,19 @@ Ponto de consumo único para o `frontend-react-developer`. Direção visual: **E
 | `review/*.png`, `review/lighthouse/*.html` | Screenshots 360/1280 do app em homologação e relatórios Lighthouse | T070 | ux-designer (Chrome headless + Lighthouse 13) |
 | `assets/logo.png`, `assets/logo-symbol.png` | Cópias usadas pelos mockups | T004 | gerado de `docs/logomarca/logo.png` |
 | `frontend/public/icon-any-{192,512}.png`, `icon-maskable-{192,512}.png`, `apple-touch-icon.png`, `favicon.ico`, `favicon.svg`, `favicon-32.png`, `logo.png`, `logo-symbol.png`, `shortcut-punch-96.png`, `og-image.png` | Ícones e imagens do PWA | T005 | gerado de `docs/logomarca/logo.png` (Pillow + Chrome headless) |
+
+## Feature `003-equipes-gerentes` (Fase 1, T001–T006)
+
+| Artefato | Finalidade | Tarefa | Origem |
+|---|---|---|---|
+| [`components.md` §12](./components.md#12-equipes--feature-003) | HomePage, HomeTabs, TeamsView, TeamCard, CollaboratorRow, DaySituationBadge, MemberPickerModal, NoPunchNotice, aviso de migração, interruptor "Não registra ponto", gestão de equipes, pontos do colaborador, ajustes em componentes existentes | T001 | ux-designer (`ui-styling`) |
+| `tokens.css` / `tailwind-theme.css` | cor `exempt`/`exempt-soft` e tokens `tabs-h`, `tab-indicator`, `checkbox` | T001 | ux-designer (`design-system`) |
+| [`screens/home.html`](./screens/home.html) | Tela principal: 4 variantes por papel + aba Equipes (lista, resumo direto, migração, carregando, offline, erro) | T002 | ux-designer |
+| [`screens/collaborator-punches.html`](./screens/collaborator-punches.html) | Pontos do colaborador com filtros e aprovação no dia | T003 | ux-designer |
+| [`screens/teams.html`](./screens/teams.html) | Lista e gestão de equipes, picker de membros, convite da equipe | T004 | ux-designer |
+| `screens/position-editor.html` (var. 4–5), `screens/members.html` (var. 4), `screens/settings.html`, `screens/states.html`, `screens/approvals.html` | Interruptor "Não registra ponto"; membros sem gestor por cargo e com equipes; atalho Equipes no hub; selos de situação; "Gerente" | T005 | ux-designer |
+| [`screens/index.html`](./screens/index.html), [`REVIEW.md`](./REVIEW.md#feature-003--revisão-de-contraste-t006) | Links das telas novas; revisão de contraste das cores novas | T006 | ux-designer |
+| `screens/mockup.js` | Novas opções `data-home`, `data-teamsnav`, `data-me`, `data-nav="equipes"`; papel `manager` = "Gerente" | T002–T005 | ux-designer |
 
 Como abrir os mockups: duplo clique em `screens/index.html` (funciona via `file://`; a fonte vem do
 Google Fonts, com fallback do sistema sem internet).

@@ -2,18 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { CalendarX, Check, CircleCheck, CloudUpload, Hourglass } from "lucide-react";
-import { buttonClasses } from "../components/buttonStyles";
-import { ClockFace } from "../components/ClockFace";
-import { ConfirmModal } from "../components/ConfirmModal";
-import { CorrectionPair } from "../components/CorrectionPair";
-import { ErrorState } from "../components/ErrorState";
-import { LoadingState } from "../components/LoadingState";
-import { Notice } from "../components/Notice";
-import { PageHeader } from "../components/PageHeader";
-import { PunchBadge } from "../components/PunchBadge";
-import { PunchButton } from "../components/PunchButton";
-import { QueueIndicator } from "../components/QueueIndicator";
-import { StaleDataNotice } from "../components/StaleDataNotice";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePunch } from "../hooks/usePunch";
@@ -21,7 +9,6 @@ import { usePunchQueue } from "../hooks/usePunchQueue";
 import { useServerNow } from "../hooks/useServerNow";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { cn } from "../utils/cn";
-import { TotalsGrid } from "../components/SummaryHeader";
 import {
   DEFAULT_TIME_ZONE,
   formatLongDateInZone,
@@ -35,6 +22,18 @@ import { notifyError, notifyOffline, notifySuccess, notifyWarning } from "../uti
 import { buildTimeline, periodState } from "../utils/timeline";
 import type { TimelineRow } from "../utils/timeline";
 import { findBrazilTimeZone } from "../utils/timeZones";
+import { buttonClasses } from "./buttonStyles";
+import { ClockFace } from "./ClockFace";
+import { ConfirmModal } from "./ConfirmModal";
+import { CorrectionPair } from "./CorrectionPair";
+import { ErrorState } from "./ErrorState";
+import { LoadingState } from "./LoadingState";
+import { Notice } from "./Notice";
+import { PunchBadge } from "./PunchBadge";
+import { PunchButton } from "./PunchButton";
+import { QueueIndicator } from "./QueueIndicator";
+import { StaleDataNotice } from "./StaleDataNotice";
+import { TotalsGrid } from "./SummaryHeader";
 
 /** Intervalo mínimo entre marcações (regra do servidor). */
 const MIN_INTERVAL_MS = 60_000;
@@ -43,8 +42,9 @@ const PULSE_WINDOW_MINUTES = 10;
 /** Destaque da linha nova. */
 const HIGHLIGHT_MS = 2_000;
 
-const ACTION_PARAM = "acao";
-const ACTION_REGISTER = "registrar";
+/** Atalho do PWA: `/?acao=registrar` abre a confirmação de ponto. */
+export const ACTION_PARAM = "acao";
+export const ACTION_REGISTER = "registrar";
 
 /** Hora prevista (`HH:mm`) em minutos do dia. */
 const minutesOfDay = (value: string | null): number | null => (value ? hhmmToMinutes(value) : null);
@@ -63,10 +63,13 @@ const ConfirmClock = ({ timeZone }: { timeZone: string }) => {
 };
 
 /**
- * Tela de ponto (`/`, mockup clock.html; US2, FR-012–FR-014): relógio oficial, jornada do dia,
- * próxima marcação, marcações de hoje, botão com confirmação e fila offline.
+ * Conteúdo da aba "Meu ponto" (mockup clock.html; US2, FR-012–FR-014; feature 003 T058): relógio
+ * oficial (`ClockFace`, o "ClockPanel" do design), jornada do dia, próxima marcação, marcações de
+ * hoje, botão com confirmação e fila offline. Extraído da antiga `ClockPage` sem mudança de
+ * comportamento; o `h1` da tela fica com a `HomePage` ("Ponto" ou "Início").
+ * Só deve ser montado para quem registra ponto hoje (`hasClock`).
  */
-const ClockPage = () => {
+export const ClockTabContent = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { activeCompany, companies } = useCompany();
@@ -278,7 +281,6 @@ const ClockPage = () => {
 
   return (
     <>
-      <PageHeader title={t("ponto:title")} hideTitle className="mb-0" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
         <section aria-label={t("ponto:registerSection")} className="flex flex-col gap-4">
           <ClockFace timeZone={timeZone} offline={offline} status={clockStatus}>
@@ -372,101 +374,101 @@ const ClockPage = () => {
         </section>
 
         <div className="flex flex-col gap-4">
-        <section aria-labelledby="hoje-titulo" className="overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
-          <div className="flex min-h-14 items-center justify-between gap-2 border-b border-separator px-4 py-2">
-            <h2 id="hoje-titulo" className="text-title-sm text-text">
-              {t("ponto:today.title")}
-            </h2>
-            <Link to="/historico" className={buttonClasses({ variant: "tertiary", size: "sm" })}>
-              {t("ponto:today.history")}
-            </Link>
-          </div>
-          {/* Sem conexão depois de carregar: os dados da lista também ficam "parados" (A-05, §9.2) */}
-          <StaleDataNotice stale={stale || offline} fetchedAt={fetchedAt} timeZone={timeZone} className="mx-4 mt-3" />
-          {loading && !today ? (
-            <div className="px-4">
-              <LoadingState lines={4} />
+          <section aria-labelledby="hoje-titulo" className="overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
+            <div className="flex min-h-14 items-center justify-between gap-2 border-b border-separator px-4 py-2">
+              <h2 id="hoje-titulo" className="text-title-sm text-text">
+                {t("ponto:today.title")}
+              </h2>
+              <Link to="/historico" className={buttonClasses({ variant: "tertiary", size: "sm" })}>
+                {t("ponto:today.history")}
+              </Link>
             </div>
-          ) : error && !today ? (
-            <ErrorState message={error} onRetry={() => void loadToday()} retrying={loading} />
-          ) : timeline.rows.length === 0 ? (
-            <p className="px-4 py-6 text-center text-body-sm text-muted">{t("ponto:today.empty")}</p>
-          ) : (
-            <ol className="divide-y divide-separator">
-              {timeline.rows.map((row) => {
-                const meta = rowMeta(row);
-                const struck = row.punch?.status === "cancelled" || row.punch?.status === "superseded";
-                // N-04: com pedido de correção, o par original → correção aparece uma vez, na
-                // linha da original (como no histórico); o horário sai da coluna da direita
-                const pair = row.original && row.corrections.length > 0 ? row.original : null;
-                const validNormal = !pair && row.punch?.status === "valid" && row.punch.kind === "normal";
-                return (
-                  <li
-                    key={row.key}
-                    className={cn(
-                      "flex min-h-14 items-center gap-3 px-4 py-2 transition-[background-color] duration-(--pt-duration-base)",
-                      row.next && "bg-primary-soft",
-                      highlightKey !== null && rowHighlightKey(row) === highlightKey && "bg-success-soft",
-                    )}
-                  >
-                    <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full border-2", dotClass(row))} />
-                    <div className="min-w-0 flex-1">
-                      <span className="font-[650] text-text">{row.name ?? t("ponto:extra")}</span>
-                      {meta && (
-                        <span className={cn("block text-caption", row.next ? "font-[650] text-primary" : "font-medium text-muted")}>
-                          {meta}
+            {/* Sem conexão depois de carregar: os dados da lista também ficam "parados" (A-05, §9.2) */}
+            <StaleDataNotice stale={stale || offline} fetchedAt={fetchedAt} timeZone={timeZone} className="mx-4 mt-3" />
+            {loading && !today ? (
+              <div className="px-4">
+                <LoadingState lines={4} />
+              </div>
+            ) : error && !today ? (
+              <ErrorState message={error} onRetry={() => void loadToday()} retrying={loading} />
+            ) : timeline.rows.length === 0 ? (
+              <p className="px-4 py-6 text-center text-body-sm text-muted">{t("ponto:today.empty")}</p>
+            ) : (
+              <ol className="divide-y divide-separator">
+                {timeline.rows.map((row) => {
+                  const meta = rowMeta(row);
+                  const struck = row.punch?.status === "cancelled" || row.punch?.status === "superseded";
+                  // N-04: com pedido de correção, o par original → correção aparece uma vez, na
+                  // linha da original (como no histórico); o horário sai da coluna da direita
+                  const pair = row.original && row.corrections.length > 0 ? row.original : null;
+                  const validNormal = !pair && row.punch?.status === "valid" && row.punch.kind === "normal";
+                  return (
+                    <li
+                      key={row.key}
+                      className={cn(
+                        "flex min-h-14 items-center gap-3 px-4 py-2 transition-[background-color] duration-(--pt-duration-base)",
+                        row.next && "bg-primary-soft",
+                        highlightKey !== null && rowHighlightKey(row) === highlightKey && "bg-success-soft",
+                      )}
+                    >
+                      <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full border-2", dotClass(row))} />
+                      <div className="min-w-0 flex-1">
+                        <span className="font-[650] text-text">{row.name ?? t("ponto:extra")}</span>
+                        {meta && (
+                          <span className={cn("block text-caption", row.next ? "font-[650] text-primary" : "font-medium text-muted")}>
+                            {meta}
+                          </span>
+                        )}
+                        {pair ? (
+                          <CorrectionPair className="mt-1.5" original={pair} corrections={row.corrections} />
+                        ) : (
+                          <PunchBadge
+                            punch={row.punch}
+                            queueState={row.queued?.state ?? null}
+                            showExtra={!row.isPeriod}
+                            className="mt-1"
+                          />
+                        )}
+                      </div>
+                      {validNormal && (
+                        <>
+                          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-success" />
+                          <span className="sr-only">{t("ponto:today.valid")}</span>
+                        </>
+                      )}
+                      {pair ? null : row.time ? (
+                        <span className={cn("text-right text-[1.0625rem] font-bold tabular-nums", struck && "text-muted line-through")}>
+                          {row.time}
+                        </span>
+                      ) : (
+                        <span className="text-right text-[1.0625rem] font-bold text-subtle">
+                          <span aria-hidden="true">—</span>
+                          <span className="sr-only">{t("ponto:today.notYet")}</span>
                         </span>
                       )}
-                      {pair ? (
-                        <CorrectionPair className="mt-1.5" original={pair} corrections={row.corrections} />
-                      ) : (
-                        <PunchBadge
-                          punch={row.punch}
-                          queueState={row.queued?.state ?? null}
-                          showExtra={!row.isPeriod}
-                          className="mt-1"
-                        />
-                      )}
-                    </div>
-                    {validNormal && (
-                      <>
-                        <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-success" />
-                        <span className="sr-only">{t("ponto:today.valid")}</span>
-                      </>
-                    )}
-                    {pair ? null : row.time ? (
-                      <span className={cn("text-right text-[1.0625rem] font-bold tabular-nums", struck && "text-muted line-through")}>
-                        {row.time}
-                      </span>
-                    ) : (
-                      <span className="text-right text-[1.0625rem] font-bold text-subtle">
-                        <span aria-hidden="true">—</span>
-                        <span className="sr-only">{t("ponto:today.notYet")}</span>
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          {queuedToday.length > 0 && (
-            <p className="px-4 pt-1 pb-3.5 text-caption text-muted">{t("ponto:today.queuedHint")}</p>
-          )}
-        </section>
-
-        {week && (
-          <section aria-labelledby="semana-titulo" className="overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
-            <div className="flex min-h-14 items-center justify-between gap-2 border-b border-separator px-4 py-2">
-              <h2 id="semana-titulo" className="text-title-sm text-text">
-                {t("ponto:week.title")}
-              </h2>
-              <span className="text-caption text-muted">
-                {formatYmdRange(week.start, week.end)}
-              </span>
-            </div>
-            <TotalsGrid totals={week.totals} />
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {queuedToday.length > 0 && (
+              <p className="px-4 pt-1 pb-3.5 text-caption text-muted">{t("ponto:today.queuedHint")}</p>
+            )}
           </section>
-        )}
+
+          {week && (
+            <section aria-labelledby="semana-titulo" className="overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
+              <div className="flex min-h-14 items-center justify-between gap-2 border-b border-separator px-4 py-2">
+                <h2 id="semana-titulo" className="text-title-sm text-text">
+                  {t("ponto:week.title")}
+                </h2>
+                <span className="text-caption text-muted">
+                  {formatYmdRange(week.start, week.end)}
+                </span>
+              </div>
+              <TotalsGrid totals={week.totals} />
+            </section>
+          )}
         </div>
       </div>
 
@@ -504,4 +506,4 @@ const ClockPage = () => {
   );
 };
 
-export default ClockPage;
+export default ClockTabContent;

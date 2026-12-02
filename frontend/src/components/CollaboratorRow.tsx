@@ -1,0 +1,96 @@
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { ChevronRight, Hourglass, ShieldCheck } from "lucide-react";
+import type { CollaboratorStatus } from "../types/team";
+import { cn } from "../utils/cn";
+import { Avatar } from "./Avatar";
+import { DaySituationBadge } from "./DaySituationBadge";
+
+export interface CollaboratorRowProps {
+  /** Colaborador com a situação de hoje */
+  item: CollaboratorStatus;
+  /** Pontos do colaborador: `/equipes/:teamId/colaboradores/:memberId` (`sem-equipe` no grupo sem equipe) */
+  href: string;
+  /** É o próprio usuário: mostra "(você)" */
+  isSelf: boolean;
+  className?: string;
+}
+
+/** Grade das colunas ≥ 1024 (a mesma do cabeçalho visual da lista). */
+export const COLLABORATOR_GRID = "lg:grid lg:grid-cols-[40px_minmax(0,1fr)_minmax(0,13rem)_minmax(0,9rem)_20px] lg:items-center";
+
+/**
+ * Linha-link do resumo da equipe (components.md §12.5): nome, cargo (+ "Gerente"), selo da
+ * situação de hoje e pendências. Nome acessível único no link ("Bia Souza, Atendente, Em
+ * jornada, 1 pendência"); o conteúdo visual fica `aria-hidden`. `noPunch` continua clicável.
+ */
+export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorRowProps) => {
+  const { t } = useTranslation();
+  const position = item.position ?? t("equipes:picker.noPosition");
+  const showPunches = item.daySituation === "working" || item.daySituation === "complete";
+  const punches = t("equipes:row.punchesToday", { count: item.punchesToday });
+  const pending = t("equipes:card.pending", { count: item.pendingPunches });
+
+  const label = [
+    item.name,
+    isSelf ? t("equipes:row.you") : null,
+    position,
+    item.isManager ? t("equipes:row.manager") : null,
+    t(`equipes:situation.${item.daySituation}`),
+    showPunches ? punches : null,
+    item.pendingPunches > 0 ? pending : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <Link
+      to={href}
+      aria-label={label}
+      className={cn(
+        "flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text no-underline hover:bg-surface-2 active:bg-surface-3",
+        "focus-visible:-outline-offset-3",
+        COLLABORATOR_GRID,
+        className,
+      )}
+    >
+      <Avatar name={item.name} />
+      <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col gap-1 lg:contents">
+        <span className="flex min-w-0 flex-col">
+          <span className="font-[650] break-words">
+            {item.name}
+            {isSelf && <span className="font-medium text-muted"> {t("membros:you")}</span>}
+          </span>
+          <span className="text-caption text-muted">
+            {position}
+            {item.isManager && (
+              <>
+                {" · "}
+                <ShieldCheck className="inline size-3.5 align-[-2px] text-success" /> {t("comum:roles.manager")}
+              </>
+            )}
+            {showPunches && ` · ${punches}`}
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5 lg:contents">
+          <span className="lg:flex">
+            <DaySituationBadge situation={item.daySituation} />
+          </span>
+          <span className="lg:flex">
+            {item.pendingPunches > 0 ? (
+              <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-warning-soft px-2 text-caption font-semibold text-warning">
+                <Hourglass className="size-3.5" strokeWidth={2.25} />
+                {pending}
+              </span>
+            ) : (
+              <span className="hidden text-subtle lg:inline">—</span>
+            )}
+          </span>
+        </span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted" />
+    </Link>
+  );
+};
+
+export default CollaboratorRow;

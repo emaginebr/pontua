@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CalendarX, Check, ChevronLeft, CircleCheck, ClipboardCheck, Hourglass, X } from "lucide-react";
@@ -22,6 +22,7 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
+import { useTeamOptions } from "../hooks/useTeamOptions";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { PanelType, PendingPanelMember } from "../types/approval";
 import type { PunchInfo } from "../types/punch";
@@ -41,9 +42,19 @@ import { JUSTIFICATION_MAX_LENGTH } from "../components/ManualPunchModal";
 
 const TYPE_PARAM = "tipo";
 const POSITION_PARAM = "cargo";
+const TEAM_PARAM = "equipe";
 const TYPES: PanelType[] = ["all", "pending", "missing"];
 
 const isPanelType = (value: string | null): value is PanelType => value !== null && (TYPES as string[]).includes(value);
+
+/**
+ * Nomes das equipes do membro unidos por ", " (A-10). `teams` ausente (servidor anterior à
+ * revisão T065) vale como `[]`; sem equipe, `null` (a legenda fica só com o cargo).
+ */
+const memberTeamsText =(member: PendingPanelMember): string | null => {
+  const names = (member.teams ?? []).map((team) => team.name);
+  return names.length > 0 ? names.join(", ") : null;
+};
 
 interface RejectTarget {
   punch: PunchInfo;
@@ -57,14 +68,14 @@ interface RejectTarget {
 /**
  * Painel de aprovações (`/aprovacoes`, mockup approvals.html; US6, FR-022–FR-024): por dia (mais
  * recente primeiro), membro com cargo, situação e todas as marcações do dia; aprovar/rejeitar por
- * marcação com atualização otimista; gestor não aprova as próprias marcações.
+ * marcação com atualização otimista; gerente não aprova as próprias marcações.
  */
 const ApprovalsPage = () => {
   const { t } = useTranslation();
   const filter = usePeriodFilter();
   const [searchParams, setSearchParams] = useSearchParams();
   const { activeCompany } = useCompany();
-  const { isOwner, managedPositionIds } = useRole();
+  const { isOwner } = useRole();
   const { isOnline } = useConnectivity();
   const { days, loading, error, stale, fetchedAt, reviewing, load, approve, reject } = useApprovals();
   const { positions, load: loadPositions } = usePositions();
@@ -76,23 +87,25 @@ const ApprovalsPage = () => {
   const type: PanelType = isPanelType(rawType) ? rawType : "all";
   const rawPosition = Number(searchParams.get(POSITION_PARAM));
   const positionId = Number.isInteger(rawPosition) && rawPosition > 0 ? rawPosition : null;
+  const rawTeam = Number(searchParams.get(TEAM_PARAM));
+  const teamId = Number.isInteger(rawTeam) && rawTeam > 0 ? rawTeam : null;
   const { month, start, end } = filter.query;
+  const teamOptions = useTeamOptions();
 
   const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
   const [rejectNote, setRejectNote] = useState("");
 
+  /** Legenda do cartão do membro: "Atendente · Suporte" (cargo · equipes, components.md §12.13). */
+  const memberCaption = (member: PendingPanelMember): string =>
+    [member.position ?? t("empresa:hub.noPosition"), memberTeamsText(member)].filter(Boolean).join(" · ");
+
   useEffect(() => {
-    void load({ range: { month, start, end }, type, positionId });
-  }, [load, month, start, end, type, positionId]);
+    void load({ range: { month, start, end }, type, positionId, teamId });
+  }, [load, month, start, end, type, positionId, teamId]);
 
   useEffect(() => {
     void loadPositions();
   }, [loadPositions]);
-
-  const visiblePositions = useMemo(
-    () => (isOwner ? positions : positions.filter((item) => managedPositionIds.includes(item.positionId))),
-    [isOwner, positions, managedPositionIds],
-  );
 
   const pendingTotal = countPending(days);
   const missingTotal = days.reduce(
@@ -228,6 +241,21 @@ const ApprovalsPage = () => {
             options={TYPES.map((value) => ({ value, label: t(`aprovacoes:types.${value}`) }))}
             className="lg:flex-1"
           />
+          {teamOptions.length > 0 && (
+            <Select
+              label={t("aprovacoes:teamFilter")}
+              value={teamId !== null ? String(teamId) : ""}
+              onChange={(event) => setParam(TEAM_PARAM, event.target.value || null)}
+              containerClassName="lg:w-64"
+            >
+              <option value="">{t("aprovacoes:allTeams")}</option>
+              {teamOptions.map((team) => (
+                <option key={team.teamId} value={team.teamId}>
+                  {team.name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select
             label={t("aprovacoes:positionFilter")}
             value={positionId !== null ? String(positionId) : ""}
@@ -235,7 +263,7 @@ const ApprovalsPage = () => {
             containerClassName="lg:w-64"
           >
             <option value="">{t("aprovacoes:allPositions")}</option>
-            {visiblePositions.map((position) => (
+            {positions.map((position) => (
               <option key={position.positionId} value={position.positionId}>
                 {position.name}
               </option>
@@ -252,7 +280,7 @@ const ApprovalsPage = () => {
       ) : error && days.length === 0 ? (
         <ErrorState
           message={error}
-          onRetry={() => void load({ range: { month, start, end }, type, positionId })}
+          onRetry={() => void load({ range: { month, start, end }, type, positionId, teamId })}
           retrying={loading}
         />
       ) : days.length === 0 ? (
@@ -307,7 +335,7 @@ const ApprovalsPage = () => {
                             {member.name}
                             {own && <span className="font-medium text-muted"> ({t("aprovacoes:you")})</span>}
                           </h3>
-                          <p className="text-caption text-muted">{member.position ?? t("empresa:hub.noPosition")}</p>
+                          <p className="text-caption text-muted">{memberCaption(member)}</p>
                         </div>
                         {situationBadge(member)}
                       </div>

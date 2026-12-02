@@ -88,7 +88,10 @@ describe("HistoryPage", () => {
     expect(within(totals).getByText("08:48")).toBeInTheDocument();
     expect(within(totals).getByText("17:36")).toBeInTheDocument();
     expect(within(totals).getByText("−08:48")).toBeInTheDocument();
-    expect(within(totals).getByText(/2 marcações pendentes no período/)).toBeInTheDocument();
+    // A-4: o número vem primeiro, depois "pendentes não entram no total"
+    expect(
+      within(totals).getByText("2 marcações pendentes no período · pendentes não entram no total."),
+    ).toBeInTheDocument();
 
     const day = screen.getByRole("article", { name: formatYmdShort(YESTERDAY) });
     expect(within(day).getByText("Correção pedida")).toBeInTheDocument();

@@ -14,6 +14,8 @@ export interface ApprovalFilter {
   type?: PanelType | null;
   /** Cargo vigente do membro no dia */
   positionId?: number | null;
+  /** Equipe do membro (404 inexistente; 403 equipe não gerenciada) */
+  teamId?: number | null;
 }
 
 /** Painel de aprovações (API › Approvals, FR-022/FR-024). */
@@ -25,6 +27,7 @@ class ApprovalService {
         ...rangeQuery(filter.range),
         type: filter.type && filter.type !== "all" ? filter.type : undefined,
         positionId: filter.positionId ?? undefined,
+        teamId: filter.teamId ?? undefined,
       },
       cache: "network-first",
     });
@@ -37,7 +40,7 @@ class ApprovalService {
     });
   }
 
-  /** Aprova uma marcação pendente (409 se já analisada; 403 se for a própria de um gestor). */
+  /** Aprova uma marcação pendente (409 se já analisada; 403 se for a própria de um gerente). */
   async approve(companyId: number, punchId: number, data: ReviewInput = {}): Promise<PunchInfo> {
     return apiFetch<PunchInfo>(`${companyPath(companyId)}/punches/${punchId}/approve`, { method: "POST", body: data });
   }

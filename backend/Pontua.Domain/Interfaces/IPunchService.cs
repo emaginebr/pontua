@@ -32,12 +32,18 @@ public interface IPunchService
     /// </summary>
     Task CancelAsync(long companyId, long userId, long punchId);
 
-    /// <summary>Histórico por dia do chamador: todos os dias do intervalo, inclusive sem marcações.</summary>
-    Task<List<DayRecord>> GetMyDaysAsync(long companyId, long userId, DateRangeQuery? query);
+    /// <summary>
+    /// Histórico por dia do chamador: todos os dias do intervalo, inclusive sem marcações, ou só os dias com marcação
+    /// pendente (<paramref name="filter"/> = <c>pending</c>) ou manual (<c>manual</c>). Filtro inválido → 400.
+    /// </summary>
+    Task<List<DayRecord>> GetMyDaysAsync(long companyId, long userId, DateRangeQuery? query, string? filter = null);
 
-    /// <summary>Histórico por dia de um membro (o próprio, o responsável ou gestor do cargo do membro).</summary>
-    Task<List<DayRecord>> GetDaysAsync(long companyId, long userId, long memberId, DateRangeQuery? query);
+    /// <summary>
+    /// Histórico por dia de um membro (o próprio, o responsável ou gerente de uma equipe do membro), com o mesmo
+    /// <paramref name="filter"/> de <see cref="GetMyDaysAsync"/>.
+    /// </summary>
+    Task<List<DayRecord>> GetDaysAsync(long companyId, long userId, long memberId, DateRangeQuery? query, string? filter = null);
 
-    /// <summary>Marcação com o histórico de status (o autor, o responsável ou gestor do cargo do autor).</summary>
+    /// <summary>Marcação com o histórico de status (o autor, o responsável ou gerente de uma equipe do autor).</summary>
     Task<PunchInfo> GetPunchAsync(long companyId, long userId, long punchId);
 }

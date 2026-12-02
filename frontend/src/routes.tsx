@@ -3,8 +3,8 @@ import type { ComponentType, LazyExoticComponent } from "react";
 import type { RouteObject } from "react-router-dom";
 import { LoadingState } from "./components/LoadingState";
 import { AccountLayout, NoCompanyLayout, RequireAuth, RequireCompany, RequireRole } from "./components/RouteGuards";
-// Chunk inicial: tela de ponto (uso diário, precisa abrir na hora) e telas de entrada
-import ClockPage from "./pages/ClockPage";
+// Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e telas de entrada
+import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import WelcomePage from "./pages/WelcomePage";
@@ -36,6 +36,7 @@ const lazyPage = (load: () => Promise<{ default: ComponentType }>): LazyExoticCo
 // Demais páginas: um chunk por tela, baixado na primeira visita (e pré-cacheado pelo SW)
 const AccountPage = lazyPage(() => import("./pages/AccountPage"));
 const ApprovalsPage = lazyPage(() => import("./pages/ApprovalsPage"));
+const CollaboratorPunchesPage = lazyPage(() => import("./pages/CollaboratorPunchesPage"));
 const CompanyPage = lazyPage(() => import("./pages/CompanyPage"));
 const CompanySettingsPage = lazyPage(() => import("./pages/CompanySettingsPage"));
 const HistoryPage = lazyPage(() => import("./pages/HistoryPage"));
@@ -48,6 +49,8 @@ const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"));
 const PositionEditorPage = lazyPage(() => import("./pages/PositionEditorPage"));
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
+const TeamDetailPage = lazyPage(() => import("./pages/TeamDetailPage"));
+const TeamsPage = lazyPage(() => import("./pages/TeamsPage"));
 
 /** Página carregada sob demanda; a casca (menu, barras) continua visível enquanto baixa. */
 const page = (Page: LazyExoticComponent<ComponentType>) => (
@@ -80,9 +83,10 @@ export const routes: RouteObject[] = [
       {
         element: <RequireCompany />,
         children: [
-          { path: "/", element: <ClockPage /> },
+          // Feature 003: só ponto, abas "Meu ponto"/"Equipes", só equipes ou aviso de cargo sem ponto
+          { path: "/", element: <HomePage /> },
           { path: "/historico", element: page(HistoryPage) },
-          // Autor, gestor do cargo ou responsável (a API devolve 404/403 para os demais)
+          // Autor, gerente de uma equipe do autor ou responsável (a API devolve 404/403 para os demais)
           { path: "/historico/marcacao/:punchId", element: page(PunchDetailPage) },
           { path: "/empresa", element: page(CompanyPage) },
           {
@@ -91,6 +95,11 @@ export const routes: RouteObject[] = [
               { path: "/aprovacoes", element: page(ApprovalsPage) },
               { path: "/empresa/membros", element: page(MembersPage) },
               { path: "/empresa/membros/:memberId", element: page(MemberDetailPage) },
+              // Feature 003: responsável vê todas; gerente só as que gerencia (a API devolve 403 nas outras)
+              { path: "/empresa/equipes", element: page(TeamsPage) },
+              { path: "/empresa/equipes/:teamId", element: page(TeamDetailPage) },
+              // Pontos do colaborador; `:teamId` = `sem-equipe` só para o responsável
+              { path: "/equipes/:teamId/colaboradores/:memberId", element: page(CollaboratorPunchesPage) },
             ],
           },
           {

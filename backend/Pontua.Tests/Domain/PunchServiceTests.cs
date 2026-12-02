@@ -30,7 +30,7 @@ public class PunchServiceTests
     private const long POSITION = 40;
 
     private readonly Mock<IPunchRepository<Punch, PunchStatusChange>> _punches = new();
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IUserRepository<User>> _users = new();
@@ -45,6 +45,7 @@ public class PunchServiceTests
         new() { MemberId = OTHER_MEMBER, CompanyId = COMPANY, UserId = OTHER_USER, ActiveSince = new DateOnly(2026, 1, 1) }
     };
 
+    private readonly List<Schedule> _positionSchedules = new();
     private readonly List<Punch> _store = new();
     private readonly List<PunchStatusChange> _changes = new();
     private long _lastNsr;
@@ -73,13 +74,14 @@ public class PunchServiceTests
         _access.Setup(a => a.RequireMemberAsync(COMPANY, OTHER_USER)).ReturnsAsync(otherContext);
         _access.Setup(a => a.RequireMemberAsync(COMPANY, INACTIVE_USER))
             .ThrowsAsync(new NotFoundException(AccessContext.COMPANY_NOT_FOUND_MESSAGE));
-        _access.Setup(a => a.RequireCanSuperviseAsync(otherContext, MEMBER, It.IsAny<DateOnly>()))
+        _access.Setup(a => a.RequireCanSuperviseAsync(otherContext, MEMBER))
             .ThrowsAsync(new ForbiddenException("Você não supervisiona este membro."));
 
         // Jornada padrão do cargo (seg–sex; Entrada 08:00, Pausa 12:00, Retorno 13:00, Saída 17:00; 480/2400 min).
         var schedule = ScheduleFactory.Create(ScheduleFactory.DefaultWeekly(), COMPANY, POSITION, null,
             new DateOnly(2026, 1, 1), OWNER_USER, WEDNESDAY_0802);
         schedule.ScheduleId = 90;
+        _positionSchedules.Add(schedule);
         _members.Setup(r => r.ListPositionHistoryAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync((IEnumerable<long> ids) => ids.Select(id => new MemberPosition
             {
@@ -88,7 +90,7 @@ public class PunchServiceTests
         _members.Setup(r => r.GetByIdAsync(COMPANY, It.IsAny<long>()))
             .ReturnsAsync((long _, long id) => _memberStore.FirstOrDefault(m => m.MemberId == id));
         _schedules.Setup(r => r.ListByMembersAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule>());
-        _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule> { schedule });
+        _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(() => _positionSchedules.ToList());
 
         _nsr.Setup(n => n.NextAsync(COMPANY)).ReturnsAsync(() => ++_lastNsr);
         _punches.Setup(r => r.InsertAsync(It.IsAny<Punch>(), It.IsAny<PunchStatusChange>()))
@@ -149,6 +151,90 @@ public class PunchServiceTests
         SetPunchId(punch, 500 + _store.Count);
         _store.Add(punch);
         return punch;
+    }
+
+    /// <summary>O cargo do membro deixa de registrar ponto a partir de <paramref name="from"/> (R-01 da 003).</summary>
+    private void StopRecordingPunches(DateOnly from)
+    {
+        var noPunch = ScheduleFactory.NoPunch(COMPANY, POSITION, from, OWNER_USER, WEDNESDAY_0802);
+        noPunch.ScheduleId = 91;
+        _positionSchedules.Add(noPunch);
+    }
+
+    // ---------- Cargo sem ponto (003, US1) ----------
+
+    [Fact]
+    public async Task PunchAsync_ShouldThrowBusinessRule_WhenPositionDoesNotRecordPunches()
+    {
+        StopRecordingPunches(WEDNESDAY);
+
+        var act = () => _sut.PunchAsync(COMPANY, OWNER_USER);
+
+        await act.Should().ThrowAsync<BusinessRuleException>().WithMessage(PunchService.NO_PUNCH_MESSAGE);
+        _store.Should().BeEmpty();
+        _nsr.Verify(n => n.NextAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task PunchAsync_ShouldRecord_WhenNoPunchVersionStartsInTheFuture()
+    {
+        StopRecordingPunches(WEDNESDAY.AddDays(1));
+
+        var info = await _sut.PunchAsync(COMPANY, OWNER_USER);
+
+        info.Status.Should().Be("valid");
+    }
+
+    [Fact]
+    public async Task SyncOfflineAsync_ShouldReturnNotAllowedPerItem_EvaluatedOnPunchedAtDate()
+    {
+        // Sem ponto a partir de quarta: a marcação de terça (antes da vigência) é aceita; a de quarta não.
+        StopRecordingPunches(WEDNESDAY);
+        var tuesday = Guid.NewGuid();
+        var wednesday = Guid.NewGuid();
+
+        var result = await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch(
+            (tuesday, "2026-11-24T17:00:00-03:00"),
+            (wednesday, "2026-11-25T07:58:10-03:00")));
+
+        result.Items.Select(i => (i.ClientId, i.Result)).Should().Equal(
+            (tuesday.ToString(), OfflineSyncItemResult.CREATED),
+            (wednesday.ToString(), OfflineSyncItemResult.NOT_ALLOWED));
+        result.Items[1].Punch.Should().BeNull();
+        _store.Should().ContainSingle().Which.WorkDate.Should().Be(WEDNESDAY.AddDays(-1));
+    }
+
+    [Fact]
+    public async Task SyncOfflineAsync_ShouldStillReturnDuplicate_WhenAlreadyReceivedBeforeThePositionChange()
+    {
+        var clientId = Guid.NewGuid();
+        await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch((clientId, "2026-11-25T07:58:10-03:00")));
+        StopRecordingPunches(WEDNESDAY);
+
+        var result = await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch((clientId, "2026-11-25T07:58:10-03:00")));
+
+        result.Items.Single().Result.Should().Be(OfflineSyncItemResult.DUPLICATE);
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldMarkNoPunchDays_WithZeroExpectedAndNotWorkDay()
+    {
+        StopRecordingPunches(WEDNESDAY);
+        AddPunch(WEDNESDAY.AddDays(-1), 8, 0);
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, new DateRangeQuery
+        {
+            Start = "2026-11-24", End = "2026-11-25"
+        });
+
+        var tuesday = days.Single(d => d.Date == WEDNESDAY.AddDays(-1));
+        var wednesday = days.Single(d => d.Date == WEDNESDAY);
+        tuesday.RecordsPunches.Should().BeTrue();
+        tuesday.IsWorkDay.Should().BeTrue();
+        wednesday.RecordsPunches.Should().BeFalse();
+        wednesday.IsWorkDay.Should().BeFalse();
+        wednesday.ExpectedMinutes.Should().Be(0);
+        wednesday.Periods.Should().BeEmpty();
     }
 
     private static OfflinePunchBatchInfo Batch(params (Guid ClientId, string PunchedAt)[] items) => new()
@@ -576,5 +662,101 @@ public class PunchServiceTests
         thursday.ExpectedMinutes.Should().Be(0, "dias futuros não têm previsto");
         thursday.BalanceMinutes.Should().Be(0);
         thursday.IsWorkDay.Should().BeTrue("o calendário continua mostrando o dia útil");
+    }
+
+    // ---------- Filtro de dias (003, US5) ----------
+
+    private static readonly DateOnly MONDAY = new(2026, 11, 23);
+    private static readonly DateOnly TUESDAY = new(2026, 11, 24);
+
+    private static DateRangeQuery Week => new() { Start = "2026-11-23", End = "2026-11-25" };
+
+    /// <summary>Manual do membro no dia, no status informado (pendente por padrão).</summary>
+    private Punch AddManual(DateOnly date, int hour, PunchStatus status = PunchStatus.Pending)
+    {
+        var punchedAt = new CompanyClock(_clock.Object).ToUtc(date, new TimeOnly(hour, 0), "America/Sao_Paulo");
+        var punch = Punch.Create(COMPANY, MEMBER, ++_lastNsr, PunchKind.Manual, punchedAt, date, punchedAt,
+            PunchStatus.Pending, PendingReason.Manual, OWNER_USER, justification: "Esqueci de marcar");
+        if (status != PunchStatus.Pending)
+            punch.ChangeStatus(status, OWNER_USER, null, WEDNESDAY_0802);
+        SetPunchId(punch, 700 + _store.Count);
+        _store.Add(punch);
+        return punch;
+    }
+
+    /// <summary>Segunda: offline pendente; terça: manual já aprovada; quarta: marcações normais válidas.</summary>
+    private void FilterScenario()
+    {
+        _punches.Setup(r => r.ListStatusHistoriesAsync(It.IsAny<IEnumerable<long>>()))
+            .ReturnsAsync((IEnumerable<long> ids) => _changes.Where(c => ids.Contains(c.PunchId)).ToList());
+        AddPunch(MONDAY, 8, 0, PunchKind.Offline, PunchStatus.Pending, Guid.NewGuid());
+        AddManual(TUESDAY, 8, PunchStatus.Approved);
+        AddPunch(WEDNESDAY, 8, 0);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("all")]
+    [InlineData(" ALL ")]
+    public async Task GetMyDaysAsync_ShouldReturnEveryDay_WhenFilterIsAllOrOmitted(string? filter)
+    {
+        FilterScenario();
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, Week, filter);
+
+        days.Select(d => d.Date).Should().Equal(MONDAY, TUESDAY, WEDNESDAY);
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldReturnOnlyDaysWithPendingPunches_WhenFilterIsPending()
+    {
+        FilterScenario();
+        AddManual(WEDNESDAY, 12);
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, Week, "pending");
+
+        days.Select(d => d.Date).Should().Equal(MONDAY, WEDNESDAY);
+        days.Should().OnlyContain(d => d.HasPending);
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldReturnOnlyDaysWithManualPunches_WhenFilterIsManual()
+    {
+        FilterScenario();
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, Week, "manual");
+
+        days.Should().ContainSingle().Which.Date.Should().Be(TUESDAY, "manual de qualquer status conta");
+        days.Single().Punches.Should().Contain(p => p.Kind == "manual");
+    }
+
+    [Fact]
+    public async Task GetDaysAsync_ShouldApplyFilter_ForASupervisedMember()
+    {
+        FilterScenario();
+        _access.Setup(a => a.RequireCanSuperviseAsync(It.Is<AccessContext>(c => c.UserId == OTHER_USER), MEMBER))
+            .Returns(Task.CompletedTask);
+
+        var days = await _sut.GetDaysAsync(COMPANY, OTHER_USER, MEMBER, Week, "pending");
+
+        days.Should().ContainSingle().Which.Date.Should().Be(MONDAY);
+    }
+
+    [Theory]
+    [InlineData("pendentes")]
+    [InlineData("manuais")]
+    public async Task GetMyDaysAsync_ShouldThrowValidation_WhenFilterIsInvalid(string filter)
+    {
+        var act = () => _sut.GetMyDaysAsync(COMPANY, OWNER_USER, Week, filter);
+
+        (await act.Should().ThrowAsync<ValidationException>()).Which.Errors.Should().Contain(e => e.Field == "filter");
+    }
+
+    [Fact]
+    public async Task GetDaysAsync_ShouldThrowValidation_WhenFilterIsInvalid()
+    {
+        var act = () => _sut.GetDaysAsync(COMPANY, OWNER_USER, OTHER_MEMBER, Week, "x");
+
+        await act.Should().ThrowAsync<ValidationException>().WithMessage(PunchService.INVALID_DAY_FILTER_MESSAGE);
     }
 }

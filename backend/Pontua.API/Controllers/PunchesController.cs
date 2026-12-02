@@ -110,40 +110,55 @@ public class PunchesController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Histórico por dia do chamador (todos os dias do período, inclusive sem marcações).</summary>
+    /// <summary>
+    /// Histórico por dia do chamador (todos os dias do período, inclusive sem marcações), opcionalmente só os dias com
+    /// marcação pendente ou manual.
+    /// </summary>
     /// <param name="companyId">Empresa.</param>
     /// <param name="query"><c>month</c> ou <c>start</c>/<c>end</c>; padrão mês corrente.</param>
+    /// <param name="filter"><c>all</c> (padrão), <c>pending</c> (dias com marcação pendente) ou <c>manual</c> (dias com marcação manual).</param>
+    /// <response code="400">Filtro de datas ou <c>filter</c> inválido.</response>
     [HttpGet("punches/me")]
     [ProducesResponseType(typeof(List<DayRecord>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMyDays(long companyId, [FromQuery] DateRangeQuery query)
+    public async Task<IActionResult> GetMyDays(long companyId, [FromQuery] DateRangeQuery query, [FromQuery] string? filter)
     {
         try
         {
-            return Ok(await _punchService.GetMyDaysAsync(companyId, User.GetUserId(), query));
+            return Ok(await _punchService.GetMyDaysAsync(companyId, User.GetUserId(), query, filter));
         }
         catch (DomainException ex) { return this.DomainError(ex); }
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Histórico por dia de um membro (o próprio, o responsável ou o gestor do cargo do membro).</summary>
+    /// <summary>
+    /// Histórico por dia de um membro (o próprio, o responsável ou o gerente de uma equipe de que o membro é
+    /// colaborador), opcionalmente só os dias com marcação pendente ou manual.
+    /// </summary>
+    /// <param name="companyId">Empresa.</param>
+    /// <param name="memberId">Membro.</param>
+    /// <param name="query"><c>month</c> ou <c>start</c>/<c>end</c>; padrão mês corrente.</param>
+    /// <param name="filter"><c>all</c> (padrão), <c>pending</c> (dias com marcação pendente) ou <c>manual</c> (dias com marcação manual).</param>
+    /// <response code="400">Filtro de datas ou <c>filter</c> inválido.</response>
+    /// <response code="403">O chamador não supervisiona o membro.</response>
     [HttpGet("members/{memberId:long}/punches")]
     [ProducesResponseType(typeof(List<DayRecord>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMemberDays(long companyId, long memberId, [FromQuery] DateRangeQuery query)
+    public async Task<IActionResult> GetMemberDays(
+        long companyId, long memberId, [FromQuery] DateRangeQuery query, [FromQuery] string? filter)
     {
         try
         {
-            return Ok(await _punchService.GetDaysAsync(companyId, User.GetUserId(), memberId, query));
+            return Ok(await _punchService.GetDaysAsync(companyId, User.GetUserId(), memberId, query, filter));
         }
         catch (DomainException ex) { return this.DomainError(ex); }
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Marcação com o histórico de status (o autor, o responsável ou o gestor do cargo do autor).</summary>
+    /// <summary>Marcação com o histórico de status (o autor, o responsável ou o gerente de uma equipe do autor).</summary>
     [HttpGet("punches/{punchId:long}")]
     [ProducesResponseType(typeof(PunchInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]

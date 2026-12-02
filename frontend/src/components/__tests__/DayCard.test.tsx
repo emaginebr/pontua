@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
-import { DayCard } from "../DayCard";
+import { axe } from "vitest-axe";
+import { DayCard, DaysOffCard } from "../DayCard";
 import { TIME_ZONE, TODAY, YESTERDAY, dayRecord, punch } from "../../test/fixtures";
 import type { DayRecord, PunchInfo } from "../../types/punch";
-import { buildDayRows, daysOffLabel } from "../../utils/dayRows";
+import { buildDayRows, daysOffLabel, groupDays, isMissingDay } from "../../utils/dayRows";
 
 /** Dia da revisão T070 (B-02): Entrada 19:03 válida, correção pendente 08:01 e inclusão pendente 13:02. */
 const original = punch({ punchId: 5, localTime: "19:03", periodName: "Retorno", workDate: TODAY });
@@ -134,5 +135,69 @@ describe("DayCard — recolhido no celular (I-09) e folgas (I-08)", () => {
     const off = (date: string) => dayRecord({ date, isWorkDay: false });
     expect(daysOffLabel([off("2026-11-22"), off("2026-11-21")])).toBe("dom, 22 nov · sáb, 21 nov");
     expect(daysOffLabel([off("2026-11-17"), off("2026-11-16"), off("2026-11-01")])).toBe("1–17 nov");
+  });
+});
+
+describe("DayCard — dia em que o cargo não registra ponto (feature 003)", () => {
+  /** Dia sem ponto como a API devolve: `isWorkDay` false, previsto 0, sem períodos. */
+  const noPunchDay = (overrides: Partial<DayRecord> = {}): DayRecord =>
+    dayRecord({
+      recordsPunches: false,
+      isWorkDay: false,
+      expectedMinutes: 0,
+      balanceMinutes: 0,
+      incomplete: false,
+      periods: [],
+      ...overrides,
+    });
+
+  it("mostra 'Não registra ponto', nunca 'Sem marcação', e esconde 'Incluir marcação', sem violações", async () => {
+    const onInclude = vi.fn();
+    const { container } = render(
+      <DayCard
+        day={noPunchDay({ date: YESTERDAY, punches: [punch({ punchId: 70, periodName: null, localTime: "09:00" })] })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onInclude={onInclude}
+        defaultExpanded
+      />,
+    );
+
+    const card = screen.getByRole("article");
+    expect(within(card).getByText("Não registra ponto")).toBeInTheDocument();
+    expect(within(card).queryByText("Sem marcação")).not.toBeInTheDocument();
+    expect(within(card).queryByText("Folga")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: /Incluir marcação/ })).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("dia útil passado sem ponto não vira 'Sem marcação' (SC-004)", () => {
+    // Mesmo que a API marcasse dia útil, `recordsPunches=false` prevalece
+    expect(isMissingDay(noPunchDay({ date: YESTERDAY, isWorkDay: true }), TODAY)).toBe(false);
+  });
+
+  it("dias seguidos sem ponto viram um cartão próprio, separado das folgas", async () => {
+    const days = [
+      noPunchDay({ date: "2026-11-27" }),
+      noPunchDay({ date: "2026-11-26" }),
+      dayRecord({ date: "2026-11-25", isWorkDay: false, periods: [] }),
+      dayRecord({ date: "2026-11-24", isWorkDay: false, periods: [] }),
+    ];
+    const items = groupDays(days, "2026-11-28");
+    expect(items).toEqual([
+      { kind: "off", noPunch: true, days: [days[0], days[1]] },
+      { kind: "off", noPunch: false, days: [days[2], days[3]] },
+    ]);
+
+    const { container } = render(
+      <ul>
+        <li>
+          <DaysOffCard days={[days[0] as DayRecord, days[1] as DayRecord]} noPunch />
+        </li>
+      </ul>,
+    );
+    expect(screen.getByRole("article", { name: "sex, 27 nov · qui, 26 nov" })).toHaveTextContent("Não registra ponto");
+    expect(screen.queryByText("Folga")).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

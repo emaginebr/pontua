@@ -37,10 +37,13 @@ public class OfflineSyncItemResult
     public const string FUTURE = "future";
     public const string TOO_OLD = "too_old";
 
+    /// <summary>O cargo do membro na data do <c>punchedAt</c> não registra ponto (R-03 da 003).</summary>
+    public const string NOT_ALLOWED = "not_allowed";
+
     [JsonPropertyName("clientId")]
     public string ClientId { get; set; } = string.Empty;
 
-    /// <summary><c>created</c>, <c>duplicate</c>, <c>future</c> ou <c>too_old</c>.</summary>
+    /// <summary><c>created</c>, <c>duplicate</c>, <c>future</c>, <c>too_old</c> ou <c>not_allowed</c>.</summary>
     [JsonPropertyName("result")]
     public string Result { get; set; } = string.Empty;
 

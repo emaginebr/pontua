@@ -68,7 +68,8 @@ public static class WorkHoursCalculator
             }
 
             int expected;
-            if (partial || weekDays.Count < 7 || weekDays.Any(d => !d.CountsExpected))
+            // Semana com algum dia sem ponto (troca de cargo no meio da semana) também soma as cargas diárias.
+            if (partial || weekDays.Count < 7 || weekDays.Any(d => !d.CountsExpected || !d.RecordsPunches))
             {
                 // Dias que não contam já chegam com previsto 0.
                 expected = weekDays.Sum(d => d.ExpectedMinutes);

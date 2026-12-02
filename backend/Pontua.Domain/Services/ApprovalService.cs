@@ -7,6 +7,7 @@ using Pontua.Domain.Models;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Approvals;
 using Pontua.DTO.Punches;
+using Pontua.DTO.Teams;
 using Pontua.Infra.Interfaces.Repository;
 
 namespace Pontua.Domain.Services;
@@ -18,18 +19,20 @@ namespace Pontua.Domain.Services;
 /// </summary>
 public class ApprovalService : IApprovalService
 {
-    public const string PANEL_FORBIDDEN_MESSAGE = "Somente o responsável ou um gestor pode ver o painel de pendências.";
+    public const string PANEL_FORBIDDEN_MESSAGE = "Somente o responsável ou um gerente de equipe pode ver o painel de pendências.";
     public const string OWN_PUNCH_MESSAGE =
-        "Gestores não podem analisar as próprias marcações. Elas são analisadas pelo responsável ou por outro gestor do cargo.";
-    public const string NOT_PENDING_MESSAGE = "A marcação não está pendente.";
+        "Gerentes não podem analisar as próprias marcações. Elas são analisadas pelo responsável ou por outro gerente da equipe.";
+    /// <summary>A marcação já não está pendente (decidida por outra pessoa, inclusive em decisão simultânea) → 409.</summary>
+    public const string NOT_PENDING_MESSAGE = "Esta marcação já foi decidida.";
     public const string ORIGINAL_UNAVAILABLE_MESSAGE = "A marcação original já não está válida ou aprovada.";
 
     /// <summary>Nota gravada na original substituída por uma correção aprovada.</summary>
     public const string SUPERSEDED_NOTE = "auto: substituída pela correção NSR {0}";
 
     private readonly IPunchRepository<Punch, PunchStatusChange> _punchRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
     private readonly IScheduleRepository<Schedule> _scheduleRepository;
+    private readonly ITeamRepository<Team, TeamMember, TeamManager> _teamRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly IUserRepository<User> _userRepository;
     private readonly IUnitOfWork _unitOfWork;
@@ -42,8 +45,9 @@ public class ApprovalService : IApprovalService
 
     public ApprovalService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
+        ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
         ICompanyRepository<Company> companyRepository,
         IUserRepository<User> userRepository,
         IUnitOfWork unitOfWork,
@@ -57,6 +61,7 @@ public class ApprovalService : IApprovalService
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
         _scheduleRepository = scheduleRepository;
+        _teamRepository = teamRepository;
         _companyRepository = companyRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
@@ -80,11 +85,26 @@ public class ApprovalService : IApprovalService
         var today = _companyClock.TodayLocal(timeZone);
         var range = DateRangeResolver.Resolve(query, today);
 
-        // 1) Membros (com usuário) que estiveram ativos em algum dia do intervalo. O gestor não se vê no painel:
-        //    as próprias marcações são analisadas pelo responsável ou por outro gestor (FR-022e).
+        // 1) Membros (com usuário) que estiveram ativos em algum dia do intervalo, no escopo do chamador: o gerente vê
+        //    os colaboradores atuais das equipes que gerencia (R-06 da 003) e não se vê no painel — as próprias
+        //    marcações são analisadas pelo responsável ou por outro gerente.
+        var supervised = await _accessPolicy.SupervisedMemberIdsAsync(access);
+
+        // Filtro por equipe: colaboradores atuais (responsável: qualquer equipe; gerente: só as que gerencia → 403).
+        HashSet<long>? teamMembers = null;
+        if (query?.TeamId != null)
+        {
+            var team = await _accessPolicy.RequireManagesTeamAsync(access, query.TeamId.Value);
+            teamMembers = (await _teamRepository.ListActiveCollaboratorsAsync(new[] { team.TeamId }))
+                .Select(l => l.MemberId)
+                .ToHashSet();
+        }
+
         var members = (await _memberRepository.ListByCompanyAsync(companyId))
             .Where(m => m.ActiveSince <= range.End
                         && (m.DeactivatedAt == null || _companyClock.LocalDate(m.DeactivatedAt.Value, timeZone) > range.Start))
+            .Where(m => supervised == null || supervised.Contains(m.MemberId))
+            .Where(m => teamMembers == null || teamMembers.Contains(m.MemberId))
             .Where(m => access.IsOwner || m.MemberId != access.MemberId)
             .OrderBy(m => m.User?.Name ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(m => m.MemberId)
@@ -113,12 +133,10 @@ public class ApprovalService : IApprovalService
                 if (!MemberActivity.IsActiveOn(member, day, timeZone, _companyClock))
                     continue;
 
-                // Cargo vigente no dia: define o escopo do gestor e o filtro por cargo (data-model › manager_positions).
+                // Cargo vigente no dia: filtro por cargo. Cargo sem ponto nunca gera missing (DayEvaluator, R-02).
                 var position = positionHistory.TryGetValue(member.MemberId, out var history)
                     ? history.FirstOrDefault(mp => mp.EffectiveFrom <= day)
                     : null;
-                if (!access.IsOwner && (position == null || !access.ManagedPositionIds.Contains(position.PositionId)))
-                    continue;
                 if (query?.PositionId != null && position?.PositionId != query.PositionId)
                     continue;
 
@@ -139,6 +157,7 @@ public class ApprovalService : IApprovalService
         }
 
         var reviews = await ReviewsAsync(entries.SelectMany(e => e.Day.Punches.Select(p => p.Punch)));
+        var teams = await CurrentTeamsAsync(entries.Select(e => e.Member.MemberId));
         return entries
             .GroupBy(e => e.Date)
             .Select(g => new PendingPanelDay
@@ -149,6 +168,7 @@ public class ApprovalService : IApprovalService
                     MemberId = e.Member.MemberId,
                     Name = e.Member.User?.Name ?? string.Empty,
                     Position = e.Position,
+                    Teams = teams.GetValueOrDefault(e.Member.MemberId) ?? new List<TeamRef>(),
                     Situation = e.Situation,
                     IsWorkDay = e.Day.IsWorkDay,
                     Punches = e.Day.Punches
@@ -176,10 +196,10 @@ public class ApprovalService : IApprovalService
         var punch = await _punchRepository.GetByIdAsync(companyId, punchId)
             ?? throw new NotFoundException(PunchService.PUNCH_NOT_FOUND_MESSAGE);
 
-        // FR-022e: gestor não analisa a própria marcação; o responsável analisa qualquer uma, inclusive as suas.
+        // Gerente não analisa a própria marcação; o responsável analisa qualquer uma, inclusive as suas.
         if (!access.IsOwner && punch.MemberId == access.MemberId)
             throw new ForbiddenException(OWN_PUNCH_MESSAGE);
-        await _accessPolicy.RequireCanSuperviseAsync(access, punch.MemberId, punch.WorkDate);
+        await _accessPolicy.RequireCanSuperviseAsync(access, punch.MemberId);
         if (punch.Status != PunchStatus.Pending)
             throw new ConflictException(NOT_PENDING_MESSAGE);
 
@@ -225,6 +245,21 @@ public class ApprovalService : IApprovalService
             company.TimeZone,
             _companyClock,
             new ReviewInfo { By = reviewer?.Name ?? string.Empty, At = change.ChangedAt, Note = change.Note });
+    }
+
+    /// <summary>
+    /// Equipes atuais de que cada membro é colaborador (vínculo ativo, equipe não excluída), por nome — todas, e não
+    /// só as gerenciadas pelo chamador (A-10 da revisão T065). Uma consulta em lote, só se houver membros.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<long, List<TeamRef>>> CurrentTeamsAsync(IEnumerable<long> memberIds)
+    {
+        var ids = memberIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<long, List<TeamRef>>();
+
+        return (await _teamRepository.ListCollaboratorLinksOfMembersAsync(ids))
+            .GroupBy(l => l.MemberId)
+            .ToDictionary(g => g.Key, g => MemberService.ToTeamRefs(g.Select(l => l.Team)));
     }
 
     /// <summary>Última análise das marcações aprovadas/rejeitadas informadas (uma consulta em lote, só se houver).</summary>

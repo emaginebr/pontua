@@ -265,6 +265,25 @@ public class WorkHoursCalculatorTests
     }
 
     [Fact]
+    public void SummarizeWeeks_ShouldSumDailyLoads_WhenPositionStopsRecordingPunchesInsideAFullWeek()
+    {
+        // Seg–ter com ponto (480/dia); de quarta em diante o cargo não registra ponto (003, R-02).
+        var days = Enumerable.Range(0, 7).Select(offset =>
+        {
+            var date = MONDAY.AddDays(offset);
+            var schedule = offset < 2
+                ? WorkDay(date)
+                : new ResolvedSchedule { Date = date, ScheduleId = 9, RecordsPunches = false, IsWorkDay = false };
+            return DayEvaluator.Evaluate(date, schedule, Array.Empty<Punch>());
+        }).ToList();
+
+        var weeks = WorkHoursCalculator.SummarizeWeeks(days, MONDAY, MONDAY.AddDays(6));
+
+        weeks.Should().ContainSingle().Which.ExpectedMinutes.Should().Be(960);
+        days.Skip(2).Should().OnlyContain(d => !d.RecordsPunches && d.ExpectedMinutes == 0 && !d.Missing);
+    }
+
+    [Fact]
     public void Evaluate_ShouldHaveZeroExpectedAndNotBeMissing_WhenDayDoesNotCount()
     {
         var day = DayEvaluator.Evaluate(MONDAY, WorkDay(MONDAY), Array.Empty<Punch>(), countsExpected: false);

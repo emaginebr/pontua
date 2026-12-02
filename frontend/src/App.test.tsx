@@ -2,7 +2,14 @@ import { render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import App from "./App";
 import { jsonResponse, mockFetch } from "./test/fetchMock";
-import { AppProviders, companyInfo, companySummary, memberInfo, seedSession } from "./test/renderWithProviders";
+import {
+  AppProviders,
+  companyInfo,
+  companySummary,
+  memberInfo,
+  myAccessInfo,
+  seedSession,
+} from "./test/renderWithProviders";
 import type { HoursSummary } from "./types/summary";
 
 const emptySummary: HoursSummary = {
@@ -53,6 +60,7 @@ describe("App (rotas e guards)", () => {
       { url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
       { url: "/api/companies/3/punches/me", response: jsonResponse([]) },
       { url: "/api/companies/3/summary/me", response: jsonResponse(emptySummary) },
+      { url: "/api/companies/3/teams/overview", response: jsonResponse([]) },
       {
         url: "/api/companies/3/approvals",
         response: jsonResponse([
@@ -75,7 +83,10 @@ describe("App (rotas e guards)", () => {
 
     const { container } = renderApp("/");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Ponto" })).toBeInTheDocument();
+    // Responsável que registra ponto: tela principal com abas, `h1` "Início" e destino "Início" (§12.1)
+    expect(await screen.findByRole("heading", { level: 1, name: "Início" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Meu ponto" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("link", { name: "Início" }).length).toBeGreaterThan(0);
     // Nome acessível = texto visível + complemento no fim, sem `aria-label` (WCAG 2.5.3, I-06)
     const switchers = screen.getAllByRole("button", { name: "Padaria Sol Responsável, trocar de empresa" });
     expect(switchers.length).toBeGreaterThan(0);
@@ -93,7 +104,7 @@ describe("App (rotas e guards)", () => {
       { url: "/api/companies", response: jsonResponse([companySummary({ isOwner: false })]) },
       {
         url: "/api/companies/3",
-        response: jsonResponse(companyInfo({ myAccess: { memberId: 12, isOwner: false, isManager: false, managedPositionIds: [] } })),
+        response: jsonResponse(companyInfo({ myAccess: myAccessInfo({ isOwner: false }) })),
       },
       { url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ isOwner: false })) },
       { url: "/api/companies/3/punches/me", response: jsonResponse([]) },
@@ -104,6 +115,9 @@ describe("App (rotas e guards)", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Ponto" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
+    // Membro comum: sem abas, primeiro destino continua "Ponto"
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Ponto" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: "Aprovações" })).not.toBeInTheDocument();
     expect(await screen.findByText("Você não tem acesso a esta área.")).toBeInTheDocument();
     // Quem não aprova não busca o contador
@@ -120,6 +134,7 @@ describe("App (rotas e guards)", () => {
       { url: "/api/companies/4/punches/me", response: jsonResponse([]) },
       { url: "/api/companies/4/summary/me", response: jsonResponse(emptySummary) },
       { url: "/api/companies/4/approvals", response: jsonResponse([]) },
+      { url: "/api/companies/4/teams/overview", response: jsonResponse([]) },
     ]);
 
     renderApp("/");

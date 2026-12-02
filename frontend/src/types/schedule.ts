@@ -20,6 +20,8 @@ export interface ScheduleDayInput {
 
 /** Jornada a gravar como nova versão. */
 export interface ScheduleInput {
+  /** Padrão `true`; jornadas com horário sempre registram ponto */
+  recordsPunches?: true;
   mode: ScheduleMode;
   /** `yyyy-MM-dd`; padrão hoje; não pode ser passado */
   effectiveFrom?: string | null;
@@ -34,6 +36,19 @@ export interface ScheduleInput {
   /** Só diário: um item por dia útil */
   days?: ScheduleDayInput[] | null;
 }
+
+/**
+ * Versão de cargo que não registra ponto (feature 003, FR-004): só a vigência conta; jornada,
+ * dias e períodos são ignorados pela API.
+ */
+export interface NoPunchScheduleInput {
+  recordsPunches: false;
+  /** `yyyy-MM-dd`; obrigatória na tela (a API assume hoje se nula) */
+  effectiveFrom: string | null;
+}
+
+/** Versão de jornada de cargo: com horário ou "Não registra ponto". */
+export type PositionScheduleInput = ScheduleInput | NoPunchScheduleInput;
 
 /** Período previsto gravado. */
 export interface SchedulePeriodInfo {
@@ -58,6 +73,8 @@ export interface ScheduleInfo {
   mode: ScheduleMode;
   /** `yyyy-MM-dd` */
   effectiveFrom: string;
+  /** `false` = versão de cargo que não registra ponto (`weeklyMinutes` 0, sem dias) */
+  recordsPunches: boolean;
   weeklyMinutes: number;
   days: ScheduleDayInfo[];
   /** Só em versões de membro que voltam à jornada do cargo */

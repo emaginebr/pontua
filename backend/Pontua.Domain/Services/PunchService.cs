@@ -32,12 +32,14 @@ public class PunchService : IPunchService
     public const string CANCEL_NOT_AUTHOR_MESSAGE = "Só quem registrou a marcação manual pode cancelá-la.";
     public const string CANCEL_NOT_MANUAL_MESSAGE = "Só marcações manuais pendentes podem ser canceladas.";
     public const string STATUS_CHANGED_MESSAGE = "A marcação foi alterada por outra operação. Atualize e tente novamente.";
+    public const string NO_PUNCH_MESSAGE = "Seu cargo não registra ponto nesta data.";
+    public const string INVALID_DAY_FILTER_MESSAGE = "Filtro inválido. Use all, pending ou manual.";
 
     /// <summary>Nota gravada na correção pendente cancelada automaticamente por uma nova correção (R-11).</summary>
     public const string AUTO_CANCEL_NOTE = "auto: nova correção";
 
     private readonly IPunchRepository<Punch, PunchStatusChange> _punchRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
     private readonly IScheduleRepository<Schedule> _scheduleRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly IUserRepository<User> _userRepository;
@@ -53,7 +55,7 @@ public class PunchService : IPunchService
 
     public PunchService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         ICompanyRepository<Company> companyRepository,
         IUserRepository<User> userRepository,
@@ -94,6 +96,9 @@ public class PunchService : IPunchService
 
         var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, new[] { memberId });
         var schedule = _scheduleResolver.Resolve(memberId, workDate, versions.MemberPositions, versions.Schedules);
+        // Cargo sem ponto (R-03 da 003): 422.
+        if (schedule is { RecordsPunches: false })
+            throw new BusinessRuleException(NO_PUNCH_MESSAGE);
         var isWorkDay = schedule?.IsWorkDay ?? false;
 
         Punch punch;
@@ -151,12 +156,18 @@ public class PunchService : IPunchService
         var now = _clock.UtcNow;
         var retroLimit = _companyClock.LocalDate(now, company.TimeZone).AddDays(-company.ManualRetroDays);
 
+        // Cargo sem ponto (R-03 da 003): avaliado na data local do punchedAt de cada item, com as versões carregadas uma vez.
+        var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, new[] { memberId });
+        bool RecordsPunchesOn(DateOnly date) =>
+            _scheduleResolver.Resolve(memberId, date, versions.MemberPositions, versions.Schedules) is not { RecordsPunches: false };
+
         var outcomes = new List<(string ClientId, string Result, Punch? Punch)>();
         foreach (var item in batch.Items!)
         {
             OfflinePunchBatchInfoValidator.TryParseClientId(item.ClientId, out var clientId);
             OfflinePunchBatchInfoValidator.TryParsePunchedAt(item.PunchedAt, out var punchedAt);
-            var (result, punch) = await SyncItemAsync(company, memberId, userId, clientId, punchedAt.UtcDateTime, now, retroLimit);
+            var (result, punch) = await SyncItemAsync(
+                company, memberId, userId, clientId, punchedAt.UtcDateTime, now, retroLimit, RecordsPunchesOn);
             outcomes.Add((item.ClientId!.Trim(), result, punch));
         }
 
@@ -196,6 +207,11 @@ public class PunchService : IPunchService
             throw new BusinessRuleException(MANUAL_FUTURE_MESSAGE);
         if (workDate < today.AddDays(-company.ManualRetroDays))
             throw new BusinessRuleException(string.Format(MANUAL_TOO_OLD_MESSAGE, company.ManualRetroDays));
+
+        // Cargo sem ponto na workDate informada (R-03 da 003): 422.
+        var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, new[] { memberId });
+        if (_scheduleResolver.Resolve(memberId, workDate, versions.MemberPositions, versions.Schedules) is { RecordsPunches: false })
+            throw new BusinessRuleException(NO_PUNCH_MESSAGE);
 
         Punch? original = null;
         if (info.ReplacesPunchId != null)
@@ -292,18 +308,31 @@ public class PunchService : IPunchService
             punch.PunchId, punch.Nsr, memberId, companyId, punch.Status);
     }
 
-    public async Task<List<DayRecord>> GetMyDaysAsync(long companyId, long userId, DateRangeQuery? query)
+    public async Task<List<DayRecord>> GetMyDaysAsync(long companyId, long userId, DateRangeQuery? query, string? filter = null)
     {
+        var dayFilter = ParseDayFilter(filter);
         var access = await _accessPolicy.RequireMemberAsync(companyId, userId);
-        return await BuildDaysAsync(companyId, access.MemberId!.Value, query);
+        return await BuildDaysAsync(companyId, access.MemberId!.Value, query, dayFilter);
     }
 
-    public async Task<List<DayRecord>> GetDaysAsync(long companyId, long userId, long memberId, DateRangeQuery? query)
+    public async Task<List<DayRecord>> GetDaysAsync(
+        long companyId, long userId, long memberId, DateRangeQuery? query, string? filter = null)
     {
+        var dayFilter = ParseDayFilter(filter);
         var access = await _accessPolicy.RequireMemberAsync(companyId, userId);
-        var company = await RequireCompanyAsync(companyId);
-        await _accessPolicy.RequireSelfOrSuperviseAsync(access, memberId, _companyClock.TodayLocal(company.TimeZone));
-        return await BuildDaysAsync(companyId, memberId, query);
+        await _accessPolicy.RequireSelfOrSuperviseAsync(access, memberId);
+        return await BuildDaysAsync(companyId, memberId, query, dayFilter);
+    }
+
+    /// <summary><c>all</c> (padrão), <c>pending</c> ou <c>manual</c>; outro valor → 400.</summary>
+    public static string ParseDayFilter(string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter))
+            return DayFilters.ALL;
+        var normalized = filter.Trim().ToLowerInvariant();
+        return DayFilters.VALUES.Contains(normalized)
+            ? normalized
+            : throw new Exceptions.ValidationException("filter", INVALID_DAY_FILTER_MESSAGE);
     }
 
     public async Task<PunchInfo> GetPunchAsync(long companyId, long userId, long punchId)
@@ -312,7 +341,7 @@ public class PunchService : IPunchService
         var company = await RequireCompanyAsync(companyId);
         var punch = await _punchRepository.GetByIdAsync(companyId, punchId)
             ?? throw new NotFoundException(PUNCH_NOT_FOUND_MESSAGE);
-        await _accessPolicy.RequireSelfOrSuperviseAsync(access, punch.MemberId, _companyClock.TodayLocal(company.TimeZone));
+        await _accessPolicy.RequireSelfOrSuperviseAsync(access, punch.MemberId);
 
         var periodNames = await PeriodNamesAsync(punch.MemberId, new[] { punch });
         var history = await _punchRepository.ListStatusHistoryAsync(punch.PunchId);
@@ -328,7 +357,7 @@ public class PunchService : IPunchService
         return info;
     }
 
-    /// <summary>Um item do lote offline, na ordem: duplicado → futuro → antigo demais → gravação.</summary>
+    /// <summary>Um item do lote offline, na ordem: duplicado → futuro → antigo demais → cargo sem ponto → gravação.</summary>
     private async Task<(string Result, Punch? Punch)> SyncItemAsync(
         Company company,
         long memberId,
@@ -336,7 +365,8 @@ public class PunchService : IPunchService
         Guid clientId,
         DateTime punchedAtUtc,
         DateTime now,
-        DateOnly retroLimit)
+        DateOnly retroLimit,
+        Func<DateOnly, bool> recordsPunchesOn)
     {
         var existing = await _punchRepository.GetByClientIdAsync(memberId, clientId);
         if (existing != null)
@@ -348,6 +378,9 @@ public class PunchService : IPunchService
         var workDate = _companyClock.LocalDate(punchedAtUtc, company.TimeZone);
         if (workDate < retroLimit)
             return (OfflineSyncItemResult.TOO_OLD, null);
+
+        if (!recordsPunchesOn(workDate))
+            return (OfflineSyncItemResult.NOT_ALLOWED, null);
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -395,7 +428,7 @@ public class PunchService : IPunchService
         }
     }
 
-    private async Task<List<DayRecord>> BuildDaysAsync(long companyId, long memberId, DateRangeQuery? query)
+    private async Task<List<DayRecord>> BuildDaysAsync(long companyId, long memberId, DateRangeQuery? query, string dayFilter)
     {
         var company = await RequireCompanyAsync(companyId);
         var today = _companyClock.TodayLocal(company.TimeZone);
@@ -408,7 +441,19 @@ public class PunchService : IPunchService
             _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, memberId, range,
             MemberActivity.ExpectedCounts(member, today, company.TimeZone, _companyClock));
 
-        var reviewed = punches.Where(p => p.Status is PunchStatus.Approved or PunchStatus.Rejected).Select(p => p.PunchId).ToList();
+        // Filtro de situação (US5 da 003): pendentes = dia com marcação pendente; manuais = dia com marcação manual.
+        days = dayFilter switch
+        {
+            DayFilters.PENDING => days.Where(d => d.HasPending).ToList(),
+            DayFilters.MANUAL => days.Where(d => d.Punches.Any(p => p.Punch.Kind == PunchKind.Manual)).ToList(),
+            _ => days
+        };
+
+        var reviewed = days
+            .SelectMany(d => d.Punches.Select(p => p.Punch))
+            .Where(p => p.Status is PunchStatus.Approved or PunchStatus.Rejected)
+            .Select(p => p.PunchId)
+            .ToList();
         IReadOnlyDictionary<long, ReviewInfo> reviews = new Dictionary<long, ReviewInfo>();
         if (reviewed.Count > 0)
         {

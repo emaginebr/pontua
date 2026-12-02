@@ -9,7 +9,7 @@ using Pontua.DTO.Schedules;
 
 namespace Pontua.API.Controllers;
 
-/// <summary>Membros da empresa: consultas e administração pelo responsável (cargo, jornada, ativação e gestores).</summary>
+/// <summary>Membros da empresa: consultas e administração pelo responsável (cargo, jornada e ativação).</summary>
 [ApiController]
 [Route("api/companies/{companyId:long}/members")]
 [Authorize]
@@ -24,21 +24,23 @@ public class MembersController : ControllerBase
     }
 
     /// <summary>
-    /// Membros por nome (responsável: todos; gestor: só os membros dos seus cargos).
+    /// Membros por nome (responsável: todos; gerente: só os colaboradores das equipes que gerencia).
     /// </summary>
     /// <param name="companyId">Empresa.</param>
     /// <param name="status"><c>active</c> (padrão), <c>inactive</c> ou <c>all</c>.</param>
     /// <param name="positionId">Filtra pelo cargo vigente hoje (opcional).</param>
+    /// <param name="teamId">Filtra pelos colaboradores atuais da equipe (opcional; gerente só com equipe que gerencia).</param>
     [HttpGet]
     [ProducesResponseType(typeof(List<MemberInfo>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> List(long companyId, [FromQuery] string? status, [FromQuery] long? positionId)
+    public async Task<IActionResult> List(
+        long companyId, [FromQuery] string? status, [FromQuery] long? positionId, [FromQuery] long? teamId)
     {
         try
         {
-            return Ok(await _memberService.ListAsync(companyId, User.GetUserId(), status, positionId));
+            return Ok(await _memberService.ListAsync(companyId, User.GetUserId(), status, positionId, teamId));
         }
         catch (DomainException ex) { return this.DomainError(ex); }
         catch (Exception ex) { return StatusCode(500, ex.Message); }
@@ -58,7 +60,7 @@ public class MembersController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Detalhe do membro com históricos de cargo e de jornada própria (o próprio, o responsável ou o gestor do cargo).</summary>
+    /// <summary>Detalhe do membro com históricos de cargo e de jornada própria (o próprio, o responsável ou o gerente de uma equipe do membro).</summary>
     [HttpGet("{memberId:long}")]
     [ProducesResponseType(typeof(MemberInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
@@ -73,7 +75,11 @@ public class MembersController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Altera o cargo do membro a partir de <c>effectiveFrom</c> (padrão hoje), preservando os dias anteriores (FR-012).</summary>
+    /// <summary>
+    /// Altera o cargo do membro a partir de <c>effectiveFrom</c> (padrão hoje), preservando os dias anteriores (FR-012).
+    /// Responsável ou gerente de uma equipe de que o membro é colaborador (FR-014).
+    /// </summary>
+    /// <response code="403">Gerente alterando o próprio cargo, o do responsável, o de outro gerente da equipe ou de membro fora das suas equipes.</response>
     /// <response code="422">Vigência no passado.</response>
     [HttpPut("{memberId:long}/position")]
     [ProducesResponseType(typeof(MemberInfo), StatusCodes.Status200OK)]
@@ -130,7 +136,7 @@ public class MembersController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Desativa o membro; remove a designação de gestor e os cargos supervisionados.</summary>
+    /// <summary>Desativa o membro; encerra os vínculos de equipe e de gerência (FR-010).</summary>
     /// <response code="422">O membro é o responsável pela empresa.</response>
     [HttpPost("{memberId:long}/deactivate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -159,28 +165,6 @@ public class MembersController : ControllerBase
         {
             await _memberService.ReactivateAsync(companyId, User.GetUserId(), memberId);
             return NoContent();
-        }
-        catch (DomainException ex) { return this.DomainError(ex); }
-        catch (Exception ex) { return StatusCode(500, ex.Message); }
-    }
-
-    /// <summary>
-    /// Designa o membro como gestor dos cargos informados ou remove a designação (<c>isManager=false</c> limpa os
-    /// cargos) (FR-022c).
-    /// </summary>
-    /// <response code="404">Membro ou algum cargo inexistente na empresa.</response>
-    /// <response code="422">Membro inativo ou responsável pela empresa.</response>
-    [HttpPut("{memberId:long}/manager")]
-    [ProducesResponseType(typeof(MemberInfo), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> SetManager(long companyId, long memberId, [FromBody] ManagerUpdateInfo info)
-    {
-        try
-        {
-            return Ok(await _memberService.SetManagerAsync(companyId, User.GetUserId(), memberId, info));
         }
         catch (DomainException ex) { return this.DomainError(ex); }
         catch (Exception ex) { return StatusCode(500, ex.Message); }

@@ -23,6 +23,11 @@ public class Company
     /// <summary>Último NSR emitido; incrementado na gravação de cada marcação (R-05).</summary>
     public long LastNsr { get; set; }
 
+    /// <summary>
+    /// A empresa usava gestores por cargo, substituídos por equipes (R-05): o responsável vê um aviso até dispensá-lo.
+    /// </summary>
+    public bool TeamsMigrationNotice { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

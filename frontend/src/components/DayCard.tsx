@@ -6,10 +6,11 @@ import { useIsDesktop } from "../hooks/useMediaQuery";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import { cn } from "../utils/cn";
 import { formatDateTimeShortInZone, formatYmdShort } from "../utils/dateTime";
-import { actionPunchOf, buildDayRows, daysOffLabel, isMissingDay, isStruckPunch } from "../utils/dayRows";
+import { actionPunchOf, buildDayRows, daysOffLabel, isMissingDay, isNoPunchDay, isStruckPunch } from "../utils/dayRows";
 import type { DayRow } from "../utils/dayRows";
 import { Button } from "./Button";
 import { CorrectionPair } from "./CorrectionPair";
+import { DaySituationBadge } from "./DaySituationBadge";
 import { HoursBalance, WorkedOfExpected } from "./HoursBalance";
 import { PunchBadge } from "./PunchBadge";
 
@@ -24,6 +25,11 @@ export interface DayCardProps {
   actionsDisabled?: boolean;
   /** Ação de uma marcação (menu "Mais ações" ou link de detalhe); `name` = nome da linha ("Saída", "Extra") */
   renderPunchAction?: (punch: PunchInfo, name: string) => ReactNode;
+  /**
+   * Análise de uma marcação **pendente** (feature 003, components.md §12.12): renderizado abaixo
+   * da marcação (ou do pedido de correção), em largura total; a linha ganha fundo `warning-soft`.
+   */
+  renderReview?: (punch: PunchInfo, name: string) => ReactNode;
   /** Abre (ou não) o cartão no celular; padrão: hoje, com pendência ou dia útil sem marcação */
   defaultExpanded?: boolean;
 }
@@ -71,12 +77,15 @@ export const DayCard = ({
   onInclude,
   actionsDisabled = false,
   renderPunchAction,
+  renderReview,
   defaultExpanded,
 }: DayCardProps) => {
   const { t } = useTranslation();
   const isDesktop = useIsDesktop();
   const bodyId = useId();
   const isToday = day.date === today;
+  // Feature 003: dia em que o cargo não registra ponto — selo e sem "Incluir marcação"
+  const noPunchDay = isNoPunchDay(day);
   const missing = isMissingDay(day, today);
   const pendingCount = day.punches.filter((punch) => punch.status === "pending").length;
   // < 1024 px: abertos por padrão só hoje, dias com pendência e dias úteis sem marcação (I-09)
@@ -121,6 +130,7 @@ export const DayCard = ({
           </span>
           {isToday && <Tag tone="primary">{t("historico:day.today")}</Tag>}
         </span>
+        {noPunchDay && <DaySituationBadge situation="noPunch" />}
         {missing && (
           <Tag tone="danger" icon={<CalendarX aria-hidden="true" className="size-3.5" />}>
             {t("historico:day.missing")}
@@ -147,7 +157,7 @@ export const DayCard = ({
               <HoursBalance minutes={day.balanceMinutes} />
             )}
           </>
-        ) : (
+        ) : noPunchDay ? null : (
           <span className="text-muted">{t("historico:day.dayOff")}</span>
         )}
       </span>
@@ -204,6 +214,12 @@ export const DayCard = ({
                   const singleBadge = !hasCorrections && punch ? (
                     <PunchBadge punch={punch} showExtra={!row.isPeriod} />
                   ) : null;
+                  const reviewFor = (item: PunchInfo) =>
+                    renderReview && item.status === "pending" ? renderReview(item, rowName(row)) : null;
+                  const singleReview = punch && !hasCorrections ? reviewFor(punch) : null;
+                  const highlighted =
+                    renderReview !== undefined &&
+                    [punch, ...row.corrections].some((item) => item?.status === "pending");
                   // Grade (I-07): linha 1 = marcador · nome · horário · ⋯; o resto ocupa a largura toda
                   return (
                     <li
@@ -213,6 +229,7 @@ export const DayCard = ({
                         renderPunchAction
                           ? "grid-cols-[12px_minmax(0,1fr)_auto_44px] pr-2"
                           : "grid-cols-[12px_minmax(0,1fr)_auto] pr-4",
+                        highlighted && "bg-warning-soft",
                       )}
                     >
                       <span aria-hidden="true" className={cn("size-3 rounded-full border-2", dotClass(punch))} />
@@ -256,12 +273,14 @@ export const DayCard = ({
                                 <>
                                   {justification(correction)}
                                   {reviewText(correction)}
+                                  {reviewFor(correction)}
                                 </>
                               )}
                             />
                           )}
                           {punch && !hasCorrections && justification(punch)}
                           {punch && !hasCorrections && reviewText(punch)}
+                          {singleReview}
                         </div>
                       )}
                     </li>
@@ -270,7 +289,7 @@ export const DayCard = ({
               </ol>
             )}
           </div>
-          {onInclude && (
+          {onInclude && !noPunchDay && (
             <div className="flex flex-wrap gap-1 border-t border-separator px-2 py-1.5">
               <Button
                 variant={missing ? "secondary" : "tertiary"}
@@ -290,8 +309,17 @@ export const DayCard = ({
   );
 };
 
-/** Folgas seguidas sem marcação: um cartão recolhido "dom, 22 nov · sáb, 21 nov — Folga" (ou "1–17 nov"). */
-export const DaysOffCard = ({ days }: { days: DayRecord[] }) => {
+export interface DaysOffCardProps {
+  days: DayRecord[];
+  /** Dias em que o cargo não registra ponto: selo "Não registra ponto" no lugar de "Folga" (§12.12) */
+  noPunch?: boolean;
+}
+
+/**
+ * Folgas seguidas sem marcação: um cartão recolhido "dom, 22 nov · sáb, 21 nov — Folga" (ou
+ * "1–17 nov"). Com `noPunch`, o mesmo cartão para dias sem ponto, sem "Incluir marcação".
+ */
+export const DaysOffCard = ({ days, noPunch = false }: DaysOffCardProps) => {
   const { t } = useTranslation();
   const label = daysOffLabel(days);
   return (
@@ -300,7 +328,11 @@ export const DaysOffCard = ({ days }: { days: DayRecord[] }) => {
       className="flex min-h-14 items-center gap-2.5 rounded-card border border-separator bg-surface px-4 py-2.5 shadow-sm"
     >
       <h2 className="min-w-0 flex-1 text-body font-semibold text-muted">{label}</h2>
-      <span className="text-body-sm text-muted">{t("historico:day.dayOff")}</span>
+      {noPunch ? (
+        <DaySituationBadge situation="noPunch" />
+      ) : (
+        <span className="text-body-sm text-muted">{t("historico:day.dayOff")}</span>
+      )}
     </article>
   );
 };

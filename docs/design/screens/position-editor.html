@@ -11,8 +11,8 @@
 </head>
 <body>
 <div class="doc">
-  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Editor de cargo e jornada (<code>/empresa/cargos/:id</code>)</h1><p class="lead">US3 · FR-018 · SC-003. Modo semanal (igual todos os dias) e diário (por dia, com "copiar de outro dia"). Reordenar por botões ↑ ↓ (arrastar é opcional, nunca o único meio). Erros no lugar exato.</p></div></header>
-  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html" aria-current="page">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Editor de cargo e jornada (<code>/empresa/cargos/:id</code>)</h1><p class="lead">US3 · FR-018 · SC-003. Modo semanal (igual todos os dias) e diário (por dia, com "copiar de outro dia"). Reordenar por botões ↑ ↓ (arrastar é opcional, nunca o único meio). Erros no lugar exato. <strong>Feature 003:</strong> interruptor "Não registra ponto" (variantes 4 e 5; especificação em <a href="../components.md#1210-interruptor-não-registra-ponto-recordspunchesswitch-no-scheduleeditor">components.md §12.10</a>).</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html" aria-current="page">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
 
   <section class="variant" data-tpl="t-weekly" data-sizes="360x1340,1280x1000">
     <h2>1. Modo semanal — "Atendente", Seg–Sex, 4 períodos</h2>
@@ -24,16 +24,25 @@
   </section>
   <section class="variant" data-tpl="t-list" data-sizes="360x760">
     <h2>3. Lista de cargos (<code>/empresa/cargos</code>)</h2>
-    <p>Cada cargo com resumo da jornada; a linha inteira é o link.</p>
+    <p>Cada cargo com resumo da jornada; a linha inteira é o link. Cargo sem ponto mostra o selo "Não registra ponto" (texto + ícone <code>TimerOff</code>) no lugar do resumo da jornada.</p>
+  </section>
+  <section class="variant" data-tpl="t-nopunch-new" data-sizes="360x900,1280x820">
+    <h2>4. Feature 003 — cargo novo "Diretoria" com "Não registra ponto" ligado</h2>
+    <p>FR-001: com o interruptor ligado, Modo, Dias úteis, Períodos e Carga saem do formulário; fica só a vigência ("Vale a partir de", padrão hoje). Trilho ligado em <code>exempt</code> com o botão à direita (posição + cor) e <code>role="switch"</code>. Foco de teclado demonstrado no interruptor.</p>
+  </section>
+  <section class="variant" data-tpl="t-nopunch-edit" data-sizes="360x1000,1280x860">
+    <h2>5. Feature 003 — ligando "Não registra ponto" num cargo que já tem membros</h2>
+    <p>FR-004: a mudança vale a partir da data informada; aviso com a quantidade de membros afetados e o que acontece com as pendências antigas. Desligar mostra o aviso inverso e faz a jornada reaparecer.</p>
   </section>
 </div>
 
-<template id="t-weekly" data-nav="empresa" data-role="owner" data-pending="3">
+<template id="t-weekly" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
   <div><a class="back" href="#/empresa/cargos"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><h1>Atendente</h1></div></div>
   <div class="l2r">
     <form class="stack-lg" novalidate>
       <section class="card pad stack">
         <div class="field"><label for="pn">Nome do cargo</label><input class="input" id="pn" value="Atendente"></div>
+        <div class="swrow" style="padding:4px 0"><span class="grow"><label for="np0"><strong>Não registra ponto</strong></label><span class="help" id="np0-d" style="display:block">Para cargos como diretoria e sócios. Quem tem este cargo não marca ponto, não aparece como “sem marcação” e não tem saldo de horas.</span></span><button type="button" class="switch" id="np0" role="switch" aria-checked="false" aria-describedby="np0-d"></button></div>
         <fieldset class="stack" style="gap:8px"><legend class="lbl" style="margin-bottom:8px">Jornada</legend>
           <div class="seg" role="radiogroup" aria-label="Modo da jornada"><label class="on"><input type="radio" name="m" checked>Igual todos os dias</label><label><input type="radio" name="m">Diferente por dia</label></div>
           <p class="help">Os mesmos períodos e carga valem para todos os dias úteis.</p></fieldset>
@@ -70,7 +79,7 @@
   </div>
 </template>
 
-<template id="t-daily" data-nav="empresa" data-role="owner" data-pending="3" data-toast="success|Períodos de Segunda copiados para Sábado">
+<template id="t-daily" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-toast="success|Períodos de Segunda copiados para Sábado">
   <div><a class="back" href="#/empresa/cargos"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><h1>Padeiro</h1></div></div>
   <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span>Corrija 2 campos em <strong>Sábado</strong> para salvar.</span></div>
   <section class="card pad stack">
@@ -103,13 +112,57 @@
   <div class="row wrap" style="justify-content:flex-end"><button class="btn btn-primary" style="min-width:200px;flex:1;max-width:320px">Salvar cargo</button></div>
 </template>
 
-<template id="t-list" data-nav="empresa" data-role="owner" data-pending="3">
+<template id="t-list" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
   <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Cargos</h1><button class="btn btn-primary btn-sm"><i data-i="plus"></i>Novo cargo</button></div></div>
   <ul class="card list">
     <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Atendente</span><span class="sm muted">Seg–Sex · 4 marcações · 44 h/semana</span><span class="cap subtle" style="display:block">5 membros</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Diretoria</span><span class="badge bg-exempt" style="margin-top:2px"><i data-i="timer-off"></i>Não registra ponto</span><span class="cap subtle" style="display:block">2 membros</span></span><i data-i="chevron-right" class="chev"></i></a></li>
     <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Padeiro</span><span class="sm muted">Seg–Sáb · por dia · 40 h/semana</span><span class="cap subtle" style="display:block">3 membros</span></span><i data-i="chevron-right" class="chev"></i></a></li>
     <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Responsável</span><span class="sm muted">Seg–Sex · 4 marcações · 44 h/semana</span><span class="cap subtle" style="display:block">1 membro</span></span><i data-i="chevron-right" class="chev"></i></a></li>
   </ul>
+</template>
+
+<!-- ======================= 4. Feature 003 — cargo novo sem ponto ======================= -->
+<template id="t-nopunch-new" data-nav="empresa" data-role="owner" data-pending="9" data-home="inicio" data-teamsnav="1">
+  <div><a class="back" href="#/empresa/cargos"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><h1>Novo cargo</h1></div></div>
+  <div class="l2r">
+    <form class="stack-lg" novalidate>
+      <section class="card pad stack">
+        <div class="field"><label for="dn">Nome do cargo</label><input class="input" id="dn" value="Diretoria"></div>
+        <div class="swrow" style="padding:4px 0"><span class="grow"><label for="np1"><strong>Não registra ponto</strong></label><span class="help" id="np1-d" style="display:block">Para cargos como diretoria e sócios. Quem tem este cargo não marca ponto, não aparece como “sem marcação” e não tem saldo de horas.</span></span><button type="button" class="switch on exempt demo-focus" id="np1" role="switch" aria-checked="true" aria-describedby="np1-d"></button></div>
+      </section>
+      <section class="card pad stack">
+        <div class="field"><label for="dv">Vale a partir de</label><input class="input" id="dv" type="date" value="2026-12-02" aria-describedby="dv-h"><p class="help" id="dv-h">Os dias anteriores continuam como estão.</p></div>
+        <p class="summary" aria-live="polite" style="background:var(--pt-exempt-soft)"><i data-i="timer-off" style="color:var(--pt-exempt)"></i>Não registra ponto · a partir de 02/12/2026</p>
+        <p class="sm muted">Sem dias úteis, períodos nem carga horária: a jornada não é usada por este cargo.</p>
+      </section>
+      <div class="stack hide-d"><button class="btn btn-primary btn-block">Salvar cargo</button></div>
+    </form>
+    <aside class="stack sticky-d hide-m">
+      <section class="card pad stack"><h2 class="t">Resumo</h2><p class="summary" style="background:var(--pt-exempt-soft)"><i data-i="timer-off" style="color:var(--pt-exempt)"></i>Não registra ponto</p><p class="sm muted">Membros deste cargo não veem a área de marcação na tela principal e não aparecem como “sem marcação”.</p><button class="btn btn-primary btn-block">Salvar cargo</button></section>
+    </aside>
+  </div>
+</template>
+
+<!-- ======================= 5. Feature 003 — ligando em cargo com membros ======================= -->
+<template id="t-nopunch-edit" data-nav="empresa" data-role="owner" data-pending="9" data-home="inicio" data-teamsnav="1">
+  <div><a class="back" href="#/empresa/cargos"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><div><h1>Gerência</h1><p class="sub">5 membros com este cargo</p></div></div></div>
+  <div class="l2r">
+    <form class="stack-lg" novalidate>
+      <section class="card pad stack">
+        <div class="field"><label for="gn">Nome do cargo</label><input class="input" id="gn" value="Gerência"></div>
+        <div class="swrow" style="padding:4px 0"><span class="grow"><label for="np2"><strong>Não registra ponto</strong></label><span class="help" id="np2-d" style="display:block">Para cargos como diretoria e sócios. Quem tem este cargo não marca ponto, não aparece como “sem marcação” e não tem saldo de horas.</span></span><button type="button" class="switch on exempt" id="np2" role="switch" aria-checked="true" aria-describedby="np2-d"></button></div>
+      </section>
+      <section class="card pad stack">
+        <div class="field"><label for="gv">Vale a partir de</label><input class="input" id="gv" type="date" value="2026-12-07" aria-describedby="gv-h"><p class="help" id="gv-h">Os dias anteriores continuam com a jornada atual (Seg–Sex · 44 h/semana).</p></div>
+        <div class="notice n-warning" role="status"><i data-i="triangle-alert"></i><span>Os <strong>5 membros</strong> deste cargo deixam de registrar ponto a partir de <strong>07/12/2026</strong>. Marcações pendentes de antes dessa data continuam aprováveis.</span></div>
+      </section>
+      <div class="stack hide-d"><button class="btn btn-primary btn-block">Salvar cargo</button><button class="btn btn-danger-ghost btn-block">Excluir cargo</button></div>
+    </form>
+    <aside class="stack sticky-d hide-m">
+      <section class="card pad stack"><h2 class="t">Resumo</h2><p class="summary" aria-live="polite" style="background:var(--pt-exempt-soft)"><i data-i="timer-off" style="color:var(--pt-exempt)"></i>Não registra ponto · a partir de 07/12/2026</p><p class="sm muted">Até 06/12: Seg–Sex · 4 marcações · 44 h/semana.</p><button class="btn btn-primary btn-block">Salvar cargo</button><button class="btn btn-danger-ghost btn-block">Excluir cargo</button></section>
+    </aside>
+  </div>
 </template>
 
 <script src="mockup.js"></script>

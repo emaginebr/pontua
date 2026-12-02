@@ -1,0 +1,232 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { ChevronRight, Ellipsis, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
+import { Button } from "../components/Button";
+import { DeleteTeamModal } from "../components/DeleteTeamModal";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorState } from "../components/ErrorState";
+import { LoadingState } from "../components/LoadingState";
+import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "../components/Modal";
+import { PageHeader } from "../components/PageHeader";
+import { StaleDataNotice } from "../components/StaleDataNotice";
+import { TeamFormModal } from "../components/TeamFormModal";
+import { useCompany } from "../hooks/useCompany";
+import { useConnectivity } from "../hooks/useConnectivity";
+import { useRole } from "../hooks/useRole";
+import { useTeam } from "../hooks/useTeam";
+import { toErrorMessage } from "../Services/apiClient";
+import type { TeamInfo } from "../types/team";
+import { notifyError, notifySuccess } from "../utils/notify";
+import { joinNames } from "../utils/search";
+
+type FormState = { mode: "create" } | { mode: "rename"; team: TeamInfo };
+
+/**
+ * Equipes da empresa (`/empresa/equipes`, mockup teams.html 1–3; US2, FR-005–FR-009): lista
+ * com colaboradores e gerentes; o responsável cria, renomeia e exclui (gerente vê só as suas,
+ * sem ações de responsável).
+ */
+const TeamsPage = () => {
+  const { t } = useTranslation();
+  const { activeCompany } = useCompany();
+  const { isOnline } = useConnectivity();
+  const { isOwner } = useRole();
+  const { teams, loading, error, stale, fetchedAt, load, create, rename, remove } = useTeam();
+  const [form, setForm] = useState<FormState | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [actionsFor, setActionsFor] = useState<TeamInfo | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TeamInfo | null>(null);
+  const offline = !isOnline;
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openForm = (next: FormState) => {
+    setActionsFor(null);
+    setForm(next);
+    setFormOpen(true);
+  };
+
+  const submitForm = async (name: string) => {
+    if (!form) return;
+    if (form.mode === "create") {
+      await create({ name });
+      notifySuccess(t("equipes:created", { name }));
+    } else {
+      await rename(form.team.teamId, { name });
+      notifySuccess(t("equipes:renamed", { name }));
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await remove(deleteTarget.teamId);
+      notifySuccess(t("equipes:deleted", { name: deleteTarget.name }));
+    } catch (err) {
+      notifyError(toErrorMessage(err));
+      throw err;
+    }
+  };
+
+  const newButton = isOwner ? (
+    <div className="flex flex-col gap-1 lg:items-end">
+      <Button
+        size="sm"
+        disabled={offline}
+        aria-describedby={offline ? "equipes-offline" : undefined}
+        onClick={() => openForm({ mode: "create" })}
+        icon={<Plus aria-hidden="true" className="size-5" />}
+      >
+        {t("equipes:new")}
+      </Button>
+      {offline && (
+        <p id="equipes-offline" className="text-caption text-muted">
+          {t("comum:availableOnline")}
+        </p>
+      )}
+    </div>
+  ) : undefined;
+
+  const subtitle = teams.length > 0 ? t("equipes:count", { count: teams.length }) : undefined;
+
+  const managersText = (team: TeamInfo): string | null =>
+    team.managers.length === 0
+      ? null
+      : t("equipes:managersList", { count: team.managers.length, names: joinNames(team.managers.map((m) => m.name)) });
+
+  return (
+    <>
+      <PageHeader title={t("equipes:title")} subtitle={subtitle} backTo="/empresa" actions={newButton} />
+      <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={activeCompany?.timeZone} className="mb-4" />
+
+      {loading && teams.length === 0 ? (
+        <LoadingState lines={5} label={t("equipes:loading")} />
+      ) : error && teams.length === 0 ? (
+        <ErrorState message={error} onRetry={() => void load()} retrying={loading} />
+      ) : teams.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title={t("equipes:empty")}
+          description={isOwner ? t("equipes:emptyText") : undefined}
+          action={
+            isOwner ? (
+              <Button
+                variant="secondary"
+                disabled={offline}
+                onClick={() => openForm({ mode: "create" })}
+                icon={<Plus aria-hidden="true" className="size-5" />}
+              >
+                {t("equipes:new")}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul
+          aria-label={t("equipes:listLabel")}
+          className="divide-y divide-separator overflow-hidden rounded-card border border-separator bg-surface shadow-sm"
+        >
+          {teams.map((team) => {
+            const managers = managersText(team);
+            return (
+              <li key={team.teamId} className="flex items-center gap-1 pr-1">
+                <Link
+                  to={`/empresa/equipes/${team.teamId}`}
+                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-text hover:bg-surface-2"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-title-sm break-words">{team.name}</span>
+                    <span className="text-body-sm text-muted">
+                      {t("equipes:collaborators", { count: team.collaborators })}
+                      {managers ? ` · ${managers}` : ""}
+                    </span>
+                    {!managers && (
+                      <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-warning-soft px-2 text-caption font-semibold text-warning">
+                        <TriangleAlert aria-hidden="true" className="size-3.5" />
+                        {t("equipes:noManager")}
+                      </span>
+                    )}
+                  </span>
+                  {!isOwner && <ChevronRight aria-hidden="true" className="mr-3 size-5 shrink-0 text-muted" />}
+                </Link>
+                {isOwner && (
+                  <Button
+                    variant="icon"
+                    aria-label={t("equipes:actions.label", { name: team.name })}
+                    onClick={() => setActionsFor(team)}
+                    icon={<Ellipsis aria-hidden="true" className="size-5" />}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {isOwner && teams.length > 0 && <p className="mt-3 text-caption text-muted">{t("equipes:unassignedHint")}</p>}
+
+      <Modal open={actionsFor !== null} onOpenChange={(open) => (open ? undefined : setActionsFor(null))}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{actionsFor ? t("equipes:actions.label", { name: actionsFor.name }) : ""}</ModalTitle>
+            <ModalDescription>
+              {actionsFor ? t("equipes:collaborators", { count: actionsFor.collaborators }) : ""}
+            </ModalDescription>
+          </ModalHeader>
+          {actionsFor && (
+            <ModalBody>
+              <Button
+                variant="secondary"
+                fullWidth
+                disabled={offline}
+                onClick={() => openForm({ mode: "rename", team: actionsFor })}
+                icon={<Pencil aria-hidden="true" className="size-5" />}
+              >
+                {t("equipes:actions.rename")}
+              </Button>
+              <Button
+                variant="danger-ghost"
+                fullWidth
+                disabled={offline}
+                onClick={() => {
+                  setDeleteTarget(actionsFor);
+                  setActionsFor(null);
+                }}
+                icon={<Trash2 aria-hidden="true" className="size-5" />}
+              >
+                {t("equipes:actions.delete")}
+              </Button>
+              {offline && <p className="text-caption text-muted">{t("comum:availableOnline")}</p>}
+            </ModalBody>
+          )}
+        </ModalContent>
+      </Modal>
+
+      {form && (
+        <TeamFormModal
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          mode={form.mode}
+          initialName={form.mode === "rename" ? form.team.name : ""}
+          onSubmit={submitForm}
+        />
+      )}
+
+      <DeleteTeamModal
+        open={deleteTarget !== null}
+        onOpenChange={(open) => (open ? undefined : setDeleteTarget(null))}
+        team={
+          deleteTarget
+            ? { name: deleteTarget.name, collaborators: deleteTarget.collaborators, managers: deleteTarget.managers.length }
+            : null
+        }
+        onConfirm={handleDelete}
+      />
+    </>
+  );
+};
+
+export default TeamsPage;

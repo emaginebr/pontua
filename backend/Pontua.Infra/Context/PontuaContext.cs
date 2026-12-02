@@ -19,10 +19,19 @@ public class PontuaContext : DbContext
     public const string POSITIONS_COMPANY_NAME_INDEX = "ix_positions_company_name";
     public const string MEMBERS_COMPANY_USER_INDEX = "ix_members_company_user";
     public const string MEMBER_POSITIONS_MEMBER_DATE_INDEX = "ix_member_positions_member_effective_from";
-    public const string MANAGER_POSITIONS_MEMBER_POSITION_INDEX = "ix_manager_positions_member_position";
     public const string SCHEDULES_POSITION_DATE_INDEX = "ix_schedules_position_effective_from";
     public const string SCHEDULES_MEMBER_DATE_INDEX = "ix_schedules_member_effective_from";
     public const string SCHEDULES_OWNER_CHECK = "schedules_owner_ck";
+    public const string SCHEDULES_RECORDS_PUNCHES_CHECK = "schedules_records_punches_ck";
+    public const string SCHEDULES_WEEKLY_MINUTES_CHECK = "schedules_weekly_minutes_ck";
+
+    /// <summary>
+    /// Índice único parcial <c>(company_id, lower(name)) WHERE deleted_at IS NULL</c>. Criado por SQL na migration
+    /// <c>AddTeamsAndNoPunchPositions</c> (o EF não modela índice por expressão).
+    /// </summary>
+    public const string TEAMS_COMPANY_NAME_INDEX = "ix_teams_company_name";
+    public const string TEAM_MEMBERS_ACTIVE_INDEX = "ix_team_members_active";
+    public const string TEAM_MANAGERS_ACTIVE_INDEX = "ix_team_managers_active";
     public const string INVITATIONS_TOKEN_INDEX = "ix_invitations_token";
     public const string PUNCHES_COMPANY_NSR_INDEX = "ix_punches_company_nsr";
     public const string PUNCHES_MEMBER_CLIENT_INDEX = "ix_punches_member_client";
@@ -36,7 +45,9 @@ public class PontuaContext : DbContext
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MemberPosition> MemberPositions => Set<MemberPosition>();
-    public DbSet<ManagerPosition> ManagerPositions => Set<ManagerPosition>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<TeamManager> TeamManagers => Set<TeamManager>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<ScheduleDay> ScheduleDays => Set<ScheduleDay>();
     public DbSet<SchedulePeriod> SchedulePeriods => Set<SchedulePeriod>();
@@ -63,8 +74,8 @@ public class PontuaContext : DbContext
         ConfigurePositions(modelBuilder);
         ConfigureMembers(modelBuilder);
         ConfigureMemberPositions(modelBuilder);
-        ConfigureManagerPositions(modelBuilder);
         ConfigureSchedules(modelBuilder);
+        ConfigureTeams(modelBuilder);
         ConfigureInvitations(modelBuilder);
         ConfigurePunches(modelBuilder);
         ConfigurePunchStatusChanges(modelBuilder);
@@ -107,6 +118,7 @@ public class PontuaContext : DbContext
                 .HasDefaultValue(Company.DEFAULT_MANUAL_RETRO_DAYS).HasSentinel(0);
             entity.Property(e => e.OwnerUserId).HasColumnName("owner_user_id");
             entity.Property(e => e.LastNsr).HasColumnName("last_nsr").HasDefaultValue(0L);
+            entity.Property(e => e.TeamsMigrationNotice).HasColumnName("teams_migration_notice").HasDefaultValue(false);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
 
@@ -145,7 +157,6 @@ public class PontuaContext : DbContext
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.Status).HasColumnName("status").HasConversion<int>()
                 .HasDefaultValue(MemberStatus.Active).HasSentinel((MemberStatus)0);
-            entity.Property(e => e.IsManager).HasColumnName("is_manager").HasDefaultValue(false);
             entity.Property(e => e.JoinedAt).HasColumnName("joined_at");
             entity.Property(e => e.ActiveSince).HasColumnName("active_since").HasColumnType("date");
             entity.Property(e => e.DeactivatedAt).HasColumnName("deactivated_at");
@@ -190,34 +201,19 @@ public class PontuaContext : DbContext
         });
     }
 
-    private static void ConfigureManagerPositions(ModelBuilder modelBuilder)
-    {
-        modelBuilder.Entity<ManagerPosition>(entity =>
-        {
-            entity.ToTable("manager_positions");
-            entity.HasKey(e => e.ManagerPositionId).HasName("manager_positions_pkey");
-            entity.Property(e => e.ManagerPositionId).HasColumnName("manager_position_id").UseIdentityByDefaultColumn();
-            entity.Property(e => e.MemberId).HasColumnName("member_id");
-            entity.Property(e => e.PositionId).HasColumnName("position_id");
-            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
-
-            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.MemberId)
-                .HasConstraintName("fk_member_manager_position").OnDelete(DeleteBehavior.ClientSetNull);
-            entity.HasOne<Position>().WithMany().HasForeignKey(e => e.PositionId)
-                .HasConstraintName("fk_position_manager_position").OnDelete(DeleteBehavior.ClientSetNull);
-
-            entity.HasIndex(e => new { e.MemberId, e.PositionId }).IsUnique()
-                .HasDatabaseName(MANAGER_POSITIONS_MEMBER_POSITION_INDEX);
-            entity.HasIndex(e => e.PositionId).HasDatabaseName("ix_manager_positions_position_id");
-        });
-    }
-
     private static void ConfigureSchedules(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Schedule>(entity =>
         {
-            entity.ToTable("schedules", table => table.HasCheckConstraint(SCHEDULES_OWNER_CHECK,
-                "(position_id IS NULL) <> (member_id IS NULL)"));
+            entity.ToTable("schedules", table =>
+            {
+                table.HasCheckConstraint(SCHEDULES_OWNER_CHECK, "(position_id IS NULL) <> (member_id IS NULL)");
+                // Só jornada de cargo pode deixar de registrar ponto (R-01).
+                table.HasCheckConstraint(SCHEDULES_RECORDS_PUNCHES_CHECK, "records_punches OR position_id IS NOT NULL");
+                // Carga semanal 1–10080; 0 só em versão sem ponto ou que volta à jornada do cargo (inherits_position).
+                table.HasCheckConstraint(SCHEDULES_WEEKLY_MINUTES_CHECK,
+                    "inherits_position OR (records_punches AND weekly_minutes BETWEEN 1 AND 10080) OR (NOT records_punches AND weekly_minutes = 0)");
+            });
             entity.HasKey(e => e.ScheduleId).HasName("schedules_pkey");
             entity.Property(e => e.ScheduleId).HasColumnName("schedule_id").UseIdentityByDefaultColumn();
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
@@ -227,6 +223,7 @@ public class PontuaContext : DbContext
             entity.Property(e => e.Mode).HasColumnName("mode").HasConversion<int>()
                 .HasDefaultValue(ScheduleMode.Weekly).HasSentinel((ScheduleMode)0);
             entity.Property(e => e.WeeklyMinutes).HasColumnName("weekly_minutes");
+            entity.Property(e => e.RecordsPunches).HasColumnName("records_punches").HasDefaultValue(true).HasSentinel(true);
             entity.Property(e => e.EffectiveFrom).HasColumnName("effective_from").HasColumnType("date");
             entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
@@ -282,6 +279,94 @@ public class PontuaContext : DbContext
         });
     }
 
+    private static void ConfigureTeams(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Team>(entity =>
+        {
+            entity.ToTable("teams");
+            entity.HasKey(e => e.TeamId).HasName("teams_pkey");
+            entity.Property(e => e.TeamId).HasColumnName("team_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(Team.NAME_MAX_LENGTH).IsRequired();
+            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.Property(e => e.DeletedByUserId).HasColumnName("deleted_by_user_id");
+            entity.Ignore(e => e.IsDeleted);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_team").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId)
+                .HasConstraintName("fk_user_team").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.DeletedByUserId)
+                .HasConstraintName("fk_user_team_deleted").OnDelete(DeleteBehavior.ClientSetNull);
+
+            // ix_teams_company_name (único, (company_id, lower(name)), deleted_at IS NULL) é criado por SQL na migration.
+            entity.HasIndex(e => e.CompanyId).HasDatabaseName("ix_teams_company_id");
+            entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("ix_teams_created_by_user_id");
+            entity.HasIndex(e => e.DeletedByUserId).HasDatabaseName("ix_teams_deleted_by_user_id");
+        });
+
+        modelBuilder.Entity<TeamMember>(entity =>
+        {
+            entity.ToTable("team_members");
+            entity.HasKey(e => e.TeamMemberId).HasName("team_members_pkey");
+            entity.Property(e => e.TeamMemberId).HasColumnName("team_member_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.TeamId).HasColumnName("team_id");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.AddedAt).HasColumnName("added_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.AddedByUserId).HasColumnName("added_by_user_id");
+            entity.Property(e => e.RemovedAt).HasColumnName("removed_at");
+            entity.Property(e => e.RemovedByUserId).HasColumnName("removed_by_user_id");
+            entity.Ignore(e => e.IsActive);
+
+            entity.HasOne(e => e.Team).WithMany().HasForeignKey(e => e.TeamId)
+                .HasConstraintName("fk_team_team_member").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.MemberId)
+                .HasConstraintName("fk_member_team_member").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.AddedByUserId)
+                .HasConstraintName("fk_user_team_member").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RemovedByUserId)
+                .HasConstraintName("fk_user_team_member_removed").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.TeamId, e.MemberId }).IsUnique()
+                .HasFilter("removed_at IS NULL").HasDatabaseName(TEAM_MEMBERS_ACTIVE_INDEX);
+            entity.HasIndex(e => e.MemberId).HasFilter("removed_at IS NULL").HasDatabaseName("ix_team_members_member");
+            entity.HasIndex(e => e.AddedByUserId).HasDatabaseName("ix_team_members_added_by_user_id");
+            entity.HasIndex(e => e.RemovedByUserId).HasDatabaseName("ix_team_members_removed_by_user_id");
+        });
+
+        modelBuilder.Entity<TeamManager>(entity =>
+        {
+            entity.ToTable("team_managers");
+            entity.HasKey(e => e.TeamManagerId).HasName("team_managers_pkey");
+            entity.Property(e => e.TeamManagerId).HasColumnName("team_manager_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.TeamId).HasColumnName("team_id");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.AssignedAt).HasColumnName("assigned_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.AssignedByUserId).HasColumnName("assigned_by_user_id");
+            entity.Property(e => e.RemovedAt).HasColumnName("removed_at");
+            entity.Property(e => e.RemovedByUserId).HasColumnName("removed_by_user_id");
+            entity.Ignore(e => e.IsActive);
+
+            entity.HasOne(e => e.Team).WithMany().HasForeignKey(e => e.TeamId)
+                .HasConstraintName("fk_team_team_manager").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.MemberId)
+                .HasConstraintName("fk_member_team_manager").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.AssignedByUserId)
+                .HasConstraintName("fk_user_team_manager").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RemovedByUserId)
+                .HasConstraintName("fk_user_team_manager_removed").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.TeamId, e.MemberId }).IsUnique()
+                .HasFilter("removed_at IS NULL").HasDatabaseName(TEAM_MANAGERS_ACTIVE_INDEX);
+            entity.HasIndex(e => e.MemberId).HasFilter("removed_at IS NULL").HasDatabaseName("ix_team_managers_member");
+            entity.HasIndex(e => e.AssignedByUserId).HasDatabaseName("ix_team_managers_assigned_by_user_id");
+            entity.HasIndex(e => e.RemovedByUserId).HasDatabaseName("ix_team_managers_removed_by_user_id");
+        });
+    }
+
     private static void ConfigureInvitations(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Invitation>(entity =>
@@ -291,6 +376,7 @@ public class PontuaContext : DbContext
             entity.Property(e => e.InvitationId).HasColumnName("invitation_id").UseIdentityByDefaultColumn();
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
             entity.Property(e => e.PositionId).HasColumnName("position_id");
+            entity.Property(e => e.TeamId).HasColumnName("team_id");
             entity.Property(e => e.Token).HasColumnName("token").HasMaxLength(64).IsRequired();
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.RevokedAt).HasColumnName("revoked_at");
@@ -304,11 +390,14 @@ public class PontuaContext : DbContext
                 .HasConstraintName("fk_position_invitation").OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId)
                 .HasConstraintName("fk_user_invitation").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Team>().WithMany().HasForeignKey(e => e.TeamId)
+                .HasConstraintName("fk_team_invitation").OnDelete(DeleteBehavior.ClientSetNull);
 
             entity.HasIndex(e => e.Token).IsUnique().HasDatabaseName(INVITATIONS_TOKEN_INDEX);
             entity.HasIndex(e => new { e.CompanyId, e.CreatedAt }).HasDatabaseName("ix_invitations_company_created_at");
             entity.HasIndex(e => e.PositionId).HasDatabaseName("ix_invitations_position_id");
             entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("ix_invitations_created_by_user_id");
+            entity.HasIndex(e => e.TeamId).HasFilter("team_id IS NOT NULL").HasDatabaseName("ix_invitations_team_id");
         });
     }
 

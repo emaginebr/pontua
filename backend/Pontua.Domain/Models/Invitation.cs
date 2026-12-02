@@ -7,6 +7,9 @@ public class Invitation
     public long CompanyId { get; set; }
     public long PositionId { get; set; }
 
+    /// <summary>Equipe em que o membro entra ao aceitar (nula = convite sem equipe).</summary>
+    public long? TeamId { get; set; }
+
     /// <summary>32 bytes aleatórios em base64url (43 caracteres).</summary>
     public string Token { get; set; } = string.Empty;
 

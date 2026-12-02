@@ -29,6 +29,11 @@ export interface ApprovalContextType {
   fetchedAt: string | null;
   /** Marcações com análise em andamento */
   reviewing: number[];
+  /**
+   * Análises concluídas com sucesso nesta sessão (na empresa ativa). Permite descontar do resumo
+   * das equipes as pendências decididas depois que ele foi carregado (REVIEW T065, A-2)
+   */
+  reviewedCount: number;
   // Métodos
   load: (filter: ApprovalFilter) => Promise<void>;
   /** Recarrega o último filtro pedido */
@@ -118,6 +123,7 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
   const [stale, setStale] = useState(false);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<number[]>([]);
+  const [reviewedCount, setReviewedCount] = useState(0);
   const [trackedCompany, setTrackedCompany] = useState<number | null>(companyId);
   const requestId = useRef(0);
   const countRequestId = useRef(0);
@@ -137,6 +143,7 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
     setStale(false);
     setFetchedAt(null);
     setReviewing([]);
+    setReviewedCount(0);
   }
 
   const handleError = useCallback((err: unknown): never => {
@@ -250,6 +257,7 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
           replacePunch(previous, punchId, () => result, result.status === "approved" ? "superseded" : undefined),
         );
         reviewingRef.current.delete(punchId);
+        setReviewedCount((count) => count + 1);
         if (location) void refreshMemberDay(location.date, location.memberId);
         void refreshCount();
         return result;
@@ -289,6 +297,7 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
       stale,
       fetchedAt,
       reviewing,
+      reviewedCount,
       load,
       reload,
       approve,
@@ -296,7 +305,23 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
       refreshCount,
       clearError,
     }),
-    [days, canSupervise, pendingCount, loading, error, stale, fetchedAt, reviewing, load, reload, approve, reject, refreshCount, clearError],
+    [
+      days,
+      canSupervise,
+      pendingCount,
+      loading,
+      error,
+      stale,
+      fetchedAt,
+      reviewing,
+      reviewedCount,
+      load,
+      reload,
+      approve,
+      reject,
+      refreshCount,
+      clearError,
+    ],
   );
 
   return <ApprovalContext.Provider value={value}>{children}</ApprovalContext.Provider>;

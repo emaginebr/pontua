@@ -9,6 +9,7 @@ import {
   Crown,
   Eye,
   History,
+  Lock,
   RotateCcw,
   ShieldCheck,
   UserCheck,
@@ -17,6 +18,8 @@ import {
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
+import { ChangePositionModal } from "../components/ChangePositionModal";
+import type { ChangePositionTarget } from "../components/ChangePositionModal";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { DayCard, DaysOffCard } from "../components/DayCard";
 import { EmptyState } from "../components/EmptyState";
@@ -29,7 +32,6 @@ import { PeriodFilter } from "../components/PeriodFilter";
 import { RoleBadges } from "../components/RoleBadge";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
-import { Select } from "../components/Select";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { SummaryHeader } from "../components/SummaryHeader";
 import { TextField } from "../components/TextField";
@@ -39,9 +41,8 @@ import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { useMembers } from "../hooks/useMembers";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
-import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
-import { fieldErrorsOf, isApiError, toErrorMessage } from "../Services/apiClient";
+import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { MemberInfo } from "../types/member";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, isValidYmd, toYmdInZone, todayInZone } from "../utils/dateTime";
@@ -63,13 +64,15 @@ const NO_DAYS: DayRecord[] = [];
 const SCHEDULE_ID_PREFIX = "jornada-membro";
 const SECTION = "rounded-card border border-separator bg-surface p-4 shadow-sm";
 
-type Dialog = "position" | "schedule" | "clearSchedule" | "manager" | "deactivate" | "ownerBlocked" | "reactivate" | null;
+type Dialog = "schedule" | "clearSchedule" | "deactivate" | "ownerBlocked" | "reactivate" | null;
 
 /**
  * Detalhe do membro (`/empresa/membros/:memberId`, mockup members.html; US7, FR-020): dados,
- * cargo e histórico, jornada (do cargo ou própria), histórico e resumo do período; ações do
- * responsável: trocar cargo, jornada própria / voltar à do cargo, gestor por cargos, desativar e
- * reativar (desativar o responsável é explicado e leva à transferência).
+ * cargo e histórico, jornada (do cargo ou própria), equipes de que é colaborador e que gerencia,
+ * histórico e resumo do período; ações do responsável: trocar cargo, jornada própria / voltar à
+ * do cargo, desativar e reativar (desativar o responsável é explicado e leva à transferência).
+ * O gerente vê só "Trocar cargo", desabilitado com o motivo quando não é permitido (FR-014).
+ * Gerentes de equipe são designados na gestão da equipe (feature 003), não aqui.
  */
 const MemberDetailPage = () => {
   const { t } = useTranslation();
@@ -80,12 +83,11 @@ const MemberDetailPage = () => {
   const filter = usePeriodFilter();
   const isDesktop = useIsDesktop();
   const { activeCompany } = useCompany();
-  const { isOwner } = useRole();
+  const { isOwner, managedTeams, canSupervise } = useRole();
   const { isOnline } = useConnectivity();
-  const { selected, stale: memberStale, fetchedAt: memberFetchedAt, get, changePosition, setSchedule, clearSchedule, deactivate, reactivate, setManager } =
+  const { selected, stale: memberStale, fetchedAt: memberFetchedAt, get, setSchedule, clearSchedule, deactivate, reactivate } =
     useMembers();
   const history = useHistory();
-  const { positions, load: loadPositions } = usePositions();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = todayInZone(timeZone);
   const offline = !isOnline;
@@ -96,17 +98,11 @@ const MemberDetailPage = () => {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   // Trocar cargo
-  const [positionValue, setPositionValue] = useState("");
-  const [positionFrom, setPositionFrom] = useState(today);
-  const [positionErrors, setPositionErrors] = useState<{ positionId?: string; effectiveFrom?: string }>({});
+  const [positionTarget, setPositionTarget] = useState<ChangePositionTarget | null>(null);
   // Jornada própria
   const [draft, setDraft] = useState<ScheduleDraft>(() => defaultScheduleDraft(today));
   const [scheduleErrors, setScheduleErrors] = useState<ScheduleErrors>({});
   const [clearFrom, setClearFrom] = useState(today);
-  // Gestor
-  const [managerOn, setManagerOn] = useState(false);
-  const [managedIds, setManagedIds] = useState<number[]>([]);
-  const [managerError, setManagerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const member: MemberInfo | null = selected?.memberId === memberId ? selected : null;
@@ -132,10 +128,6 @@ const MemberDetailPage = () => {
   useEffect(() => {
     if (validId) void loadHistory({ month, start, end }, memberId);
   }, [validId, loadHistory, month, start, end, memberId]);
-
-  useEffect(() => {
-    if (isOwner) void loadPositions();
-  }, [isOwner, loadPositions]);
 
   const days = history.memberId === memberId ? history.days : NO_DAYS;
   const summary = history.memberId === memberId ? history.summary : null;
@@ -182,42 +174,35 @@ const MemberDetailPage = () => {
   const positionHistory = [...(member.positionHistory ?? [])].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
   const currentPosition = positionHistory.find((item) => item.effectiveFrom <= today) ?? null;
   const ownSchedules = member.scheduleHistory ?? [];
-  const managedNames = positions
-    .filter((position) => member.managedPositionIds.includes(position.positionId))
-    .map((position) => position.name);
+  // Equipes como colaborador e as gerenciadas, um chip só por equipe (colaborador e gerente da mesma)
+  const managedIds = new Set((member.managedTeams ?? []).map((team) => team.teamId));
+  const teamChips = [
+    ...(member.teams ?? []).map((team) => ({ teamId: team.teamId, name: team.name, manager: managedIds.has(team.teamId) })),
+    ...(member.managedTeams ?? [])
+      .filter((team) => !(member.teams ?? []).some((item) => item.teamId === team.teamId))
+      .map((team) => ({ teamId: team.teamId, name: team.name, manager: true })),
+  ];
   const firstName = member.name.split(" ")[0] ?? member.name;
 
   // --- Ações -------------------------------------------------------------------------------
 
   const openPosition = () => {
-    setPositionValue(member.position ? String(member.position.positionId) : "");
-    setPositionFrom(today);
-    setPositionErrors({});
-    setDialogError(null);
-    setDialog("position");
+    setPositionTarget({ memberId: member.memberId, name: member.name, positionId: member.position?.positionId ?? null });
   };
 
-  const submitPosition = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const next: { positionId?: string; effectiveFrom?: string } = {};
-    if (!positionValue) next.positionId = t("membros:position.errors.position");
-    if (!isValidYmd(positionFrom)) next.effectiveFrom = t("membros:position.errors.date");
-    setPositionErrors(next);
-    if (next.positionId || next.effectiveFrom) return;
-    setSaving(true);
-    try {
-      await changePosition(member.memberId, { positionId: Number(positionValue), effectiveFrom: positionFrom });
-      notifySuccess(t("membros:position.saved", { name: firstName }));
-      setDialog(null);
-    } catch (err) {
-      const fields = fieldErrorsOf(err);
-      const apiErrors = { positionId: fields.positionid, effectiveFrom: fields.effectivefrom };
-      setPositionErrors(apiErrors);
-      if (!apiErrors.positionId && !apiErrors.effectiveFrom) failed(err);
-    } finally {
-      setSaving(false);
-    }
-  };
+  /**
+   * Gerente (FR-014): não troca o próprio cargo, o do responsável nem o de quem gerencia uma
+   * equipe que ele também gerencia. A ação fica visível e desabilitada com o motivo.
+   */
+  const positionBlockedReason: string | null = isOwner
+    ? null
+    : isSelf
+      ? t("membros:position.blocked.self")
+      : member.isOwner
+        ? t("membros:position.blocked.owner")
+        : (member.managedTeams ?? []).some((team) => managedTeams.some((mine) => mine.teamId === team.teamId))
+          ? t("membros:position.blocked.manager")
+          : null;
 
   const openSchedule = () => {
     setDraft(draftFromSchedule(member.currentSchedule, today));
@@ -275,37 +260,6 @@ const MemberDetailPage = () => {
     }
   };
 
-  const openManager = () => {
-    setManagerOn(member.isManager);
-    setManagedIds(member.managedPositionIds);
-    setManagerError(null);
-    setDialogError(null);
-    setDialog("manager");
-  };
-
-  const submitManager = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setDialogError(null);
-    // Backend: `isManager = true` exige ao menos um cargo
-    if (managerOn && managedIds.length === 0) {
-      setManagerError(t("membros:manager.errors.positions"));
-      return;
-    }
-    setManagerError(null);
-    setSaving(true);
-    try {
-      await setManager(member.memberId, { isManager: managerOn, positionIds: managerOn ? managedIds : [] });
-      notifySuccess(managerOn ? t("membros:manager.saved", { name: firstName }) : t("membros:manager.removed", { name: firstName }));
-      setDialog(null);
-    } catch (err) {
-      const fieldError = fieldErrorsOf(err).positionids;
-      if (fieldError) setManagerError(fieldError);
-      else failed(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const openDeactivate = () => {
     setDialogError(null);
     setDialog(member.isOwner ? "ownerBlocked" : "deactivate");
@@ -330,11 +284,6 @@ const MemberDetailPage = () => {
       throw err;
     }
   };
-
-  const toggleManaged = (positionId: number) =>
-    setManagedIds((previous) =>
-      previous.includes(positionId) ? previous.filter((id) => id !== positionId) : [...previous, positionId],
-    );
 
   const renderPunchAction = (punch: PunchInfo, name: string) => (
     <Link
@@ -389,12 +338,25 @@ const MemberDetailPage = () => {
                   <ScheduleSummary schedule={shapeFromInfo(member.currentSchedule)} className="block" />
                 )}
               </dd>
-              {member.isManager && (
-                <>
-                  <dt className="font-semibold text-muted">{t("membros:manager.label")}</dt>
-                  <dd>{managedNames.length > 0 ? managedNames.join(", ") : t("membros:manager.count", { count: member.managedPositionIds.length })}</dd>
-                </>
-              )}
+              <dt className="font-semibold text-muted">{t("membros:teams.label")}</dt>
+              {/* A-8: um chip por equipe; a gerenciada ganha `ShieldCheck` e "· gerente" (texto, não só ícone) */}
+              <dd>
+                {teamChips.length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {teamChips.map((team) => (
+                      <li
+                        key={team.teamId}
+                        className="inline-flex h-7 items-center gap-1 rounded-full border border-separator bg-surface-2 px-2.5 text-caption font-semibold text-text"
+                      >
+                        {team.manager && <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-success" />}
+                        {team.manager ? t("membros:teams.managerChip", { name: team.name }) : team.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-muted">{t("membros:teams.none")}</span>
+                )}
+              </dd>
             </dl>
           </section>
 
@@ -420,7 +382,7 @@ const MemberDetailPage = () => {
                 {items.map((item) =>
                   item.kind === "off" ? (
                     <li key={item.days[0]?.date}>
-                      <DaysOffCard days={item.days} />
+                      <DaysOffCard days={item.days} noPunch={item.noPunch} />
                     </li>
                   ) : (
                     <li key={item.day.date}>
@@ -456,11 +418,6 @@ const MemberDetailPage = () => {
                         {t("membros:schedule.clear")}
                       </Button>
                     )}
-                    {!member.isOwner && (
-                      <Button variant="secondary" fullWidth className={actionButton} disabled={offline} onClick={openManager} icon={<ShieldCheck aria-hidden="true" className="size-5" />}>
-                        {member.isManager ? t("membros:manager.edit") : t("membros:manager.make")}
-                      </Button>
-                    )}
                     <Button variant="danger-ghost" fullWidth disabled={offline} onClick={openDeactivate} icon={<UserX aria-hidden="true" className="size-5" />}>
                       {t("membros:deactivate.button", { name: firstName })}
                     </Button>
@@ -471,6 +428,42 @@ const MemberDetailPage = () => {
                   </Button>
                 )}
               </div>
+            </section>
+          )}
+
+          {!isOwner && canSupervise && active && (
+            <section aria-labelledby="membro-acoes" className={SECTION}>
+              <h2 id="membro-acoes" className="mb-2 text-title-sm text-text">
+                {t("membros:actions")}
+              </h2>
+              <Button
+                variant="secondary"
+                fullWidth
+                className={actionButton}
+                disabled={offline || positionBlockedReason !== null}
+                aria-describedby={positionBlockedReason ? "membro-cargo-motivo" : offline ? "membro-offline" : undefined}
+                onClick={openPosition}
+                icon={
+                  positionBlockedReason ? (
+                    <Lock aria-hidden="true" className="size-5" />
+                  ) : (
+                    <BriefcaseBusiness aria-hidden="true" className="size-5" />
+                  )
+                }
+              >
+                {t("membros:position.action")}
+              </Button>
+              {positionBlockedReason ? (
+                <p id="membro-cargo-motivo" className="mt-1.5 text-caption text-muted">
+                  {positionBlockedReason}
+                </p>
+              ) : (
+                offline && (
+                  <p id="membro-offline" className="mt-1.5 text-caption text-muted">
+                    {t("comum:availableOnline")}
+                  </p>
+                )
+              )}
             </section>
           )}
 
@@ -523,49 +516,8 @@ const MemberDetailPage = () => {
         </aside>
       </div>
 
-      {/* Trocar cargo */}
-      <Modal open={dialog === "position"} onOpenChange={(open) => (open ? undefined : closeDialog())}>
-        <ModalContent>
-          <ModalHeader>
-            <ModalTitle>{t("membros:position.title", { name: member.name })}</ModalTitle>
-            <ModalDescription>{t("membros:position.description")}</ModalDescription>
-          </ModalHeader>
-          <form noValidate onSubmit={(event) => void submitPosition(event)}>
-            <ModalBody>
-              {dialogError && <Notice variant="danger" role="alert">{dialogError}</Notice>}
-              <Select
-                label={t("membros:position.new")}
-                value={positionValue}
-                onChange={(event) => setPositionValue(event.target.value)}
-                error={positionErrors.positionId}
-              >
-                <option value="">{t("convites:fields.positionPlaceholder")}</option>
-                {positions.map((position) => (
-                  <option key={position.positionId} value={position.positionId}>
-                    {position.name}
-                  </option>
-                ))}
-              </Select>
-              <TextField
-                label={t("membros:position.from")}
-                type="date"
-                value={positionFrom}
-                help={t("membros:position.fromHelp")}
-                onChange={(event) => setPositionFrom(event.target.value)}
-                error={positionErrors.effectiveFrom}
-              />
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="secondary" onClick={closeDialog} disabled={saving}>
-                {t("comum:cancel")}
-              </Button>
-              <Button type="submit" loading={saving} loadingText={t("comum:saving")}>
-                {t("membros:position.save")}
-              </Button>
-            </ModalFooter>
-          </form>
-        </ModalContent>
-      </Modal>
+      {/* Trocar cargo (responsável, ou gerente quando permitido) */}
+      <ChangePositionModal target={positionTarget} onClose={() => setPositionTarget(null)} />
 
       {/* Jornada própria */}
       <Modal open={dialog === "schedule"} onOpenChange={(open) => (open ? undefined : closeDialog())}>
@@ -618,62 +570,6 @@ const MemberDetailPage = () => {
           onChange={(event) => setClearFrom(event.target.value)}
         />
       </ConfirmModal>
-
-      {/* Gestor */}
-      <Modal open={dialog === "manager"} onOpenChange={(open) => (open ? undefined : closeDialog())}>
-        <ModalContent>
-          <ModalHeader>
-            <ModalTitle>{t("membros:manager.title", { name: member.name })}</ModalTitle>
-            <ModalDescription>{t("membros:manager.description")}</ModalDescription>
-          </ModalHeader>
-          <form noValidate onSubmit={(event) => void submitManager(event)}>
-            <ModalBody>
-              {dialogError && <Notice variant="danger" role="alert">{dialogError}</Notice>}
-              <label className="flex min-h-touch items-center gap-3 rounded-control border border-border px-3.5">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-primary"
-                  checked={managerOn}
-                  onChange={(event) => setManagerOn(event.target.checked)}
-                />
-                <span className="font-semibold">{t("membros:manager.toggle", { name: firstName })}</span>
-              </label>
-              {managerOn && (
-                <fieldset
-                  className="flex flex-col gap-2"
-                  aria-describedby={managerError ? "gestor-cargos-erro" : undefined}
-                >
-                  <legend className="mb-1 text-label text-text">{t("membros:manager.positions")}</legend>
-                  {positions.map((position) => (
-                    <label key={position.positionId} className="flex min-h-touch items-center gap-3 px-1">
-                      <input
-                        type="checkbox"
-                        className="size-5 accent-primary"
-                        checked={managedIds.includes(position.positionId)}
-                        onChange={() => toggleManaged(position.positionId)}
-                      />
-                      <span>{position.name}</span>
-                    </label>
-                  ))}
-                  {managerError && (
-                    <p id="gestor-cargos-erro" role="alert" className="text-body-sm font-[550] text-danger">
-                      {managerError}
-                    </p>
-                  )}
-                </fieldset>
-              )}
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="secondary" onClick={closeDialog} disabled={saving}>
-                {t("comum:cancel")}
-              </Button>
-              <Button type="submit" loading={saving} loadingText={t("comum:saving")}>
-                {t("membros:manager.save")}
-              </Button>
-            </ModalFooter>
-          </form>
-        </ModalContent>
-      </Modal>
 
       {/* Desativar */}
       <ConfirmModal

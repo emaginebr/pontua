@@ -9,10 +9,15 @@ import {
   companyInfo,
   companySummary,
   memberInfo,
+  myAccessInfo,
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
+import type { MyAccessInfo } from "../../types/company";
 import type { MemberInfo } from "../../types/member";
+
+/** Gerente da equipe Suporte (memberId 30), não responsável. */
+const MANAGER = myAccessInfo({ memberId: 30, isOwner: false, managedTeams: [{ teamId: 3, name: "Suporte" }] });
 
 const joao = (overrides: Partial<MemberInfo> = {}): MemberInfo =>
   memberInfo({
@@ -28,12 +33,16 @@ const joao = (overrides: Partial<MemberInfo> = {}): MemberInfo =>
     ...overrides,
   });
 
-const setup = async (member: MemberInfo = joao(), routes: MockRoute[] = []) => {
+const setup = async (member: MemberInfo = joao(), routes: MockRoute[] = [], access?: MyAccessInfo) => {
   seedSession();
   const api = mockFetch([
     ...routes,
-    { method: "GET", url: "/api/companies", response: jsonResponse([companySummary()]) },
-    { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo()) },
+    {
+      method: "GET",
+      url: "/api/companies",
+      response: jsonResponse([companySummary(access ? { isOwner: access.isOwner, managesTeams: access.managedTeams.length > 0, memberId: access.memberId } : {})]),
+    },
+    { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo(access ? { myAccess: access } : {})) },
     { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
     { method: "GET", url: `/api/companies/3/members/${member.memberId}`, response: jsonResponse(member) },
     {
@@ -99,30 +108,78 @@ describe("MemberDetailPage", () => {
     });
   });
 
-  it("gestor exige ao menos um cargo e envia os cargos escolhidos", async () => {
-    const { api, user } = await setup(joao(), [
-      {
-        method: "PUT",
-        url: "/api/companies/3/members/15/manager",
-        response: jsonResponse(joao({ isManager: true, managedPositionIds: [4] })),
-      },
-    ]);
+  it("gerente vê só \"Trocar cargo\" e troca o cargo de um colaborador da equipe", async () => {
+    const { api, user } = await setup(
+      joao({ teams: [{ teamId: 3, name: "Suporte" }] }),
+      [
+        {
+          method: "PUT",
+          url: "/api/companies/3/members/15/position",
+          response: jsonResponse(joao({ position: { positionId: 6, name: "Padeiro" } })),
+        },
+      ],
+      MANAGER,
+    );
 
-    await user.click(screen.getByRole("button", { name: "Tornar gestor" }));
-    const dialog = await screen.findByRole("dialog", { name: "Gestor: João Lima" });
-    await user.click(within(dialog).getByRole("checkbox", { name: "João é gestor" }));
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(within(dialog).getByText("Escolha pelo menos um cargo para o gestor supervisionar.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desativar João" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Definir jornada própria" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Trocar cargo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Trocar o cargo de João Lima" });
+    await within(dialog).findByRole("option", { name: "Padeiro" });
+    await user.selectOptions(within(dialog).getByLabelText("Novo cargo"), "6");
+    await user.click(within(dialog).getByRole("button", { name: "Trocar cargo" }));
+
+    // O estado do sonner é global: o toast do teste anterior pode ainda estar na lista
+    expect((await screen.findAllByText("Cargo de João atualizado")).length).toBeGreaterThan(0);
+    expect(api.requestsTo("/api/companies/3/members/15/position", "PUT")).toHaveLength(1);
+  });
+
+  it("gerente: troca de cargo de outro gerente das suas equipes fica desabilitada com o motivo", async () => {
+    const { view } = await setup(
+      joao({ teams: [{ teamId: 3, name: "Suporte" }], managedTeams: [{ teamId: 3, name: "Suporte" }] }),
+      [],
+      MANAGER,
+    );
+
+    const button = screen.getByRole("button", { name: "Trocar cargo" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("Você não pode trocar o cargo de quem também gerencia uma equipe sua.");
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("mostra as equipes do membro em chips, com a indicação de gerente, sem ação de gestor por cargo", async () => {
+    const { api, view } = await setup(
+      joao({
+        teams: [
+          { teamId: 3, name: "Suporte" },
+          { teamId: 7, name: "Vendas" },
+        ],
+        managedTeams: [
+          { teamId: 3, name: "Suporte" },
+          { teamId: 9, name: "Loja Norte" },
+        ],
+      }),
+    );
+
+    const teamsCell = screen.getByText("Equipes").nextElementSibling as HTMLElement;
+    expect(teamsCell.tagName).toBe("DD");
+    // A-8: um chip por equipe; colaborador e gerente da mesma equipe = um chip só
+    const chips = within(teamsCell).getAllByRole("listitem");
+    expect(chips.map((item) => item.textContent)).toEqual(["Suporte · gerente", "Vendas", "Loja Norte · gerente"]);
+    expect(screen.queryByText("Gerente de")).not.toBeInTheDocument();
+    // Papel "Gerente" (gerencia ao menos uma equipe)
+    expect(screen.getByText("Gerente")).toBeInTheDocument();
+    // O gestor por cargo foi removido (FR-027): sem botão e sem chamada `PUT .../manager`
+    expect(screen.queryByRole("button", { name: /gestor/i })).not.toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/members/15/manager")).toHaveLength(0);
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
 
-    await user.click(within(dialog).getByRole("checkbox", { name: "Atendente" }));
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+  it("membro sem equipe mostra \"Sem equipe\" e nenhum chip", async () => {
+    await setup();
 
-    expect(await screen.findByText("João agora é gestor")).toBeInTheDocument();
-    expect(api.requestsTo("/api/companies/3/members/15/manager", "PUT")[0]?.body).toEqual({
-      isManager: true,
-      positionIds: [4],
-    });
+    expect(screen.getByText("Sem equipe")).toBeInTheDocument();
+    expect(screen.queryByText(/· gerente/)).not.toBeInTheDocument();
   });
 
   it("desativar o responsável é bloqueado com explicação e atalho para a transferência", async () => {
@@ -138,8 +195,8 @@ describe("MemberDetailPage", () => {
       "/empresa/configuracoes",
     );
     expect(api.requestsTo("/api/companies/3/members/12/deactivate")).toHaveLength(0);
-    // O responsável não vira "gestor"
-    expect(screen.queryByRole("button", { name: "Tornar gestor" })).not.toBeInTheDocument();
+    // Não há mais ação de gestor por cargo
+    expect(screen.queryByRole("button", { name: /gestor/i })).not.toBeInTheDocument();
   });
 
   it("desativa um membro com confirmação e mostra o erro da API se houver", async () => {

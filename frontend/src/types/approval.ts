@@ -1,5 +1,6 @@
 /** Tipos do painel de aprovações (API › Approvals). */
 import type { PunchInfo } from "./punch";
+import type { TeamRef } from "./team";
 
 /** `missing` = dia útil sem marcação efetiva; `pending` = alguma marcação pendente. */
 export type PanelSituation = "missing" | "pending";
@@ -13,6 +14,12 @@ export interface PendingPanelMember {
   name: string;
   /** Nome do cargo vigente no dia */
   position: string | null;
+  /**
+   * Equipes atuais de que o membro é colaborador, em ordem de nome (todas, não só as do gerente);
+   * `[]` sem equipe. Opcional: servidores anteriores à revisão T065 (A-10) não mandam o campo —
+   * ausente vale como `[]`
+   */
+  teams?: TeamRef[];
   situation: PanelSituation;
   isWorkDay: boolean;
   /** Todas as marcações do dia */

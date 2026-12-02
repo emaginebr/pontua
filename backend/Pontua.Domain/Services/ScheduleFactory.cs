@@ -54,6 +54,13 @@ public static class ScheduleFactory
         if ((positionId == null) == (memberId == null))
             throw new ArgumentException("A jornada pertence a um cargo ou a um membro (exatamente um).");
 
+        if (!input.RecordsPunches)
+        {
+            if (positionId == null)
+                throw new ArgumentException("Só a jornada de cargo pode deixar de registrar ponto.", nameof(input));
+            return NoPunch(companyId, positionId.Value, effectiveFrom, createdByUserId, utcNow);
+        }
+
         var mode = ParseMode(input.Mode);
         var schedule = new Schedule
         {
@@ -90,6 +97,23 @@ public static class ScheduleFactory
     }
 
     /// <summary>
+    /// Versão de jornada de cargo sem ponto (R-01): sem dias nem períodos, carga semanal 0, modo semanal (ignorado).
+    /// </summary>
+    public static Schedule NoPunch(long companyId, long positionId, DateOnly effectiveFrom, long createdByUserId, DateTime utcNow) => new()
+    {
+        CompanyId = companyId,
+        PositionId = positionId,
+        MemberId = null,
+        InheritsPosition = false,
+        RecordsPunches = false,
+        Mode = ScheduleMode.Weekly,
+        WeeklyMinutes = 0,
+        EffectiveFrom = effectiveFrom,
+        CreatedByUserId = createdByUserId,
+        CreatedAt = utcNow
+    };
+
+    /// <summary>
     /// Versão de jornada de membro que encerra a jornada própria e volta à do cargo (<c>inherits_position</c>, R-08).
     /// Modo e carga são ignorados pelo resolvedor; não há dias nem períodos.
     /// </summary>
@@ -116,6 +140,7 @@ public static class ScheduleFactory
             Mode = ToModeString(schedule.Mode),
             EffectiveFrom = schedule.EffectiveFrom,
             WeeklyMinutes = schedule.WeeklyMinutes,
+            RecordsPunches = schedule.RecordsPunches,
             InheritsPosition = schedule.InheritsPosition ? true : null,
             Days = schedule.Days
                 .OrderBy(d => d.DayOfWeek)

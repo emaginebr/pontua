@@ -52,6 +52,22 @@ describe("InvitePage", () => {
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
+  it("convite de equipe mostra o nome da equipe, sem violações", async () => {
+    mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ teamName: "Loja Centro" })) }]);
+    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+
+    expect(await screen.findByText("Equipe: Loja Centro")).toBeInTheDocument();
+    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("convite sem equipe não mostra a linha de equipe", async () => {
+    mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ teamName: null })) }]);
+    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+
+    await screen.findByRole("heading", { level: 1, name: "Você foi convidado para Padaria Sol como Atendente" });
+    expect(screen.queryByText(/^Equipe:/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["expired" as const, "Este convite expirou", /venceu em 02\/12\/2026\. Peça um novo link/],
     ["revoked" as const, "Este convite foi revogado", /não vale mais\. Peça um novo link/],

@@ -110,7 +110,7 @@ public class PositionsController : ControllerBase
 
     /// <summary>Exclui um cargo nunca usado (só o responsável).</summary>
     /// <response code="204">Cargo excluído.</response>
-    /// <response code="409">Cargo com histórico (membros, convites ou gestores): renomeie-o.</response>
+    /// <response code="409">Cargo com histórico (membros ou convites): renomeie-o.</response>
     /// <response code="422">Cargo com membros ativos.</response>
     [HttpDelete("{positionId:long}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

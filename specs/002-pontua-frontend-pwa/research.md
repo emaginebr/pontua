@@ -27,7 +27,7 @@ stack da constituição.
   tipografia, espaçamentos, raios, sombras — validados para contraste AA), `components.md`
   (especificação de componentes e estados), mockups HTML das telas-chave (`screens/*.html`) e os
   ícones do PWA (any/maskable 192/512, apple-touch, favicon) gerados da logomarca. O
-  `frontend-react-developer` consome os tokens via `@theme` do Tailwind e não inventa estilos.
+  `react-developer` consome os tokens via `@theme` do Tailwind e não inventa estilos.
 - **Rationale**: constituição exige o `ux-designer` primeiro para interfaces novas; o pedido do
   usuário também.
 - **Alternatives considered**: shadcn/ui pronto sem direção própria (identidade genérica).
@@ -201,7 +201,7 @@ stack da constituição.
 - **`ux-designer`**: `docs/design/*` (direção, tokens, componentes, mockups das telas-chave em
   mobile e desktop) e ícones/imagens do PWA em `frontend/public/` a partir da logomarca. Não
   escreve `.tsx`.
-- **`frontend-react-developer`**: todo o código em `frontend/` (projeto, PWA, services,
+- **`react-developer`**: todo o código em `frontend/` (projeto, PWA, services,
   contexts, hooks, páginas, componentes, i18n, testes, Dockerfile e nginx do frontend).
-- **`dotnet-senior-developer`**: só ajustes de configuração de homolog (CORS e
+- **`dotnet-developer`**: só ajustes de configuração de homolog (CORS e
   `App__FrontendBaseUrl` para a porta 8081) e o serviço `frontend` no `docker-compose.yml`.

@@ -12,11 +12,11 @@
 <body>
 <div class="doc">
   <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Empresa, configurações e conta (<code>/empresa</code>, <code>/empresa/configuracoes</code>, <code>/conta</code>)</h1><p class="lead">US3, US7 · FR-007, FR-009, FR-011, FR-020. O membro comum vê só as informações da empresa; o responsável vê os atalhos de configuração. Transferência com confirmação explícita.</p></div></header>
-  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="settings.html" aria-current="page">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html" aria-current="page">Configurações</a><a href="states.html">Estados e PWA</a></nav>
 
   <section class="variant" data-tpl="t-hub" data-sizes="360x780,1280x760">
     <h2>1. Empresa (responsável)</h2>
-    <p>Hub da aba "Empresa": atalhos para Cargos, Membros, Convites e Configurações.</p>
+    <p>Hub da aba "Empresa": atalhos para Cargos, Membros, Equipes (feature 003), Convites e Configurações.</p>
   </section>
   <section class="variant" data-tpl="t-hub-member" data-sizes="360x700">
     <h2>2. Empresa (membro comum)</h2>
@@ -36,12 +36,13 @@
   </section>
 </div>
 
-<template id="t-hub" data-nav="empresa" data-role="owner" data-pending="3">
+<template id="t-hub" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
   <div class="page-head"><div><h1>Padaria Sol</h1><p class="sub">Você é a responsável · 9 membros</p></div></div>
   <div class="l2">
     <ul class="card list">
       <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="briefcase"></i></span><span class="grow"><span class="b" style="display:block">Cargos e jornadas</span><span class="sm muted">3 cargos</span></span><i data-i="chevron-right" class="chev"></i></a></li>
       <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Membros</span><span class="sm muted">9 ativos · 2 inativos</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="teams.html"><span class="avatar" style="border-radius:12px"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Equipes</span><span class="sm muted">5 equipes · 2 membros sem equipe (feature 003)</span></span><i data-i="chevron-right" class="chev"></i></a></li>
       <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="user-plus"></i></span><span class="grow"><span class="b" style="display:block">Convites</span><span class="sm muted">1 ativo</span></span><i data-i="chevron-right" class="chev"></i></a></li>
       <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="settings-2"></i></span><span class="grow"><span class="b" style="display:block">Configurações</span><span class="sm muted">Dados, fuso, limites e transferência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
     </ul>
@@ -56,7 +57,7 @@
   <section class="card pad stack"><h2 class="t">Sobre a empresa</h2><dl class="dl"><dt>Responsável</dt><dd>Mariana Costa</dd><dt>Fuso</dt><dd>Horário de Brasília</dd><dt>Marcação manual</dt><dd>até 30 dias atrás</dd></dl></section>
 </template>
 
-<template id="t-settings" data-nav="empresa" data-role="owner" data-pending="3" data-toast="success|Configurações salvas">
+<template id="t-settings" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-toast="success|Configurações salvas">
   <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Configurações</h1></div></div>
   <div class="l2">
     <form class="card pad stack" novalidate aria-labelledby="dados-t">
@@ -76,7 +77,7 @@
   </div>
 </template>
 
-<template id="t-transfer" data-nav="empresa" data-role="owner" data-pending="3" data-overlay="o-transfer">
+<template id="t-transfer" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-transfer">
   <div class="page-head"><h1>Configurações</h1></div>
 </template>
 <template id="o-transfer">
@@ -87,7 +88,7 @@
   <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Cancelar</button><button class="btn btn-danger btn-block" disabled aria-describedby="cf">Transferir</button></div>
 </template>
 
-<template id="t-account" data-nav="empresa" data-role="owner" data-pending="3">
+<template id="t-account" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
   <div class="page-head"><h1>Minha conta</h1></div>
   <form class="card pad stack" novalidate><h2 class="t">Seus dados</h2>
     <div class="field"><label for="an">Nome</label><input class="input" id="an" value="Mariana Costa" autocomplete="name"></div>

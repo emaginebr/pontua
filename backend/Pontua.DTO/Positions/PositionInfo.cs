@@ -15,6 +15,10 @@ public class PositionInfo
     [JsonPropertyName("activeMembers")]
     public int ActiveMembers { get; set; }
 
+    /// <summary>A versão de jornada vigente hoje registra ponto (<c>true</c> se não houver versão vigente).</summary>
+    [JsonPropertyName("recordsPunches")]
+    public bool RecordsPunches { get; set; } = true;
+
     /// <summary>Versão vigente hoje (nula só se todas as versões começarem no futuro).</summary>
     [JsonPropertyName("currentSchedule")]
     public ScheduleInfo? CurrentSchedule { get; set; }

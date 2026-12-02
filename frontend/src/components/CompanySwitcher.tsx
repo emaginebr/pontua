@@ -17,7 +17,7 @@ export interface CompanySwitcherProps {
 }
 
 const roleKeyOf = (company: CompanySummary): "owner" | "manager" | "member" =>
-  company.isOwner ? "owner" : company.isManager ? "manager" : "member";
+  company.isOwner ? "owner" : company.managesTeams ? "manager" : "member";
 
 /**
  * Seletor de empresa sempre acessível (FR-010, components.md §1.1): botão com nome + papel que

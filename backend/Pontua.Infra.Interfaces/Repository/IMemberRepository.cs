@@ -1,10 +1,9 @@
 namespace Pontua.Infra.Interfaces.Repository;
 
-/// <summary>Membros, histórico de cargo (<c>member_positions</c>) e cargos supervisionados (<c>manager_positions</c>).</summary>
-public interface IMemberRepository<TMember, TMemberPosition, TManagerPosition>
+/// <summary>Membros e histórico de cargo (<c>member_positions</c>).</summary>
+public interface IMemberRepository<TMember, TMemberPosition>
     where TMember : class
     where TMemberPosition : class
-    where TManagerPosition : class
 {
     /// <summary>Membro da empresa (com o usuário carregado); nulo se não existir ou for de outra empresa.</summary>
     Task<TMember?> GetByIdAsync(long companyId, long memberId);
@@ -28,9 +27,4 @@ public interface IMemberRepository<TMember, TMemberPosition, TManagerPosition>
 
     /// <summary>Insere a vigência; se já existir uma na mesma data para o membro, substitui o cargo.</summary>
     Task<TMemberPosition> UpsertPositionAsync(TMemberPosition memberPosition);
-
-    Task<List<long>> ListManagedPositionIdsAsync(long memberId);
-
-    /// <summary>Substitui o conjunto de cargos supervisionados pelo gestor (lista vazia remove todos).</summary>
-    Task ReplaceManagedPositionsAsync(long memberId, IEnumerable<TManagerPosition> managerPositions);
 }

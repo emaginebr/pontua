@@ -14,6 +14,12 @@ public interface IScheduleRepository<TModel> where TModel : class
     Task<TModel?> GetByPositionAndDateAsync(long positionId, DateOnly effectiveFrom);
     Task<TModel?> GetByMemberAndDateAsync(long memberId, DateOnly effectiveFrom);
 
+    /// <summary>
+    /// A versão do cargo vigente na data (maior <c>effective_from ≤ date</c>) registra ponto (R-01). Sem versão
+    /// vigente → <c>true</c>.
+    /// </summary>
+    Task<bool> PositionRecordsPunchesOnAsync(long positionId, DateOnly date);
+
     Task<TModel> InsertAsync(TModel schedule);
 
     /// <summary>Remove uma versão ainda não vigente (substituição na mesma data, R-08).</summary>

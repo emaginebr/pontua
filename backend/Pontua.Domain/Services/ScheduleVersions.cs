@@ -10,7 +10,7 @@ namespace Pontua.Domain.Services;
 public sealed record ScheduleVersions(IReadOnlyList<MemberPosition> MemberPositions, IReadOnlyList<Schedule> Schedules)
 {
     public static async Task<ScheduleVersions> LoadAsync(
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         IEnumerable<long> memberIds)
     {

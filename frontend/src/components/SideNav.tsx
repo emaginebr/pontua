@@ -1,4 +1,4 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
@@ -7,7 +7,7 @@ import { LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "../utils/assets";
 import { cn } from "../utils/cn";
 import { CompanySwitcher } from "./CompanySwitcher";
 import { InstallAppButton } from "./InstallAppButton";
-import { visibleNavItems } from "./navItems";
+import { homeNavIsClock, isNavItemActive, navItemDisplay, visibleNavItems } from "./navItems";
 import { PendingCounter } from "./PendingCounter";
 
 export interface SideNavProps {
@@ -22,8 +22,12 @@ export interface SideNavProps {
 export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { canSupervise } = useRole();
-  const items = visibleNavItems(canSupervise);
+  const { canSupervise, hasClock, hasTeamsView } = useRole();
+  const items = visibleNavItems(canSupervise, true);
+  const homeIsClock = homeNavIsClock(hasClock, hasTeamsView);
+  // Em "Equipes" (`/empresa/equipes…`) só esse destino fica ativo, não também "Empresa"; nos pontos
+  // do colaborador (`/equipes/…`) fica ativo "Início" (A-1)
+  const { pathname } = useLocation();
 
   return (
     // Toda a coluna é o landmark de navegação (logo, empresa, destinos e conta)
@@ -41,32 +45,31 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
       <div>
         <ul className="flex flex-col gap-1">
           {items.map((item) => {
-            const Icon = item.icon;
+            const { labelKey, icon: Icon } = navItemDisplay(item, homeIsClock);
             const showCount = item.key === "approvals" && pendingCount > 0;
+            const isActive = isNavItemActive(item, pathname, true);
             return (
               <li key={item.key}>
-                <NavLink
+                <Link
                   to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    cn(
-                      "relative flex min-h-control items-center gap-3 rounded-control px-3 text-[0.9375rem]",
-                      isActive
-                        ? "bg-primary-soft font-bold text-primary before:absolute before:-left-3 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-r-sm before:bg-primary"
-                        : "font-semibold text-muted hover:bg-surface-2",
-                    )
-                  }
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "relative flex min-h-control items-center gap-3 rounded-control px-3 text-[0.9375rem]",
+                    isActive
+                      ? "bg-primary-soft font-bold text-primary before:absolute before:-left-3 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-r-sm before:bg-primary"
+                      : "font-semibold text-muted hover:bg-surface-2",
+                  )}
                 >
                   <Icon aria-hidden="true" className="size-5" />
                   {/* I-06: nome = rótulo visível + total em `sr-only` (a pílula é `aria-hidden`) */}
                   <span className="flex-1">
-                    {t(`comum:nav.${item.key}`)}
+                    {t(labelKey)}
                     {showCount && (
                       <span className="sr-only">{t("comum:nav.pendingSuffix", { count: pendingCount })}</span>
                     )}
                   </span>
                   {showCount && <PendingCounter count={pendingCount} />}
-                </NavLink>
+                </Link>
               </li>
             );
           })}

@@ -1,12 +1,15 @@
 /** Tipos de convite (API › Invitations). */
 import type { PositionRef } from "./position";
+import type { TeamRef } from "./team";
 
 export type InvitationStatus = "active" | "expired" | "revoked";
 
-/** Convite na visão do responsável. */
+/** Convite na visão do responsável ou do gerente da equipe. */
 export interface InvitationInfo {
   invitationId: number;
   position: PositionRef;
+  /** Equipe do convite (nula = sem equipe ou equipe excluída) */
+  team?: TeamRef | null;
   token: string;
   /** Link pronto para compartilhar */
   url: string;
@@ -22,6 +25,8 @@ export interface InvitationInfo {
 export interface InvitationPublicInfo {
   companyName: string;
   positionName: string;
+  /** Equipe em que a pessoa entra ao aceitar (nula se o convite não tem equipe) */
+  teamName?: string | null;
   status: InvitationStatus;
   expiresAt: string;
 }
@@ -29,6 +34,8 @@ export interface InvitationPublicInfo {
 /** `POST .../invitations` */
 export interface InvitationInput {
   positionId: number;
+  /** Equipe do convite (obrigatória para o gerente, que só convida para as que gerencia) */
+  teamId?: number;
   /** 1–30, padrão 7 */
   expiresInDays?: number;
 }

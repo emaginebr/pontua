@@ -9,7 +9,6 @@ public class Member
     public long CompanyId { get; set; }
     public long UserId { get; set; }
     public MemberStatus Status { get; set; } = MemberStatus.Active;
-    public bool IsManager { get; set; }
 
     /// <summary>Primeiro ingresso (UTC).</summary>
     public DateTime JoinedAt { get; set; }

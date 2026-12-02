@@ -26,6 +26,8 @@ export interface WeekSummary {
 /** Resumo de um dia. */
 export interface DaySummary {
   date: string;
+  /** O cargo vigente no dia registra ponto (dia sem ponto: previsto 0) */
+  recordsPunches: boolean;
   isWorkDay: boolean;
   workedMinutes: number;
   expectedMinutes: number;

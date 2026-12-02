@@ -70,15 +70,18 @@ public static class DayEvaluator
             .ToList();
 
         var (worked, incomplete) = WorkHoursCalculator.CalculateWorked(ordered);
-        var isWorkDay = schedule?.IsWorkDay ?? false;
+        // Cargo sem ponto (R-02): dia não útil, previsto 0 e nunca missing; marcações antigas continuam contando.
+        var recordsPunches = schedule?.RecordsPunches ?? true;
+        var isWorkDay = recordsPunches && (schedule?.IsWorkDay ?? false);
 
         return new DayEvaluation
         {
             Date = date,
             Schedule = schedule,
             IsWorkDay = isWorkDay,
+            RecordsPunches = recordsPunches,
             CountsExpected = countsExpected,
-            ExpectedMinutes = countsExpected ? WorkHoursCalculator.ExpectedMinutes(schedule) : 0,
+            ExpectedMinutes = countsExpected && recordsPunches ? WorkHoursCalculator.ExpectedMinutes(schedule) : 0,
             WorkedMinutes = worked,
             Incomplete = incomplete,
             Missing = isWorkDay && countsExpected && effective.Count == 0,

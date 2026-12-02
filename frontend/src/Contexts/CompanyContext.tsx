@@ -38,7 +38,9 @@ export interface CompanyContextType {
   updateCompany: (data: CompanyUpdateInput) => Promise<CompanyInfo>;
   /** Transfere a responsabilidade; não aplica o novo papel — chame `refresh()` depois de sair da tela */
   transferOwnership: (memberId: number) => Promise<CompanyInfo>;
-  refresh: () => Promise<void>;
+  /** Dispensa o aviso de migração gestor → equipes (só o responsável) */
+  dismissTeamsMigrationNotice: () => Promise<void>;
+  refresh:() => Promise<void>;
   clearError: () => void;
 }
 
@@ -70,7 +72,7 @@ const summaryFromInfo = (info: CompanyInfo, me: MemberInfo | null): CompanySumma
   companyId: info.companyId,
   name: info.name,
   isOwner: info.myAccess.isOwner,
-  isManager: info.myAccess.isManager,
+  managesTeams: info.myAccess.managedTeams.length > 0,
   memberId: info.myAccess.memberId,
   positionName: me?.position?.name ?? null,
 });
@@ -276,6 +278,22 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     [activeCompany, handleError],
   );
 
+  const dismissTeamsMigrationNotice = useCallback(async (): Promise<void> => {
+    const current = activeCompany;
+    if (!current) throw new Error(i18n.t("erros:semEmpresa"));
+    try {
+      setError(null);
+      await companyService.dismissTeamsMigrationNotice(current.companyId);
+      setActiveCompany((prev) =>
+        prev?.companyId === current.companyId
+          ? { ...prev, myAccess: { ...prev.myAccess, teamsMigrationNotice: false } }
+          : prev,
+      );
+    } catch (err) {
+      handleError(err);
+    }
+  }, [activeCompany, handleError]);
+
   const refresh = useCallback(() => loadAll(activeCompany?.companyId), [loadAll, activeCompany]);
 
   const clearError = useCallback(() => setError(null), []);
@@ -302,6 +320,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
       createCompany,
       updateCompany,
       transferOwnership,
+      dismissTeamsMigrationNotice,
       refresh,
       clearError,
     }),
@@ -319,6 +338,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
       createCompany,
       updateCompany,
       transferOwnership,
+      dismissTeamsMigrationNotice,
       refresh,
       clearError,
     ],

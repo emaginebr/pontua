@@ -16,7 +16,7 @@ namespace Pontua.Domain.Services;
 public class SummaryService : ISummaryService
 {
     private readonly IPunchRepository<Punch, PunchStatusChange> _punchRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
     private readonly IScheduleRepository<Schedule> _scheduleRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly ICompanyAccessPolicy _accessPolicy;
@@ -25,7 +25,7 @@ public class SummaryService : ISummaryService
 
     public SummaryService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         ICompanyRepository<Company> companyRepository,
         ICompanyAccessPolicy accessPolicy,
@@ -52,7 +52,7 @@ public class SummaryService : ISummaryService
     {
         var access = await _accessPolicy.RequireMemberAsync(companyId, userId);
         var company = await RequireCompanyAsync(companyId);
-        await _accessPolicy.RequireSelfOrSuperviseAsync(access, memberId, _companyClock.TodayLocal(company.TimeZone));
+        await _accessPolicy.RequireSelfOrSuperviseAsync(access, memberId);
         return await BuildAsync(company, memberId, query);
     }
 
@@ -102,6 +102,7 @@ public class SummaryService : ISummaryService
             {
                 Date = d.Date,
                 IsWorkDay = d.IsWorkDay,
+                RecordsPunches = d.RecordsPunches,
                 WorkedMinutes = d.WorkedMinutes,
                 ExpectedMinutes = d.ExpectedMinutes,
                 BalanceMinutes = d.BalanceMinutes,

@@ -30,7 +30,7 @@ public class ManualPunchTests
     private const long POSITION = 40;
 
     private readonly Mock<IPunchRepository<Punch, PunchStatusChange>> _punches = new();
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IUserRepository<User>> _users = new();
@@ -39,6 +39,7 @@ public class ManualPunchTests
     private readonly Mock<ICompanyAccessPolicy> _access = new();
     private readonly Mock<IClock> _clock = new();
 
+    private readonly List<Schedule> _positionSchedules = new();
     private readonly List<Punch> _store = new();
     private readonly List<PunchStatusChange> _changes = new();
     private readonly List<string> _calls = new();
@@ -67,13 +68,14 @@ public class ManualPunchTests
 
         var schedule = ScheduleFactory.Create(ScheduleFactory.DefaultWeekly(), COMPANY, POSITION, null,
             new DateOnly(2026, 1, 1), 7, NOW);
+        _positionSchedules.Add(schedule);
         _members.Setup(r => r.ListPositionHistoryAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync((IEnumerable<long> ids) => ids.Select(id => new MemberPosition
             {
                 MemberId = id, PositionId = POSITION, EffectiveFrom = new DateOnly(2026, 1, 1)
             }).ToList());
         _schedules.Setup(r => r.ListByMembersAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule>());
-        _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule> { schedule });
+        _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(() => _positionSchedules.ToList());
 
         _nsr.Setup(n => n.NextAsync(COMPANY)).ReturnsAsync(() =>
         {
@@ -159,6 +161,30 @@ public class ManualPunchTests
         Justification = justification,
         ReplacesPunchId = replaces
     };
+
+    // ---------- Cargo sem ponto (003, US1) ----------
+
+    [Fact]
+    public async Task CreateManualAsync_ShouldThrowBusinessRule_WhenPositionDoesNotRecordPunchesOnWorkDate()
+    {
+        _positionSchedules.Add(ScheduleFactory.NoPunch(COMPANY, POSITION, YESTERDAY, 7, NOW));
+
+        var act = () => _sut.CreateManualAsync(COMPANY, JOAO_USER, Manual(YESTERDAY, "17:00"));
+
+        await act.Should().ThrowAsync<BusinessRuleException>().WithMessage(PunchService.NO_PUNCH_MESSAGE);
+        _store.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateManualAsync_ShouldAccept_WhenWorkDateIsBeforeTheNoPunchVersion()
+    {
+        _positionSchedules.Add(ScheduleFactory.NoPunch(COMPANY, POSITION, TODAY, 7, NOW));
+
+        var info = await _sut.CreateManualAsync(COMPANY, JOAO_USER, Manual(YESTERDAY, "17:00"));
+
+        info.Status.Should().Be("pending");
+        info.WorkDate.Should().Be(YESTERDAY);
+    }
 
     // ---------- Inclusão ----------
 
