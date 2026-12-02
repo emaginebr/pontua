@@ -14,6 +14,7 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
 import { usePunchQueue } from "../hooks/usePunchQueue";
 import { fieldErrorsOf, toErrorMessage } from "../Services/apiClient";
+import { getAppVersion } from "../utils/appVersion";
 import { notifyError, notifySuccess } from "../utils/notify";
 import { PASSWORD_MIN_LENGTH, invalidFields } from "../utils/validation";
 import type { FieldErrors } from "../utils/validation";
@@ -241,6 +242,10 @@ const AccountPage = () => {
         <h2 id="conta-sair" className="sr-only">
           {t("auth:account.logout")}
         </h2>
+        {/* Versão do build (GitVersion no CI; "dev" localmente) — informativa, não interativa */}
+        <p className="text-caption text-muted">
+          {t("auth:account.version", { version: getAppVersion() })}
+        </p>
         <Button
           variant="danger-ghost"
           icon={<LogOut aria-hidden="true" className="size-5" />}

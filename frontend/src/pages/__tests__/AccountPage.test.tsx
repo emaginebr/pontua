@@ -21,6 +21,31 @@ const renderAccount = async (user: Partial<UserInfo> = {}, routes: MockRoute[] =
 };
 
 describe("AccountPage", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("mostra a versão do app logo acima do botão Sair, sem violações de acessibilidade", async () => {
+    vi.stubEnv("VITE_APP_VERSION", " 0.1.4 ");
+    const { view } = await renderAccount();
+
+    const version = screen.getByText("Versão 0.1.4");
+    const logout = screen.getByRole("button", { name: "Sair da conta" });
+    expect(version.tagName).toBe("P");
+    expect(version).toHaveClass("text-muted");
+    // Ordem no DOM: a versão vem imediatamente antes do botão Sair
+    expect(version.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(version.nextElementSibling).toBe(logout);
+    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("sem VITE_APP_VERSION, mostra a versão dev", async () => {
+    vi.stubEnv("VITE_APP_VERSION", "");
+    await renderAccount();
+
+    expect(screen.getByText("Versão dev")).toBeInTheDocument();
+  });
+
   it("mostra os dados da conta sem violações de acessibilidade", async () => {
     const { view } = await renderAccount();
 

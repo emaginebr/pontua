@@ -29,7 +29,8 @@ Legenda: 👤 membro · 🧭 gerente ou responsável · 👑 responsável.
 | Estado | Conteúdo | Chamadas |
 |---|---|---|
 | gerente de 1 equipe, ou responsável numa empresa com 1 equipe (o grupo "Sem equipe" não conta) | direto o **resumo de colaboradores** da equipe; para o responsável, com o botão "Todas as equipes" quando existe o grupo "Sem equipe" | `GET .../teams/{id}/collaborators` |
-| gerente de ≥ 2 equipes, ou responsável numa empresa com 0 ou ≥ 2 equipes | **lista de equipes** (cartões com colaboradores, sem marcação hoje, pendências); responsável vê também "Sem equipe" | `GET .../teams/overview` |
+| gerente de ≥ 2 equipes, ou responsável numa empresa com ≥ 2 equipes | **lista de equipes** (cartões com colaboradores, sem marcação hoje, pendências); responsável vê também "Sem equipe" | `GET .../teams/overview` |
+| responsável numa empresa **sem equipes** | todos os membros ativos como uma equipe só: direto o resumo com o título "Colaboradores", sem cartões e sem "Todas as equipes" | `GET .../teams/unassigned/collaborators` |
 | equipe aberta (`?equipe=:teamId` ou `?equipe=sem-equipe`) | resumo de colaboradores com busca por nome; voltar para a lista | `GET .../teams/{id}/collaborators` ou `.../teams/unassigned/collaborators` |
 
 Cada colaborador: nome, cargo, selo da situação do dia (texto + ícone, nunca só cor),

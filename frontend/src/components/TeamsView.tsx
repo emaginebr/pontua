@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronLeft, LayoutGrid, Plus, Settings2, UserPlus, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useRole } from "../hooks/useRole";
@@ -130,7 +131,10 @@ const SituationChips = ({ value, counts, onChange }: SituationChipsProps) => {
  * `?situacao=`). Abre direto o resumo da equipe quando há exatamente uma visível (FR-022): o
  * gerente de uma equipe só (e não responsável), ou o responsável numa empresa com uma equipe só
  * (contada no resumo das equipes; "Sem equipe" não conta). Nesse caso o responsável vê "Todas as
- * equipes" quando existe o grupo "Sem equipe". Os demais veem a lista de equipes (o responsável
+ * equipes" quando existe o grupo "Sem equipe". Numa empresa sem nenhuma equipe (e com membros), o
+ * responsável abre direto no resumo de todos os colaboradores ("Colaboradores", dados do grupo "Sem
+ * equipe"), sem cartões, sem "Todas as equipes" e com o atalho "Criar equipes". Os demais veem a
+ * lista de equipes (o responsável
  * também "Sem equipe") e abrem uma equipe pelo cartão. Mostra o aviso de migração dispensável ao
  * responsável, `StaleDataNotice` sem conexão e estados carregando/vazio/erro.
  */
@@ -158,6 +162,11 @@ export const TeamsView = () => {
    * Vale também quando ele é gerente: conta a empresa, não as equipes que gerencia.
    */
   const ownerSingleTeamId = isOwner && realTeams.length === 1 ? (realTeams[0]?.teamId ?? null) : null;
+  /**
+   * Responsável numa empresa sem nenhuma equipe, mas com membros (FR-022): todos os membros ativos
+   * formam uma equipe só (o grupo "Sem equipe" do resumo). Overview vazio mantém o estado vazio.
+   */
+  const ownerNoTeams = isOwner && realTeams.length === 0 && (unassigned?.collaborators ?? 0) > 0;
 
   const rawTeam = searchParams.get(TEAM_PARAM);
   const listRequested = searchParams.get(LIST_PARAM) !== null;
@@ -168,9 +177,21 @@ export const TeamsView = () => {
   })();
   /** Responsável que abre direto na única equipe (sem equipe na URL e sem ter pedido a lista) */
   const ownerDirect = urlTeam === null && !listRequested && ownerSingleTeamId !== null;
+  /**
+   * Responsável sem equipes: resumo de todos os colaboradores, sem cartões nem "voltar". Vale também
+   * com `?equipe=sem-equipe` (volta dos pontos de um colaborador), desde que a lista não foi pedida.
+   */
+  const allCollaborators =
+    ownerNoTeams && !listRequested && (urlTeam === null || urlTeam === UNASSIGNED_KEY);
   /** Resumo aberto sem escolha do usuário: sem "voltar" e sem roubar o foco ao abrir */
-  const direct = singleTeam !== null || ownerDirect;
-  const openTeam: OpenTeam = singleTeam ? singleTeam.teamId : ownerDirect ? ownerSingleTeamId : urlTeam;
+  const direct = singleTeam !== null || ownerDirect || allCollaborators;
+  const openTeam: OpenTeam = singleTeam
+    ? singleTeam.teamId
+    : ownerDirect
+      ? ownerSingleTeamId
+      : allCollaborators
+        ? UNASSIGNED_KEY
+        : urlTeam;
   const viewKey = openTeam === null ? "lista" : String(openTeam);
   const search = searchParams.get(SEARCH_PARAM) ?? "";
   const rawSituation = searchParams.get(SITUATION_PARAM);
@@ -274,8 +295,8 @@ export const TeamsView = () => {
         params.delete(TEAM_PARAM);
         params.delete(SEARCH_PARAM);
         params.delete(SITUATION_PARAM);
-        // Responsável de uma equipe só: sem `?lista=` a aba voltaria ao resumo direto
-        if (ownerSingleTeamId !== null) params.set(LIST_PARAM, "1");
+        // Responsável de uma equipe só ou sem equipes: sem `?lista=` a aba voltaria ao resumo direto
+        if (ownerSingleTeamId !== null || ownerNoTeams) params.set(LIST_PARAM, "1");
         return params;
       },
       { replace: false },
@@ -342,7 +363,7 @@ export const TeamsView = () => {
     </Notice>
   );
 
-  const manageLink = (to: string, label: string, describedById: string) =>
+  const manageLink = (to: string, label: string, describedById: string, Icon: LucideIcon = Settings2) =>
     offline ? (
       <span className="flex flex-col items-start gap-0.5">
         <Button
@@ -350,7 +371,7 @@ export const TeamsView = () => {
           size="sm"
           disabled
           aria-describedby={describedById}
-          icon={<Settings2 aria-hidden="true" className="size-4" />}
+          icon={<Icon aria-hidden="true" className="size-4" />}
         >
           {label}
         </Button>
@@ -360,7 +381,7 @@ export const TeamsView = () => {
       </span>
     ) : (
       <Link to={to} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-        <Settings2 aria-hidden="true" className="size-4" />
+        <Icon aria-hidden="true" className="size-4" />
         {label}
       </Link>
     );
@@ -437,16 +458,18 @@ export const TeamsView = () => {
 
   // --- Resumo de uma equipe -----------------------------------------------------------------
   const isUnassigned = openTeam === UNASSIGNED_KEY;
-  const teamName = isUnassigned
-    ? t("equipes:view.unassigned")
-    : (overview.find((item) => item.teamId === openTeam)?.name ??
-      managedTeams.find((item) => item.teamId === openTeam)?.name ??
-      t("equipes:detail.title"));
+  const teamName = allCollaborators
+    ? t("equipes:view.allCollaborators")
+    : isUnassigned
+      ? t("equipes:view.unassigned")
+      : (overview.find((item) => item.teamId === openTeam)?.name ??
+        managedTeams.find((item) => item.teamId === openTeam)?.name ??
+        t("equipes:detail.title"));
   const missingCount = teamCollaborators.filter((item) => item.daySituation === "missing").length;
   const pendingCount = teamCollaborators.reduce((total, item) => total + item.pendingPunches, 0);
   const subtitle = ready
     ? [
-        isUnassigned
+        isUnassigned && !allCollaborators
           ? t("equipes:card.members", { count: teamCollaborators.length })
           : t("equipes:collaborators", { count: teamCollaborators.length }),
         t("equipes:card.missingToday", { count: missingCount }),
@@ -490,8 +513,12 @@ export const TeamsView = () => {
           </h2>
           {subtitle && <p className="text-body-sm text-muted">{subtitle}</p>}
         </div>
-        {!isUnassigned &&
-          manageLink(`/empresa/equipes/${String(openTeam)}`, t("equipes:view.manage"), "equipe-gerenciar-offline")}
+        {allCollaborators
+          ? // Atalho discreto para criar a primeira equipe (o aviso de migração já traz o mesmo link)
+            !migrationNotice &&
+            manageLink("/empresa/equipes", t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
+          : !isUnassigned &&
+            manageLink(`/empresa/equipes/${String(openTeam)}`, t("equipes:view.manage"), "equipe-gerenciar-offline")}
       </div>
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} />
 
@@ -503,7 +530,13 @@ export const TeamsView = () => {
         <div className="rounded-card border border-separator bg-surface shadow-sm">
           <EmptyState
             icon={UserPlus}
-            title={isUnassigned ? t("equipes:view.emptyUnassigned") : t("equipes:detail.emptyCollaborators")}
+            title={
+              allCollaborators
+                ? t("equipes:view.emptyAllCollaborators")
+                : isUnassigned
+                  ? t("equipes:view.emptyUnassigned")
+                  : t("equipes:detail.emptyCollaborators")
+            }
             action={
               isUnassigned ? undefined : (
                 <Link

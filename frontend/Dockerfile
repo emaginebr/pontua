@@ -21,10 +21,13 @@ ARG VITE_API_URL=""
 ARG VITE_GOOGLE_CLIENT_ID=""
 # Base path do React Router (vazio = raiz). Se usar, o nginx.conf e o manifest precisam de ajuste
 ARG VITE_SITE_BASENAME=""
+# Versão do app calculada pelo GitVersion no CI (ex.: 0.1.4; vazio = "dev"), exibida em Minha conta
+ARG VITE_APP_VERSION=""
 
 ENV VITE_API_URL=${VITE_API_URL} \
     VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID} \
-    VITE_SITE_BASENAME=${VITE_SITE_BASENAME}
+    VITE_SITE_BASENAME=${VITE_SITE_BASENAME} \
+    VITE_APP_VERSION=${VITE_APP_VERSION}
 
 # tsc -b + vite build e conferência do PWA gerado (sem testes na imagem)
 RUN npm run build && npm run check:pwa
