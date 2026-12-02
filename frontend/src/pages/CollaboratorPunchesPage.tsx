@@ -95,7 +95,8 @@ const CollaboratorPunchesPage = () => {
   const { isOwner, managedTeams } = useRole();
   const { isOnline } = useConnectivity();
   const { selected, get } = useMembers();
-  const { overview, collaborators, collaboratorsTeamId, reviewedSinceCollaborators, loadCollaborators } = useTeam();
+  const { overview, collaborators, collaboratorsTeamId, reviewedSinceCollaborators, loadOverview, loadCollaborators } =
+    useTeam();
   const history = useHistory();
   const { refreshCount } = useApprovals();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
@@ -143,6 +144,12 @@ const CollaboratorPunchesPage = () => {
     if (valid) void loadCollaborators(isUnassigned ? null : teamId);
   }, [valid, isUnassigned, teamId, loadCollaborators]);
 
+  // "Sem equipe" aberto pela URL: o resumo das equipes diz se a empresa tem equipes (FR-022)
+  const hasOverview = overview.length > 0;
+  useEffect(() => {
+    if (valid && isUnassigned && !hasOverview) void loadOverview();
+  }, [valid, isUnassigned, hasOverview, loadOverview]);
+
   const { load: loadHistory } = history;
   const reloadDays = useCallback(
     () => loadHistory({ month, start, end }, memberId, apiFilter),
@@ -162,8 +169,10 @@ const CollaboratorPunchesPage = () => {
   const collaborator =
     collaboratorsTeamId === expectedTeam ? (collaborators.find((item) => item.memberId === memberId) ?? null) : null;
 
+  // Empresa sem nenhuma equipe: todos formam uma equipe só, "Colaboradores" (FR-022)
+  const noTeams = hasOverview && overview.every((item) => item.teamId === null);
   const teamName = isUnassigned
-    ? t("equipes:view.unassigned")
+    ? t(noTeams ? "equipes:view.allCollaborators" : "equipes:view.unassigned")
     : (member?.teams.find((item) => item.teamId === teamId)?.name ??
       managedTeams.find((item) => item.teamId === teamId)?.name ??
       overview.find((item) => item.teamId === teamId)?.name ??

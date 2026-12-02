@@ -308,6 +308,37 @@ describe("CollaboratorPunchesPage", () => {
     expect(screen.getAllByText("Não registra ponto").length).toBeGreaterThan(0);
   });
 
+  it.each([
+    { label: "sem nenhuma equipe, \"Colaboradores\"", overview: [], expected: "Colaboradores" },
+    {
+      label: "com equipes, \"Sem equipe\"",
+      overview: [{ teamId: 3, name: "Loja Centro", collaborators: 1, missingToday: 0, pendingPunches: 0, managers: [] }],
+      expected: "Sem equipe",
+    },
+  ])("responsável abrindo pela URL um colaborador sem equipe: empresa $label no cabeçalho e no voltar", async ({ overview, expected }) => {
+    const { api } = await setup({
+      access: {},
+      member: bia({ teams: [] }),
+      initialEntry: "/equipes/sem-equipe/colaboradores/21",
+      routes: [
+        {
+          method: "GET",
+          url: "/api/companies/3/teams/overview",
+          response: jsonResponse([
+            ...overview,
+            { teamId: null, name: "Sem equipe", collaborators: 1, missingToday: 0, pendingPunches: 1, managers: [] },
+          ]),
+        },
+        { method: "GET", url: "/api/companies/3/teams/unassigned/collaborators", response: jsonResponse([collaborator()]) },
+      ],
+    });
+
+    const back = await screen.findByRole("link", { name: expected });
+    expect(back).toHaveAttribute("href", "/?aba=equipes&equipe=sem-equipe");
+    expect(screen.getByText(`Atendente · ${expected}`)).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/teams/overview", "GET")).toHaveLength(1);
+  });
+
   it("\"sem-equipe\" na rota só vale para o responsável", async () => {
     seedSession();
     mockFetch([

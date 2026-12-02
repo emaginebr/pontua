@@ -1,8 +1,11 @@
+import type { ReactElement } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TeamsView } from "../TeamsView";
+import CollaboratorPunchesPage from "../../pages/CollaboratorPunchesPage";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
+import { hoursSummary } from "../../test/fixtures";
 import {
   axeInAct,
   companyInfo,
@@ -61,7 +64,12 @@ const SINGLE_MANAGER: Partial<MyAccessInfo> = {
   managedTeams: [{ teamId: 3, name: "Loja Centro" }],
 };
 
-const setup = async (access: Partial<MyAccessInfo> = OWNER, routes: MockRoute[] = [], initialEntry = "/") => {
+const setup = async (
+  access: Partial<MyAccessInfo> = OWNER,
+  routes: MockRoute[] = [],
+  initialEntry = "/",
+  extraRoutes: Array<{ path: string; element: ReactElement }> = [],
+) => {
   seedSession();
   const myAccess = myAccessInfo(access);
   const api = mockFetch([
@@ -83,7 +91,7 @@ const setup = async (access: Partial<MyAccessInfo> = OWNER, routes: MockRoute[] 
       response: jsonResponse([status({ memberId: 40, name: "Paula Dias", pendingPunches: 1 })]),
     },
   ]);
-  const view = await renderRouteReady(<TeamsView />, { path: "/", initialEntry });
+  const view = await renderRouteReady(<TeamsView />, { path: "/", initialEntry, extraRoutes });
   return { api, view, user: userEvent.setup() };
 };
 
@@ -185,6 +193,73 @@ describe("TeamsView", () => {
     await user.click(screen.getByRole("button", { name: "Equipes" }));
     expect(await screen.findByRole("list", { name: "Equipes" })).toBeInTheDocument();
     expect(location()).toBe("/?lista=1");
+  });
+
+  it("responsável numa empresa sem equipes abre direto no resumo \"Colaboradores\", sem cartões e sem \"Todas as equipes\", sem violações", async () => {
+    const { api, view } = await setup(OWNER, [overviewRoute([UNASSIGNED])]);
+
+    const heading = await screen.findByRole("heading", { level: 2, name: "Colaboradores" });
+    const list = await screen.findByRole("list", { name: "Colaboradores" });
+    const rows = within(list).getAllByRole("link");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveAttribute("href", "/equipes/sem-equipe/colaboradores/40");
+    expect(await screen.findByText("1 colaborador · 0 sem marcação hoje · 1 pendência")).toBeInTheDocument();
+    // Abrir direto não rouba o foco
+    expect(heading).not.toHaveFocus();
+    expect(screen.queryByRole("heading", { level: 2, name: "Sem equipe" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Equipes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Sem equipe:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Todas as equipes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Equipes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Gerenciar equipe" })).not.toBeInTheDocument();
+    // Atalho discreto para criar a primeira equipe
+    expect(screen.getByRole("link", { name: "Criar equipes" })).toHaveAttribute("href", "/empresa/equipes");
+    expect(location()).toBe("/");
+    expect(api.requestsTo("/api/companies/3/teams/unassigned/collaborators", "GET")).toHaveLength(1);
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("responsável sem equipes: abrir um colaborador e voltar leva de novo ao resumo \"Colaboradores\"", async () => {
+    const { user } = await setup(
+      OWNER,
+      [
+        overviewRoute([UNASSIGNED]),
+        {
+          method: "GET",
+          url: "/api/companies/3/members/40",
+          response: jsonResponse(memberInfo({ memberId: 40, name: "Paula Dias", isOwner: false, teams: [] })),
+        },
+        { method: "GET", url: "/api/companies/3/members/40/punches", response: jsonResponse([]) },
+        { method: "GET", url: "/api/companies/3/members/40/summary", response: jsonResponse(hoursSummary()) },
+        { method: "GET", url: "/api/companies/3/approvals", response: jsonResponse([]) },
+      ],
+      "/",
+      [{ path: "/equipes/:teamId/colaboradores/:memberId", element: <CollaboratorPunchesPage /> }],
+    );
+
+    const list = await screen.findByRole("list", { name: "Colaboradores" });
+    await user.click(within(list).getByRole("link", { name: /^Paula Dias/ }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: /^Paula Dias/ })).toBeInTheDocument();
+    expect(location()).toBe("/equipes/sem-equipe/colaboradores/40");
+    // O "voltar" não fala em "Sem equipe" quando a empresa não tem equipes
+    const back = screen.getByRole("link", { name: "Colaboradores" });
+    expect(back).toHaveAttribute("href", "/?aba=equipes&equipe=sem-equipe");
+    expect(screen.queryByText(/Sem equipe/)).not.toBeInTheDocument();
+
+    await user.click(back);
+    expect(await screen.findByRole("heading", { level: 2, name: "Colaboradores" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Colaboradores" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Equipes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Todas as equipes" })).not.toBeInTheDocument();
+  });
+
+  it("responsável sem equipes e sem membros mantém o estado vazio da lista", async () => {
+    await setup(OWNER, [overviewRoute([])]);
+
+    expect(await screen.findByText("Nenhuma equipe ainda")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Equipes" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Colaboradores" })).not.toBeInTheDocument();
   });
 
   it("responsável que também é gerente de uma equipe vê a lista quando a empresa tem duas equipes", async () => {

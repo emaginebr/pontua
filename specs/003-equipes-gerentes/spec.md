@@ -32,6 +32,7 @@ Esta feature introduz:
 ### Session 2026-12-02
 
 - Q: O responsável com uma única equipe também abre direto nos colaboradores? → A: Sim. O grupo "Sem equipe" não conta como equipe e continua acessível por "Todas as equipes" (FR-022).
+- Q: E quando a empresa não tem nenhuma equipe? → A: Todos os colaboradores são tratados como uma equipe só. O responsável abre direto no resumo de todos, com o título "Colaboradores" (FR-022).
 - Q: Um membro pode pertencer a mais de uma equipe (FR-006)? → A: Sim. Um membro pode ser
   colaborador de várias equipes e gerente de várias equipes ao mesmo tempo, em qualquer
   combinação (ex.: gerente em uma e colaborador em outra; gerente e colaborador de várias).
@@ -343,6 +344,10 @@ ver só a visão de gerente, sem abas.
   que ele gerencia. Para o responsável, é a única equipe da empresa.
   O grupo "Sem equipe" não conta. O responsável continua chegando a ele pelo botão "Todas as
   equipes" no topo do resumo, que só aparece quando o grupo existe.
+  Quando a empresa não tem nenhuma equipe cadastrada, a visão de equipes do responsável MUST
+  tratar todos os membros ativos como uma única equipe. Ela abre direto no resumo de todos os
+  colaboradores, com o título "Colaboradores", sem lista de cartões e sem o botão "Todas as
+  equipes".
 - **FR-023**: O resumo de colaboradores MUST mostrar, por colaborador, nome, cargo, situação do
   dia (em jornada, sem marcação, completo, folga ou "não registra ponto") e quantidade de
   marcações pendentes, com busca por nome.
