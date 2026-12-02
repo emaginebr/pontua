@@ -48,6 +48,7 @@ public static class PunchMapper
     {
         Date = evaluation.Date,
         IsWorkDay = evaluation.IsWorkDay,
+        RecordsPunches = evaluation.RecordsPunches,
         ExpectedMinutes = evaluation.ExpectedMinutes,
         WorkedMinutes = evaluation.WorkedMinutes,
         BalanceMinutes = evaluation.BalanceMinutes,

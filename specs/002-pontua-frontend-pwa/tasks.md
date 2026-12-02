@@ -9,9 +9,9 @@ telas (SC-007); o plano (R-16) define testes Vitest + axe. Eles estão incluído
 
 **Agentes (Princípio VIII)** — cada fase indica o agente executor:
 - 🎨 `ux-designer`: `docs/design/` e imagens/ícones em `frontend/public/` (nunca `.tsx`).
-- ⚛️ `frontend-react-developer`: todo o restante de `frontend/` (skills `react-architecture`,
+- ⚛️ `react-developer`: todo o restante de `frontend/` (skills `react-architecture`,
   `react-modal`, `react-alert`).
-- 🟣 `dotnet-senior-developer`: `docker-compose.yml` e `backend/Pontua.API/appsettings.Docker.json`.
+- 🟣 `dotnet-developer`: `docker-compose.yml` e `backend/Pontua.API/appsettings.Docker.json`.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -36,7 +36,7 @@ Princípio III), `docs/design/` para o design. Todo texto de interface vai em
 - [X] T004 [P] Criar mockups HTML estáticos usando `../tokens.css` em `docs/design/screens/`: `login.html`, `welcome.html`, `clock.html` (dia útil, fora do dia útil, offline com fila), `history.html` (mês com manual pendente e filtro avançado aberto), `approvals.html`, `position-editor.html` (semanal e diário), `invite.html` (público e compartilhar), `members.html`, `settings.html` — cada um em 360 px e 1280 px (depende de T003)
 - [X] T005 [P] Gerar a partir da logomarca, em `frontend/public/`: `icon-any-192.png`, `icon-any-512.png`, `icon-maskable-192.png`, `icon-maskable-512.png` (zona segura 80%), `apple-touch-icon.png` (180), `favicon.svg`/`favicon.ico`, `logo.svg` (ou PNG otimizado) e `og-image.png`; documentar a cor de tema e de fundo do manifest em `docs/design/DESIGN_DIRECTION.md` (depende de T002)
 
-### 1b. Projeto ⚛️ `frontend-react-developer`
+### 1b. Projeto ⚛️ `react-developer`
 
 - [X] T006 Criar o projeto Vite React + TypeScript em `frontend/` (`package.json` com scripts `dev`, `build` = `tsc -b && vite build`, `preview`, `lint`, `test`, `test:watch`), `tsconfig.json`/`tsconfig.app.json`/`tsconfig.node.json` em modo `strict`, `eslint.config.js` (typescript-eslint, react-hooks, react-refresh), `index.html` com `lang="pt-BR"` e meta viewport sem bloquear zoom
 - [X] T007 Instalar dependências de `plan.md` › Technical Context (React 18, React Router 6, Tailwind 4 + `@tailwindcss/vite`, i18next 25 + react-i18next, vite-plugin-pwa, @radix-ui/react-dialog, sonner, lucide-react; dev: vitest, @testing-library/react/user-event/jest-dom, jsdom, vitest-axe, fake-indexeddb) em `frontend/package.json`
@@ -47,7 +47,7 @@ Princípio III), `docs/design/` para o design. Todo texto de interface vai em
 
 ---
 
-## Phase 2: Foundational ⚛️ `frontend-react-developer` (bloqueia as histórias)
+## Phase 2: Foundational ⚛️ `react-developer` (bloqueia as histórias)
 
 **Purpose**: cliente HTTP, armazenamento local, conectividade, sessão base, i18n, utilitários de data, componentes compartilhados, shell e rotas com guards.
 
@@ -259,9 +259,9 @@ US6 (aprovações) → US7 (gestão) → Polish (container, revisão de design, 
 ### Execução pelos agentes
 
 1. 🎨 `ux-designer`: T001–T005 (uma chamada).
-2. ⚛️ `frontend-react-developer`: T006–T025, depois uma chamada por grupo de histórias.
+2. ⚛️ `react-developer`: T006–T025, depois uma chamada por grupo de histórias.
 3. 🎨 revisão T070 → ⚛️ T071.
-4. 🟣 `dotnet-senior-developer`: T067.
+4. 🟣 `dotnet-developer`: T067.
 
 ---
 

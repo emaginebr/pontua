@@ -34,8 +34,7 @@ public class PositionRepository : IPositionRepository<Position>
 
     public async Task<bool> HasHistoryAsync(long positionId) =>
         await _context.MemberPositions.AnyAsync(mp => mp.PositionId == positionId)
-        || await _context.Invitations.AnyAsync(i => i.PositionId == positionId)
-        || await _context.ManagerPositions.AnyAsync(m => m.PositionId == positionId);
+        || await _context.Invitations.AnyAsync(i => i.PositionId == positionId);
 
     public async Task<Position> InsertAsync(Position position)
     {

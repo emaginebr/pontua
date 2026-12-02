@@ -13,7 +13,7 @@ namespace Pontua.Domain.Services;
 public static class MemberDays
 {
     public static async Task<(IReadOnlyList<DayEvaluation> Days, IReadOnlyList<Punch> Punches)> EvaluateAsync(
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
         IScheduleResolver scheduleResolver,
@@ -55,7 +55,7 @@ public static class MemberDays
     /// (as informadas são acrescentadas se ainda não estiverem no banco).
     /// </summary>
     public static async Task<Dictionary<long, string?>> PeriodNamesAsync(
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
         IScheduleResolver scheduleResolver,

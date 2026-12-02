@@ -11,12 +11,13 @@ using Pontua.DTO.Companies;
 using Pontua.DTO.Members;
 using Pontua.DTO.Schedules;
 using Pontua.Infra.Interfaces.Repository;
+using Pontua.Tests.Domain.Support;
 
 namespace Pontua.Tests.Domain;
 
 /// <summary>
-/// Gestão de membros e transferência de responsabilidade (US7: FR-006, FR-011, FR-012, FR-015, FR-022c), com a
-/// <see cref="CompanyAccessPolicy"/> real sobre repositórios em memória.
+/// Gestão de membros e transferência de responsabilidade (US7: FR-006, FR-011, FR-012, FR-015; equipes e cargo sem
+/// ponto da 003), com a <see cref="CompanyAccessPolicy"/> real sobre repositórios em memória.
 /// </summary>
 public class MemberServiceTests
 {
@@ -38,8 +39,11 @@ public class MemberServiceTests
     private const long RESPONSAVEL = 40;
     private const long ATENDENTE = 41;
     private const long CAIXA = 42;
+    private const long DIRETORIA = 43;
+    private const long ATENDIMENTO_TEAM = 60;
+    private const long CAIXA_TEAM = 61;
 
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<IPositionRepository<Position>> _positions = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
@@ -56,13 +60,14 @@ public class MemberServiceTests
     {
         [RESPONSAVEL] = new() { PositionId = RESPONSAVEL, CompanyId = COMPANY, Name = "Responsável" },
         [ATENDENTE] = new() { PositionId = ATENDENTE, CompanyId = COMPANY, Name = "Atendente" },
-        [CAIXA] = new() { PositionId = CAIXA, CompanyId = COMPANY, Name = "Caixa" }
+        [CAIXA] = new() { PositionId = CAIXA, CompanyId = COMPANY, Name = "Caixa" },
+        [DIRETORIA] = new() { PositionId = DIRETORIA, CompanyId = COMPANY, Name = "Diretoria" }
     };
 
     private readonly List<Member> _memberStore = new();
     private readonly List<MemberPosition> _positionHistory = new();
     private readonly List<Schedule> _scheduleStore = new();
-    private readonly Dictionary<long, List<long>> _managed = new();
+    private readonly TeamStore _teams;
     private readonly CompanyAccessPolicy _accessPolicy;
     private readonly CompanyClock _companyClock;
 
@@ -72,6 +77,7 @@ public class MemberServiceTests
     {
         _clock.Setup(c => c.UtcNow).Returns(NOW);
         _companyClock = new CompanyClock(_clock.Object);
+        _teams = new TeamStore(() => _memberStore);
         _companies.Setup(r => r.GetByIdAsync(COMPANY)).ReturnsAsync(_company);
         _companies.Setup(r => r.UpdateAsync(It.IsAny<Company>())).ReturnsAsync((Company c) => c);
 
@@ -85,14 +91,7 @@ public class MemberServiceTests
             .ReturnsAsync((long _, long userId) => _memberStore.FirstOrDefault(m => m.UserId == userId));
         _members.Setup(r => r.ListByCompanyAsync(COMPANY)).ReturnsAsync(() => _memberStore.ToList());
         _members.Setup(r => r.UpdateAsync(It.IsAny<Member>())).ReturnsAsync((Member m) => m);
-        _members.Setup(r => r.ListManagedPositionIdsAsync(It.IsAny<long>()))
-            .ReturnsAsync((long id) => _managed.GetValueOrDefault(id)?.ToList() ?? new List<long>());
-        _members.Setup(r => r.ReplaceManagedPositionsAsync(It.IsAny<long>(), It.IsAny<IEnumerable<ManagerPosition>>()))
-            .Returns((long id, IEnumerable<ManagerPosition> list) =>
-            {
-                _managed[id] = list.Select(mp => mp.PositionId).ToList();
-                return Task.CompletedTask;
-            });
+
         _members.Setup(r => r.ListPositionHistoryAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync((IEnumerable<long> ids) => _positionHistory.Where(mp => ids.Contains(mp.MemberId)).ToList());
         _members.Setup(r => r.GetPositionIdOnAsync(It.IsAny<long>(), It.IsAny<DateOnly>()))
@@ -130,11 +129,12 @@ public class MemberServiceTests
         var users = _memberStore.ToDictionary(m => m.UserId, m => m.User!);
         _users.Setup(r => r.GetByIdAsync(It.IsAny<long>())).ReturnsAsync((long id) => users.GetValueOrDefault(id));
 
-        _accessPolicy = new CompanyAccessPolicy(_companies.Object, _members.Object);
+        _accessPolicy = TestAccessPolicy.Create(_companies.Object, _members.Object, _teams, _schedules, _companyClock, () => _scheduleStore);
         _sut = new MemberService(
             _members.Object,
             _schedules.Object,
             _positions.Object,
+            _teams.Object,
             _companies.Object,
             _unitOfWork.Object,
             _accessPolicy,
@@ -142,7 +142,6 @@ public class MemberServiceTests
             _companyClock,
             _clock.Object,
             new MemberPositionUpdateInfoValidator(),
-            new ManagerUpdateInfoValidator(),
             new ScheduleInputValidator(),
             NullLogger<MemberService>.Instance);
     }
@@ -186,6 +185,7 @@ public class MemberServiceTests
         _companies.Object,
         _members.Object,
         _positions.Object,
+        _teams.Object,
         _schedules.Object,
         _users.Object,
         _unitOfWork.Object,
@@ -280,6 +280,29 @@ public class MemberServiceTests
     }
 
     [Fact]
+    public async Task SetOwnScheduleAsync_ShouldThrowBusinessRule_WhenPositionDoesNotRecordPunchesOnEffectiveFrom()
+    {
+        // Atendente deixa de registrar ponto daqui a 3 dias: jornada própria antes disso é aceita, a partir daí não.
+        AddSchedule(ScheduleFactory.NoPunch(COMPANY, ATENDENTE, TODAY.AddDays(3), ANA_USER, NOW));
+
+        var before = await _sut.SetOwnScheduleAsync(COMPANY, ANA_USER, MARIA, SaturdaySchedule(TODAY.AddDays(1)));
+        var act = () => _sut.SetOwnScheduleAsync(COMPANY, ANA_USER, MARIA, SaturdaySchedule(TODAY.AddDays(3)));
+
+        before.EffectiveFrom.Should().Be(TODAY.AddDays(1));
+        await act.Should().ThrowAsync<BusinessRuleException>().WithMessage(MemberService.NO_PUNCH_OWN_SCHEDULE_MESSAGE);
+        Resolve(MARIA, TODAY.AddDays(5))!.RecordsPunches.Should().BeFalse("o cargo sem ponto ignora a jornada própria");
+    }
+
+    [Fact]
+    public async Task SetOwnScheduleAsync_ShouldThrowValidation_WhenRecordsPunchesIsFalse()
+    {
+        var act = () => _sut.SetOwnScheduleAsync(COMPANY, ANA_USER, MARIA, new ScheduleInput { RecordsPunches = false });
+
+        var ex = await act.Should().ThrowAsync<ValidationException>();
+        ex.Which.Errors.Should().Contain(e => e.Field == "recordsPunches");
+    }
+
+    [Fact]
     public async Task SetOwnScheduleAsync_ShouldThrowBusinessRule_WhenEffectiveFromIsInThePast()
     {
         var act = () => _sut.SetOwnScheduleAsync(COMPANY, ANA_USER, MARIA, SaturdaySchedule(TODAY.AddDays(-1)));
@@ -326,18 +349,19 @@ public class MemberServiceTests
     }
 
     [Fact]
-    public async Task DeactivateAsync_ShouldDeactivateAndClearManagerDesignation()
+    public async Task DeactivateAsync_ShouldDeactivateAndRemoveTeamAndManagerLinks()
     {
-        Member(JOAO).IsManager = true;
-        _managed[JOAO] = new List<long> { ATENDENTE };
+        SetupTeams();
 
         await _sut.DeactivateAsync(COMPANY, ANA_USER, JOAO);
 
         var joao = Member(JOAO);
         joao.Status.Should().Be(MemberStatus.Inactive);
         joao.DeactivatedAt.Should().Be(NOW);
-        joao.IsManager.Should().BeFalse();
-        _managed[JOAO].Should().BeEmpty();
+        _teams.Collaborators.Where(l => l.MemberId == JOAO).Should().OnlyContain(l => l.RemovedAt == NOW && l.RemovedByUserId == ANA_USER);
+        _teams.Managers.Where(l => l.MemberId == JOAO).Should().OnlyContain(l => l.RemovedAt == NOW && l.RemovedByUserId == ANA_USER);
+        _teams.Collaborators.Where(l => l.MemberId == MARIA).Should().OnlyContain(l => l.IsActive, "os vínculos dos demais não mudam");
+        _teams.Mock.Verify(r => r.RemoveAllLinksOfMemberAsync(JOAO, ANA_USER, NOW), Times.Once);
         _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
@@ -367,67 +391,85 @@ public class MemberServiceTests
         (await _accessPolicy.RequireMemberAsync(COMPANY, MARIA_USER)).MemberId.Should().Be(MARIA);
     }
 
-    // ---------- Gestores ----------
+    // ---------- Escopo por equipe (003) ----------
 
-    [Fact]
-    public async Task SetManagerAsync_ShouldDesignateManagerOfPositions()
+    /// <summary>Atendimento: gerente João (também colaborador) e Maria; Caixa: Maria e Ana, sem gerente.</summary>
+    private void SetupTeams()
     {
-        var info = await _sut.SetManagerAsync(COMPANY, ANA_USER, JOAO,
-            new ManagerUpdateInfo { IsManager = true, PositionIds = new List<long> { CAIXA, ATENDENTE, CAIXA } });
-
-        info.IsManager.Should().BeTrue();
-        info.ManagedPositionIds.Should().Equal(ATENDENTE, CAIXA);
-        Member(JOAO).IsManager.Should().BeTrue();
-
-        var context = await _accessPolicy.GetContextAsync(COMPANY, JOAO_USER);
-        context.CanSuperviseAnyone.Should().BeTrue();
-        (await _accessPolicy.CanSuperviseAsync(context, MARIA, TODAY)).Should().BeTrue();
-        (await _accessPolicy.CanSuperviseAsync(context, ANA, TODAY)).Should().BeFalse("Ana não é de um cargo supervisionado");
+        _teams.AddTeam(ATENDIMENTO_TEAM, COMPANY, "Atendimento");
+        _teams.AddTeam(CAIXA_TEAM, COMPANY, "Caixa");
+        _teams.AddManager(ATENDIMENTO_TEAM, JOAO);
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, JOAO);
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, MARIA);
+        _teams.AddCollaborator(CAIXA_TEAM, MARIA);
+        _teams.AddCollaborator(CAIXA_TEAM, ANA);
     }
 
     [Fact]
-    public async Task SetManagerAsync_ShouldClearPositions_WhenIsManagerIsFalse()
+    public async Task ListAsync_ShouldReturnOnlyCollaboratorsOfManagedTeams_WhenCallerIsManager()
     {
-        Member(JOAO).IsManager = true;
-        _managed[JOAO] = new List<long> { ATENDENTE };
+        SetupTeams();
 
-        var info = await _sut.SetManagerAsync(COMPANY, ANA_USER, JOAO,
-            new ManagerUpdateInfo { IsManager = false, PositionIds = new List<long> { ATENDENTE } });
+        var list = await _sut.ListAsync(COMPANY, JOAO_USER, null, null);
 
-        info.IsManager.Should().BeFalse();
-        info.ManagedPositionIds.Should().BeEmpty();
-        _managed[JOAO].Should().BeEmpty();
+        list.Select(m => m.MemberId).Should().Equal(JOAO, MARIA);
     }
 
     [Fact]
-    public async Task SetManagerAsync_ShouldThrowNotFound_WhenPositionIsNotFromTheCompany()
+    public async Task ListAsync_ShouldReturnEveryone_WhenCallerIsOwner()
     {
-        var act = () => _sut.SetManagerAsync(COMPANY, ANA_USER, JOAO,
-            new ManagerUpdateInfo { IsManager = true, PositionIds = new List<long> { ATENDENTE, OTHER_COMPANY_POSITION } });
+        SetupTeams();
 
-        await act.Should().ThrowAsync<NotFoundException>();
-        Member(JOAO).IsManager.Should().BeFalse();
+        var list = await _sut.ListAsync(COMPANY, ANA_USER, null, null);
+
+        list.Select(m => m.MemberId).Should().Equal(ANA, JOAO, MARIA);
     }
 
     [Fact]
-    public async Task SetManagerAsync_ShouldThrowValidation_WhenManagerHasNoPositions()
+    public async Task ListAsync_ShouldThrowForbidden_WhenCallerManagesNoTeam()
     {
-        var act = () => _sut.SetManagerAsync(COMPANY, ANA_USER, JOAO, new ManagerUpdateInfo { IsManager = true });
+        SetupTeams();
 
-        await act.Should().ThrowAsync<ValidationException>();
+        var act = () => _sut.ListAsync(COMPANY, MARIA_USER, null, null);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
     }
 
     [Fact]
-    public async Task SetManagerAsync_ShouldThrowBusinessRule_WhenTargetIsOwnerOrInactive()
+    public async Task ToInfo_ShouldExposeTeamsAndManagedTeamsSortedByName()
     {
-        Member(MARIA).Status = MemberStatus.Inactive;
-        var info = new ManagerUpdateInfo { IsManager = true, PositionIds = new List<long> { ATENDENTE } };
+        SetupTeams();
 
-        var owner = () => _sut.SetManagerAsync(COMPANY, ANA_USER, ANA, info);
-        var inactive = () => _sut.SetManagerAsync(COMPANY, ANA_USER, MARIA, info);
+        var maria = await _sut.GetAsync(COMPANY, ANA_USER, MARIA);
+        var joao = await _sut.GetAsync(COMPANY, ANA_USER, JOAO);
 
-        await owner.Should().ThrowAsync<BusinessRuleException>().WithMessage(MemberService.OWNER_AS_MANAGER_MESSAGE);
-        await inactive.Should().ThrowAsync<BusinessRuleException>().WithMessage(MemberService.INACTIVE_MANAGER_MESSAGE);
+        maria.Teams.Select(t => t.Name).Should().Equal("Atendimento", "Caixa");
+        maria.ManagedTeams.Should().BeEmpty();
+        joao.Teams.Select(t => t.TeamId).Should().Equal(ATENDIMENTO_TEAM);
+        joao.ManagedTeams.Should().ContainSingle().Which.Name.Should().Be("Atendimento");
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldAllowManager_OnlyForCollaboratorsOfHisTeams()
+    {
+        SetupTeams();
+        _teams.Collaborators.Single(l => l.TeamId == ATENDIMENTO_TEAM && l.MemberId == MARIA).Remove(ANA_USER, NOW);
+
+        var outside = () => _sut.GetAsync(COMPANY, JOAO_USER, ANA);
+        var removed = () => _sut.GetAsync(COMPANY, JOAO_USER, MARIA);
+
+        await outside.Should().ThrowAsync<ForbiddenException>();
+        await removed.Should().ThrowAsync<ForbiddenException>("saiu da equipe: deixa de ser visível ao gerente");
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldReturnCollaborator_WhenCallerManagesHisTeam()
+    {
+        SetupTeams();
+
+        var info = await _sut.GetAsync(COMPANY, JOAO_USER, MARIA);
+
+        info.MemberId.Should().Be(MARIA);
     }
 
     // ---------- Detalhe ----------
@@ -446,18 +488,17 @@ public class MemberServiceTests
     // ---------- Transferência de responsabilidade ----------
 
     [Fact]
-    public async Task TransferOwnershipAsync_ShouldMakeTargetOwnerAndClearHisManagerDesignation()
+    public async Task TransferOwnershipAsync_ShouldMakeTargetOwnerAndKeepTeamLinks()
     {
-        Member(JOAO).IsManager = true;
-        _managed[JOAO] = new List<long> { ATENDENTE };
+        SetupTeams();
 
         var info = await CreateCompanyService().TransferOwnershipAsync(COMPANY, ANA_USER, new TransferOwnershipInfo { MemberId = JOAO });
 
         _company.OwnerUserId.Should().Be(JOAO_USER);
         info.Owner.MemberId.Should().Be(JOAO);
         info.MyAccess.IsOwner.Should().BeFalse("a resposta reflete o acesso de quem transferiu");
-        Member(JOAO).IsManager.Should().BeFalse();
-        _managed[JOAO].Should().BeEmpty();
+        _teams.Managers.Single(l => l.MemberId == JOAO).IsActive.Should().BeTrue("os vínculos de equipe não mudam");
+        _teams.Collaborators.Where(l => l.MemberId == ANA).Should().OnlyContain(l => l.IsActive);
         Member(ANA).IsActive.Should().BeTrue("o antigo responsável continua membro");
         _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
 
@@ -491,5 +532,139 @@ public class MemberServiceTests
         await notOwner.Should().ThrowAsync<ForbiddenException>();
         await missing.Should().ThrowAsync<NotFoundException>();
         await invalid.Should().ThrowAsync<ValidationException>();
+    }
+
+    // ---------- Gerente de equipe (003, US3: FR-014) ----------
+
+    private const long BIA = 17;
+    private const long BIA_USER = 10;
+
+    /// <summary>Bia: atendente, colaboradora e também gerente da equipe Atendimento (como João).</summary>
+    private void AddCoManager()
+    {
+        AddMember(BIA, BIA_USER, "Bia Costa", ATENDENTE);
+        _teams.AddManager(ATENDIMENTO_TEAM, BIA);
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, BIA);
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldAllowManager_ForCollaboratorOfManagedTeam_RecordingAuthorship()
+    {
+        SetupTeams();
+        var effectiveFrom = TODAY.AddDays(6);
+
+        var info = await _sut.ChangePositionAsync(COMPANY, JOAO_USER, MARIA,
+            new MemberPositionUpdateInfo { PositionId = CAIXA, EffectiveFrom = effectiveFrom });
+
+        info.PositionHistory!.First().Should().Match<MemberPositionInfo>(p => p.PositionId == CAIXA && p.EffectiveFrom == effectiveFrom);
+        _positionHistory.Should().ContainSingle(mp => mp.MemberId == MARIA && mp.EffectiveFrom == effectiveFrom)
+            .Which.CreatedByUserId.Should().Be(JOAO_USER);
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldThrowForbidden_WhenManagerTargetsHimself()
+    {
+        SetupTeams();
+
+        var act = () => _sut.ChangePositionAsync(COMPANY, JOAO_USER, JOAO, new MemberPositionUpdateInfo { PositionId = CAIXA });
+
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage(MemberService.CHANGE_POSITION_FORBIDDEN_MESSAGE);
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldThrowForbidden_WhenManagerTargetsTheOwnerInHisTeam()
+    {
+        SetupTeams();
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, ANA);
+
+        var act = () => _sut.ChangePositionAsync(COMPANY, JOAO_USER, ANA, new MemberPositionUpdateInfo { PositionId = CAIXA });
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldThrowForbidden_WhenManagerTargetsAnotherManagerOfTheSameTeam()
+    {
+        SetupTeams();
+        AddCoManager();
+
+        var act = () => _sut.ChangePositionAsync(COMPANY, JOAO_USER, BIA, new MemberPositionUpdateInfo { PositionId = CAIXA });
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _positionHistory.Should().NotContain(mp => mp.MemberId == BIA && mp.PositionId == CAIXA);
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldThrowForbidden_WhenManagerTargetsMemberOutsideHisTeams()
+    {
+        SetupTeams();
+        _teams.Collaborators.Single(l => l.TeamId == ATENDIMENTO_TEAM && l.MemberId == MARIA).Remove(ANA_USER, NOW);
+
+        var act = () => _sut.ChangePositionAsync(COMPANY, JOAO_USER, MARIA, new MemberPositionUpdateInfo { PositionId = CAIXA });
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldThrowNotFound_WhenManagerTargetsUnknownMember()
+    {
+        SetupTeams();
+
+        var act = () => _sut.ChangePositionAsync(COMPANY, JOAO_USER, 999, new MemberPositionUpdateInfo { PositionId = CAIXA });
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldFilterByTeam_WhenOwner()
+    {
+        SetupTeams();
+
+        var list = await _sut.ListAsync(COMPANY, ANA_USER, null, null, CAIXA_TEAM);
+
+        list.Select(m => m.MemberId).Should().Equal(ANA, MARIA);
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldFilterByManagedTeam_WhenManager()
+    {
+        SetupTeams();
+
+        var list = await _sut.ListAsync(COMPANY, JOAO_USER, null, null, ATENDIMENTO_TEAM);
+
+        list.Select(m => m.MemberId).Should().Equal(JOAO, MARIA);
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldThrowForbidden_WhenManagerFiltersByTeamHeDoesNotManage()
+    {
+        SetupTeams();
+
+        var act = () => _sut.ListAsync(COMPANY, JOAO_USER, null, null, CAIXA_TEAM);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldThrowNotFound_WhenTeamFilterDoesNotExist()
+    {
+        var act = () => _sut.ListAsync(COMPANY, ANA_USER, null, null, 999);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task OwnerOnlyOperations_ShouldThrowForbidden_WhenCallerIsAManager()
+    {
+        SetupTeams();
+
+        var deactivate = () => _sut.DeactivateAsync(COMPANY, JOAO_USER, MARIA);
+        var schedule = () => _sut.SetOwnScheduleAsync(COMPANY, JOAO_USER, MARIA, SaturdaySchedule());
+        var transfer = () => CreateCompanyService().TransferOwnershipAsync(COMPANY, JOAO_USER, new TransferOwnershipInfo { MemberId = MARIA });
+
+        await deactivate.Should().ThrowAsync<ForbiddenException>();
+        await schedule.Should().ThrowAsync<ForbiddenException>();
+        await transfer.Should().ThrowAsync<ForbiddenException>();
+        Member(MARIA).IsActive.Should().BeTrue();
     }
 }

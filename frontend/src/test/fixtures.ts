@@ -32,6 +32,7 @@ export const punch = (overrides: Partial<PunchInfo> = {}): PunchInfo => ({
 
 export const dayRecord = (overrides: Partial<DayRecord> = {}): DayRecord => ({
   date: YESTERDAY,
+  recordsPunches: true,
   isWorkDay: true,
   expectedMinutes: 528,
   workedMinutes: 0,

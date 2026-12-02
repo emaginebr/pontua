@@ -21,6 +21,7 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
+import { useRole } from "../hooks/useRole";
 import { toErrorMessage } from "../Services/apiClient";
 import type { DayRecord, ManualPunchInput, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, applyServerOffset, formatTimeInZone, formatYmdShort, todayInZone } from "../utils/dateTime";
@@ -55,6 +56,7 @@ const HistoryPage = () => {
   const filter = usePeriodFilter();
   const isDesktop = useIsDesktop();
   const { activeCompany, me } = useCompany();
+  const { hasClock } = useRole();
   const { isOnline, serverOffset } = useConnectivity();
   const { days, summary, memberId, loading, error, stale, fetchedAt, load, createManual, cancel } = useHistory();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
@@ -132,7 +134,8 @@ const HistoryPage = () => {
     />
   );
 
-  const includeButton = (
+  // Feature 003: sem ponto hoje, "Incluir marcação" fica só nos dias (anteriores) que registravam ponto
+  const includeButton = hasClock && (
     <Button
       variant="secondary"
       size="sm"
@@ -160,8 +163,8 @@ const HistoryPage = () => {
 
   return (
     <>
-      <PageHeader title={t("historico:title")} subtitle={t("historico:subtitle")} actions={includeButton} />
-      {offline && (
+      <PageHeader title={t("historico:title")} subtitle={t("historico:subtitle")} actions={includeButton || undefined} />
+      {offline && hasClock && (
         <p id="historico-offline" className="-mt-4 mb-4 text-caption text-muted">
           {t("comum:availableOnline")}
         </p>
@@ -184,9 +187,11 @@ const HistoryPage = () => {
                 title={t("historico:empty")}
                 description={t("historico:emptyText")}
                 action={
-                  <Button variant="secondary" onClick={() => openManual("include", today)} disabled={offline}>
-                    {t("historico:include")}
-                  </Button>
+                  hasClock ? (
+                    <Button variant="secondary" onClick={() => openManual("include", today)} disabled={offline}>
+                      {t("historico:include")}
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : (
@@ -194,7 +199,7 @@ const HistoryPage = () => {
                 {items.map((item) =>
                   item.kind === "off" ? (
                     <li key={item.days[0]?.date}>
-                      <DaysOffCard days={item.days} />
+                      <DaysOffCard days={item.days} noPunch={item.noPunch} />
                     </li>
                   ) : (
                     <li key={item.day.date}>

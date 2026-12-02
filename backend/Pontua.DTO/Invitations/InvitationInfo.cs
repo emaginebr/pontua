@@ -1,9 +1,10 @@
 using System.Text.Json.Serialization;
 using Pontua.DTO.Positions;
+using Pontua.DTO.Teams;
 
 namespace Pontua.DTO.Invitations;
 
-/// <summary>Convite na visão do responsável, com o link pronto para copiar.</summary>
+/// <summary>Convite na visão do responsável ou do gerente da equipe, com o link pronto para copiar.</summary>
 public class InvitationInfo
 {
     [JsonPropertyName("invitationId")]
@@ -11,6 +12,10 @@ public class InvitationInfo
 
     [JsonPropertyName("position")]
     public PositionRef Position { get; set; } = new();
+
+    /// <summary>Equipe do convite (nula = convite sem equipe ou equipe excluída).</summary>
+    [JsonPropertyName("team")]
+    public TeamRef? Team { get; set; }
 
     [JsonPropertyName("token")]
     public string Token { get; set; } = string.Empty;

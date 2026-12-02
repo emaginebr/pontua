@@ -11,6 +11,7 @@ using Pontua.Domain.Validators;
 using Pontua.DTO.Invitations;
 using Pontua.DTO.Settings;
 using Pontua.Infra.Interfaces.Repository;
+using Pontua.Tests.Domain.Support;
 
 namespace Pontua.Tests.Domain;
 
@@ -22,6 +23,9 @@ public class InvitationServiceTests
     private const long COMPANY = 3;
     private const long OWNER_USER = 7;
     private const long EMPLOYEE_USER = 9;
+    private const long MANAGER_USER = 10; // gerente da equipe Suporte
+    private const long SUPORTE = 60;
+    private const long VENDAS = 61;
     private const long NEW_USER = 20;
     private const long FORMER_USER = 21;
     private const long ATENDENTE = 40;
@@ -30,7 +34,7 @@ public class InvitationServiceTests
     private readonly Mock<IInvitationRepository<Invitation>> _invitations = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IPositionRepository<Position>> _positions = new();
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IUserRepository<User>> _users = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<ICompanyAccessPolicy> _access = new();
@@ -39,6 +43,7 @@ public class InvitationServiceTests
     private readonly List<Invitation> _invitationStore = new();
     private readonly List<Member> _memberStore = new();
     private readonly List<MemberPosition> _memberPositionStore = new();
+    private readonly TeamStore _teams = new();
 
     private readonly InvitationService _sut;
 
@@ -59,9 +64,29 @@ public class InvitationServiceTests
         {
             CompanyId = COMPANY, UserId = OWNER_USER, MemberId = 12, IsActive = true, IsOwner = true
         };
+        var employeeContext = new AccessContext { CompanyId = COMPANY, UserId = EMPLOYEE_USER, MemberId = 14, IsActive = true };
+        var managerContext = new AccessContext
+        {
+            CompanyId = COMPANY, UserId = MANAGER_USER, MemberId = 16, IsActive = true, ManagedTeamIds = new[] { SUPORTE }
+        };
         _access.Setup(a => a.RequireOwnerAsync(COMPANY, OWNER_USER)).ReturnsAsync(ownerContext);
         _access.Setup(a => a.RequireOwnerAsync(COMPANY, EMPLOYEE_USER))
             .ThrowsAsync(new ForbiddenException("Somente o responsável pela empresa pode realizar esta operação."));
+        _access.Setup(a => a.RequireMemberAsync(COMPANY, OWNER_USER)).ReturnsAsync(ownerContext);
+        _access.Setup(a => a.RequireMemberAsync(COMPANY, EMPLOYEE_USER)).ReturnsAsync(employeeContext);
+        _access.Setup(a => a.RequireMemberAsync(COMPANY, MANAGER_USER)).ReturnsAsync(() => managerContext);
+        // Mesma regra da CompanyAccessPolicy: equipe inexistente/excluída → 404; não gerenciada → 403.
+        _access.Setup(a => a.RequireManagesTeamAsync(It.IsAny<AccessContext>(), It.IsAny<long>()))
+            .ReturnsAsync((AccessContext context, long teamId) =>
+            {
+                var team = _teams.Teams.FirstOrDefault(t => t.TeamId == teamId && !t.IsDeleted)
+                    ?? throw new NotFoundException(CompanyAccessPolicy.TEAM_NOT_FOUND_MESSAGE);
+                if (!context.IsOwner && !context.ManagedTeamIds.Contains(teamId))
+                    throw new ForbiddenException(CompanyAccessPolicy.NOT_TEAM_MANAGER_MESSAGE);
+                return team;
+            });
+        _teams.AddTeam(SUPORTE, COMPANY, "Suporte");
+        _teams.AddTeam(VENDAS, COMPANY, "Vendas");
 
         _invitations.Setup(r => r.InsertAsync(It.IsAny<Invitation>())).ReturnsAsync((Invitation i) =>
         {
@@ -111,6 +136,7 @@ public class InvitationServiceTests
             _companies.Object,
             _positions.Object,
             _members.Object,
+            _teams.Object,
             _users.Object,
             _unitOfWork.Object,
             _access.Object,
@@ -121,13 +147,14 @@ public class InvitationServiceTests
             NullLogger<InvitationService>.Instance);
     }
 
-    private Invitation AddInvitation(DateTime? expiresAt = null, DateTime? revokedAt = null)
+    private Invitation AddInvitation(DateTime? expiresAt = null, DateTime? revokedAt = null, long? teamId = null)
     {
         var invitation = new Invitation
         {
             InvitationId = _invitationStore.Count + 1,
             CompanyId = COMPANY,
             PositionId = ATENDENTE,
+            TeamId = teamId,
             Token = InvitationService.GenerateToken(),
             ExpiresAt = expiresAt ?? NOW.AddDays(7),
             RevokedAt = revokedAt,
@@ -391,5 +418,175 @@ public class InvitationServiceTests
         var act = () => _sut.ListAsync(COMPANY, OWNER_USER, null, "pendente");
 
         await act.Should().ThrowAsync<ValidationException>();
+    }
+
+    // ---------- Convites com equipe (003, US3) ----------
+
+    [Fact]
+    public async Task CreateAsync_ShouldLinkTeam_WhenOwnerInformsTeam()
+    {
+        var info = await _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, TeamId = VENDAS });
+
+        info.Team!.TeamId.Should().Be(VENDAS);
+        info.Team.Name.Should().Be("Vendas");
+        _invitationStore.Single().TeamId.Should().Be(VENDAS);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldAllowOwnerWithoutTeam()
+    {
+        var info = await _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE });
+
+        info.Team.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldCreateForManagedTeam_WhenManager()
+    {
+        var info = await _sut.CreateAsync(COMPANY, MANAGER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, TeamId = SUPORTE });
+
+        info.Team!.Name.Should().Be("Suporte");
+        _invitationStore.Single().CreatedByUserId.Should().Be(MANAGER_USER);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldThrowValidation_WhenManagerOmitsTeam()
+    {
+        var act = () => _sut.CreateAsync(COMPANY, MANAGER_USER, new InvitationInsertInfo { PositionId = ATENDENTE });
+
+        (await act.Should().ThrowAsync<ValidationException>()).Which.Errors.Should().Contain(e => e.Field == "teamId");
+        _invitationStore.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldThrowForbidden_WhenManagerInvitesToTeamHeDoesNotManage()
+    {
+        var act = () => _sut.CreateAsync(COMPANY, MANAGER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, TeamId = VENDAS });
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _invitationStore.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldThrowNotFound_WhenTeamIsDeleted()
+    {
+        _teams.Teams.Single(t => t.TeamId == VENDAS).Delete(OWNER_USER, NOW);
+
+        var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, TeamId = VENDAS });
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldReturnOnlyInvitationsOfManagedTeams_WhenManager()
+    {
+        AddInvitation(teamId: SUPORTE);
+        AddInvitation(teamId: VENDAS);
+        AddInvitation();
+
+        var list = await _sut.ListAsync(COMPANY, MANAGER_USER, null, null);
+
+        list.Should().ContainSingle().Which.Team!.TeamId.Should().Be(SUPORTE);
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldFilterByTeam_WhenOwner()
+    {
+        AddInvitation(teamId: SUPORTE);
+        AddInvitation(teamId: VENDAS);
+        AddInvitation();
+
+        var list = await _sut.ListAsync(COMPANY, OWNER_USER, null, null, VENDAS);
+
+        list.Should().ContainSingle().Which.Team!.Name.Should().Be("Vendas");
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldThrowForbidden_WhenManagerFiltersByTeamHeDoesNotManage()
+    {
+        var act = () => _sut.ListAsync(COMPANY, MANAGER_USER, null, null, VENDAS);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldThrowForbidden_WhenCommonMember()
+    {
+        var act = () => _sut.ListAsync(COMPANY, EMPLOYEE_USER, null, null);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task RevokeAsync_ShouldAllowManager_OnlyForInvitationsOfHisTeams()
+    {
+        var own = AddInvitation(teamId: SUPORTE);
+        var other = AddInvitation(teamId: VENDAS);
+        var withoutTeam = AddInvitation();
+
+        await _sut.RevokeAsync(COMPANY, MANAGER_USER, own.InvitationId);
+        var actOther = () => _sut.RevokeAsync(COMPANY, MANAGER_USER, other.InvitationId);
+        var actWithoutTeam = () => _sut.RevokeAsync(COMPANY, MANAGER_USER, withoutTeam.InvitationId);
+
+        own.RevokedAt.Should().Be(NOW);
+        await actOther.Should().ThrowAsync<ForbiddenException>();
+        await actWithoutTeam.Should().ThrowAsync<ForbiddenException>();
+        other.RevokedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetPublicAsync_ShouldExposeTeamName()
+    {
+        var withTeam = AddInvitation(teamId: SUPORTE);
+        var withoutTeam = AddInvitation();
+
+        (await _sut.GetPublicAsync(withTeam.Token)).TeamName.Should().Be("Suporte");
+        (await _sut.GetPublicAsync(withoutTeam.Token)).TeamName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldAddNewMemberToInvitationTeam()
+    {
+        var invitation = AddInvitation(teamId: SUPORTE);
+
+        var summary = await _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        _teams.ActiveCollaborators.Should().ContainSingle().Which.Should().Match<TeamMember>(l =>
+            l.TeamId == SUPORTE && l.MemberId == summary.MemberId && l.AddedByUserId == NEW_USER && l.AddedAt == NOW);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldAddReactivatedMemberToInvitationTeam()
+    {
+        var invitation = AddInvitation(teamId: SUPORTE);
+
+        await _sut.AcceptAsync(invitation.Token, FORMER_USER);
+
+        _teams.ActiveCollaborators.Should().ContainSingle().Which.MemberId.Should().Be(15);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldKeepWorking_WhenAuthorLostManagement()
+    {
+        // O gerente que criou o convite deixou de gerenciar a equipe: o convite continua válido.
+        var invitation = AddInvitation(teamId: SUPORTE);
+        invitation.CreatedByUserId = MANAGER_USER;
+
+        var summary = await _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        summary.MemberId.Should().Be(100);
+        _teams.ActiveCollaborators.Should().ContainSingle(l => l.TeamId == SUPORTE);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldNotAddToTeam_WhenTeamWasDeleted()
+    {
+        var invitation = AddInvitation(teamId: VENDAS);
+        _teams.Teams.Single(t => t.TeamId == VENDAS).Delete(OWNER_USER, NOW);
+
+        await _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        _teams.Collaborators.Should().BeEmpty();
     }
 }

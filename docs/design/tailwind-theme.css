@@ -54,6 +54,8 @@
   --color-neutral: var(--pt-neutral);
   --color-neutral-soft: var(--pt-neutral-soft);
   --color-banner-offline: var(--pt-banner-offline);
+  --color-exempt: var(--pt-exempt);            /* feature 003 — "Não registra ponto" */
+  --color-exempt-soft: var(--pt-exempt-soft);
 
   --color-focus: var(--pt-focus);
   --color-focus-on-dark: var(--pt-focus-on-dark);
@@ -125,6 +127,8 @@
   --spacing-tabbar: var(--pt-tabbar-h);
   --spacing-sidebar: var(--pt-sidebar-w);
   --spacing-punch: var(--pt-punch-size);
+  --spacing-tabs: var(--pt-tabs-h);            /* feature 003 — h-tabs */
+  --spacing-checkbox: var(--pt-checkbox);      /* feature 003 — size-checkbox */
   --container-content: var(--pt-content-max);
   --container-form: var(--pt-form-max);
 

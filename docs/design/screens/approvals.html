@@ -12,7 +12,7 @@
 <body>
 <div class="doc">
   <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Painel de aprovações (<code>/aprovacoes</code>)</h1><p class="lead">US6 · FR-022, FR-023, FR-024. Agrupado por dia (mais recente primeiro), cada membro com nome, cargo, situação e todas as marcações do dia; aprovar/rejeitar por marcação, com atualização imediata.</p></div></header>
-  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html" aria-current="page">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html" aria-current="page">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
 
   <section class="variant" data-tpl="t-panel" data-sizes="360x1240,1280x1000">
     <h2>1. Painel do mês — pendências e "sem marcação"</h2>
@@ -62,7 +62,7 @@
   <section class="stack" aria-labelledby="d21">
     <div class="dgroup-h"><h2 id="d21">Sexta, 21 de novembro</h2><span class="cap muted">1 pessoa</span></div>
     <article class="card">
-      <div class="mhead"><span class="avatar" aria-hidden="true">CM</span><div class="grow"><p class="nm">Carla Mendes</p><p class="cap muted">Atendente · Gestora</p></div><span class="badge bg-pending"><i data-i="hourglass"></i>2 pendências</span></div>
+      <div class="mhead"><span class="avatar" aria-hidden="true">CM</span><div class="grow"><p class="nm">Carla Mendes</p><p class="cap muted">Atendente · Loja Centro · Gerente</p></div><span class="badge bg-pending"><i data-i="hourglass"></i>2 pendências</span></div>
       <div class="ap-item" style="background:var(--pt-warning-soft)">
         <div><div class="row wrap" style="gap:6px"><strong>Entrada</strong><span class="tnum b">07:55</span><span class="badges"><span class="badge bg-offline" style="background:var(--pt-surface)"><i data-i="cloud-off"></i>Offline</span><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></span></div>
           <p class="cap muted" style="margin-top:2px">Feita sem conexão · sincronizada às 08:40</p></div>
@@ -94,7 +94,7 @@
 </template>
 
 <template id="t-empty" data-nav="aprovacoes" data-role="manager" data-pending="0" data-toast="warning|Esta marcação já foi analisada|Carlos aprovou às 09:12. A lista foi atualizada.">
-  <div class="page-head"><div><h1>Aprovações</h1><p class="sub">Membros dos cargos Atendente e Caixa</p></div></div>
+  <div class="page-head"><div><h1>Aprovações</h1><p class="sub">Colaboradores da Loja Centro e da Loja Norte</p></div></div>
   <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">Novembro de 2026</span><button class="iconbtn" aria-label="Próximo mês"><i data-i="chevron-right"></i></button><button class="adv"><i data-i="sliders-horizontal" class="s16"></i><span>Filtros</span></button></div>
   <div class="card"><div class="empty"><span class="circ"><i data-i="clipboard-check" class="s40"></i></span><h3>Nenhuma pendência neste mês</h3><p>Quando alguém pedir uma marcação manual ou faltar uma marcação em dia útil, aparece aqui.</p><button class="btn btn-secondary btn-sm"><i data-i="chevron-left" class="s16"></i>Ver outubro</button></div></div>
 </template>

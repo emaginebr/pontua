@@ -9,6 +9,7 @@ using Pontua.Domain.Services;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Companies;
 using Pontua.Infra.Interfaces.Repository;
+using Pontua.Tests.Domain.Support;
 
 namespace Pontua.Tests.Domain;
 
@@ -22,7 +23,7 @@ public class CompanyServiceTests
     private const long JOAO = 8;
 
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IPositionRepository<Position>> _positions = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<IUserRepository<User>> _users = new();
@@ -34,6 +35,7 @@ public class CompanyServiceTests
     private readonly List<Position> _positionStore = new();
     private readonly List<Schedule> _scheduleStore = new();
     private readonly List<MemberPosition> _memberPositionStore = new();
+    private readonly TeamStore _teams = new();
 
     private readonly CompanyService _sut;
 
@@ -73,7 +75,12 @@ public class CompanyServiceTests
                 _memberStore.FirstOrDefault(m => m.CompanyId == companyId && m.UserId == userId));
         _members.Setup(r => r.ListByUserAsync(It.IsAny<long>()))
             .ReturnsAsync((long userId) => _memberStore.Where(m => m.UserId == userId).ToList());
-        _members.Setup(r => r.ListManagedPositionIdsAsync(It.IsAny<long>())).ReturnsAsync(new List<long>());
+        _members.Setup(r => r.GetByIdAsync(It.IsAny<long>(), It.IsAny<long>()))
+            .ReturnsAsync((long companyId, long memberId) =>
+                _memberStore.FirstOrDefault(m => m.CompanyId == companyId && m.MemberId == memberId));
+        _members.Setup(r => r.GetPositionIdOnAsync(It.IsAny<long>(), It.IsAny<DateOnly>()))
+            .ReturnsAsync((long id, DateOnly date) => _memberPositionStore
+                .Where(mp => mp.MemberId == id && mp.EffectiveFrom <= date).MaxBy(mp => mp.EffectiveFrom)?.PositionId);
         _members.Setup(r => r.UpsertPositionAsync(It.IsAny<MemberPosition>())).ReturnsAsync((MemberPosition mp) =>
         {
             mp.MemberPositionId = 400 + _memberPositionStore.Count;
@@ -98,12 +105,14 @@ public class CompanyServiceTests
         });
 
         // Política real sobre os mesmos repositórios: o isolamento entre empresas é testado de ponta a ponta.
-        var accessPolicy = new CompanyAccessPolicy(_companies.Object, _members.Object);
+        var accessPolicy = TestAccessPolicy.Create(
+            _companies.Object, _members.Object, _teams, _schedules, companyClock, () => _scheduleStore);
 
         _sut = new CompanyService(
             _companies.Object,
             _members.Object,
             _positions.Object,
+            _teams.Object,
             _schedules.Object,
             _users.Object,
             _unitOfWork.Object,
@@ -219,7 +228,7 @@ public class CompanyServiceTests
         var list = await _sut.ListAsync(ANA);
 
         list.Select(c => c.Name).Should().Equal("Café Lua", "Padaria Sol");
-        list.Should().OnlyContain(c => c.IsOwner && !c.IsManager && c.PositionName == CompanyService.OWNER_POSITION_NAME);
+        list.Should().OnlyContain(c => c.IsOwner && !c.ManagesTeams && c.PositionName == CompanyService.OWNER_POSITION_NAME);
         list.Select(c => c.CompanyId).Should().OnlyHaveUniqueItems();
         list.Select(c => c.MemberId).Should().OnlyHaveUniqueItems();
     }
@@ -259,6 +268,99 @@ public class CompanyServiceTests
         info.CompanyId.Should().Be(second.CompanyId);
         info.Name.Should().Be("Café Lua");
         info.MyAccess.MemberId.Should().NotBe(first.MyAccess.MemberId);
+    }
+
+    // ---------- Equipes no myAccess e na lista (003) ----------
+
+    private async Task<(CompanyInfo Company, Member Joao)> CompanyWithJoaoAsync()
+    {
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        var joao = new Member
+        {
+            MemberId = 999, CompanyId = created.CompanyId, UserId = JOAO, Status = MemberStatus.Active, ActiveSince = TODAY
+        };
+        _memberStore.Add(joao);
+        return (created, joao);
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldReturnManagedTeamsSortedAndTeamIds_WhenMemberManagesTeams()
+    {
+        var (created, joao) = await CompanyWithJoaoAsync();
+        _teams.AddTeam(61, created.CompanyId, "Vendas");
+        _teams.AddTeam(60, created.CompanyId, "Suporte");
+        _teams.AddTeam(62, created.CompanyId, "Caixa");
+        _teams.AddManager(61, joao.MemberId);
+        _teams.AddManager(60, joao.MemberId);
+        _teams.AddCollaborator(62, joao.MemberId);
+
+        var info = await _sut.GetAsync(created.CompanyId, JOAO);
+
+        info.MyAccess.IsOwner.Should().BeFalse();
+        info.MyAccess.ManagedTeams.Select(t => (t.TeamId, t.Name)).Should().Equal((60L, "Suporte"), (61L, "Vendas"));
+        info.MyAccess.TeamIds.Should().Equal(62);
+        info.MyAccess.RecordsPunchesToday.Should().BeTrue();
+        info.MyAccess.TeamsMigrationNotice.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldReportRecordsPunchesTodayFalse_WhenOwnerPositionStopsRecordingPunches()
+    {
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        var positionId = _positionStore.Single().PositionId;
+        _scheduleStore.Clear(); // mesma vigência substitui a versão (R-08)
+        _scheduleStore.Add(ScheduleFactory.NoPunch(created.CompanyId, positionId, TODAY, ANA, NOW));
+
+        var info = await _sut.GetAsync(created.CompanyId, ANA);
+
+        info.MyAccess.RecordsPunchesToday.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldShowMigrationNoticeOnlyToTheOwner()
+    {
+        var (created, _) = await CompanyWithJoaoAsync();
+        _companyStore.Single().TeamsMigrationNotice = true;
+
+        (await _sut.GetAsync(created.CompanyId, ANA)).MyAccess.TeamsMigrationNotice.Should().BeTrue();
+        (await _sut.GetAsync(created.CompanyId, JOAO)).MyAccess.TeamsMigrationNotice.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DismissTeamsMigrationNoticeAsync_ShouldClearNotice_WhenOwner()
+    {
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        _companyStore.Single().TeamsMigrationNotice = true;
+
+        await _sut.DismissTeamsMigrationNoticeAsync(created.CompanyId, ANA);
+
+        _companyStore.Single().TeamsMigrationNotice.Should().BeFalse();
+        (await _sut.GetAsync(created.CompanyId, ANA)).MyAccess.TeamsMigrationNotice.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DismissTeamsMigrationNoticeAsync_ShouldThrowForbidden_WhenNotOwner()
+    {
+        var (created, _) = await CompanyWithJoaoAsync();
+        _companyStore.Single().TeamsMigrationNotice = true;
+
+        var act = () => _sut.DismissTeamsMigrationNoticeAsync(created.CompanyId, JOAO);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _companyStore.Single().TeamsMigrationNotice.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldReportManagesTeams_OnlyForActiveManagement()
+    {
+        var (created, joao) = await CompanyWithJoaoAsync();
+        _teams.AddTeam(60, created.CompanyId, "Suporte");
+        var link = _teams.AddManager(60, joao.MemberId);
+
+        (await _sut.ListAsync(JOAO)).Single().ManagesTeams.Should().BeTrue();
+
+        link.Remove(ANA, NOW);
+        (await _sut.ListAsync(JOAO)).Single().ManagesTeams.Should().BeFalse();
     }
 
     [Fact]

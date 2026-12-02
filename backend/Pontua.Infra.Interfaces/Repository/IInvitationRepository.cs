@@ -16,4 +16,10 @@ public interface IInvitationRepository<TModel> where TModel : class
     /// leitura-incremento-gravação: aceites concorrentes não perdem contagem. Participa da transação corrente.
     /// </summary>
     Task IncrementAcceptedCountAsync(long invitationId);
+
+    /// <summary>
+    /// Revoga (<c>revoked_at = agora</c>) os convites ativos (não revogados e não expirados) da equipe, em um único
+    /// <c>UPDATE</c> que participa da transação corrente (exclusão de equipe, FR-009). Devolve quantos foram revogados.
+    /// </summary>
+    Task<int> RevokeActiveByTeamAsync(long teamId, DateTime utcNow);
 }

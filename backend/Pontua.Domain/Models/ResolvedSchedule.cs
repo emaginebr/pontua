@@ -19,6 +19,12 @@ public sealed class ResolvedSchedule
     public bool IsMemberSchedule { get; init; }
 
     public ScheduleMode Mode { get; init; }
+
+    /// <summary>
+    /// <c>false</c> quando o cargo vigente no dia não registra ponto (R-01): dia não útil, sem períodos e carga 0; a
+    /// jornada própria do membro é ignorada.
+    /// </summary>
+    public bool RecordsPunches { get; init; } = true;
     public bool IsWorkDay { get; init; }
 
     /// <summary>Carga diária prevista; 0 em dia não útil.</summary>

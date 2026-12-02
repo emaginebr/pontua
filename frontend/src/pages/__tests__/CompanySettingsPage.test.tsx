@@ -9,6 +9,7 @@ import {
   companyInfo,
   companySummary,
   memberInfo,
+  myAccessInfo,
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
@@ -35,7 +36,7 @@ const setup = async (routes: MockRoute[] = []) => {
         return jsonResponse(
           companyInfo({
             owner: { memberId: 20, userId: 30, name: "Carla Mendes" },
-            myAccess: { memberId: 12, isOwner: false, isManager: false, managedPositionIds: [] },
+            myAccess: myAccessInfo({ isOwner: false }),
           }),
         );
       },
@@ -53,7 +54,7 @@ const setup = async (routes: MockRoute[] = []) => {
           transferred
             ? companyInfo({
                 owner: { memberId: 20, userId: 30, name: "Carla Mendes" },
-                myAccess: { memberId: 12, isOwner: false, isManager: false, managedPositionIds: [] },
+                myAccess: myAccessInfo({ isOwner: false }),
               })
             : companyInfo(),
         ),

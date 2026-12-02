@@ -73,6 +73,10 @@ public class DaySummaryInfo
     [JsonPropertyName("isWorkDay")]
     public bool IsWorkDay { get; set; }
 
+    /// <summary><c>false</c> quando o cargo do membro não registra ponto no dia (previsto 0).</summary>
+    [JsonPropertyName("recordsPunches")]
+    public bool RecordsPunches { get; set; } = true;
+
     [JsonPropertyName("workedMinutes")]
     public int WorkedMinutes { get; set; }
 

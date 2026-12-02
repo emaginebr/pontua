@@ -7,6 +7,7 @@ import type { MockRoute } from "../../test/fetchMock";
 import { companyInfo, companySummary, memberInfo, renderRouteReady, seedSession } from "../../test/renderWithProviders";
 import type { InvitationInfo } from "../../types/invitation";
 import type { PositionInfo } from "../../types/position";
+import type { TeamInfo } from "../../types/team";
 
 const URL_ATENDENTE = "https://pontua.site/convite/q3Xy_8-abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -24,14 +25,15 @@ const invitation = (overrides: Partial<InvitationInfo> = {}): InvitationInfo => 
 });
 
 const positions: PositionInfo[] = [
-  { positionId: 4, name: "Atendente", activeMembers: 6, currentSchedule: null },
-  { positionId: 6, name: "Padeiro", activeMembers: 3, currentSchedule: null },
+  { positionId: 4, name: "Atendente", activeMembers: 6, recordsPunches: true, currentSchedule: null },
+  { positionId: 6, name: "Padeiro", activeMembers: 3, recordsPunches: true, currentSchedule: null },
 ];
 
-const setup = async (routes: MockRoute[] = [], list: InvitationInfo[] = [invitation()]) => {
+const setup = async (routes: MockRoute[] = [], list: InvitationInfo[] = [invitation()], teams: TeamInfo[] = []) => {
   seedSession();
   const api = mockFetch([
     ...routes,
+    { method: "GET", url: "/api/companies/3/teams", response: jsonResponse(teams) },
     { method: "GET", url: "/api/companies", response: jsonResponse([companySummary()]) },
     { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo()) },
     { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
@@ -141,5 +143,28 @@ describe("InvitationsPage", () => {
     expect(within(done).getByLabelText("Link do convite")).toHaveValue(URL_ATENDENTE);
     await user.click(within(done).getByRole("button", { name: "Copiar link" }));
     expect(await within(done).findByRole("button", { name: "Copiado" })).toBeInTheDocument();
+  });
+
+  it("responsável escolhe uma equipe opcional para o convite e a lista mostra a equipe", async () => {
+    const team: TeamInfo = { teamId: 3, name: "Loja Centro", collaborators: 4, managers: [], createdAt: "2026-12-01T12:00:00Z" };
+    const created = invitation({ invitationId: 9, team: { teamId: 3, name: "Loja Centro" }, acceptedCount: 0 });
+    const { api, user } = await setup(
+      [{ method: "POST", url: "/api/companies/3/invitations", response: jsonResponse(created, { status: 201 }) }],
+      [invitation({ team: { teamId: 3, name: "Loja Centro" } })],
+      [team],
+    );
+    expect(await screen.findByText("Equipe: Loja Centro")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Gerar convite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo convite" });
+    const teamSelect = within(dialog).getByLabelText(/^Equipe/);
+    await within(dialog).findByRole("option", { name: "Atendente" });
+    await user.selectOptions(teamSelect, "3");
+    await user.selectOptions(within(dialog).getByLabelText("Cargo"), "4");
+    expect(within(dialog).getByText(/já na equipe Loja Centro/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+
+    expect(await screen.findByRole("dialog", { name: "Convite criado" })).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/invitations", "POST")[0]?.body).toEqual({ positionId: 4, teamId: 3, expiresInDays: 7 });
   });
 });

@@ -47,6 +47,11 @@ class CompanyService {
   async transferOwnership(companyId: number, data: TransferOwnershipInput): Promise<CompanyInfo> {
     return apiFetch<CompanyInfo>(`${API_BASE}/${companyId}/transfer-ownership`, { method: "POST", body: data });
   }
+
+  /** Dispensa o aviso de migração gestor → equipes (só o responsável). */
+  async dismissTeamsMigrationNotice(companyId: number): Promise<void> {
+    await apiFetch<undefined>(`${API_BASE}/${companyId}/teams-migration-notice/dismiss`, { method: "POST" });
+  }
 }
 
 export const companyService = new CompanyService();

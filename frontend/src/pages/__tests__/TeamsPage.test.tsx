@@ -1,0 +1,139 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import TeamsPage from "../TeamsPage";
+import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import type { MockRoute } from "../../test/fetchMock";
+import {
+  axeInAct,
+  companyInfo,
+  companySummary,
+  memberInfo,
+  myAccessInfo,
+  renderRouteReady,
+  seedSession,
+} from "../../test/renderWithProviders";
+import type { MyAccessInfo } from "../../types/company";
+import type { TeamInfo } from "../../types/team";
+
+const team = (overrides: Partial<TeamInfo> = {}): TeamInfo => ({
+  teamId: 3,
+  name: "Loja Centro",
+  collaborators: 12,
+  managers: [
+    { memberId: 15, name: "Carla Mendes" },
+    { memberId: 16, name: "Roberto Alves" },
+  ],
+  createdAt: "2026-11-30T12:00:00Z",
+  ...overrides,
+});
+
+const TEAMS: TeamInfo[] = [team(), team({ teamId: 8, name: "Eventos", collaborators: 0, managers: [] })];
+
+const setup = async (routes: MockRoute[] = [], access: Partial<MyAccessInfo> = {}, list: TeamInfo[] = TEAMS) => {
+  seedSession();
+  const isOwner = access.isOwner ?? true;
+  const api = mockFetch([
+    ...routes,
+    { method: "GET", url: "/api/companies", response: jsonResponse([companySummary({ isOwner, managesTeams: !isOwner })]) },
+    { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess: myAccessInfo(access) })) },
+    { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ isOwner })) },
+    { method: "GET", url: "/api/companies/3/teams", response: jsonResponse(list) },
+  ]);
+  const user = userEvent.setup();
+  const view = await renderRouteReady(<TeamsPage />, { path: "/empresa/equipes", initialEntry: "/empresa/equipes" });
+  return { api, user, view };
+};
+
+const rowOf = (name: string): HTMLElement =>
+  screen.getByRole("link", { name: new RegExp(`^${name}`) }).closest("li") as HTMLElement;
+
+describe("TeamsPage", () => {
+  it("lista as equipes com colaboradores, gerentes e o selo 'Sem gerente', sem violações", async () => {
+    const { view } = await setup();
+
+    const list = await screen.findByRole("list", { name: "Equipes da empresa" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(rowOf("Loja Centro")).getByText("12 colaboradores · Gerentes: Carla Mendes e Roberto Alves")).toBeInTheDocument();
+    expect(within(rowOf("Eventos")).getByText("Sem gerente")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Loja Centro/ })).toHaveAttribute("href", "/empresa/equipes/3");
+    expect(screen.getByRole("button", { name: "Ações da equipe Loja Centro" })).toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("cria equipe: nome duplicado (409) aparece no campo; depois cria e mostra na lista", async () => {
+    const { api, user } = await setup([
+      {
+        method: "POST",
+        url: "/api/companies/3/teams",
+        once: true,
+        response: errorResponse(409, "Já existe uma equipe com este nome."),
+      },
+      {
+        method: "POST",
+        url: "/api/companies/3/teams",
+        response: jsonResponse(team({ teamId: 9, name: "Produção", collaborators: 0, managers: [] }), { status: 201 }),
+      },
+    ]);
+    await screen.findByRole("list", { name: "Equipes da empresa" });
+
+    await user.click(screen.getByRole("button", { name: "Nova equipe" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nova equipe" });
+    const field = within(dialog).getByLabelText("Nome da equipe");
+    await waitFor(() => expect(field).toHaveFocus());
+
+    // Vazio: valida no cliente
+    await user.click(within(dialog).getByRole("button", { name: "Criar equipe" }));
+    expect(field).toHaveAccessibleDescription(expect.stringContaining("Dê um nome à equipe."));
+    expect(api.requestsTo("/api/companies/3/teams", "POST")).toHaveLength(0);
+
+    await user.type(field, "Loja centro");
+    await user.click(within(dialog).getByRole("button", { name: "Criar equipe" }));
+    await waitFor(() => expect(field).toHaveAccessibleDescription(expect.stringContaining("Já existe uma equipe com este nome.")));
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Nova equipe" })).toBeInTheDocument();
+    expect(await axeInAct(dialog)).toHaveNoViolations();
+
+    await user.clear(field);
+    await user.type(field, "  Produção ");
+    await user.click(within(dialog).getByRole("button", { name: "Criar equipe" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.requestsTo("/api/companies/3/teams", "POST").map((request) => request.body)).toEqual([
+      { name: "Loja centro" },
+      { name: "Produção" },
+    ]);
+    expect(await screen.findByText("Equipe Produção criada")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Produção/ })).toHaveAttribute("href", "/empresa/equipes/9");
+  });
+
+  it("exclui pela confirmação destrutiva (foco em Cancelar) e tira a equipe da lista", async () => {
+    const { api, user } = await setup([{ method: "DELETE", url: "/api/companies/3/teams/3", response: emptyResponse() }]);
+    await screen.findByRole("list", { name: "Equipes da empresa" });
+
+    await user.click(screen.getByRole("button", { name: "Ações da equipe Loja Centro" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ações da equipe Loja Centro" });
+    await user.click(within(sheet).getByRole("button", { name: "Excluir equipe" }));
+
+    const confirm = await screen.findByRole("dialog", { name: "Excluir a equipe Loja Centro?" });
+    expect(within(confirm).getByText(/Os 12 colaboradores saem desta equipe/)).toBeInTheDocument();
+    expect(within(confirm).getByText("Os 2 gerentes perdem os poderes sobre ela.")).toBeInTheDocument();
+    expect(within(confirm).getByText("Os convites ativos da equipe são revogados.")).toBeInTheDocument();
+    await waitFor(() => expect(within(confirm).getByRole("button", { name: "Cancelar" })).toHaveFocus());
+
+    await user.click(within(confirm).getByRole("button", { name: "Excluir equipe" }));
+
+    await waitFor(() => expect(api.requestsTo("/api/companies/3/teams/3", "DELETE")).toHaveLength(1));
+    expect(await screen.findByText("Equipe Loja Centro excluída")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: /^Loja Centro/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: /^Eventos/ })).toBeInTheDocument();
+  });
+
+  it("gerente vê só as suas equipes, sem criar, renomear nem excluir", async () => {
+    await setup([], { isOwner: false, managedTeams: [{ teamId: 3, name: "Loja Centro" }] }, [team()]);
+
+    expect(await screen.findByRole("link", { name: /^Loja Centro/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nova equipe" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ações da equipe/ })).not.toBeInTheDocument();
+  });
+});

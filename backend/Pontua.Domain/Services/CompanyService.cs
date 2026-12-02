@@ -6,6 +6,7 @@ using Pontua.Domain.Interfaces;
 using Pontua.Domain.Models;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Companies;
+using Pontua.DTO.Teams;
 using Pontua.Infra.Interfaces.Repository;
 
 namespace Pontua.Domain.Services;
@@ -20,8 +21,9 @@ public class CompanyService : ICompanyService
         "A responsabilidade só pode ser transferida para um membro ativo da empresa.";
 
     private readonly ICompanyRepository<Company> _companyRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
     private readonly IPositionRepository<Position> _positionRepository;
+    private readonly ITeamRepository<Team, TeamMember, TeamManager> _teamRepository;
     private readonly IScheduleRepository<Schedule> _scheduleRepository;
     private readonly IUserRepository<User> _userRepository;
     private readonly IUnitOfWork _unitOfWork;
@@ -35,8 +37,9 @@ public class CompanyService : ICompanyService
 
     public CompanyService(
         ICompanyRepository<Company> companyRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         IPositionRepository<Position> positionRepository,
+        ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         IUserRepository<User> userRepository,
         IUnitOfWork unitOfWork,
@@ -51,6 +54,7 @@ public class CompanyService : ICompanyService
         _companyRepository = companyRepository;
         _memberRepository = memberRepository;
         _positionRepository = positionRepository;
+        _teamRepository = teamRepository;
         _scheduleRepository = scheduleRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
@@ -74,6 +78,9 @@ public class CompanyService : ICompanyService
         var history = (await _memberRepository.ListPositionHistoryAsync(members.Select(m => m.MemberId)))
             .GroupBy(mp => mp.MemberId)
             .ToDictionary(g => g.Key, g => g.ToList());
+        var managers = (await _teamRepository.ListManagerLinksOfMembersAsync(members.Select(m => m.MemberId)))
+            .Select(l => l.MemberId)
+            .ToHashSet();
 
         var result = new List<CompanySummary>();
         foreach (var member in members)
@@ -91,7 +98,7 @@ public class CompanyService : ICompanyService
                 CompanyId = company.CompanyId,
                 Name = company.Name,
                 IsOwner = company.OwnerUserId == userId,
-                IsManager = member.IsManager,
+                ManagesTeams = managers.Contains(member.MemberId),
                 MemberId = member.MemberId,
                 PositionName = current?.Position?.Name
             });
@@ -131,7 +138,6 @@ public class CompanyService : ICompanyService
                 CompanyId = company.CompanyId,
                 UserId = userId,
                 Status = MemberStatus.Active,
-                IsManager = false,
                 JoinedAt = now,
                 ActiveSince = today,
                 CreatedAt = now,
@@ -183,7 +189,7 @@ public class CompanyService : ICompanyService
             IsActive = true,
             IsOwner = true
         };
-        return ToInfo(company, owner.MemberId, user, access);
+        return ToInfo(company, owner.MemberId, user, access, new List<TeamRef>());
     }
 
     public async Task<CompanyInfo> GetAsync(long companyId, long userId)
@@ -231,16 +237,11 @@ public class CompanyService : ICompanyService
         await _unitOfWork.BeginTransactionAsync();
         try
         {
+            // Vínculos de equipe do novo e do antigo responsável não mudam (data-model › Invariantes): o responsável
+            // já enxerga tudo e o antigo mantém as suas gerências.
             company.OwnerUserId = target.UserId;
             company.UpdatedAt = now;
             await _companyRepository.UpdateAsync(company);
-
-            // O novo responsável já supervisiona todos: perde a designação de gestor e os cargos (FR-006). O antigo
-            // responsável continua membro ativo comum (não era gestor).
-            target.IsManager = false;
-            target.UpdatedAt = now;
-            await _memberRepository.UpdateAsync(target);
-            await _memberRepository.ReplaceManagedPositionsAsync(target.MemberId, Array.Empty<ManagerPosition>());
 
             await _unitOfWork.CommitAsync();
         }
@@ -258,16 +259,42 @@ public class CompanyService : ICompanyService
         return await BuildInfoAsync(companyId, await _accessPolicy.GetContextAsync(companyId, userId));
     }
 
+    public async Task DismissTeamsMigrationNoticeAsync(long companyId, long userId)
+    {
+        await _accessPolicy.RequireOwnerAsync(companyId, userId);
+        var company = await _companyRepository.GetByIdAsync(companyId)
+            ?? throw new NotFoundException(AccessContext.COMPANY_NOT_FOUND_MESSAGE);
+        if (!company.TeamsMigrationNotice)
+            return;
+
+        company.TeamsMigrationNotice = false;
+        company.UpdatedAt = _clock.UtcNow;
+        await _companyRepository.UpdateAsync(company);
+        _logger.LogInformation("Aviso de migração para equipes dispensado na empresa {CompanyId} pelo usuário {UserId}.", companyId, userId);
+    }
+
     private async Task<CompanyInfo> BuildInfoAsync(long companyId, AccessContext access)
     {
         var company = await _companyRepository.GetByIdAsync(companyId)
             ?? throw new NotFoundException(AccessContext.COMPANY_NOT_FOUND_MESSAGE);
         var owner = await _memberRepository.GetByCompanyAndUserAsync(companyId, company.OwnerUserId);
         var ownerUser = owner?.User ?? await _userRepository.GetByIdAsync(company.OwnerUserId);
-        return ToInfo(company, owner?.MemberId ?? 0, ownerUser, access);
+        var managedTeams = access.ManagedTeamIds.Count == 0
+            ? new List<TeamRef>()
+            : (await _teamRepository.ListByIdsAsync(access.ManagedTeamIds))
+                .Select(t => new TeamRef { TeamId = t.TeamId, Name = t.Name })
+                .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(t => t.TeamId)
+                .ToList();
+        return ToInfo(company, owner?.MemberId ?? 0, ownerUser, access, managedTeams);
     }
 
-    private static CompanyInfo ToInfo(Company company, long ownerMemberId, User? ownerUser, AccessContext access) => new()
+    private static CompanyInfo ToInfo(
+        Company company,
+        long ownerMemberId,
+        User? ownerUser,
+        AccessContext access,
+        List<TeamRef> managedTeams) => new()
     {
         CompanyId = company.CompanyId,
         Name = company.Name,
@@ -284,8 +311,11 @@ public class CompanyService : ICompanyService
         {
             MemberId = access.MemberId ?? 0,
             IsOwner = access.IsOwner,
-            IsManager = access.IsManager,
-            ManagedPositionIds = access.ManagedPositionIds.OrderBy(id => id).ToList()
+            ManagedTeams = managedTeams,
+            TeamIds = access.TeamIds.OrderBy(id => id).ToList(),
+            RecordsPunchesToday = access.RecordsPunchesToday,
+            // O aviso é só para o responsável (R-05).
+            TeamsMigrationNotice = access.IsOwner && company.TeamsMigrationNotice
         },
         CreatedAt = company.CreatedAt
     };

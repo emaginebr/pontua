@@ -62,6 +62,11 @@ export interface DayPeriodInfo {
 export interface DayRecord {
   /** `yyyy-MM-dd` */
   date: string;
+  /**
+   * O cargo vigente no dia registra ponto. Dia sem ponto: `isWorkDay` false, `expectedMinutes`
+   * 0 e `periods` vazio; não aceita marcação manual (feature 003, FR-002).
+   */
+  recordsPunches: boolean;
   isWorkDay: boolean;
   expectedMinutes: number;
   workedMinutes: number;
@@ -72,6 +77,13 @@ export interface DayRecord {
   /** Todas as marcações do dia, ordenadas por horário */
   punches: PunchInfo[];
 }
+
+/**
+ * Filtro dos dias do histórico (`filter` de `GET .../punches/me` e `.../members/{id}/punches`,
+ * feature 003): `all` (padrão) = todos os dias; `pending` = só dias com marcação pendente;
+ * `manual` = só dias com marcação manual (qualquer status). `pending`/`manual` vêm em ordem crescente.
+ */
+export type PunchDayFilter = "all" | "pending" | "manual";
 
 /** `POST .../punches/manual` */
 export interface ManualPunchInput {
@@ -97,7 +109,8 @@ export interface OfflinePunchBatch {
   items: OfflinePunchItem[];
 }
 
-export type OfflineSyncItemResultCode = "created" | "duplicate" | "future" | "too_old";
+/** `not_allowed` = o cargo vigente na data do `punchedAt` não registra ponto (feature 003). */
+export type OfflineSyncItemResultCode = "created" | "duplicate" | "future" | "too_old" | "not_allowed";
 
 /** Resultado de um item do lote offline. */
 export interface OfflineSyncItemResult {

@@ -1,11 +1,13 @@
 /** Tipos de empresa (API › Companies). */
+import type { TeamRef } from "./team";
 
 /** Empresa na lista do usuário e resultado do aceite de convite. */
 export interface CompanySummary {
   companyId: number;
   name: string;
   isOwner: boolean;
-  isManager: boolean;
+  /** Gerente de ao menos uma equipe */
+  managesTeams: boolean;
   memberId: number;
   /** Cargo vigente hoje (nulo se não houver) */
   positionName: string | null;
@@ -22,8 +24,14 @@ export interface CompanyOwnerInfo {
 export interface MyAccessInfo {
   memberId: number;
   isOwner: boolean;
-  isManager: boolean;
-  managedPositionIds: number[];
+  /** Equipes que o chamador gerencia */
+  managedTeams: TeamRef[];
+  /** Equipes de que o chamador é colaborador */
+  teamIds: number[];
+  /** O cargo vigente hoje registra ponto */
+  recordsPunchesToday: boolean;
+  /** Aviso de migração gestor → equipes pendente (só para o responsável) */
+  teamsMigrationNotice: boolean;
 }
 
 /** Dados da empresa com o responsável e o acesso do chamador. */

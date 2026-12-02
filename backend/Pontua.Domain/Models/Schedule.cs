@@ -21,6 +21,12 @@ public class Schedule
 
     public int WeeklyMinutes { get; set; }
 
+    /// <summary>
+    /// Só para cargo: <c>false</c> = o cargo não registra ponto a partir desta vigência (R-01). Versão sem dias nem
+    /// períodos e com carga semanal 0.
+    /// </summary>
+    public bool RecordsPunches { get; set; } = true;
+
     /// <summary>Data local da empresa.</summary>
     public DateOnly EffectiveFrom { get; set; }
 

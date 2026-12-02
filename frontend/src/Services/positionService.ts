@@ -1,5 +1,5 @@
 import type { PositionInfo, PositionInput, PositionRenameInput } from "../types/position";
-import type { ScheduleInfo, ScheduleInput } from "../types/schedule";
+import type { PositionScheduleInput, ScheduleInfo } from "../types/schedule";
 import { apiFetch, apiRequest } from "./apiClient";
 import type { ApiResponse } from "./apiClient";
 
@@ -27,8 +27,11 @@ class PositionService {
     return apiFetch<PositionInfo>(`${positionsPath(companyId)}/${positionId}`, { method: "PUT", body: data });
   }
 
-  /** Grava uma nova versão da jornada (a partir de `effectiveFrom`). */
-  async saveSchedule(companyId: number, positionId: number, data: ScheduleInput): Promise<ScheduleInfo> {
+  /**
+   * Grava uma nova versão da jornada (a partir de `effectiveFrom`); `recordsPunches` diferente da
+   * versão atual liga/desliga o "Não registra ponto" com vigência (FR-004).
+   */
+  async saveSchedule(companyId: number, positionId: number, data: PositionScheduleInput): Promise<ScheduleInfo> {
     return apiFetch<ScheduleInfo>(`${positionsPath(companyId)}/${positionId}/schedule`, { method: "PUT", body: data });
   }
 

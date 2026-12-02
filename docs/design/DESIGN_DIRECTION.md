@@ -59,7 +59,8 @@ brand-navy #022B4D → brand-navy-2 #0A4A80   (painel do relógio, degradê 160�
 | Pendente / fora do dia útil | `warning #8A4B00` | `warning-soft #FFF1D6` | `Hourglass` | "Pendente", aviso de sábado |
 | Erro / Rejeitada / saldo − | `danger #B42318` | `danger-soft #FDECEA` | `CircleX` | "Rejeitada", "−00:30" |
 | Offline / fila | `offline #4B4F9E` | `offline-soft #ECECF9` | `CloudOff` / `CloudUpload` | "Offline", "2 aguardando envio" |
-| Neutro (Cancelada, Substituída, Extra, Inativo) | `neutral #4A5A6A` | `neutral-soft #EDF1F5` | `Ban` / `Undo2` / `Plus` | "Cancelada" |
+| Neutro (Cancelada, Substituída, Extra, Inativo, Folga) | `neutral #4A5A6A` | `neutral-soft #EDF1F5` | `Ban` / `Undo2` / `Plus` / `CalendarOff` | "Cancelada", "Folga" |
+| Isento de ponto (feature 003) | `exempt #0E6767` | `exempt-soft #E0F2F1` | `TimerOff` | "Não registra ponto" |
 | Contador de pendências | `brand-navy` sobre `warning-solid #F0A202` | — | — | "3" na aba Aprovações |
 | Foco | anel `focus #C2410C` (3 px + 2 px de recuo); sobre navy `#FDBA74` | | | |
 
@@ -76,6 +77,8 @@ de controle ≥ 3,11:1; foco ≥ 4,07:1. `brand-green` como texto **só** sobre 
 - **Âmbar** = espera de decisão (Pendente, marcação fora do dia útil, contador).
 - **Vermelho** = erro, recusa, saldo negativo **sempre com "−" (U+2212)**, ações destrutivas.
 - **Índigo `offline`** = qualquer coisa ligada à falta de conexão (selo Offline, fila).
+- **Verde-azulado `exempt`** (feature 003) = cargo que não registra ponto. Condição permanente,
+  não resultado: nunca usar para "aprovado" nem para "folga".
 - Saldos: `+hh:mm` em `success`, `−hh:mm` em `danger`, `00:00` em `text-muted`. O sinal é sempre
   escrito; o leitor de tela recebe "mais 1 hora e 15 minutos" via `aria-label`.
 
@@ -124,7 +127,11 @@ listas e 24 px na navegação, sempre em `currentColor`. Ícone decorativo ao la
 | Filtro avançado | `SlidersHorizontal` | Mês anterior/próximo | `ChevronLeft` / `ChevronRight` |
 | Cargos | `Briefcase` | Membros | `Users` |
 | Convites | `UserPlus` | Compartilhar / copiar | `Share2` / `Copy` |
-| Responsável | `Crown` | Gestor | `ShieldCheck` |
+| Responsável | `Crown` | Gerente de equipe (era "Gestor") | `ShieldCheck` |
+| Início (feature 003) | `House` | Equipes | `Users` |
+| Em jornada | `Timer` | Não registra ponto | `TimerOff` |
+| Folga | `CalendarOff` | Sem equipe | `CircleDashed` |
+| Remover da equipe | `UserMinus` | Designar / remover gerente | `ShieldPlus` / `ShieldMinus` |
 | Transferir | `ArrowLeftRight` | Instalar app | `Download` |
 | Nova versão | `RefreshCw` | Aviso | `TriangleAlert` |
 

@@ -12,7 +12,10 @@ import { SideNav } from "./SideNav";
 import { SkipLink } from "./SkipLink";
 
 export interface AppShellProps {
-  /** Pendências a aprovar; padrão: contador do `ApprovalContext` (últimos 31 dias) */
+  /**
+   * Pendências a aprovar; padrão: `usePendingCount` (soma do resumo das equipes quando carregado,
+   * senão os últimos 31 dias)
+   */
   pendingCount?: number;
   /** Faixas extras no topo do conteúdo (ex.: indicador da fila offline) */
   banners?: ReactNode;

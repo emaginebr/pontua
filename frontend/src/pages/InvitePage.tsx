@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Building2, CalendarX, LogIn, SearchX, UserPlus } from "lucide-react";
+import { Building2, CalendarX, LogIn, SearchX, UserPlus, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
@@ -42,7 +42,7 @@ const UnavailableInvite = ({ icon: Icon, title, text }: { icon: LucideIcon; titl
 
 /**
  * Convite público (`/convite/:token`, mockup invite.html §1–2; US4, FR-021, research R-12):
- * mostra empresa e cargo; sem sessão guarda `pontua:pendingInvite` e leva a criar conta/entrar;
+ * mostra empresa, cargo e a equipe (quando houver); sem sessão guarda `pontua:pendingInvite` e leva a criar conta/entrar;
  * depois de autenticar (convite pendente igual a este) aceita sozinho. 409 = já é membro → abre
  * a empresa. Aceite → empresa selecionada e tela de ponto.
  */
@@ -188,6 +188,12 @@ const InvitePage = () => {
             centered
             className="mb-0 [&_h1]:text-title"
           />
+          {info.teamName && (
+            <p className="inline-flex items-center gap-1.5 text-body-sm font-semibold text-text">
+              <Users aria-hidden="true" className="size-4 text-primary" />
+              {t("convites:teamLine", { team: info.teamName })}
+            </p>
+          )}
         </div>
 
         {acceptError && (

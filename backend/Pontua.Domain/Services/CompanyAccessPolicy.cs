@@ -6,19 +6,33 @@ using Pontua.Infra.Interfaces.Repository;
 namespace Pontua.Domain.Services;
 
 /// <summary>
-/// Resolve o <see cref="AccessContext"/> do usuário na empresa e aplica as regras de supervisão (R-03, FR-022c).
+/// Resolve o <see cref="AccessContext"/> do usuário na empresa e aplica as regras de supervisão por equipe
+/// (R-03; R-06 da 003).
 /// </summary>
 public class CompanyAccessPolicy : ICompanyAccessPolicy
 {
+    public const string NOT_SUPERVISED_MESSAGE = "Você não supervisiona este membro.";
+    public const string TEAM_NOT_FOUND_MESSAGE = "Equipe não encontrada.";
+    public const string NOT_TEAM_MANAGER_MESSAGE = "Você não gerencia esta equipe.";
+
     private readonly ICompanyRepository<Company> _companyRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
+    private readonly ITeamRepository<Team, TeamMember, TeamManager> _teamRepository;
+    private readonly IScheduleRepository<Schedule> _scheduleRepository;
+    private readonly ICompanyClock _companyClock;
 
     public CompanyAccessPolicy(
         ICompanyRepository<Company> companyRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository)
+        IMemberRepository<Member, MemberPosition> memberRepository,
+        ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
+        IScheduleRepository<Schedule> scheduleRepository,
+        ICompanyClock companyClock)
     {
         _companyRepository = companyRepository;
         _memberRepository = memberRepository;
+        _teamRepository = teamRepository;
+        _scheduleRepository = scheduleRepository;
+        _companyClock = companyClock;
     }
 
     public async Task<AccessContext> GetContextAsync(long companyId, long userId)
@@ -38,9 +52,14 @@ public class CompanyAccessPolicy : ICompanyAccessPolicy
             };
         }
 
-        var managedPositionIds = member.IsManager
-            ? await _memberRepository.ListManagedPositionIdsAsync(member.MemberId)
-            : new List<long>();
+        var managedTeamIds = await _teamRepository.ListManagedTeamIdsAsync(member.MemberId);
+        var teamIds = await _teamRepository.ListTeamIdsAsync(member.MemberId);
+
+        // Cargo sem ponto (R-01): a versão do cargo vigente hoje decide; a jornada própria não altera isso.
+        var today = _companyClock.TodayLocal(company.TimeZone);
+        var positionId = await _memberRepository.GetPositionIdOnAsync(member.MemberId, today);
+        var recordsPunches = positionId == null
+            || await _scheduleRepository.PositionRecordsPunchesOnAsync(positionId.Value, today);
 
         return new AccessContext
         {
@@ -49,8 +68,9 @@ public class CompanyAccessPolicy : ICompanyAccessPolicy
             MemberId = member.MemberId,
             IsActive = true,
             IsOwner = company.OwnerUserId == userId,
-            IsManager = member.IsManager,
-            ManagedPositionIds = managedPositionIds.Distinct().ToList()
+            ManagedTeamIds = managedTeamIds.Distinct().ToList(),
+            TeamIds = teamIds.Distinct().ToList(),
+            RecordsPunchesToday = recordsPunches
         };
     }
 
@@ -68,26 +88,73 @@ public class CompanyAccessPolicy : ICompanyAccessPolicy
         return context;
     }
 
-    public async Task RequireCanSuperviseAsync(AccessContext context, long targetMemberId, DateOnly date)
+    public async Task RequireCanSuperviseAsync(AccessContext context, long targetMemberId)
     {
-        if (!await CanSuperviseAsync(context, targetMemberId, date))
-            throw new ForbiddenException("Você não supervisiona este membro.");
+        if (!await CanSuperviseAsync(context, targetMemberId))
+            throw new ForbiddenException(NOT_SUPERVISED_MESSAGE);
     }
 
-    public async Task<bool> CanSuperviseAsync(AccessContext context, long targetMemberId, DateOnly date)
+    public async Task<bool> CanSuperviseAsync(AccessContext context, long targetMemberId)
+    {
+        await RequireTargetAsync(context, targetMemberId);
+        return await CanSuperviseExistingAsync(context, targetMemberId);
+    }
+
+    public async Task<IReadOnlySet<long>?> SupervisedMemberIdsAsync(AccessContext context)
     {
         context.RequireMember();
+        if (context.IsOwner)
+            return null;
+        if (!context.ManagesTeams)
+            return new HashSet<long>();
 
-        var target = await _memberRepository.GetByIdAsync(context.CompanyId, targetMemberId);
-        if (target == null)
-            throw new NotFoundException("Membro não encontrado.");
+        return (await _teamRepository.ListActiveCollaboratorsAsync(context.ManagedTeamIds))
+            .Select(tm => tm.MemberId)
+            .ToHashSet();
+    }
 
+    public async Task<Team> RequireManagesTeamAsync(AccessContext context, long teamId)
+    {
+        context.RequireMember();
+        var team = await _teamRepository.GetByIdAsync(context.CompanyId, teamId)
+            ?? throw new NotFoundException(TEAM_NOT_FOUND_MESSAGE);
+        if (!context.IsOwner && !context.ManagedTeamIds.Contains(teamId))
+            throw new ForbiddenException(NOT_TEAM_MANAGER_MESSAGE);
+        return team;
+    }
+
+    public async Task<bool> CanChangePositionAsync(AccessContext context, long targetMemberId)
+    {
+        var target = await RequireTargetAsync(context, targetMemberId);
         if (context.IsOwner)
             return true;
-        if (!context.IsManager || context.ManagedPositionIds.Count == 0)
+        if (targetMemberId == context.MemberId)
             return false;
 
-        var positionId = await _memberRepository.GetPositionIdOnAsync(targetMemberId, date);
-        return positionId != null && context.ManagedPositionIds.Contains(positionId.Value);
+        var company = await _companyRepository.GetByIdAsync(context.CompanyId);
+        if (company == null || target.UserId == company.OwnerUserId)
+            return false;
+        if (!await CanSuperviseExistingAsync(context, targetMemberId))
+            return false;
+
+        // Outro gerente de uma equipe que o chamador também gerencia não tem o cargo trocado por ele (FR-014).
+        var targetManagedTeams = await _teamRepository.ListManagedTeamIdsAsync(targetMemberId);
+        return !targetManagedTeams.Any(context.ManagedTeamIds.Contains);
+    }
+
+    private async Task<bool> CanSuperviseExistingAsync(AccessContext context, long targetMemberId)
+    {
+        if (context.IsOwner)
+            return true;
+        if (!context.ManagesTeams)
+            return false;
+        return await _teamRepository.IsCollaboratorOfAnyAsync(targetMemberId, context.ManagedTeamIds);
+    }
+
+    private async Task<Member> RequireTargetAsync(AccessContext context, long targetMemberId)
+    {
+        context.RequireMember();
+        return await _memberRepository.GetByIdAsync(context.CompanyId, targetMemberId)
+            ?? throw new NotFoundException(MemberService.MEMBER_NOT_FOUND_MESSAGE);
     }
 }

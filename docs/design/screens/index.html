@@ -24,7 +24,7 @@
 <body>
 <div class="doc">
   <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Pontua — mockups da direção "Expediente"</h1><p class="lead">Telas estáticas (T004) em 360 px e 1280 px. Abra direto no navegador; o arquivo <code>mockup.js</code> só monta as molduras e a casca do app a partir de cada <code>&lt;template&gt;</code>. Especificação em <a href="../components.md">components.md</a>, tokens em <a href="../tokens.css">tokens.css</a>, direção em <a href="../DESIGN_DIRECTION.md">DESIGN_DIRECTION.md</a>.</p></div></header>
-  <nav class="docnav" aria-label="Telas"><a href="index.html" aria-current="page">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+  <nav class="docnav" aria-label="Telas"><a href="index.html" aria-current="page">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
 
   <section class="variant"><h2>Telas</h2>
     <div class="grid">
@@ -37,7 +37,17 @@
       <a class="card tile" href="invite.html"><h2>Convite</h2><p class="sm muted">Público, expirado, lista do responsável, compartilhar.</p></a>
       <a class="card tile" href="members.html"><h2>Membros</h2><p class="sm muted">Lista + detalhe, ações, desativar a si mesmo.</p></a>
       <a class="card tile" href="settings.html"><h2>Empresa, configurações e conta</h2><p class="sm muted">Hub, configurações, transferência, minha conta.</p></a>
-      <a class="card tile" href="states.html"><h2>Estados, selos e PWA</h2><p class="sm muted">Catálogo de selos, carregando, erro, sem conexão, atualização, instalar no iPhone.</p></a>
+      <a class="card tile" href="states.html"><h2>Estados, selos e PWA</h2><p class="sm muted">Catálogo de selos (inclui situação do dia da 003), carregando, erro, sem conexão, atualização, instalar no iPhone.</p></a>
+    </div>
+  </section>
+
+  <section class="variant"><h2>Feature 003 — equipes, gerentes e cargos sem ponto</h2><p>Especificação em <a href="../components.md#12-equipes--feature-003">components.md §12</a>; revisão de contraste em <a href="../REVIEW.md#feature-003--revisão-de-contraste-t006">REVIEW.md</a>.</p>
+    <div class="grid">
+      <a class="card tile" href="home.html"><h2>Tela principal</h2><p class="sm muted">Só ponto, abas "Meu ponto"/"Equipes", só equipes, aviso de cargo sem ponto; lista de equipes com "Sem equipe", resumo direto com busca, aviso de migração, carregando/erro/offline.</p></a>
+      <a class="card tile" href="collaborator-punches.html"><h2>Pontos do colaborador</h2><p class="sm muted">Mês, um dia ou intervalo; Todas/Pendentes/Manuais; aprovar e rejeitar no dia; gerente vendo a si mesmo; cargo que deixou de registrar ponto.</p></a>
+      <a class="card tile" href="teams.html"><h2>Equipes</h2><p class="sm muted">Lista, criar/renomear/excluir, gestão da equipe (colaboradores, gerentes, convites), ação bloqueada com motivo, incluir colaboradores.</p></a>
+      <a class="card tile" href="position-editor.html"><h2>Cargo sem ponto</h2><p class="sm muted">Interruptor "Não registra ponto" com vigência e aviso de membros afetados (variantes 4 e 5).</p></a>
+      <a class="card tile" href="members.html"><h2>Membros sem gestor por cargo</h2><p class="sm muted">Equipes do membro, filtro por equipe, visão do gerente (variante 4).</p></a>
     </div>
   </section>
 
@@ -55,6 +65,8 @@
       <div><span style="background:var(--pt-offline)"></span><p><b>offline</b><br>#4B4F9E · 7,21</p></div>
       <div><span style="background:var(--pt-neutral)"></span><p><b>neutral</b><br>#4A5A6A · 7,09</p></div>
       <div><span style="background:var(--pt-focus)"></span><p><b>focus</b><br>#C2410C · ≥ 4,07</p></div>
+      <div><span style="background:var(--pt-exempt)"></span><p><b>exempt</b> (003)<br>#0E6767 · 6,66</p></div>
+      <div><span style="background:var(--pt-exempt-soft)"></span><p><b>exempt-soft</b> (003)<br>#E0F2F1</p></div>
       <div><span style="background:var(--pt-text)"></span><p><b>text</b><br>#0A2540 · 15,54</p></div>
       <div><span style="background:var(--pt-text-muted)"></span><p><b>text-muted</b><br>#44586C · 7,35</p></div>
       <div><span style="background:var(--pt-border)"></span><p><b>border</b><br>#6E8296 · 3,96</p></div>

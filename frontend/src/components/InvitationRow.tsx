@@ -1,0 +1,139 @@
+import { useTranslation } from "react-i18next";
+import { Ban, CircleCheck, Clock, Copy, Share2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { useCompany } from "../hooks/useCompany";
+import { useInviteSharing } from "../hooks/useInviteSharing";
+import type { InvitationInfo, InvitationStatus } from "../types/invitation";
+import { cn } from "../utils/cn";
+import { DEFAULT_TIME_ZONE, formatDateTimeShortInZone } from "../utils/dateTime";
+import { Button } from "./Button";
+
+const STATUS_STYLE: Record<InvitationStatus, { icon: LucideIcon; className: string }> = {
+  active: { icon: CircleCheck, className: "bg-success-soft text-success" },
+  expired: { icon: Clock, className: "bg-neutral-soft text-neutral" },
+  revoked: { icon: Ban, className: "bg-danger-soft text-danger" },
+};
+
+export interface InvitationRowProps {
+  invitation: InvitationInfo;
+  /** Sem conexão: "Revogar" desabilitado */
+  offline: boolean;
+  /** Abre a confirmação de revogar */
+  onRevoke: (invitation: InvitationInfo) => void;
+  /** Mostra "Equipe: …" (lista geral de convites) */
+  showTeam?: boolean;
+  /** Nível do título do cargo (3 dentro de uma seção com `h2`) */
+  headingLevel?: 2 | 3;
+  /**
+   * `card` (padrão): cartão próprio, para a lista geral de convites. `row`: linha de uma lista
+   * dentro de outro cartão (ex.: "Convites da equipe"), sem borda, sombra nem raio, separada por
+   * divisória da lista; as ações ficam numa só linha, que quebra só se faltar espaço (REVIEW
+   * T065, A-6)
+   */
+  appearance?: "card" | "row";
+  className?: string;
+}
+
+/**
+ * Convite na lista (components.md §11 "InvitationRow"): cargo + selo de situação, validade,
+ * aceites e, se pedido, a equipe; ações "Compartilhar", "Copiar link" e "Revogar" só no ativo.
+ */
+export const InvitationRow = ({
+  invitation,
+  offline,
+  onRevoke,
+  showTeam = false,
+  headingLevel = 2,
+  appearance = "card",
+  className,
+}: InvitationRowProps) => {
+  const isRow = appearance === "row";
+  const { t } = useTranslation();
+  const { activeCompany } = useCompany();
+  const { share, copy, shareSupported } = useInviteSharing();
+  const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
+  const style = STATUS_STYLE[invitation.status];
+  const StatusIcon = style.icon;
+  const active = invitation.status === "active";
+  const Heading = headingLevel === 3 ? "h3" : "h2";
+
+  const describe = (): string => {
+    const expires = formatDateTimeShortInZone(invitation.expiresAt, timeZone).date;
+    const createdOn = formatDateTimeShortInZone(invitation.createdAt, timeZone).date;
+    const accepted = t("convites:accepted", { count: invitation.acceptedCount });
+    const parts =
+      invitation.status === "active"
+        ? [t("convites:validUntil", { date: expires }), accepted, t("convites:createdOn", { date: createdOn })]
+        : invitation.status === "expired"
+          ? [t("convites:expiredOn", { date: expires }), accepted]
+          : [t("convites:createdOn", { date: createdOn }), accepted];
+    return parts.join(" · ");
+  };
+
+  return (
+    <li
+      className={cn(
+        isRow
+          ? "flex flex-col gap-1.5 px-4 py-3.5"
+          : "overflow-hidden rounded-card border border-separator bg-surface shadow-sm",
+        className,
+      )}
+    >
+      <div className={cn("flex flex-col gap-1", !isRow && "px-4 py-3.5")}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Heading className="text-title-sm text-text">{invitation.position.name}</Heading>
+          <span className={cn("inline-flex h-6 items-center gap-1 rounded-sm px-2 text-caption font-semibold", style.className)}>
+            <StatusIcon aria-hidden="true" className="size-3.5" />
+            {t(`convites:status.${invitation.status}`)}
+          </span>
+        </div>
+        {showTeam && invitation.team && (
+          <p className="text-body-sm text-text">{t("convites:teamLine", { team: invitation.team.name })}</p>
+        )}
+        <p className="text-body-sm text-muted">{describe()}</p>
+      </div>
+      {active && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center",
+            // Linha: o texto dos botões terciários (px-3) alinha com o conteúdo acima
+            isRow ? "-mx-3 gap-x-0.5" : "gap-1 border-t border-separator px-2 py-1.5",
+          )}
+        >
+          {shareSupported && (
+            <Button
+              variant="tertiary"
+              size="sm"
+              aria-label={t("convites:shareLabel", { position: invitation.position.name })}
+              onClick={() => void share(invitation)}
+              icon={<Share2 aria-hidden="true" className="size-4" />}
+            >
+              {t("convites:shareButton")}
+            </Button>
+          )}
+          <Button
+            variant="tertiary"
+            size="sm"
+            aria-label={t("convites:copyLabel", { position: invitation.position.name })}
+            onClick={() => void copy(invitation)}
+            icon={<Copy aria-hidden="true" className="size-4" />}
+          >
+            {t("convites:copy")}
+          </Button>
+          <Button
+            variant="danger-ghost"
+            size="sm"
+            className="ml-auto"
+            disabled={offline}
+            aria-label={t("convites:revokeLabel", { position: invitation.position.name })}
+            onClick={() => onRevoke(invitation)}
+          >
+            {t("convites:revoke")}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+};
+
+export default InvitationRow;

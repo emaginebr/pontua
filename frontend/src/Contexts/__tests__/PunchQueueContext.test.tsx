@@ -114,6 +114,26 @@ describe("PunchQueueContext", () => {
     expect((await punchQueue.listByUser(7)).map((item) => item.clientId)).toEqual(["antiga"]);
   });
 
+  it("not_allowed (cargo sem ponto na data) sai da fila sem virar recusada e avisa com toast", async () => {
+    await punchQueue.enqueue({ userId: 7, companyId: 3, punchedAt: ISO, clientId: "sem-ponto" });
+    await punchQueue.enqueue({ userId: 7, companyId: 3, punchedAt: ISO, clientId: "ok" });
+    const api = setup([
+      {
+        method: "POST",
+        url: "/api/companies/3/punches/offline",
+        response: syncHandler({ "sem-ponto": "not_allowed" }),
+      },
+    ]);
+
+    await waitFor(() => expect(api.requestsTo("/api/companies/3/punches/offline", "POST")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("total")).toHaveTextContent("0"));
+    expect(screen.getByTestId("rejected")).toBeEmptyDOMElement();
+    expect(await punchQueue.listByUser(7)).toEqual([]);
+    expect(await screen.findByText("Uma marcação feita sem conexão não foi registrada.")).toBeInTheDocument();
+    expect(screen.getByText("Seu cargo não registra ponto na data da marcação.")).toBeInTheDocument();
+    expect(await screen.findByText("1 marcação enviada.")).toBeInTheDocument();
+  });
+
   it("falha de rede devolve as marcações para waiting", async () => {
     await punchQueue.enqueue({ userId: 7, companyId: 3, punchedAt: ISO, clientId: "a" });
     const api = setup([{ method: "POST", url: "/api/companies/3/punches/offline", response: networkError }]);

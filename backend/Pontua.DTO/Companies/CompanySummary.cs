@@ -14,8 +14,9 @@ public class CompanySummary
     [JsonPropertyName("isOwner")]
     public bool IsOwner { get; set; }
 
-    [JsonPropertyName("isManager")]
-    public bool IsManager { get; set; }
+    /// <summary>Gerente de ao menos uma equipe ativa da empresa.</summary>
+    [JsonPropertyName("managesTeams")]
+    public bool ManagesTeams { get; set; }
 
     [JsonPropertyName("memberId")]
     public long MemberId { get; set; }

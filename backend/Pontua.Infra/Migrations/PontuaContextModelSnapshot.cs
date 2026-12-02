@@ -64,6 +64,12 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("owner_user_id");
 
+                    b.Property<bool>("TeamsMigrationNotice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("teams_migration_notice");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -128,6 +134,10 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("revoked_at");
 
+                    b.Property<long?>("TeamId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_id");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -143,6 +153,10 @@ namespace Pontua.Infra.Migrations
                     b.HasIndex("PositionId")
                         .HasDatabaseName("ix_invitations_position_id");
 
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("ix_invitations_team_id")
+                        .HasFilter("team_id IS NOT NULL");
+
                     b.HasIndex("Token")
                         .IsUnique()
                         .HasDatabaseName("ix_invitations_token");
@@ -151,42 +165,6 @@ namespace Pontua.Infra.Migrations
                         .HasDatabaseName("ix_invitations_company_created_at");
 
                     b.ToTable("invitations", (string)null);
-                });
-
-            modelBuilder.Entity("Pontua.Domain.Models.ManagerPosition", b =>
-                {
-                    b.Property<long>("ManagerPositionId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("manager_position_id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ManagerPositionId"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("(now() at time zone 'utc')");
-
-                    b.Property<long>("MemberId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("member_id");
-
-                    b.Property<long>("PositionId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("position_id");
-
-                    b.HasKey("ManagerPositionId")
-                        .HasName("manager_positions_pkey");
-
-                    b.HasIndex("PositionId")
-                        .HasDatabaseName("ix_manager_positions_position_id");
-
-                    b.HasIndex("MemberId", "PositionId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_manager_positions_member_position");
-
-                    b.ToTable("manager_positions", (string)null);
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Member", b =>
@@ -215,12 +193,6 @@ namespace Pontua.Infra.Migrations
                     b.Property<DateTime?>("DeactivatedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("deactivated_at");
-
-                    b.Property<bool>("IsManager")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_manager");
 
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("timestamp without time zone")
@@ -530,6 +502,12 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("position_id");
 
+                    b.Property<bool>("RecordsPunches")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("records_punches");
+
                     b.Property<int>("WeeklyMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("weekly_minutes");
@@ -556,6 +534,10 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("schedules", null, t =>
                         {
                             t.HasCheckConstraint("schedules_owner_ck", "(position_id IS NULL) <> (member_id IS NULL)");
+
+                            t.HasCheckConstraint("schedules_records_punches_ck", "records_punches OR position_id IS NOT NULL");
+
+                            t.HasCheckConstraint("schedules_weekly_minutes_ck", "inherits_position OR (records_punches AND weekly_minutes BETWEEN 1 AND 10080) OR (NOT records_punches AND weekly_minutes = 0)");
                         });
                 });
 
@@ -631,6 +613,176 @@ namespace Pontua.Infra.Migrations
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ScheduleId", "DayOfWeek", "Sequence"), false);
 
                     b.ToTable("schedule_periods", (string)null);
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.Team", b =>
+                {
+                    b.Property<long>("TeamId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TeamId"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("DeletedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deleted_by_user_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.HasKey("TeamId")
+                        .HasName("teams_pkey");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_teams_company_id");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_teams_created_by_user_id");
+
+                    b.HasIndex("DeletedByUserId")
+                        .HasDatabaseName("ix_teams_deleted_by_user_id");
+
+                    b.ToTable("teams", (string)null);
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.TeamManager", b =>
+                {
+                    b.Property<long>("TeamManagerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_manager_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TeamManagerId"));
+
+                    b.Property<DateTime>("AssignedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("assigned_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<long>("AssignedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("assigned_by_user_id");
+
+                    b.Property<long>("MemberId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<long?>("RemovedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("removed_by_user_id");
+
+                    b.Property<long>("TeamId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("TeamManagerId")
+                        .HasName("team_managers_pkey");
+
+                    b.HasIndex("AssignedByUserId")
+                        .HasDatabaseName("ix_team_managers_assigned_by_user_id");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_team_managers_member")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.HasIndex("RemovedByUserId")
+                        .HasDatabaseName("ix_team_managers_removed_by_user_id");
+
+                    b.HasIndex("TeamId", "MemberId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_team_managers_active")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("team_managers", (string)null);
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.TeamMember", b =>
+                {
+                    b.Property<long>("TeamMemberId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_member_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TeamMemberId"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("added_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<long>("AddedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("added_by_user_id");
+
+                    b.Property<long>("MemberId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<long?>("RemovedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("removed_by_user_id");
+
+                    b.Property<long>("TeamId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("TeamMemberId")
+                        .HasName("team_members_pkey");
+
+                    b.HasIndex("AddedByUserId")
+                        .HasDatabaseName("ix_team_members_added_by_user_id");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_team_members_member")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.HasIndex("RemovedByUserId")
+                        .HasDatabaseName("ix_team_members_removed_by_user_id");
+
+                    b.HasIndex("TeamId", "MemberId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_team_members_active")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("team_members", (string)null);
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.User", b =>
@@ -719,21 +871,11 @@ namespace Pontua.Infra.Migrations
                         .HasForeignKey("PositionId")
                         .IsRequired()
                         .HasConstraintName("fk_position_invitation");
-                });
 
-            modelBuilder.Entity("Pontua.Domain.Models.ManagerPosition", b =>
-                {
-                    b.HasOne("Pontua.Domain.Models.Member", null)
+                    b.HasOne("Pontua.Domain.Models.Team", null)
                         .WithMany()
-                        .HasForeignKey("MemberId")
-                        .IsRequired()
-                        .HasConstraintName("fk_member_manager_position");
-
-                    b.HasOne("Pontua.Domain.Models.Position", null)
-                        .WithMany()
-                        .HasForeignKey("PositionId")
-                        .IsRequired()
-                        .HasConstraintName("fk_position_manager_position");
+                        .HasForeignKey("TeamId")
+                        .HasConstraintName("fk_team_invitation");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Member", b =>
@@ -867,6 +1009,82 @@ namespace Pontua.Infra.Migrations
                         .HasForeignKey("ScheduleId")
                         .IsRequired()
                         .HasConstraintName("fk_schedule_schedule_period");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.Team", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .IsRequired()
+                        .HasConstraintName("fk_company_team");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_team");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .HasConstraintName("fk_user_team_deleted");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.TeamManager", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_team_manager");
+
+                    b.HasOne("Pontua.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .IsRequired()
+                        .HasConstraintName("fk_member_team_manager");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RemovedByUserId")
+                        .HasConstraintName("fk_user_team_manager_removed");
+
+                    b.HasOne("Pontua.Domain.Models.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .IsRequired()
+                        .HasConstraintName("fk_team_team_manager");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.TeamMember", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_team_member");
+
+                    b.HasOne("Pontua.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .IsRequired()
+                        .HasConstraintName("fk_member_team_member");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RemovedByUserId")
+                        .HasConstraintName("fk_user_team_member_removed");
+
+                    b.HasOne("Pontua.Domain.Models.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .IsRequired()
+                        .HasConstraintName("fk_team_team_member");
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Schedule", b =>

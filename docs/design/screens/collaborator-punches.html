@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pontos do colaborador · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Pontos do colaborador (<code>/equipes/:teamId/colaboradores/:memberId</code>)</h1><p class="lead">US5 · FR-024, FR-025 · SC-002. Aberta ao tocar num colaborador na aba "Equipes". Lista agrupada por dia com período, horário, tipo, status, horas e saldo; filtro por mês, um dia ou intervalo e por situação (Todas · Pendentes · Manuais); aprovar/rejeitar na própria lista. Especificação em <a href="../components.md#1212-collaboratorpunchespage-equipesteamidcolaboradoresmemberid">components.md §12.12</a>.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html" aria-current="page">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+
+  <section class="variant" data-tpl="t-month" data-sizes="360x1400,1280x1180">
+    <h2>1. Mês corrente, situação "Todas" — com correção pendente para aprovar</h2>
+    <p>João Lima (gerente da Produção) abre Rafael Pereira. Cabeçalho com nome, cargo e equipe, e o selo da situação de hoje. A correção pendente fica com fundo âmbar, justificativa e Aprovar/Rejeitar (44 px; rótulo acessível completo). Totais no topo no celular e em coluna fixa à direita no computador.</p>
+  </section>
+  <section class="variant" data-tpl="t-pending" data-sizes="360x1000,1280x860">
+    <h2>2. Mês anterior com "Pendentes" — logo depois de aprovar uma marcação</h2>
+    <p>Fluxo do SC-002: "Mês anterior" → "Pendentes" → Aprovar. Só aparecem dias com marcação pendente. A aprovada troca para "Aprovada" na hora (otimista), toast "Marcação aprovada" e o dia é recarregado.</p>
+  </section>
+  <section class="variant" data-tpl="t-adv" data-sizes="360x780,1280x820">
+    <h2>3. Filtro avançado — "Um dia" ou "Intervalo"</h2>
+    <p>O modal ganha a escolha "Um dia · Intervalo". "Um dia" pede só uma data (envia <code>from = to</code>); o <code>PeriodFilter</code> passa a mostrar "seg, 24 nov" e vira chip "Período personalizado ×".</p>
+  </section>
+  <section class="variant" data-tpl="t-self" data-sizes="360x860">
+    <h2>4. Gerente vendo os próprios pontos (é colaborador da equipe)</h2>
+    <p>Edge case da spec: sem botões de aprovar; texto explica quem aprova.</p>
+  </section>
+  <section class="variant" data-tpl="t-nopunch" data-sizes="360x1000,1280x860">
+    <h2>5. Colaborador que passou a não registrar ponto</h2>
+    <p>US5-5 e FR-004: Ricardo Campos mudou para o cargo Diretoria em 01/12/2026. Aviso no topo; dias sem ponto agrupados e recolhidos com o selo "Não registra ponto" (sem saldo, sem "Incluir marcação"); as marcações de novembro continuam consultáveis.</p>
+  </section>
+  <section class="variant" data-tpl="t-empty" data-sizes="360x780">
+    <h2>6. Vazio por filtro — "Manuais" sem resultado</h2>
+    <p>Estado vazio específico do filtro, com saída para "Ver todas".</p>
+  </section>
+</div>
+
+<!-- ======================= 1. Mês corrente ======================= -->
+<template id="t-month" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com">
+  <div><a class="back" href="#/?aba=equipes"><i data-i="chevron-left"></i>Produção</a>
+    <div class="row" style="gap:14px;align-items:flex-start;margin-top:4px"><span class="avatar lg" aria-hidden="true">RP</span>
+      <div class="grow"><h1 style="font-size:1.5rem;line-height:2rem;font-weight:700;letter-spacing:-.02em">Rafael Pereira</h1><p class="sm muted">Padeiro · Produção</p>
+        <div class="badges" style="margin-top:6px"><span class="sr">Hoje:</span><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="badge bg-pending"><i data-i="hourglass"></i>2 pendências</span></div></div></div></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl" aria-live="polite">Dezembro de 2026</span><button class="iconbtn" aria-label="Próximo mês" disabled style="opacity:.4"><i data-i="chevron-right"></i></button><button class="adv"><i data-i="sliders-horizontal" class="s16"></i><span>Filtro avançado</span></button></div>
+  <div class="seg" role="radiogroup" aria-label="Situação"><label class="on"><input type="radio" name="f1" checked>Todas</label><label><input type="radio" name="f1">Pendentes</label><label><input type="radio" name="f1">Manuais</label></div>
+  <div class="l2r">
+    <div class="stack">
+      <section class="card hide-d" aria-label="Totais do período"><div class="kpis"><div><span class="k">Trabalhado</span><span class="v">11:56</span></div><div><span class="k">Previsto</span><span class="v">14:00</span></div><div><span class="k">Saldo</span><span class="v bal neg" aria-label="menos 2 horas e 4 minutos">−02:04</span></div></div><p class="cap muted" style="padding:0 12px 12px">1 marcação pendente no período · pendentes não entram no total.</p></section>
+
+      <article class="card day">
+        <button class="day-h" aria-expanded="true"><span><span class="dt">ter, 2 dez</span> <span class="badge bg-today" style="margin-left:4px">Hoje</span></span><span class="sum"><span class="tnum">04:58 / 07:00</span><span class="muted">em andamento</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+        <div class="day-b"><ol class="tl list">
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Entrada</span><span class="meta">previsto 05:00</span></span><span class="tm">05:03</span></li>
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Pausa</span><span class="meta">previsto 09:00</span></span><span class="tm">09:01</span></li>
+          <li><span class="dot"></span><span class="grow"><span class="nm">Retorno</span><span class="meta">previsto 10:00</span></span><span class="tm subtle">—</span></li>
+          <li><span class="dot"></span><span class="grow"><span class="nm">Saída</span><span class="meta">previsto 13:00</span></span><span class="tm subtle">—</span></li>
+        </ol></div>
+      </article>
+
+      <article class="card day">
+        <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">seg, 1 dez</span><span class="badge bg-pending" style="align-self:flex-start"><i data-i="hourglass"></i>1 pendente</span></span><span class="sum"><span class="tnum">06:58 / 07:00</span><span class="bal neg" aria-label="Saldo menos 2 minutos">−00:02</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+        <div class="day-b">
+          <ol class="tl list">
+            <li><span class="dot done"></span><span class="grow"><span class="nm">Entrada</span></span><span class="tm">05:00</span></li>
+            <li><span class="dot done"></span><span class="grow"><span class="nm">Pausa</span></span><span class="tm">09:02</span></li>
+            <li><span class="dot done"></span><span class="grow"><span class="nm">Retorno</span></span><span class="tm">10:00</span></li>
+            <li><span class="dot done"></span><span class="grow"><span class="nm">Saída</span><span class="badges" style="margin-top:4px"><span class="badge bg-neutral">Original</span></span></span><span class="tm">13:00</span></li>
+          </ol>
+          <div class="ap-item" style="background:var(--pt-warning-soft)">
+            <div><div class="row wrap" style="gap:6px"><strong>Saída</strong><span class="tnum b">13:40</span><span class="badges"><span class="badge bg-manual" style="background:var(--pt-surface)"><i data-i="pen-line"></i>Manual</span><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></span></div>
+              <p class="cap muted" style="margin-top:2px">Correção de 13:00 · pedida em 01/12 às 14:05</p></div>
+            <p class="just" style="background:var(--pt-surface)">"Fiquei para tirar a fornada extra do pedido da Loja Norte."</p>
+            <div class="ap-acts"><button class="btn btn-reject btn-sm" aria-label="Rejeitar Saída 13:40 de Rafael Pereira"><i data-i="x"></i>Rejeitar</button><button class="btn btn-success btn-sm" aria-label="Aprovar Saída 13:40 de Rafael Pereira"><i data-i="check"></i>Aprovar</button></div>
+          </div>
+        </div>
+      </article>
+    </div>
+    <aside class="stack sticky-d hide-m" aria-label="Resumo do período">
+      <section class="card"><div class="card-h"><h2>Dezembro</h2><span class="cap muted">01–02 dez</span></div>
+        <div class="kpis"><div><span class="k">Trabalhado</span><span class="v">11:56</span></div><div><span class="k">Previsto</span><span class="v">14:00</span></div><div><span class="k">Saldo</span><span class="v bal neg">−02:04</span></div></div>
+        <p class="cap muted" style="padding:0 16px 12px">1 marcação pendente no período · pendentes não entram no total.</p></section>
+      <section class="card pad stack" style="gap:8px"><h2 class="t">Pendências fora do período</h2><p class="sm muted">1 marcação pendente em novembro.</p><button class="btn btn-secondary btn-sm"><i data-i="chevron-left" class="s16"></i>Ver novembro</button></section>
+    </aside>
+  </div>
+</template>
+
+<!-- ======================= 2. Pendentes, mês anterior ======================= -->
+<template id="t-pending" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="2" data-me="João Lima|joao.lima@gmail.com" data-toast="success|Marcação aprovada|Pausa 09:00 de Rafael Pereira · sex, 28 nov">
+  <div><a class="back" href="#/?aba=equipes"><i data-i="chevron-left"></i>Produção</a>
+    <div class="row" style="gap:14px;align-items:flex-start;margin-top:4px"><span class="avatar lg" aria-hidden="true">RP</span>
+      <div class="grow"><h1 style="font-size:1.5rem;line-height:2rem;font-weight:700;letter-spacing:-.02em">Rafael Pereira</h1><p class="sm muted">Padeiro · Produção</p>
+        <div class="badges" style="margin-top:6px"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendência</span></div></div></div></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl" aria-live="polite">Novembro de 2026</span><button class="iconbtn" aria-label="Próximo mês"><i data-i="chevron-right"></i></button><button class="adv"><i data-i="sliders-horizontal" class="s16"></i><span>Filtro avançado</span></button></div>
+  <div class="seg" role="radiogroup" aria-label="Situação"><label><input type="radio" name="f2">Todas</label><label class="on"><input type="radio" name="f2" checked>Pendentes</label><label><input type="radio" name="f2">Manuais</label></div>
+  <div class="l2r">
+    <div class="stack">
+      <p class="sm muted" aria-live="polite">1 dia com marcação pendente em novembro</p>
+      <article class="card day">
+        <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">sex, 28 nov</span><span class="badge bg-pending" style="align-self:flex-start"><i data-i="hourglass"></i>1 pendente</span></span><span class="sum"><span class="tnum">06:57 / 07:00</span><span class="bal neg" aria-label="Saldo menos 3 minutos">−00:03</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+        <div class="day-b">
+          <div class="ap-item" style="background:var(--pt-warning-soft)">
+            <div><div class="row wrap" style="gap:6px"><strong>Entrada</strong><span class="tnum b">04:58</span><span class="badges"><span class="badge bg-offline" style="background:var(--pt-surface)"><i data-i="cloud-off"></i>Offline</span><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></span></div>
+              <p class="cap muted" style="margin-top:2px">Feita sem conexão · sincronizada às 06:12</p></div>
+            <div class="ap-acts"><button class="btn btn-reject btn-sm" aria-label="Rejeitar Entrada 04:58 de Rafael Pereira"><i data-i="x"></i>Rejeitar</button><button class="btn btn-success btn-sm" aria-label="Aprovar Entrada 04:58 de Rafael Pereira"><i data-i="check"></i>Aprovar</button></div>
+          </div>
+          <div class="ap-item">
+            <div><div class="row wrap" style="gap:6px"><strong>Pausa</strong><span class="tnum b">09:00</span><span class="badges"><span class="badge bg-offline"><i data-i="cloud-off"></i>Offline</span><span class="badge bg-approved"><i data-i="circle-check"></i>Aprovada</span></span></div>
+              <p class="cap muted" style="margin-top:2px">Aprovada por você agora</p></div>
+          </div>
+          <ol class="tl list" style="border-top:1px solid var(--pt-separator)">
+            <li><span class="dot done"></span><span class="grow"><span class="nm">Retorno</span></span><span class="tm">10:00</span></li>
+            <li><span class="dot done"></span><span class="grow"><span class="nm">Saída</span></span><span class="tm">12:57</span></li>
+          </ol>
+        </div>
+      </article>
+    </div>
+    <aside class="stack sticky-d hide-m" aria-label="Resumo do período">
+      <section class="card"><div class="card-h"><h2>Novembro</h2><span class="cap muted">01–30 nov</span></div>
+        <div class="kpis"><div><span class="k">Trabalhado</span><span class="v">137:41</span></div><div><span class="k">Previsto</span><span class="v">140:00</span></div><div><span class="k">Saldo</span><span class="v bal neg">−02:19</span></div></div>
+        <p class="cap muted" style="padding:0 16px 12px">Totais do mês inteiro, mesmo com o filtro "Pendentes".</p></section>
+    </aside>
+  </div>
+</template>
+
+<!-- ======================= 3. Filtro avançado ======================= -->
+<template id="t-adv" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com" data-overlay="o-adv">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Produção</a><h1 style="font-size:1.5rem;font-weight:700">Rafael Pereira</h1></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">Novembro de 2026</span><button class="iconbtn" aria-label="Próximo mês"><i data-i="chevron-right"></i></button><button class="adv on"><i data-i="sliders-horizontal" class="s16"></i><span>Filtro avançado</span></button></div>
+</template>
+<template id="o-adv">
+  <div class="sheet-h"><h2 id="{T}">Filtro avançado</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="seg" role="radiogroup" aria-label="Tipo de período"><label class="on"><input type="radio" name="tp" checked>Um dia</label><label><input type="radio" name="tp">Intervalo</label></div>
+  <div class="chips" role="group" aria-label="Atalhos"><button class="chip">Hoje</button><button class="chip on" aria-pressed="true"><i data-i="check" class="s16"></i>Ontem</button><button class="chip">Última segunda</button></div>
+  <div class="field"><label for="d1">Data</label><input class="input" id="d1" type="date" value="2026-12-01" max="2026-12-02"></div>
+  <p class="help">Com "Intervalo", aparecem "Data inicial" e "Data final" (até 366 dias).</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Limpar</button><button class="btn btn-primary btn-block">Aplicar</button></div>
+</template>
+
+<!-- ======================= 4. O próprio gerente ======================= -->
+<template id="t-self" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Produção</a>
+    <div class="row" style="gap:14px;align-items:flex-start;margin-top:4px"><span class="avatar lg" aria-hidden="true">JL</span>
+      <div class="grow"><h1 style="font-size:1.5rem;line-height:2rem;font-weight:700;letter-spacing:-.02em">João Lima (você)</h1><p class="sm muted">Padeiro · Produção · <i data-i="shield-check" class="s14" style="color:var(--pt-success)"></i> Gerente</p>
+        <div class="badges" style="margin-top:6px"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span></div></div></div></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">Dezembro de 2026</span><button class="iconbtn" aria-label="Próximo mês" disabled style="opacity:.4"><i data-i="chevron-right"></i></button><button class="adv" aria-label="Filtro avançado"><i data-i="sliders-horizontal" class="s16"></i></button></div>
+  <div class="seg" role="radiogroup" aria-label="Situação"><label class="on"><input type="radio" name="f4" checked>Todas</label><label><input type="radio" name="f4">Pendentes</label><label><input type="radio" name="f4">Manuais</label></div>
+  <article class="card day">
+    <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">seg, 1 dez</span><span class="badge bg-pending" style="align-self:flex-start"><i data-i="hourglass"></i>1 pendente</span></span><span class="sum"><span class="tnum">07:00 / 07:00</span><span class="bal zero">00:00</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+    <div class="day-b">
+      <ol class="tl list"><li><span class="dot done"></span><span class="grow"><span class="nm">Entrada</span></span><span class="tm">05:00</span></li><li><span class="dot done"></span><span class="grow"><span class="nm">Pausa</span></span><span class="tm">09:00</span></li><li><span class="dot done"></span><span class="grow"><span class="nm">Retorno</span></span><span class="tm">10:00</span></li></ol>
+      <div class="ap-item" style="background:var(--pt-warning-soft)">
+        <div><div class="row wrap" style="gap:6px"><strong>Saída</strong><span class="tnum b">13:00</span><span class="badges"><span class="badge bg-manual" style="background:var(--pt-surface)"><i data-i="pen-line"></i>Manual</span><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></span></div></div>
+        <p class="just" style="background:var(--pt-surface)">"Esqueci de marcar a saída."</p>
+        <p class="cap" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start"><i data-i="info" class="s16" style="color:var(--pt-primary)"></i>Você não pode aprovar a própria marcação. Outro gerente da equipe ou o responsável aprova.</p>
+      </div>
+    </div>
+  </article>
+</template>
+
+<!-- ======================= 5. Não registra ponto ======================= -->
+<template id="t-nopunch" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="9">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Loja Centro</a>
+    <div class="row" style="gap:14px;align-items:flex-start;margin-top:4px"><span class="avatar lg" aria-hidden="true">RC</span>
+      <div class="grow"><h1 style="font-size:1.5rem;line-height:2rem;font-weight:700;letter-spacing:-.02em">Ricardo Campos</h1><p class="sm muted">Diretoria · Loja Centro</p>
+        <div class="badges" style="margin-top:6px"><span class="badge sit-nopunch"><i data-i="timer-off"></i>Não registra ponto</span></div></div></div></div>
+  <div class="notice n-exempt" role="note"><i data-i="timer-off"></i><span>Ricardo <strong>não registra ponto desde 01/12/2026</strong> (cargo Diretoria). As marcações de antes disso continuam abaixo.</span></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">25/11 – 02/12/2026</span><button class="iconbtn" aria-label="Próximo período" disabled style="opacity:.4"><i data-i="chevron-right"></i></button><button class="adv on"><i data-i="sliders-horizontal" class="s16"></i><span>Período personalizado</span></button></div>
+  <div class="seg" role="radiogroup" aria-label="Situação"><label class="on"><input type="radio" name="f5" checked>Todas</label><label><input type="radio" name="f5">Pendentes</label><label><input type="radio" name="f5">Manuais</label></div>
+  <div class="l2r">
+    <div class="stack">
+      <article class="card day off"><button class="day-h" aria-expanded="false"><span class="stack" style="gap:4px"><span class="dt">ter, 2 dez · seg, 1 dez</span><span class="badge sit-nopunch" style="align-self:flex-start"><i data-i="timer-off"></i>Não registra ponto</span></span><span class="sum muted">sem saldo</span><i data-i="chevron-down" class="s16 muted"></i></button></article>
+      <article class="card day off"><button class="day-h" aria-expanded="false"><span class="dt">dom, 30 nov · sáb, 29 nov</span><span class="sum muted">Folga</span><i data-i="chevron-down" class="s16 muted"></i></button></article>
+      <article class="card day">
+        <button class="day-h" aria-expanded="true"><span class="dt">sex, 28 nov</span><span class="sum"><span class="tnum">08:48 / 08:48</span><span class="bal zero" aria-label="Saldo zero">00:00</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+        <div class="day-b"><ol class="tl list">
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Entrada</span></span><span class="tm">08:00</span></li>
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Pausa</span></span><span class="tm">12:00</span></li>
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Retorno</span></span><span class="tm">13:00</span></li>
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Saída</span></span><span class="tm">17:48</span></li>
+        </ol></div>
+      </article>
+      <article class="card day"><button class="day-h" aria-expanded="false"><span class="dt">qui, 27 nov</span><span class="sum"><span class="tnum">08:52 / 08:48</span><span class="bal pos" aria-label="Saldo mais 4 minutos">+00:04</span></span><i data-i="chevron-down" class="s16 muted"></i></button></article>
+    </div>
+    <aside class="stack sticky-d hide-m" aria-label="Resumo do período">
+      <section class="card"><div class="card-h"><h2>Período</h2><span class="cap muted">25/11 – 02/12</span></div>
+        <div class="kpis"><div><span class="k">Trabalhado</span><span class="v">35:16</span></div><div><span class="k">Previsto</span><span class="v">35:12</span></div><div><span class="k">Saldo</span><span class="v bal pos">+00:04</span></div></div>
+        <p class="cap muted" style="padding:0 16px 12px">Dias sem ponto não têm horas previstas nem saldo.</p></section>
+    </aside>
+  </div>
+</template>
+
+<!-- ======================= 6. Vazio por filtro ======================= -->
+<template id="t-empty" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Produção</a>
+    <div class="row" style="gap:14px;align-items:flex-start;margin-top:4px"><span class="avatar lg" aria-hidden="true">SC</span>
+      <div class="grow"><h1 style="font-size:1.5rem;line-height:2rem;font-weight:700;letter-spacing:-.02em">Sueli Castro</h1><p class="sm muted">Confeiteira · Produção</p>
+        <div class="badges" style="margin-top:6px"><span class="badge sit-complete"><i data-i="circle-check"></i>Completo</span></div></div></div></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">Dezembro de 2026</span><button class="iconbtn" aria-label="Próximo mês" disabled style="opacity:.4"><i data-i="chevron-right"></i></button><button class="adv" aria-label="Filtro avançado"><i data-i="sliders-horizontal" class="s16"></i></button></div>
+  <div class="seg" role="radiogroup" aria-label="Situação"><label><input type="radio" name="f6">Todas</label><label><input type="radio" name="f6">Pendentes</label><label class="on"><input type="radio" name="f6" checked>Manuais</label></div>
+  <div class="card"><div class="empty"><span class="circ"><i data-i="pen-line" class="s40"></i></span><h3>Nenhuma marcação manual neste período</h3><p>Sueli não pediu inclusões nem correções em dezembro.</p><button class="btn btn-secondary btn-sm">Ver todas</button></div></div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

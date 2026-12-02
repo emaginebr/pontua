@@ -73,7 +73,7 @@ const sameItems = (a: QueuedPunch[], b: QueuedPunch[]): boolean =>
 /**
  * Fila offline (research R-06, data-model.md §3): envia ao abrir, no `reconnected`, a cada 30 s
  * com itens e após respostas OK da API; `created`/`duplicate` removem, `future`/`too_old`
- * viram recusadas com aviso.
+ * viram recusadas com aviso; `not_allowed` (cargo sem ponto na data) remove e avisa com toast.
  *
  * A fila **nunca** é apagada no logout nem no 401 (research R-07 › Atualização): cada item fica
  * ligado ao `userId` e só o usuário logado vê e envia os seus; itens de outras pessoas ficam
@@ -125,6 +125,7 @@ export const PunchQueueProvider = ({ children }: { children: ReactNode }) => {
     lastFlushAt.current = Date.now();
     let sent = 0;
     let rejectedNow = 0;
+    let notAllowedNow = 0;
     let started = false;
     try {
       const pending = await punchQueue.listByState(owner, "waiting");
@@ -158,6 +159,10 @@ export const PunchQueueProvider = ({ children }: { children: ReactNode }) => {
             } else if (entry.result === "future" || entry.result === "too_old") {
               await punchQueue.markRejected(entry.clientId, entry.result);
               rejectedNow += 1;
+            } else if (entry.result === "not_allowed") {
+              // Cargo sem ponto na data da marcação: não há o que reenviar (feature 003, FR-002)
+              await punchQueue.remove([entry.clientId]);
+              notAllowedNow += 1;
             }
           }
           await punchQueue.markWaiting(ids.filter((id) => !answered.has(id)));
@@ -177,6 +182,12 @@ export const PunchQueueProvider = ({ children }: { children: ReactNode }) => {
           notifySuccess(i18n.t("ponto:queue.sent", { count: sent }), i18n.t("ponto:queue.sentDescription"));
         }
         if (rejectedNow > 0) notifyWarning(i18n.t("ponto:queue.rejectedToast", { count: rejectedNow }));
+        if (notAllowedNow > 0) {
+          notifyWarning(
+            i18n.t("ponto:queue.notAllowedToast", { count: notAllowedNow }),
+            i18n.t("ponto:queue.notAllowedDescription"),
+          );
+        }
       }
     }
   }, [reload]);

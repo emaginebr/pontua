@@ -8,7 +8,7 @@
 App PWA mobile-first em `frontend/` (React 18 + TypeScript + Vite + Tailwind 4) que consome a API
 da feature 001 sem alterá-la. Começa por uma etapa de design do `ux-designer` (direção visual a
 partir da logomarca, tokens AA, componentes, mockups e ícones do PWA) e segue com o
-`frontend-react-developer`: sessão JWT em `pontua:auth` e login Google, empresa ativa com papéis,
+`react-developer`: sessão JWT em `pontua:auth` e login Google, empresa ativa com papéis,
 tela de ponto com relógio corrigido pelo servidor e fila offline idempotente em IndexedDB,
 histórico e resumo com filtro por mês/intervalo, marcação manual e correção, painel de
 aprovações com contador, configuração de cargos/jornadas, convites compartilháveis e gestão de
@@ -44,7 +44,7 @@ Avaliado contra a constituição **v1.2.0**.
 | V | Banco de dados | n/a (sem mudança de banco). | ✅ n/a |
 | VI | Autenticação | JWT Bearer no header; token só em `localStorage` `pontua:auth`; nunca cookie; descarte em expiração/401 com volta à entrada; nenhum segredo no frontend (`VITE_GOOGLE_CLIENT_ID` é público). | ✅ |
 | VII | Erros no backend | Backend não muda. No frontend, `handleError`/`clearError`/`loading` em todo context (skill). | ✅ |
-| VIII | Agentes | `ux-designer` primeiro (design e ícones), depois `frontend-react-developer` (todo `frontend/`); `dotnet-senior-developer` só para compose/config de homolog. Sessão principal só orquestra. Ver R-17. | ✅ |
+| VIII | Agentes | `ux-designer` primeiro (design e ícones), depois `react-developer` (todo `frontend/`); `dotnet-developer` só para compose/config de homolog. Sessão principal só orquestra. Ver R-17. | ✅ |
 | IX | Acessibilidade | Tokens validados para contraste AA; alvos ≥ 44 px; `label` em todos os campos, `aria-describedby` nos erros; `aria-live` para toasts e confirmação de ponto; foco preso nos modais com `Esc`; `lang="pt-BR"`; saldo com sinal além da cor; `prefers-reduced-motion`; zoom 200%; axe em todas as páginas nos testes. | ✅ |
 | — | Variáveis de ambiente | `VITE_API_URL`, `VITE_SITE_BASENAME` (opcional), `VITE_GOOGLE_CLIENT_ID`; acesso via `import.meta.env.VITE_*`; sem `REACT_APP_`. Extra só de dev: `VITE_DEV_API_PROXY`. | ✅ |
 
@@ -79,7 +79,7 @@ docs/design/                     # ux-designer
 ├── components.md                # especificação e estados dos componentes
 └── screens/                     # mockups HTML mobile + desktop das telas-chave
 
-frontend/                        # frontend-react-developer (ícones em public/ pelo ux-designer)
+frontend/                        # react-developer (ícones em public/ pelo ux-designer)
 ├── package.json, vite.config.ts, tsconfig*.json, eslint.config.js, index.html
 ├── .env.example, Dockerfile, nginx.conf, .dockerignore
 ├── public/                      # ícones PWA, apple-touch, favicon, robots
@@ -104,20 +104,20 @@ frontend/                        # frontend-react-developer (ícones em public/ 
     ├── utils/                   # datas/fuso (Intl), minutos ↔ hh:mm, formatação
     └── test/                    # setup (jest-dom, axe, fake-indexeddb), helpers de fetch
 
-docker-compose.yml               # dotnet-senior-developer: serviço frontend (8081:80) descomentado
+docker-compose.yml               # dotnet-developer: serviço frontend (8081:80) descomentado
 ```
 
 **Structure Decision**: aplicação web separada em `frontend/`, ao lado do `backend/` existente.
 Design em `docs/design/`. Nenhum arquivo de `backend/` muda além de `appsettings.Docker.json`
-(CORS/URL do frontend de homolog), feito pelo `dotnet-senior-developer`.
+(CORS/URL do frontend de homolog), feito pelo `dotnet-developer`.
 
 ### Execução por agente (Princípio VIII)
 
 | Etapa | Agente | Entregáveis |
 |---|---|---|
 | 1. Design | `ux-designer` | `docs/design/*`, ícones e imagens do PWA em `frontend/public/` |
-| 2. App | `frontend-react-developer` | todo o resto de `frontend/` |
-| 3. Homolog | `dotnet-senior-developer` | serviço `frontend` no compose, CORS e `App__FrontendBaseUrl` de homolog |
+| 2. App | `react-developer` | todo o resto de `frontend/` |
+| 3. Homolog | `dotnet-developer` | serviço `frontend` no compose, CORS e `App__FrontendBaseUrl` de homolog |
 
 ### Fluxos-chave de design
 

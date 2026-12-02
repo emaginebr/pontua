@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela principal · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Tela principal (<code>/</code>) — feature 003</h1><p class="lead">US1, US4, US6 · FR-018 a FR-023, FR-026, FR-027. A tela escolhe entre só ponto, abas "Meu ponto"/"Equipes", só equipes ou o aviso de cargo sem ponto. Especificação em <a href="../components.md#12-equipes--feature-003">components.md §12</a>. Data dos exemplos: terça-feira, 2 de dezembro de 2026.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html" aria-current="page">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="states.html">Estados e PWA</a></nav>
+
+  <section class="variant" data-tpl="t-clock-only" data-sizes="360x780,1280x820">
+    <h2>1. Só ponto — membro que registra ponto e não gerencia equipes</h2>
+    <p>Nada muda em relação à 002: sem abas, primeiro destino "Ponto" (<code>Clock</code>). Ana Souza, Atendente.</p>
+  </section>
+  <section class="variant" data-tpl="t-tabs-clock" data-sizes="360x780,1280x820">
+    <h2>2. Abas — "Meu ponto" selecionada (padrão ao abrir)</h2>
+    <p>João Lima, Padeiro, gerente da equipe Produção. A tablist fica grudada sob a barra superior no celular; no computador, alinhada à esquerda acima do conteúdo. A aba "Equipes" mostra o contador de pendências (texto acessível "Equipes, 3 pendências"). Primeiro destino da navegação vira "Início" (<code>House</code>); "Equipes" aparece no menu lateral.</p>
+  </section>
+  <section class="variant" data-tpl="t-tabs-list" data-sizes="360x900,1280x860">
+    <h2>3. Aba "Equipes" — lista de equipes do responsável, com "Sem equipe"</h2>
+    <p>Mariana Costa, responsável. Cartão inteiro é o link (nome acessível com os três números). Contadores zerados ficam em texto discreto, sem selo colorido. "Sem equipe" por último, com borda tracejada. Anel de foco de teclado demonstrado na aba "Equipes".</p>
+  </section>
+  <section class="variant" data-tpl="t-tabs-direct" data-sizes="360x1000,1280x860">
+    <h2>4. Aba "Equipes" — gerente de uma equipe só: resumo direto, com busca</h2>
+    <p>FR-022/FR-023 e SC-001: sem passar pela lista. Busca por nome (sem acento/caixa, no cliente) e filtro rápido "Todos · Sem marcação · Com pendência". Cada linha: nome, cargo, selo da situação do dia (texto + ícone) e pendências. O gerente aparece na própria equipe com "(você)".</p>
+  </section>
+  <section class="variant" data-tpl="t-migration" data-sizes="360x900,1280x860">
+    <h2>5. Aba "Equipes" — aviso de migração (responsável, ainda sem equipes)</h2>
+    <p>FR-027: depois da atualização, as designações de gestor por cargo deixam de valer. Aviso persistente até "Dispensar aviso"; "Criar equipes" leva a <code>/empresa/equipes</code>. Todos os membros aparecem em "Sem equipe".</p>
+  </section>
+  <section class="variant" data-tpl="t-teams-only" data-sizes="360x780,1280x820">
+    <h2>6. Só equipes — cargo sem ponto que gerencia duas equipes</h2>
+    <p>Roberto Alves, cargo Diretoria (não registra ponto), gerente da Loja Centro e da Loja Norte. Sem abas e sem relógio; o <code>h1</code> "Início" fica oculto e a seção começa em "Equipes".</p>
+  </section>
+  <section class="variant" data-tpl="t-team-open" data-sizes="360x860,1280x820">
+    <h2>7. Equipe aberta a partir da lista, com busca ativa</h2>
+    <p><code>?equipe=3&amp;busca=ca</code>. "Voltar · Equipes" devolve o foco ao cartão de origem. Resultado anunciado ("4 colaboradores encontrados"). Colaborador de cargo sem ponto continua clicável, com o selo "Não registra ponto".</p>
+  </section>
+  <section class="variant" data-tpl="t-nopunch" data-sizes="360x780,1280x820">
+    <h2>8. Aviso "Seu cargo não registra ponto" (NoPunchNotice)</h2>
+    <p>FR-026: Helena Prado, cargo Diretoria, não gerencia equipes. Atalhos para Histórico (marcações de antes da mudança de cargo) e Empresa.</p>
+  </section>
+  <section class="variant" data-tpl="t-loading" data-sizes="360x700">
+    <h2>9. Estados da aba "Equipes" — carregando</h2>
+    <p>Skeleton com a forma dos cartões, exibido após 300 ms; <code>aria-busy</code> + "Carregando equipes…" oculto.</p>
+  </section>
+  <section class="variant" data-tpl="t-offline" data-sizes="360x780">
+    <h2>10. Estados da aba "Equipes" — sem conexão (dados em cache)</h2>
+    <p>A visão de gerente só funciona online; sem conexão mostra o último resumo com a data. Ações que dependem do servidor ficam desabilitadas e explicadas.</p>
+  </section>
+  <section class="variant" data-tpl="t-error" data-sizes="360x700">
+    <h2>11. Estados da aba "Equipes" — erro ao carregar</h2>
+    <p>O erro fica dentro do painel; a aba "Meu ponto" continua funcionando.</p>
+  </section>
+</div>
+
+<!-- ======================= 1. Só ponto ======================= -->
+<template id="t-clock-only" data-nav="ponto" data-role="member" data-me="Ana Souza|ana.souza@gmail.com">
+  <h1 class="sr">Ponto</h1>
+  <div class="l2r">
+    <section class="stack" aria-label="Registrar ponto">
+      <div class="clockpanel on-dark">
+        <p class="date">terça-feira, 2 de dezembro</p>
+        <time class="clock">12:58</time>
+        <p class="tz">Horário de Brasília</p>
+        <ol class="steps" aria-label="Jornada de hoje">
+          <li><span class="nm">Entrada</span><span class="tm"><i data-i="check"></i>08:02</span></li>
+          <li><span class="nm">Pausa</span><span class="tm"><i data-i="check"></i>12:01</span></li>
+          <li class="next"><span class="nm">Retorno</span><span class="tm">13:00</span></li>
+          <li class="todo"><span class="nm">Saída</span><span class="tm">17:48</span></li>
+        </ol>
+      </div>
+      <div class="punchzone">
+        <div class="punchwrap"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="46" fill="none" stroke-width="3.5"/><circle class="prog" cx="50" cy="50" r="46" fill="none" stroke-width="3.5" pathLength="100" stroke-dasharray="50 100"/></svg>
+          <button class="punch" aria-label="Registrar ponto: Retorno, previsto 13:00"><i data-i="clock" class="s40"></i><span class="pl">Registrar ponto</span><span class="ps">Retorno · previsto 13:00</span></button></div>
+        <p class="punchhint">2 de 4 marcações feitas hoje</p>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="h1-t"><div class="card-h"><h2 id="h1-t">Marcações de hoje</h2><a class="btn btn-tertiary btn-sm" href="#/historico">Histórico</a></div>
+      <ol class="tl list">
+        <li><span class="dot done"></span><span class="grow"><span class="nm">Entrada</span><span class="meta">previsto 08:00</span></span><span class="tm">08:02</span></li>
+        <li><span class="dot done"></span><span class="grow"><span class="nm">Pausa</span><span class="meta">previsto 12:00</span></span><span class="tm">12:01</span></li>
+        <li class="next"><span class="dot"></span><span class="grow"><span class="nm">Retorno</span><span class="meta">Próxima · previsto 13:00</span></span><span class="tm subtle">—</span></li>
+        <li><span class="dot"></span><span class="grow"><span class="nm">Saída</span><span class="meta">previsto 17:48</span></span><span class="tm subtle">—</span></li>
+      </ol></section>
+  </div>
+</template>
+
+<!-- ======================= 2. Abas — Meu ponto ======================= -->
+<template id="t-tabs-clock" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" id="aba-ponto" aria-selected="true" aria-controls="painel-ponto" tabindex="0"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" id="aba-equipes" aria-selected="false" aria-controls="painel-equipes" tabindex="-1"><i data-i="users"></i>Equipes<span class="count" aria-hidden="true">3</span><span class="sr">, 3 pendências</span></button>
+  </div>
+  <div role="tabpanel" id="painel-ponto" aria-labelledby="aba-ponto" tabindex="0">
+    <div class="l2r">
+      <section class="stack" aria-label="Registrar ponto">
+        <div class="clockpanel on-dark">
+          <p class="date">terça-feira, 2 de dezembro</p>
+          <time class="clock">10:12</time>
+          <p class="tz">Horário de Brasília</p>
+          <ol class="steps" aria-label="Jornada de hoje">
+            <li><span class="nm">Entrada</span><span class="tm"><i data-i="check"></i>05:02</span></li>
+            <li><span class="nm">Pausa</span><span class="tm"><i data-i="check"></i>09:01</span></li>
+            <li class="next"><span class="nm">Retorno</span><span class="tm">10:00</span></li>
+            <li class="todo"><span class="nm">Saída</span><span class="tm">13:00</span></li>
+          </ol>
+        </div>
+        <div class="punchzone">
+          <div class="punchwrap"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="46" fill="none" stroke-width="3.5"/><circle class="prog" cx="50" cy="50" r="46" fill="none" stroke-width="3.5" pathLength="100" stroke-dasharray="50 100"/></svg>
+            <button class="punch pulse" aria-label="Registrar ponto: Retorno, previsto 10:00"><i data-i="clock" class="s40"></i><span class="pl">Registrar ponto</span><span class="ps">Retorno · previsto 10:00</span></button></div>
+          <p class="punchhint">2 de 4 marcações feitas hoje</p>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="h2-t"><div class="card-h"><h2 id="h2-t">Marcações de hoje</h2><a class="btn btn-tertiary btn-sm" href="#/historico">Histórico</a></div>
+        <ol class="tl list">
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Entrada</span><span class="meta">previsto 05:00</span></span><span class="tm">05:02</span></li>
+          <li><span class="dot done"></span><span class="grow"><span class="nm">Pausa</span><span class="meta">previsto 09:00</span></span><span class="tm">09:01</span></li>
+          <li class="next"><span class="dot"></span><span class="grow"><span class="nm">Retorno</span><span class="meta">Próxima · previsto 10:00</span></span><span class="tm subtle">—</span></li>
+          <li><span class="dot"></span><span class="grow"><span class="nm">Saída</span><span class="meta">previsto 13:00</span></span><span class="tm subtle">—</span></li>
+        </ol></section>
+    </div>
+  </div>
+  <div role="tabpanel" id="painel-equipes" aria-labelledby="aba-equipes" tabindex="0" hidden></div>
+</template>
+
+<!-- ======================= 3. Abas — lista de equipes (responsável) ======================= -->
+<template id="t-tabs-list" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="9">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" id="aba-ponto" aria-selected="false" aria-controls="painel-ponto" tabindex="-1"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab demo-focus" role="tab" id="aba-equipes" aria-selected="true" aria-controls="painel-equipes" tabindex="0"><i data-i="users"></i>Equipes<span class="count" aria-hidden="true">9</span><span class="sr">, 9 pendências</span></button>
+  </div>
+  <div role="tabpanel" id="painel-ponto" aria-labelledby="aba-ponto" tabindex="0" hidden></div>
+  <div role="tabpanel" id="painel-equipes" aria-labelledby="aba-equipes" tabindex="0" class="stack">
+    <div class="tv-head"><div><h2>Equipes</h2><p class="sub">Hoje, ter 2 dez · 4 equipes e membros sem equipe</p></div><a class="btn btn-secondary btn-sm" href="#/empresa/equipes"><i data-i="settings-2" class="s16"></i>Gerenciar equipes</a></div>
+    <div class="tgrid">
+      <a class="card tcard" href="#?aba=equipes&amp;equipe=5" aria-label="Entregas: 4 colaboradores, 0 sem marcação hoje, 1 pendência">
+        <span class="tn">Entregas<i data-i="chevron-right" class="chev"></i></span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>4 colaboradores</span><span class="n"><i data-i="calendar-x" class="s16"></i>0 sem marcação</span><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendência</span></span></a>
+      <a class="card tcard" href="#?aba=equipes&amp;equipe=3" aria-label="Loja Centro: 12 colaboradores, 2 sem marcação hoje, 5 pendências">
+        <span class="tn">Loja Centro<i data-i="chevron-right" class="chev"></i></span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>12 colaboradores</span><span class="badge bg-rejected"><i data-i="calendar-x"></i>2 sem marcação</span><span class="badge bg-pending"><i data-i="hourglass"></i>5 pendências</span></span></a>
+      <a class="card tcard" href="#?aba=equipes&amp;equipe=4" aria-label="Loja Norte: 7 colaboradores, 0 sem marcação hoje, 0 pendências">
+        <span class="tn">Loja Norte<i data-i="chevron-right" class="chev"></i></span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>7 colaboradores</span><span class="n"><i data-i="calendar-x" class="s16"></i>0 sem marcação</span><span class="n"><i data-i="hourglass" class="s16"></i>0 pendências</span></span></a>
+      <a class="card tcard" href="#?aba=equipes&amp;equipe=7" aria-label="Produção: 6 colaboradores, 1 sem marcação hoje, 3 pendências">
+        <span class="tn">Produção<i data-i="chevron-right" class="chev"></i></span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>6 colaboradores</span><span class="badge bg-rejected"><i data-i="calendar-x"></i>1 sem marcação</span><span class="badge bg-pending"><i data-i="hourglass"></i>3 pendências</span></span></a>
+      <a class="card tcard unassigned" href="#?aba=equipes&amp;equipe=sem-equipe" aria-label="Sem equipe: 2 membros ativos que não estão em nenhuma equipe, 0 sem marcação hoje, 0 pendências">
+        <span class="tn"><i data-i="circle-dashed" class="muted"></i>Sem equipe<i data-i="chevron-right" class="chev"></i></span>
+        <span class="desc" aria-hidden="true">Membros ativos que não estão em nenhuma equipe</span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>2 membros</span><span class="n"><i data-i="calendar-x" class="s16"></i>0 sem marcação</span><span class="n"><i data-i="hourglass" class="s16"></i>0 pendências</span></span></a>
+    </div>
+    <p class="cap muted">Quem está em duas equipes conta nas duas. Pendências de qualquer data; "sem marcação" é só de hoje.</p>
+  </div>
+</template>
+
+<!-- ======================= 4. Abas — resumo direto (gerente de 1 equipe) ======================= -->
+<template id="t-tabs-direct" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" id="aba-ponto" aria-selected="false" aria-controls="painel-ponto" tabindex="-1"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" id="aba-equipes" aria-selected="true" aria-controls="painel-equipes" tabindex="0"><i data-i="users"></i>Equipes<span class="count" aria-hidden="true">3</span><span class="sr">, 3 pendências</span></button>
+  </div>
+  <div role="tabpanel" id="painel-ponto" aria-labelledby="aba-ponto" tabindex="0" hidden></div>
+  <div role="tabpanel" id="painel-equipes" aria-labelledby="aba-equipes" tabindex="0" class="stack">
+    <div class="tv-head"><div><h2 id="eq-t" tabindex="-1">Produção</h2><p class="sub">6 colaboradores · 1 sem marcação hoje · 3 pendências</p></div><a class="btn btn-secondary btn-sm" href="#/empresa/equipes/7"><i data-i="settings-2" class="s16"></i>Gerenciar equipe</a></div>
+    <div class="l2">
+      <div class="field"><label for="busca1">Buscar colaborador</label><div class="search"><i data-i="search"></i><input class="input" id="busca1" type="search" placeholder="Nome"></div></div>
+      <div class="field"><span class="lbl" id="sf1">Situação</span><div class="chips" role="radiogroup" aria-labelledby="sf1"><button class="chip on" role="radio" aria-checked="true"><i data-i="check" class="s16"></i>Todos (6)</button><button class="chip" role="radio" aria-checked="false" tabindex="-1">Sem marcação (1)</button><button class="chip" role="radio" aria-checked="false" tabindex="-1">Com pendência (2)</button></div></div>
+    </div>
+    <p class="sr" aria-live="polite">6 colaboradores</p>
+    <div class="card">
+      <div class="chead" aria-hidden="true"><span></span><span>Colaborador</span><span>Situação de hoje</span><span>Pendências</span><span></span></div>
+      <ul class="list" aria-labelledby="eq-t">
+        <li><a class="crow" href="#/equipes/7/colaboradores/31" aria-label="Beatriz Nunes, Padeira, Em jornada, 2 marcações hoje, 1 pendência"><span class="avatar" aria-hidden="true">BN</span><span class="who" aria-hidden="true"><span class="nm">Beatriz Nunes</span><span class="ps">Padeira · 2 marcações hoje</span></span><span class="st" aria-hidden="true"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+        <li><a class="crow" href="#/equipes/7/colaboradores/32" aria-label="Diego Ramos, Auxiliar de produção, Sem marcação"><span class="avatar" aria-hidden="true">DR</span><span class="who" aria-hidden="true"><span class="nm">Diego Ramos</span><span class="ps">Auxiliar de produção</span></span><span class="st" aria-hidden="true"><span class="badge sit-missing"><i data-i="calendar-x"></i>Sem marcação</span><span class="subtle hide-m">—</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+        <li><a class="crow" href="#/equipes/7/colaboradores/33" aria-label="Elisa Moura, Confeiteira, Folga"><span class="avatar" aria-hidden="true">EM</span><span class="who" aria-hidden="true"><span class="nm">Elisa Moura</span><span class="ps">Confeiteira</span></span><span class="st" aria-hidden="true"><span class="badge sit-dayoff"><i data-i="calendar-off"></i>Folga</span><span class="subtle hide-m">—</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+        <li><a class="crow" href="#/equipes/7/colaboradores/15" aria-label="João Lima, você, Padeiro, gerente, Em jornada, 2 marcações hoje"><span class="avatar" aria-hidden="true">JL</span><span class="who" aria-hidden="true"><span class="nm">João Lima (você)</span><span class="ps">Padeiro · <i data-i="shield-check" class="s14" style="color:var(--pt-success)"></i> Gerente · 2 marcações hoje</span></span><span class="st" aria-hidden="true"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="subtle hide-m">—</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+        <li><a class="crow" href="#/equipes/7/colaboradores/21" aria-label="Rafael Pereira, Padeiro, Em jornada, 2 marcações hoje, 2 pendências"><span class="avatar" aria-hidden="true">RP</span><span class="who" aria-hidden="true"><span class="nm">Rafael Pereira</span><span class="ps">Padeiro · 2 marcações hoje</span></span><span class="st" aria-hidden="true"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="badge bg-pending"><i data-i="hourglass"></i>2 pendências</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+        <li><a class="crow" href="#/equipes/7/colaboradores/34" aria-label="Sueli Castro, Confeiteira, Completo, 4 marcações hoje"><span class="avatar" aria-hidden="true">SC</span><span class="who" aria-hidden="true"><span class="nm">Sueli Castro</span><span class="ps">Confeiteira · 4 marcações hoje</span></span><span class="st" aria-hidden="true"><span class="badge sit-complete"><i data-i="circle-check"></i>Completo</span><span class="subtle hide-m">—</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      </ul>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 5. Aviso de migração ======================= -->
+<template id="t-migration" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="14">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" id="aba-ponto" aria-selected="false" aria-controls="painel-ponto" tabindex="-1"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" id="aba-equipes" aria-selected="true" aria-controls="painel-equipes" tabindex="0"><i data-i="users"></i>Equipes<span class="count" aria-hidden="true">14</span><span class="sr">, 14 pendências</span></button>
+  </div>
+  <div role="tabpanel" id="painel-ponto" aria-labelledby="aba-ponto" tabindex="0" hidden></div>
+  <div role="tabpanel" id="painel-equipes" aria-labelledby="aba-equipes" tabindex="0" class="stack">
+    <section class="notice n-warning" role="region" aria-labelledby="mig-t"><i data-i="triangle-alert"></i>
+      <div class="grow"><p id="mig-t"><strong>Os gestores por cargo foram substituídos por equipes.</strong></p>
+        <p>As designações de gestor deixaram de valer e ninguém além de você aprova marcações agora. Crie equipes e escolha os gerentes de cada uma para voltar a dividir as aprovações.</p>
+        <div class="acts"><a class="btn btn-primary btn-sm" href="#/empresa/equipes"><i data-i="users" class="s16"></i>Criar equipes</a><button class="btn btn-tertiary btn-sm">Dispensar aviso</button></div></div>
+    </section>
+    <div class="tv-head"><div><h2>Equipes</h2><p class="sub">Hoje, ter 2 dez</p></div></div>
+    <div class="tgrid">
+      <div class="card"><div class="empty" style="padding:24px 16px"><span class="circ"><i data-i="users" class="s40"></i></span><h3>Nenhuma equipe ainda</h3><p>Crie equipes e escolha gerentes para dividir as aprovações.</p><a class="btn btn-secondary btn-sm" href="#/empresa/equipes"><i data-i="plus" class="s16"></i>Criar equipe</a></div></div>
+      <a class="card tcard unassigned" href="#?aba=equipes&amp;equipe=sem-equipe" aria-label="Sem equipe: 31 membros ativos que não estão em nenhuma equipe, 3 sem marcação hoje, 14 pendências">
+        <span class="tn"><i data-i="circle-dashed" class="muted"></i>Sem equipe<i data-i="chevron-right" class="chev"></i></span>
+        <span class="desc" aria-hidden="true">Membros ativos que não estão em nenhuma equipe</span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>31 membros</span><span class="badge bg-rejected"><i data-i="calendar-x"></i>3 sem marcação</span><span class="badge bg-pending"><i data-i="hourglass"></i>14 pendências</span></span></a>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 6. Só equipes ======================= -->
+<template id="t-teams-only" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br">
+  <h1 class="sr">Início</h1>
+  <section class="stack" aria-labelledby="eqs-t">
+    <div class="tv-head"><div><h2 id="eqs-t">Equipes</h2><p class="sub">Hoje, ter 2 dez · você gerencia 2 equipes</p></div><a class="btn btn-secondary btn-sm" href="#/empresa/equipes"><i data-i="settings-2" class="s16"></i>Gerenciar equipes</a></div>
+    <div class="tgrid">
+      <a class="card tcard" href="#?equipe=3" aria-label="Loja Centro: 12 colaboradores, 2 sem marcação hoje, 5 pendências">
+        <span class="tn">Loja Centro<i data-i="chevron-right" class="chev"></i></span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>12 colaboradores</span><span class="badge bg-rejected"><i data-i="calendar-x"></i>2 sem marcação</span><span class="badge bg-pending"><i data-i="hourglass"></i>5 pendências</span></span></a>
+      <a class="card tcard" href="#?equipe=4" aria-label="Loja Norte: 7 colaboradores, 0 sem marcação hoje, 0 pendências">
+        <span class="tn">Loja Norte<i data-i="chevron-right" class="chev"></i></span>
+        <span class="tm" aria-hidden="true"><span class="n"><i data-i="users" class="s16"></i>7 colaboradores</span><span class="n"><i data-i="calendar-x" class="s16"></i>0 sem marcação</span><span class="n"><i data-i="hourglass" class="s16"></i>0 pendências</span></span></a>
+    </div>
+  </section>
+</template>
+
+<!-- ======================= 7. Equipe aberta com busca ======================= -->
+<template id="t-team-open" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br">
+  <h1 class="sr">Início</h1>
+  <div><a class="back" href="#?"><i data-i="chevron-left"></i>Equipes</a>
+    <div class="tv-head"><div><h2 id="lc-t" tabindex="-1">Loja Centro</h2><p class="sub">12 colaboradores · 2 sem marcação hoje · 5 pendências</p></div><a class="btn btn-secondary btn-sm" href="#/empresa/equipes/3"><i data-i="settings-2" class="s16"></i>Gerenciar equipe</a></div></div>
+  <div class="l2">
+    <div class="field"><label for="busca2">Buscar colaborador</label><div class="search"><i data-i="search"></i><input class="input" id="busca2" type="search" value="ca"><button class="iconbtn" aria-label="Limpar busca"><i data-i="x" class="s16"></i></button></div></div>
+    <div class="field"><span class="lbl" id="sf2">Situação</span><div class="chips" role="radiogroup" aria-labelledby="sf2"><button class="chip on" role="radio" aria-checked="true"><i data-i="check" class="s16"></i>Todos (12)</button><button class="chip" role="radio" aria-checked="false" tabindex="-1">Sem marcação (2)</button><button class="chip" role="radio" aria-checked="false" tabindex="-1">Com pendência (3)</button></div></div>
+  </div>
+  <p class="sm muted" aria-live="polite">4 colaboradores encontrados com “ca”</p>
+  <div class="card">
+    <div class="chead" aria-hidden="true"><span></span><span>Colaborador</span><span>Situação de hoje</span><span>Pendências</span><span></span></div>
+    <ul class="list" aria-labelledby="lc-t">
+      <li><a class="crow" href="#" aria-label="Caio Reis, Atendente, Em jornada, 1 marcação hoje"><span class="avatar" aria-hidden="true">CR</span><span class="who" aria-hidden="true"><span class="nm">Caio Reis</span><span class="ps">Atendente · 1 marcação hoje</span></span><span class="st" aria-hidden="true"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="subtle hide-m">—</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="crow" href="#" aria-label="Carla Mendes, Atendente, gerente, Em jornada, 2 marcações hoje, 2 pendências"><span class="avatar" aria-hidden="true">CM</span><span class="who" aria-hidden="true"><span class="nm">Carla Mendes</span><span class="ps">Atendente · <i data-i="shield-check" class="s14" style="color:var(--pt-success)"></i> Gerente · 2 marcações hoje</span></span><span class="st" aria-hidden="true"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="badge bg-pending"><i data-i="hourglass"></i>2 pendências</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="crow" href="#" aria-label="Lucas Andrade, Caixa, Sem marcação, 1 pendência"><span class="avatar" aria-hidden="true">LA</span><span class="who" aria-hidden="true"><span class="nm">Lucas Andrade</span><span class="ps">Caixa</span></span><span class="st" aria-hidden="true"><span class="badge sit-missing"><i data-i="calendar-x"></i>Sem marcação</span><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="crow" href="#" aria-label="Ricardo Campos, Diretoria, Não registra ponto"><span class="avatar" aria-hidden="true">RC</span><span class="who" aria-hidden="true"><span class="nm">Ricardo Campos</span><span class="ps">Diretoria</span></span><span class="st" aria-hidden="true"><span class="badge sit-nopunch"><i data-i="timer-off"></i>Não registra ponto</span><span class="subtle hide-m">—</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul>
+  </div>
+</template>
+
+<!-- ======================= 8. NoPunchNotice ======================= -->
+<template id="t-nopunch" data-nav="ponto" data-role="member" data-home="inicio" data-me="Helena Prado|helena@padariasol.com.br">
+  <section class="card" style="max-width:var(--pt-form-max);width:100%;margin:16px auto 0" aria-labelledby="np-t">
+    <div class="empty" style="padding:32px 20px;gap:12px">
+      <span class="circ" style="background:var(--pt-exempt-soft);color:var(--pt-exempt)" aria-hidden="true"><i data-i="timer-off" class="s40"></i></span>
+      <h1 id="np-t" style="font-size:1.5rem;line-height:2rem;font-weight:700;letter-spacing:-.02em">Seu cargo não registra ponto</h1>
+      <p style="max-width:40ch;font-size:1rem;line-height:1.5rem">Você está na Padaria Sol no cargo <strong style="color:var(--pt-text)">Diretoria</strong>, que não registra ponto. Não é preciso marcar entrada nem saída.</p>
+      <div class="row wrap" style="justify-content:center;width:100%;gap:8px;margin-top:4px">
+        <a class="btn btn-secondary" style="flex:1;min-width:200px" href="#/historico"><i data-i="history"></i>Ver histórico</a>
+        <a class="btn btn-secondary" style="flex:1;min-width:200px" href="#/empresa"><i data-i="building-2"></i>Empresa</a>
+      </div>
+      <p class="cap">Se isso não estiver certo, fale com o responsável pela empresa.</p>
+    </div>
+  </section>
+</template>
+
+<!-- ======================= 9. Carregando ======================= -->
+<template id="t-loading" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="9">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" aria-selected="false" tabindex="-1"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" aria-selected="true" tabindex="0"><i data-i="users"></i>Equipes</button>
+  </div>
+  <div role="tabpanel" class="stack" aria-busy="true"><span class="sr">Carregando equipes…</span>
+    <div class="sk" style="width:40%;height:24px"></div><div class="sk" style="width:65%"></div>
+    <div class="card tcard"><div class="sk" style="width:55%;height:20px"></div><div class="row"><div class="sk" style="width:110px;height:24px"></div><div class="sk" style="width:110px;height:24px"></div><div class="sk" style="width:90px;height:24px"></div></div></div>
+    <div class="card tcard"><div class="sk" style="width:45%;height:20px"></div><div class="row"><div class="sk" style="width:110px;height:24px"></div><div class="sk" style="width:110px;height:24px"></div><div class="sk" style="width:90px;height:24px"></div></div></div>
+    <div class="card tcard"><div class="sk" style="width:60%;height:20px"></div><div class="row"><div class="sk" style="width:110px;height:24px"></div><div class="sk" style="width:110px;height:24px"></div><div class="sk" style="width:90px;height:24px"></div></div></div>
+  </div>
+</template>
+
+<!-- ======================= 10. Sem conexão ======================= -->
+<template id="t-offline" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-offline="1" data-me="João Lima|joao.lima@gmail.com">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" aria-selected="false" tabindex="-1"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" aria-selected="true" tabindex="0"><i data-i="users"></i>Equipes<span class="count" aria-hidden="true">3</span><span class="sr">, 3 pendências</span></button>
+  </div>
+  <div role="tabpanel" class="stack">
+    <div class="notice n-offline" role="status"><i data-i="cloud-off"></i><span>Sem conexão — dados de 02/12 às 09:40. As situações de hoje podem ter mudado.</span></div>
+    <div class="tv-head"><div><h2>Produção</h2><p class="sub">6 colaboradores · 1 sem marcação · 3 pendências</p></div><span class="stack" style="gap:2px;align-items:flex-start"><button class="btn btn-secondary btn-sm" disabled aria-describedby="off-why"><i data-i="settings-2" class="s16"></i>Gerenciar equipe</button><span class="cap muted" id="off-why">Disponível com conexão</span></span></div>
+    <div class="card"><ul class="list">
+      <li><a class="crow" href="#"><span class="avatar" aria-hidden="true">BN</span><span class="who"><span class="nm">Beatriz Nunes</span><span class="ps">Padeira</span></span><span class="st"><span class="badge sit-working"><i data-i="timer"></i>Em jornada</span><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="crow" href="#"><span class="avatar" aria-hidden="true">DR</span><span class="who"><span class="nm">Diego Ramos</span><span class="ps">Auxiliar de produção</span></span><span class="st"><span class="badge sit-missing"><i data-i="calendar-x"></i>Sem marcação</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="crow" href="#"><span class="avatar" aria-hidden="true">EM</span><span class="who"><span class="nm">Elisa Moura</span><span class="ps">Confeiteira</span></span><span class="st"><span class="badge sit-dayoff"><i data-i="calendar-off"></i>Folga</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul></div>
+  </div>
+</template>
+
+<!-- ======================= 11. Erro ======================= -->
+<template id="t-error" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="9">
+  <h1 class="sr">Início</h1>
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" aria-selected="false" tabindex="-1"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" aria-selected="true" tabindex="0"><i data-i="users"></i>Equipes</button>
+  </div>
+  <div role="tabpanel">
+    <div class="card"><div class="empty err" role="alert"><span class="circ"><i data-i="triangle-alert" class="s40"></i></span><h3>Não foi possível carregar as equipes</h3><p>Verifique sua conexão e tente de novo. A aba "Meu ponto" continua funcionando.</p><button class="btn btn-secondary btn-sm"><i data-i="refresh-cw" class="s16"></i>Tentar de novo</button></div></div>
+  </div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

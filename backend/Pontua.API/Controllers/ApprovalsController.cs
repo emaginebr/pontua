@@ -9,7 +9,7 @@ using Pontua.DTO.Punches;
 
 namespace Pontua.API.Controllers;
 
-/// <summary>Painel de pendências e análise (aprovação/rejeição) de marcações pelo responsável ou gestor.</summary>
+/// <summary>Painel de pendências e análise (aprovação/rejeição) de marcações pelo responsável ou gerente de equipe.</summary>
 [ApiController]
 [Route("api/companies/{companyId:long}")]
 [Authorize]
@@ -25,14 +25,14 @@ public class ApprovalsController : ControllerBase
 
     /// <summary>
     /// Painel de pendências por dia (FR-023): membros sem marcação em dia útil (<c>missing</c>) e com marcações
-    /// pendentes (<c>pending</c>), com todas as marcações do dia. Responsável: todos os membros; gestor: só os membros
-    /// dos seus cargos. Dias decrescentes; membros por nome.
+    /// pendentes (<c>pending</c>), com todas as marcações do dia. Responsável: todos os membros; gerente: só os colaboradores das
+    /// equipes que gerencia (cargo sem ponto nunca aparece como <c>missing</c>). Dias decrescentes; membros por nome.
     /// </summary>
     /// <param name="companyId">Empresa.</param>
     /// <param name="query"><c>month</c> ou <c>start</c>/<c>end</c> (padrão mês corrente), <c>type</c>
-    /// (<c>all</c>, <c>missing</c>, <c>pending</c>) e <c>positionId</c>.</param>
+    /// (<c>all</c>, <c>missing</c>, <c>pending</c>), <c>positionId</c> e <c>teamId</c> (colaboradores atuais da equipe).</param>
     /// <response code="400">Filtro de datas ou tipo inválido.</response>
-    /// <response code="403">Membro comum (nem responsável nem gestor).</response>
+    /// <response code="403">Membro comum (nem responsável nem gerente de equipe), ou gerente filtrando por equipe que não gerencia.</response>
     [HttpGet("approvals")]
     [ProducesResponseType(typeof(List<PendingPanelDay>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
@@ -53,9 +53,9 @@ public class ApprovalsController : ControllerBase
     /// </summary>
     /// <response code="200">Marcação aprovada, com <c>review</c>.</response>
     /// <response code="400">Observação com mais de 500 caracteres.</response>
-    /// <response code="403">Gestor analisando a própria marcação ou marcação de membro fora dos seus cargos.</response>
+    /// <response code="403">Gerente analisando a própria marcação ou marcação de membro fora das suas equipes.</response>
     /// <response code="404">Marcação inexistente ou empresa sem vínculo ativo.</response>
-    /// <response code="409">A marcação não está pendente ou a original já foi substituída.</response>
+    /// <response code="409">Esta marcação já foi decidida (inclusive por outra pessoa ao mesmo tempo) ou a original já foi substituída.</response>
     [HttpPost("punches/{punchId:long}/approve")]
     [ProducesResponseType(typeof(PunchInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
@@ -75,9 +75,9 @@ public class ApprovalsController : ControllerBase
     /// <summary>Rejeita uma marcação pendente, com motivo opcional em <c>note</c> (FR-024).</summary>
     /// <response code="200">Marcação rejeitada, com <c>review</c>.</response>
     /// <response code="400">Observação com mais de 500 caracteres.</response>
-    /// <response code="403">Gestor analisando a própria marcação ou marcação de membro fora dos seus cargos.</response>
+    /// <response code="403">Gerente analisando a própria marcação ou marcação de membro fora das suas equipes.</response>
     /// <response code="404">Marcação inexistente ou empresa sem vínculo ativo.</response>
-    /// <response code="409">A marcação não está pendente.</response>
+    /// <response code="409">Esta marcação já foi decidida (inclusive por outra pessoa ao mesmo tempo).</response>
     [HttpPost("punches/{punchId:long}/reject")]
     [ProducesResponseType(typeof(PunchInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]

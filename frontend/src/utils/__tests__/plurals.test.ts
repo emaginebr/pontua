@@ -36,7 +36,6 @@ describe("plurais pt-BR (N-05)", () => {
     expect(t("historico:day.pending", { count: 0 })).toBe("0 pendentes");
     expect(t("empresa:hub.days", { count: 0 })).toBe("0 dias");
     expect(t("aprovacoes:people", { count: 0 })).toBe("0 pessoas");
-    expect(t("membros:manager.count", { count: 0 })).toBe("0 cargos");
   });
 
   it("toda chave com `_one` tem `_zero` (pt-BR trata 0 como `one`)", () => {

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { BriefcaseBusiness, ChevronRight, Plus } from "lucide-react";
 import { buttonClasses } from "../components/buttonStyles";
+import { DaySituationBadge } from "../components/DaySituationBadge";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
@@ -13,7 +14,10 @@ import { useCompany } from "../hooks/useCompany";
 import { usePositions } from "../hooks/usePositions";
 import { shapeFromInfo } from "../utils/schedule";
 
-/** Cargos da empresa (`/empresa/cargos`, mockup position-editor.html §3): resumo da jornada e membros. */
+/**
+ * Cargos da empresa (`/empresa/cargos`, mockup position-editor.html §3): resumo da jornada e
+ * membros; cargo sem ponto mostra o selo "Não registra ponto" no lugar da jornada (feature 003).
+ */
 const PositionsPage = () => {
   const { t } = useTranslation();
   const { activeCompany } = useCompany();
@@ -50,7 +54,9 @@ const PositionsPage = () => {
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-title-sm">{position.name}</span>
-                  {position.currentSchedule ? (
+                  {position.recordsPunches === false ? (
+                    <DaySituationBadge situation="noPunch" className="mt-0.5" />
+                  ) : position.currentSchedule ? (
                     <ScheduleSummary schedule={shapeFromInfo(position.currentSchedule)} />
                   ) : (
                     <span className="text-body-sm text-muted">{t("cargos:noCurrentSchedule")}</span>

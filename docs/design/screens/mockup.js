@@ -3,8 +3,11 @@
    <template id="id"> em molduras do tamanho pedido, com a casca do app (AppShell).
    Atributos do <template>:
      data-shell   app (padrão) | public | bare
-     data-nav     ponto | historico | aprovacoes | empresa
-     data-role    owner | manager | member
+     data-nav     ponto | historico | aprovacoes | equipes | empresa
+     data-role    owner | manager | member   (manager = gerente de equipe, feature 003)
+     data-home    "inicio" troca o 1º destino "Ponto" (Clock) por "Início" (House) — feature 003
+     data-teamsnav "1" mostra "Equipes" no menu lateral (≥ 1024; nunca na barra inferior)
+     data-me      "Nome|e-mail" do usuário no rodapé do menu lateral (padrão: Mariana Costa)
      data-pending número no contador de Aprovações
      data-queue   número de marcações aguardando envio (ponto índigo na aba Ponto)
      data-offline "1" mostra o OfflineBanner
@@ -66,7 +69,18 @@
     "log-in": '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     "user-x": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/>',
-    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    /* feature 003 */
+    house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+    "timer-off": '<path d="M10 2h4"/><path d="M4.6 11a8 8 0 0 0 1.7 8.7 8 8 0 0 0 8.7 1.7"/><path d="M7.4 7.4a8 8 0 0 1 10.3 1 8 8 0 0 1 .9 10.2"/><path d="m2 2 20 20"/><path d="M12 12v-2"/>',
+    "calendar-off": '<path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><path d="M16 2v4"/><path d="M3 10h7"/><path d="M21 10h-5.5"/><path d="m2 2 20 20"/>',
+    "user-minus": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" x2="16" y1="11" y2="11"/>',
+    pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    "circle-dashed": '<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>',
+    "shield-minus": '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9 12h6"/>',
+    "shield-plus": '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9 12h6"/><path d="M12 9v6"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
   };
   const sprite = '<svg xmlns="http://www.w3.org/2000/svg" style="display:none">' +
     Object.entries(I).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join("") + "</svg>";
@@ -74,16 +88,18 @@
   const ic = (n, c = "") => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const icons = (root) => root.querySelectorAll("i[data-i]").forEach((el) => { el.outerHTML = ic(el.dataset.i, el.className); });
 
-  const ROLE = { owner: "Responsável", manager: "Gestor", member: "Membro" };
+  const ROLE = { owner: "Responsável", manager: "Gerente", member: "Membro" };
   function shell(d, content) {
     const role = d.role || "owner", nav = d.nav || "ponto", pend = +(d.pending || 0), queue = +(d.queue || 0);
     const canApprove = role !== "member";
+    const home = d.home === "inicio" ? ["ponto", "Início", "house", "/"] : ["ponto", "Ponto", "clock", "/"];
     const items = [
-      ["ponto", "Ponto", "clock", "/"],
+      home,
       ["historico", "Histórico", "history", "/historico"],
       canApprove && ["aprovacoes", "Aprovações", "clipboard-check", "/aprovacoes"],
       ["empresa", "Empresa", "building-2", "/empresa"]
     ].filter(Boolean);
+    const sideItems = d.teamsnav === "1" && canApprove ? [...items.slice(0, -1), ["equipes", "Equipes", "users", "/empresa/equipes"], items[items.length - 1]] : items;
     const extra = (k, inSide) => {
       if (k === "aprovacoes" && pend) return `<span class="count" aria-hidden="true">${pend}</span>`;
       if (k === "ponto" && queue) return `<span class="qdot" aria-hidden="true"></span>`;
@@ -91,9 +107,12 @@
     };
     const aria = (k, t) => k === "aprovacoes" && pend ? `${t}, ${pend} ${pend === 1 ? "pendência" : "pendências"}` :
       k === "ponto" && queue ? `${t}, ${queue} aguardando envio` : t;
-    const tab = items.map(([k, t, i, h]) => `<a href="#${h}" ${k === nav ? 'aria-current="page"' : ""} aria-label="${aria(k, t)}"><span class="pill">${ic(i, "s24")}${extra(k)}</span><span aria-hidden="true">${t}</span></a>`).join("");
-    const side = items.map(([k, t, i, h]) => `<a href="#${h}" ${k === nav ? 'aria-current="page"' : ""} aria-label="${aria(k, t)}">${ic(i)}<span aria-hidden="true">${t}</span>${extra(k, true)}</a>`).join("");
+    const tabNav = nav === "equipes" ? "empresa" : nav; /* Equipes vive no hub Empresa no celular */
+    const tab = items.map(([k, t, i, h]) => `<a href="#${h}" ${k === tabNav ? 'aria-current="page"' : ""} aria-label="${aria(k, t)}"><span class="pill">${ic(i, "s24")}${extra(k)}</span><span aria-hidden="true">${t}</span></a>`).join("");
+    const side = sideItems.map(([k, t, i, h]) => `<a href="#${h}" ${k === nav ? 'aria-current="page"' : ""} aria-label="${aria(k, t)}">${ic(i)}<span aria-hidden="true">${t}</span>${extra(k, true)}</a>`).join("");
     const company = d.company || "Padaria Sol";
+    const [meName, meMail] = (d.me || "Mariana Costa|mariana@padariasol.com.br").split("|");
+    const meIni = meName.split(" ").map((w) => w[0]).slice(0, 2).join("");
     const sw = `<button class="switcher" aria-label="Empresa: ${company}, ${ROLE[role]}. Trocar de empresa"><span class="grow"><span class="nm">${company}</span><span class="rl">${ROLE[role]}</span></span>${ic("chevrons-up-down")}</button>`;
     const banner = d.offline === "1" ? `<div class="banner offline" role="status">${ic("cloud-off")}<span><strong>Sem conexão.</strong> Você ainda pode registrar o ponto.</span></div>` : "";
     if (d.shell === "public") return `<div class="pub">${content}</div>`;
@@ -101,7 +120,7 @@
     return `<div class="app"><a class="skip" href="#conteudo">Pular para o conteúdo</a>
       <aside class="sidenav"><img class="logo" src="../assets/logo.png" alt="Pontua">${sw}<nav aria-label="Principal">${side}</nav><span class="grow"></span>
         <a class="navinstall" href="#">${ic("download")}Instalar app</a>
-        <a class="me" href="#/conta"><span class="avatar">MC</span><span>Mariana Costa<small>mariana@padariasol.com.br</small></span></a></aside>
+        <a class="me" href="#/conta"><span class="avatar">${meIni}</span><span>${meName}<small>${meMail}</small></span></a></aside>
       <div class="col"><header class="topbar"><img class="sym" src="../assets/logo-symbol.png" alt="">${sw}<button class="iconbtn" aria-label="Minha conta">${ic("user-round", "s24")}</button></header>
         ${banner}<main class="main" id="conteudo"><div class="page">${content}</div></main>
         <nav class="tabbar" aria-label="Principal">${tab}</nav></div></div>`;

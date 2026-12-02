@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import ClockPage from "../ClockPage";
+// T058: o conteúdo da antiga `ClockPage` vive em `ClockTabContent`; a regra "sem ponto" está na `HomePage`
+import { ClockTabContent } from "../../components/ClockTabContent";
+import HomePage from "../HomePage";
 import { punchQueue } from "../../Services/punchQueue";
 import { errorResponse, jsonResponse, mockFetch, networkError } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
@@ -9,6 +11,7 @@ import {
   companyInfo,
   companySummary,
   memberInfo,
+  myAccessInfo,
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
@@ -40,6 +43,7 @@ const punchInfo = (overrides: Partial<PunchInfo> = {}): PunchInfo => ({
 
 const workDay = (overrides: Partial<DayRecord> = {}): DayRecord => ({
   date: TODAY,
+  recordsPunches: true,
   isWorkDay: true,
   expectedMinutes: 480,
   workedMinutes: 0,
@@ -74,13 +78,13 @@ const setup = async (day: DayRecord, routes: MockRoute[] = []) => {
     { method: "GET", url: "/api/companies/3/punches/me", response: jsonResponse([day]) },
     { method: "GET", url: "/api/companies/3/summary/me", response: jsonResponse(weekSummary) },
   ]);
-  const view = await renderRouteReady(<ClockPage />);
+  const view = await renderRouteReady(<ClockTabContent />);
   return { api, view, user: userEvent.setup() };
 };
 
 const punchButton = () => screen.getByRole("button", { name: /^Registrar ponto/ });
 
-describe("ClockPage", () => {
+describe("ClockTabContent (conteúdo da tela de ponto)", () => {
   it("mostra jornada e próxima marcação e registra online com confirmação anunciada, sem violações", async () => {
     const { api, view, user } = await setup(workDay(), [
       {
@@ -278,6 +282,37 @@ describe("ClockPage", () => {
       expect(screen.getAllByRole("status").some((element) => element.textContent === "1 aguardando envio")).toBe(true),
     );
     expect(screen.getAllByText("Aguardando envio").length).toBeGreaterThan(0);
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("cargo sem ponto hoje: sem relógio, botão e jornada; mostra o aviso e ignora ?acao=registrar, sem violações", async () => {
+    seedSession();
+    const api = mockFetch([
+      {
+        method: "GET",
+        url: "/api/companies",
+        response: jsonResponse([companySummary({ isOwner: false, positionName: "Diretoria" })]),
+      },
+      {
+        method: "GET",
+        url: "/api/companies/3",
+        response: jsonResponse(companyInfo({ myAccess: myAccessInfo({ isOwner: false, recordsPunchesToday: false }) })),
+      },
+      { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ isOwner: false })) },
+      // Antes de o acesso chegar a tela pode pedir o dia; depois não pede mais nada do ponto
+      { method: "GET", url: "/api/companies/3/punches/me", response: jsonResponse([]) },
+      { method: "GET", url: "/api/companies/3/summary/me", response: jsonResponse(weekSummary) },
+    ]);
+    const view = await renderRouteReady(<HomePage />, { initialEntry: "/?acao=registrar" });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Seu cargo não registra ponto" })).toBeInTheDocument();
+    expect(screen.getByText("Diretoria")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Registrar ponto/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Marcações de hoje" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver histórico" })).toHaveAttribute("href", "/historico");
+    expect(screen.getByRole("link", { name: "Empresa" })).toHaveAttribute("href", "/empresa");
+    expect(api.requestsTo("/api/companies/3/punches", "POST")).toHaveLength(0);
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 

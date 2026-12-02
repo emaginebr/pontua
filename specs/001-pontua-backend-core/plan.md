@@ -43,7 +43,7 @@ Avaliado contra a constituição **v1.1.0**.
 | V | Banco de dados | snake_case plural, PK `{entidade}_id` bigint identity, `{tabela}_pkey`, `fk_{pai}_{filho}`, `ClientSetNull`, `timestamp without time zone`, `varchar` com tamanho, enums `integer`. Colunas `date`/`time`/`uuid` usadas onde o dado é data local, horário previsto ou identificador do aparelho — não conflitam com o princípio. Ver [data-model.md](./data-model.md). | ✅ |
 | VI | Autenticação | JWT Bearer HMAC-SHA256 via `JwtBearer`; login e-mail/senha e Google por ID token; `Jwt__Secret` ≥ 32 bytes obrigatório no startup; senhas só como hash; `[Authorize]` em todos os controllers exceto `auth/register`, `auth/login`, `auth/google` e `GET invitations/{token}`; CORS aberto só em Development. Chave do frontend `pontua:auth` (feature futura). | ✅ |
 | VII | Erros no backend | Todo controller termina em `catch (Exception ex) { return StatusCode(500, ex.Message); }`; exceções de domínio tipadas são capturadas antes e mapeadas para 400/403/404/409/422 com envelope `{ sucesso, mensagem, erros }`. | ✅ |
-| VIII | Agentes especializados | Todo o código desta feature fica em `backend/` e será implementado **exclusivamente pelo `dotnet-senior-developer`**; a sessão principal só orquestra e revisa. Sem tarefas para `frontend-react-developer` ou `ux-designer` nesta feature. | ✅ |
+| VIII | Agentes especializados | Todo o código desta feature fica em `backend/` e será implementado **exclusivamente pelo `dotnet-developer`**; a sessão principal só orquestra e revisa. Sem tarefas para `react-developer` ou `ux-designer` nesta feature. | ✅ |
 | IX | Acessibilidade | Sem interface nesta feature; mensagens de erro em português claro e por campo (`erros[]`) para o frontend ligar ao campo via `aria-describedby`. | ✅ n/a |
 | — | Variáveis de ambiente | `ConnectionStrings__PontuaContext`, `ASPNETCORE_ENVIRONMENT`, `Jwt__Secret`, `Google__ClientId` (constituição) + `Jwt__ExpirationHours`, `App__FrontendBaseUrl`, `Cors__AllowedOrigins`. | ✅ |
 
@@ -129,7 +129,7 @@ criada nesta feature.
 
 | Escopo | Agente |
 |---|---|
-| Todo o código e testes em `backend/` | `dotnet-senior-developer` |
+| Todo o código e testes em `backend/` | `dotnet-developer` |
 | Frontend / layout | — (fora desta feature) |
 
 ### Fluxos-chave de design

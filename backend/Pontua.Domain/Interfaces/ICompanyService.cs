@@ -22,7 +22,10 @@ public interface ICompanyService
 
     /// <summary>
     /// Transfere a responsabilidade (FR-006; só o responsável → 403). O alvo deve ser membro ativo (inexistente → 404;
-    /// inativo → 422) e perde a designação de gestor; o antigo responsável continua membro comum. Uma transação.
+    /// inativo → 422); os vínculos de equipe dos dois não mudam e o antigo responsável continua membro comum.
     /// </summary>
     Task<CompanyInfo> TransferOwnershipAsync(long companyId, long userId, TransferOwnershipInfo info);
+
+    /// <summary>Dispensa o aviso de substituição dos gestores por cargo (R-05). Só o responsável; idempotente.</summary>
+    Task DismissTeamsMigrationNoticeAsync(long companyId, long userId);
 }

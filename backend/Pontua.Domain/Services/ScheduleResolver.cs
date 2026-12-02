@@ -5,11 +5,12 @@ using Pontua.Domain.Models;
 namespace Pontua.Domain.Services;
 
 /// <summary>
-/// Resolução de jornada para (membro, data D) — R-08:
+/// Resolução de jornada para (membro, data D) — R-08, com cargo sem ponto (R-01 da 003):
 /// <list type="number">
-/// <item>versão do membro mais recente com <c>effective_from ≤ D</c>; se existir e não herdar o cargo, usa-a;</item>
-/// <item>senão, cargo do membro em D (<c>member_positions</c>) → versão do cargo mais recente com
-/// <c>effective_from ≤ D</c>.</item>
+/// <item>cargo do membro em D (<c>member_positions</c>) → versão do cargo mais recente com <c>effective_from ≤ D</c>;
+/// se ela não registra ponto, o dia é <b>sem ponto</b> e a jornada própria é ignorada (o cargo manda);</item>
+/// <item>senão, versão do membro mais recente com <c>effective_from ≤ D</c>, se existir e não herdar o cargo;</item>
+/// <item>senão, a versão do cargo.</item>
 /// </list>
 /// </summary>
 public class ScheduleResolver : IScheduleResolver
@@ -73,15 +74,18 @@ public class ScheduleResolver : IScheduleResolver
         public ResolvedSchedule? Resolve(long memberId, DateOnly date)
         {
             var positionId = Latest(_positionsByMember, memberId, date, mp => mp.EffectiveFrom)?.PositionId;
+            var positionSchedule = positionId == null
+                ? null
+                : Latest(_schedulesByPosition, positionId.Value, date, s => s.EffectiveFrom);
+
+            // Cargo sem ponto (R-01): prevalece sobre a jornada própria do membro.
+            if (positionSchedule is { RecordsPunches: false })
+                return Build(positionSchedule, date, positionId, isMemberSchedule: false);
 
             var own = Latest(_schedulesByMember, memberId, date, s => s.EffectiveFrom);
             if (own != null && !own.InheritsPosition)
                 return Build(own, date, positionId, isMemberSchedule: true);
 
-            if (positionId == null)
-                return null;
-
-            var positionSchedule = Latest(_schedulesByPosition, positionId.Value, date, s => s.EffectiveFrom);
             return positionSchedule == null ? null : Build(positionSchedule, date, positionId, isMemberSchedule: false);
         }
 
@@ -98,7 +102,8 @@ public class ScheduleResolver : IScheduleResolver
     private static ResolvedSchedule Build(Schedule schedule, DateOnly date, long? positionId, bool isMemberSchedule)
     {
         var dayOfWeek = date.DayOfWeek;
-        var scheduleDay = schedule.Days.FirstOrDefault(d => d.DayOfWeek == dayOfWeek);
+        // Versão sem ponto não tem dias; a guarda garante "não útil" mesmo se houver dados antigos.
+        var scheduleDay = schedule.RecordsPunches ? schedule.Days.FirstOrDefault(d => d.DayOfWeek == dayOfWeek) : null;
         var isWorkDay = scheduleDay != null;
 
         IReadOnlyList<ResolvedPeriod> periods = Array.Empty<ResolvedPeriod>();
@@ -118,6 +123,7 @@ public class ScheduleResolver : IScheduleResolver
             PositionId = positionId,
             IsMemberSchedule = isMemberSchedule,
             Mode = schedule.Mode,
+            RecordsPunches = schedule.RecordsPunches,
             IsWorkDay = isWorkDay,
             DailyMinutes = scheduleDay?.DailyMinutes ?? 0,
             WeeklyMinutes = schedule.WeeklyMinutes,

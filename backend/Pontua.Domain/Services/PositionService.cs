@@ -22,11 +22,11 @@ public class PositionService : IPositionService
     public const string HAS_ACTIVE_MEMBERS_MESSAGE =
         "O cargo tem membros ativos vinculados. Mova-os para outro cargo antes de excluí-lo.";
     public const string HAS_HISTORY_MESSAGE =
-        "O cargo já foi usado (membros, convites ou gestores) e não pode ser excluído. Renomeie-o, se necessário.";
+        "O cargo já foi usado (membros ou convites) e não pode ser excluído. Renomeie-o, se necessário.";
 
     private readonly IPositionRepository<Position> _positionRepository;
     private readonly IScheduleRepository<Schedule> _scheduleRepository;
-    private readonly IMemberRepository<Member, MemberPosition, ManagerPosition> _memberRepository;
+    private readonly IMemberRepository<Member, MemberPosition> _memberRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyAccessPolicy _accessPolicy;
@@ -40,7 +40,7 @@ public class PositionService : IPositionService
     public PositionService(
         IPositionRepository<Position> positionRepository,
         IScheduleRepository<Schedule> scheduleRepository,
-        IMemberRepository<Member, MemberPosition, ManagerPosition> memberRepository,
+        IMemberRepository<Member, MemberPosition> memberRepository,
         ICompanyRepository<Company> companyRepository,
         IUnitOfWork unitOfWork,
         ICompanyAccessPolicy accessPolicy,
@@ -274,6 +274,7 @@ public class PositionService : IPositionService
             PositionId = position.PositionId,
             Name = position.Name,
             ActiveMembers = activeMembers,
+            RecordsPunches = current?.RecordsPunches ?? true,
             CurrentSchedule = current == null ? null : ScheduleFactory.ToInfo(current),
             ScheduleHistory = includeHistory
                 ? schedules.OrderByDescending(s => s.EffectiveFrom).Select(ScheduleFactory.ToInfo).ToList()

@@ -44,6 +44,13 @@ public class ScheduleRepository : IScheduleRepository<Schedule>
     public Task<Schedule?> GetByMemberAndDateAsync(long memberId, DateOnly effectiveFrom) =>
         WithDetails().FirstOrDefaultAsync(s => s.MemberId == memberId && s.EffectiveFrom == effectiveFrom);
 
+    public async Task<bool> PositionRecordsPunchesOnAsync(long positionId, DateOnly date) =>
+        await _context.Schedules.AsNoTracking()
+            .Where(s => s.PositionId == positionId && s.EffectiveFrom <= date)
+            .OrderByDescending(s => s.EffectiveFrom)
+            .Select(s => (bool?)s.RecordsPunches)
+            .FirstOrDefaultAsync() ?? true;
+
     public async Task<Schedule> InsertAsync(Schedule schedule)
     {
         _context.Schedules.Add(schedule);

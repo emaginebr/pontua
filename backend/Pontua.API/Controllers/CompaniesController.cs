@@ -91,7 +91,7 @@ public class CompaniesController : ControllerBase
     }
 
     /// <summary>
-    /// Transfere a responsabilidade para outro membro ativo (FR-006). Se o alvo era gestor, perde a designação; o
+    /// Transfere a responsabilidade para outro membro ativo (FR-006). Os vínculos de equipe dos dois não mudam; o
     /// antigo responsável continua membro comum.
     /// </summary>
     /// <response code="200">Empresa com o novo responsável; <c>myAccess</c> já reflete o acesso do chamador.</response>
@@ -110,6 +110,28 @@ public class CompaniesController : ControllerBase
         try
         {
             return Ok(await _companyService.TransferOwnershipAsync(companyId, User.GetUserId(), info));
+        }
+        catch (DomainException ex) { return this.DomainError(ex); }
+        catch (Exception ex) { return StatusCode(500, ex.Message); }
+    }
+
+    /// <summary>
+    /// Dispensa o aviso de substituição dos gestores por cargo por equipes (<c>myAccess.teamsMigrationNotice</c>).
+    /// Só o responsável; idempotente.
+    /// </summary>
+    /// <response code="204">Aviso dispensado.</response>
+    /// <response code="403">Não é o responsável.</response>
+    /// <response code="404">Empresa inexistente ou sem vínculo ativo.</response>
+    [HttpPost("{companyId:long}/teams-migration-notice/dismiss")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DismissTeamsMigrationNotice(long companyId)
+    {
+        try
+        {
+            await _companyService.DismissTeamsMigrationNoticeAsync(companyId, User.GetUserId());
+            return NoContent();
         }
         catch (DomainException ex) { return this.DomainError(ex); }
         catch (Exception ex) { return StatusCode(500, ex.Message); }

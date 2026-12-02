@@ -1,6 +1,7 @@
 /** Tipos de membro (API › Members). */
 import type { PositionRef } from "./position";
 import type { ScheduleInfo } from "./schedule";
+import type { TeamRef } from "./team";
 
 export type MemberStatus = "active" | "inactive";
 
@@ -23,8 +24,10 @@ export interface MemberInfo {
   email: string;
   status: MemberStatus;
   isOwner: boolean;
-  isManager: boolean;
-  managedPositionIds: number[];
+  /** Equipes de que é colaborador */
+  teams: TeamRef[];
+  /** Equipes que gerencia */
+  managedTeams: TeamRef[];
   /** Cargo vigente hoje (nulo se não houver) */
   position: PositionRef | null;
   /** A jornada vigente é a própria do membro */
@@ -44,10 +47,4 @@ export interface MemberPositionInput {
   positionId: number;
   /** `yyyy-MM-dd` */
   effectiveFrom?: string | null;
-}
-
-/** `PUT .../members/{id}/manager` */
-export interface ManagerInput {
-  isManager: boolean;
-  positionIds: number[];
 }

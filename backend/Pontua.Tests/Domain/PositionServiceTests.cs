@@ -28,7 +28,7 @@ public class PositionServiceTests
 
     private readonly Mock<IPositionRepository<Position>> _positions = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<ICompanyAccessPolicy> _access = new();
@@ -527,5 +527,110 @@ public class PositionServiceTests
         list.Single(p => p.PositionId == ATENDENTE).ActiveMembers.Should().Be(1);
         list.Single(p => p.PositionId == CAIXA).ActiveMembers.Should().Be(1);
         list.Should().OnlyContain(p => p.CurrentSchedule != null && p.ScheduleHistory == null);
+    }
+
+    // ---------------------------------------------------------------- Cargo sem ponto (003, US1)
+
+    [Fact]
+    public async Task ScheduleInputValidator_ShouldOnlyRequireEffectiveFrom_WhenRecordsPunchesIsFalse()
+    {
+        var result = await _scheduleValidator.ValidateAsync(new ScheduleInput { RecordsPunches = false, EffectiveFrom = TODAY });
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ScheduleInput_ShouldDefaultRecordsPunchesToTrue_WhenOmittedInJson()
+    {
+        var options = new System.Text.Json.JsonSerializerOptions().ConfigurePontuaJson();
+
+        var omitted = System.Text.Json.JsonSerializer.Deserialize<ScheduleInput>("""{ "mode": "weekly" }""", options)!;
+        var noPunch = System.Text.Json.JsonSerializer.Deserialize<ScheduleInput>(
+            """{ "recordsPunches": false, "effectiveFrom": "2026-12-02" }""", options)!;
+
+        omitted.RecordsPunches.Should().BeTrue();
+        noPunch.RecordsPunches.Should().BeFalse();
+        noPunch.EffectiveFrom.Should().Be(new DateOnly(2026, 12, 2));
+    }
+
+    [Fact]
+    public void Create_ShouldBuildNoPunchVersion_WhenRecordsPunchesIsFalse()
+    {
+        var schedule = ScheduleFactory.Create(new ScheduleInput { RecordsPunches = false, Mode = "daily", WeeklyMinutes = 99 },
+            COMPANY, ATENDENTE, null, TODAY, OWNER_USER, NOW);
+
+        schedule.RecordsPunches.Should().BeFalse();
+        schedule.WeeklyMinutes.Should().Be(0);
+        schedule.Mode.Should().Be(ScheduleMode.Weekly);
+        schedule.Days.Should().BeEmpty();
+        schedule.Periods.Should().BeEmpty();
+        ScheduleFactory.ToInfo(schedule).RecordsPunches.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Create_ShouldThrow_WhenMemberScheduleDoesNotRecordPunches()
+    {
+        var act = () => ScheduleFactory.Create(new ScheduleInput { RecordsPunches = false }, COMPANY, null, 15, TODAY, OWNER_USER, NOW);
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldCreateNoPunchPosition_WhenScheduleRecordsPunchesIsFalse()
+    {
+        Schedule? inserted = null;
+        _schedules.Setup(r => r.InsertAsync(It.IsAny<Schedule>())).ReturnsAsync((Schedule s) =>
+        {
+            s.ScheduleId = 90;
+            inserted = s;
+            return s;
+        });
+
+        var info = await _sut.CreateAsync(COMPANY, OWNER_USER,
+            new PositionInsertInfo { Name = "Diretoria", Schedule = new ScheduleInput { RecordsPunches = false } });
+
+        info.RecordsPunches.Should().BeFalse();
+        info.CurrentSchedule!.RecordsPunches.Should().BeFalse();
+        info.CurrentSchedule.Days.Should().BeEmpty();
+        inserted!.EffectiveFrom.Should().Be(TODAY);
+        inserted.WeeklyMinutes.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SaveScheduleAsync_ShouldStoreNoPunchVersionWithEffectiveDate()
+    {
+        Schedule? inserted = null;
+        _schedules.Setup(r => r.InsertAsync(It.IsAny<Schedule>())).ReturnsAsync((Schedule s) =>
+        {
+            s.ScheduleId = 91;
+            inserted = s;
+            return s;
+        });
+
+        var info = await _sut.SaveScheduleAsync(COMPANY, OWNER_USER, ATENDENTE,
+            new ScheduleInput { RecordsPunches = false, EffectiveFrom = TODAY.AddDays(3) });
+
+        info.RecordsPunches.Should().BeFalse();
+        info.EffectiveFrom.Should().Be(TODAY.AddDays(3));
+        inserted!.RecordsPunches.Should().BeFalse();
+        inserted.PositionId.Should().Be(ATENDENTE);
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldReportRecordsPunchesOfVersionInEffectToday()
+    {
+        var noPunchToday = ScheduleFactory.NoPunch(COMPANY, ATENDENTE, TODAY, OWNER_USER, NOW);
+        noPunchToday.ScheduleId = 4;
+        var backTomorrow = Version(5, ATENDENTE, TODAY.AddDays(1));
+        _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule>
+        {
+            Version(1, ATENDENTE, TODAY.AddDays(-30)), noPunchToday, backTomorrow
+        });
+
+        var info = await _sut.GetAsync(COMPANY, EMPLOYEE_USER, ATENDENTE);
+
+        info.RecordsPunches.Should().BeFalse();
+        info.CurrentSchedule!.ScheduleId.Should().Be(4);
+        info.ScheduleHistory!.Select(s => s.RecordsPunches).Should().Equal(true, false, true);
     }
 }

@@ -202,22 +202,22 @@ O desenvolvimento **DEVE** ser executado pelos agentes especializados da área c
 
 | Agente | Papel | Responsável por |
 |---|---|---|
-| **frontend-react-developer** | Desenvolvedor frontend | Todo código React/TypeScript em `frontend/`: tipos, services, contexts, hooks, páginas, componentes, i18n, testes de frontend |
-| **dotnet-senior-developer** | Desenvolvedor backend | Todo código .NET em `backend/`: entidades, services, repositórios, migrations, controllers, DI, testes de backend |
+| **react-developer** | Desenvolvedor frontend | Todo código React/TypeScript em `frontend/`: tipos, services, contexts, hooks, páginas, componentes, i18n, testes de frontend |
+| **dotnet-developer** | Desenvolvedor backend | Todo código .NET em `backend/`: entidades, services, repositórios, migrations, controllers, DI, testes de backend |
 | **ux-designer** | Designer de layout | Layout e aparência do frontend: direção visual, design tokens (cores, tipografia, espaçamento), mockups, especificação de componentes, logotipos e ícones |
 
 - A sessão principal (agente orquestrador) **NÃO DEVE** editar arquivos em `backend/` ou
   `frontend/` nem produzir layout/aparência diretamente: toda alteração **DEVE** ser delegada
-  ao agente da área (`dotnet-senior-developer` para o backend, `frontend-react-developer` para
+  ao agente da área (`dotnet-developer` para o backend, `react-developer` para
   o frontend, `ux-designer` para layout e aparência). A sessão principal pode ler código,
   planejar, revisar e editar artefatos de especificação (`specs/`, `.specify/`, `CLAUDE.md`).
 - Cada tarefa de implementação **DEVE** ser atribuída a exatamente um desses agentes, conforme
   a área do código ou artefato que ela produz.
 - Funcionalidades com interface nova **DEVEM** passar primeiro pelo `ux-designer` (tokens,
   layout e especificação de componentes) antes da implementação pelo
-  `frontend-react-developer`.
-- O `ux-designer` **NÃO** escreve código `.tsx`; o `frontend-react-developer` **NÃO** altera
-  código .NET; o `dotnet-senior-developer` **NÃO** altera código de frontend.
+  `react-developer`.
+- O `ux-designer` **NÃO** escreve código `.tsx`; o `react-developer` **NÃO** altera
+  código .NET; o `dotnet-developer` **NÃO** altera código de frontend.
 - Mudanças que atravessam frontend e backend (ex.: novo endpoint consumido por uma tela)
   **DEVEM** ser divididas em tarefas separadas, uma por agente, com o contrato da API
   definido antes.
@@ -298,8 +298,8 @@ Antes de submeter qualquer código, verifique:
 - [ ] Variáveis de ambiente frontend usam prefixo `VITE_`.
 - [ ] Controllers com dados sensíveis possuem `[Authorize]`.
 - [ ] Nenhuma alteração em `backend/` ou `frontend/` foi feita fora dos agentes especializados.
-- [ ] Cada tarefa foi executada pelo agente da sua área (`frontend-react-developer`,
-      `dotnet-senior-developer` ou `ux-designer`), conforme o Princípio VIII.
+- [ ] Cada tarefa foi executada pelo agente da sua área (`react-developer`,
+      `dotnet-developer` ou `ux-designer`), conforme o Princípio VIII.
 - [ ] Telas novas atendem ao Princípio IX (contraste, rótulos, teclado, alvos de 44 px).
 - [ ] Token salvo apenas em localStorage, na chave `pontua:auth`.
 

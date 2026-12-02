@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Pontua.Infra.Repository;
 
-public class MemberRepository : IMemberRepository<Member, MemberPosition, ManagerPosition>
+public class MemberRepository : IMemberRepository<Member, MemberPosition>
 {
     private readonly PontuaContext _context;
 
@@ -80,23 +80,5 @@ public class MemberRepository : IMemberRepository<Member, MemberPosition, Manage
         existing.CreatedByUserId = memberPosition.CreatedByUserId;
         await _context.SaveChangesAsync();
         return existing;
-    }
-
-    public Task<List<long>> ListManagedPositionIdsAsync(long memberId) =>
-        _context.ManagerPositions.AsNoTracking()
-            .Where(m => m.MemberId == memberId)
-            .Select(m => m.PositionId)
-            .ToListAsync();
-
-    public async Task ReplaceManagedPositionsAsync(long memberId, IEnumerable<ManagerPosition> managerPositions)
-    {
-        var current = await _context.ManagerPositions.Where(m => m.MemberId == memberId).ToListAsync();
-        _context.ManagerPositions.RemoveRange(current);
-        foreach (var managerPosition in managerPositions.DistinctBy(m => m.PositionId))
-        {
-            managerPosition.MemberId = memberId;
-            _context.ManagerPositions.Add(managerPosition);
-        }
-        await _context.SaveChangesOrUniqueViolationAsync();
     }
 }

@@ -10,12 +10,13 @@ using Pontua.Domain.Validators;
 using Pontua.DTO.Approvals;
 using Pontua.DTO.Punches;
 using Pontua.Infra.Interfaces.Repository;
+using Pontua.Tests.Domain.Support;
 
 namespace Pontua.Tests.Domain;
 
 /// <summary>
-/// Painel de pendências e aprovação/rejeição (US6: FR-022d/e, FR-023 a FR-025, R-11, R-12), com a
-/// <see cref="CompanyAccessPolicy"/> real sobre repositórios em memória.
+/// Painel de pendências e aprovação/rejeição (US6: FR-023 a FR-025, R-11, R-12; escopo por equipe e cargo sem ponto
+/// da 003), com a <see cref="CompanyAccessPolicy"/> real sobre repositórios em memória.
 /// </summary>
 public class ApprovalServiceTests
 {
@@ -29,7 +30,7 @@ public class ApprovalServiceTests
 
     private const long COMPANY = 3;
     private const long ANA_USER = 7;   // responsável
-    private const long JOAO_USER = 8;  // gestor do cargo Atendente
+    private const long JOAO_USER = 8;  // gerente da equipe Atendimento (e colaborador dela)
     private const long MARIA_USER = 9; // atendente
     private const long PEDRO_USER = 10; // caixa
     private const long ANA = 12;
@@ -39,9 +40,11 @@ public class ApprovalServiceTests
     private const long RESPONSAVEL = 40;
     private const long ATENDENTE = 41;
     private const long CAIXA = 42;
+    private const long ATENDIMENTO_TEAM = 60;
+    private const long CAIXA_TEAM = 61;
 
     private readonly Mock<IPunchRepository<Punch, PunchStatusChange>> _punches = new();
-    private readonly Mock<IMemberRepository<Member, MemberPosition, ManagerPosition>> _members = new();
+    private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IUserRepository<User>> _users = new();
@@ -50,7 +53,8 @@ public class ApprovalServiceTests
 
     private readonly List<Member> _memberStore = new();
     private readonly List<MemberPosition> _positionHistory = new();
-    private readonly Dictionary<long, List<long>> _managed = new() { [JOAO] = new List<long> { ATENDENTE } };
+    private readonly List<Schedule> _scheduleStore = new();
+    private readonly TeamStore _teams = new();
     private readonly List<Punch> _store = new();
     private readonly List<PunchStatusChange> _changes = new();
     private readonly CompanyClock _companyClock;
@@ -74,7 +78,7 @@ public class ApprovalServiceTests
             [CAIXA] = new() { PositionId = CAIXA, CompanyId = COMPANY, Name = "Caixa" }
         };
         AddMember(ANA, ANA_USER, "Ana Silva", RESPONSAVEL, positions);
-        AddMember(JOAO, JOAO_USER, "João Lima", ATENDENTE, positions, isManager: true);
+        AddMember(JOAO, JOAO_USER, "João Lima", ATENDENTE, positions);
         AddMember(MARIA, MARIA_USER, "Maria Souza", ATENDENTE, positions);
         AddMember(PEDRO, PEDRO_USER, "Pedro Alves", CAIXA, positions);
 
@@ -83,8 +87,13 @@ public class ApprovalServiceTests
         _members.Setup(r => r.GetByCompanyAndUserAsync(COMPANY, It.IsAny<long>()))
             .ReturnsAsync((long _, long userId) => _memberStore.FirstOrDefault(m => m.UserId == userId));
         _members.Setup(r => r.ListByCompanyAsync(COMPANY)).ReturnsAsync(() => _memberStore.ToList());
-        _members.Setup(r => r.ListManagedPositionIdsAsync(It.IsAny<long>()))
-            .ReturnsAsync((long id) => _managed.GetValueOrDefault(id)?.ToList() ?? new List<long>());
+        // Atendimento: gerente João (também colaborador) e Maria; Caixa: Pedro, sem gerente.
+        _teams.AddTeam(ATENDIMENTO_TEAM, COMPANY, "Atendimento");
+        _teams.AddTeam(CAIXA_TEAM, COMPANY, "Caixa");
+        _teams.AddManager(ATENDIMENTO_TEAM, JOAO);
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, JOAO);
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, MARIA);
+        _teams.AddCollaborator(CAIXA_TEAM, PEDRO);
         _members.Setup(r => r.ListPositionHistoryAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync((IEnumerable<long> ids) => _positionHistory.Where(mp => ids.Contains(mp.MemberId)).ToList());
         _members.Setup(r => r.GetPositionIdOnAsync(It.IsAny<long>(), It.IsAny<DateOnly>()))
@@ -93,15 +102,15 @@ public class ApprovalServiceTests
                 .MaxBy(mp => mp.EffectiveFrom)?.PositionId);
 
         // Jornada padrão (seg–sex, 4 períodos, 480 min) para os três cargos.
-        var schedules = positions.Keys.Select((id, i) =>
+        _scheduleStore.AddRange(positions.Keys.Select((id, i) =>
         {
             var schedule = ScheduleFactory.Create(ScheduleFactory.DefaultWeekly(), COMPANY, id, null, new DateOnly(2026, 1, 1), ANA_USER, NOW);
             schedule.ScheduleId = 90 + i;
             return schedule;
-        }).ToList();
+        }));
         _schedules.Setup(r => r.ListByMembersAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule>());
         _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>()))
-            .ReturnsAsync((IEnumerable<long> ids) => schedules.Where(s => ids.Contains(s.PositionId!.Value)).ToList());
+            .ReturnsAsync((IEnumerable<long> ids) => _scheduleStore.Where(s => ids.Contains(s.PositionId!.Value)).ToList());
 
         _punches.Setup(r => r.GetByIdAsync(COMPANY, It.IsAny<long>()))
             .ReturnsAsync((long _, long id) => _store.FirstOrDefault(p => p.PunchId == id));
@@ -131,10 +140,11 @@ public class ApprovalServiceTests
             _punches.Object,
             _members.Object,
             _schedules.Object,
+            _teams.Object,
             _companies.Object,
             _users.Object,
             _unitOfWork.Object,
-            new CompanyAccessPolicy(_companies.Object, _members.Object),
+            TestAccessPolicy.Create(_companies.Object, _members.Object, _teams, _schedules, _companyClock, () => _scheduleStore),
             new ScheduleResolver(),
             _companyClock,
             _clock.Object,
@@ -142,11 +152,11 @@ public class ApprovalServiceTests
             NullLogger<ApprovalService>.Instance);
     }
 
-    private void AddMember(long memberId, long userId, string name, long positionId, Dictionary<long, Position> positions, bool isManager = false)
+    private void AddMember(long memberId, long userId, string name, long positionId, Dictionary<long, Position> positions)
     {
         _memberStore.Add(new Member
         {
-            MemberId = memberId, CompanyId = COMPANY, UserId = userId, Status = MemberStatus.Active, IsManager = isManager,
+            MemberId = memberId, CompanyId = COMPANY, UserId = userId, Status = MemberStatus.Active,
             ActiveSince = new DateOnly(2026, 1, 1), User = new User { UserId = userId, Name = name }
         });
         _positionHistory.Add(new MemberPosition
@@ -184,7 +194,7 @@ public class ApprovalServiceTests
     }
 
     /// <summary>
-    /// Ana (responsável) marca seg–qua; João (gestor) marca seg–qua e tem uma offline pendente na terça; Maria marca
+    /// Ana (responsável) marca seg–qua; João (gerente) marca seg–qua e tem uma offline pendente na terça; Maria marca
     /// segunda, tem uma manual pendente na terça e nada na quarta; Pedro não marca nada.
     /// </summary>
     private (Punch MariaManual, Punch JoaoOffline) Scenario()
@@ -200,9 +210,9 @@ public class ApprovalServiceTests
         return (mariaManual, joaoOffline);
     }
 
-    private static PanelQuery Range(DateOnly start, DateOnly end, string? type = null, long? positionId = null) => new()
+    private static PanelQuery Range(DateOnly start, DateOnly end, string? type = null, long? positionId = null, long? teamId = null) => new()
     {
-        Start = start.ToString("yyyy-MM-dd"), End = end.ToString("yyyy-MM-dd"), Type = type, PositionId = positionId
+        Start = start.ToString("yyyy-MM-dd"), End = end.ToString("yyyy-MM-dd"), Type = type, PositionId = positionId, TeamId = teamId
     };
 
     private static IEnumerable<(DateOnly Date, string Name, string Situation)> Flatten(IEnumerable<PendingPanelDay> days) =>
@@ -261,13 +271,165 @@ public class ApprovalServiceTests
     }
 
     [Fact]
-    public async Task GetPanelAsync_ShouldRestrictToManagedPositionsAndHideManagerHimself_WhenManager()
+    public async Task GetPanelAsync_ShouldFilterByTeam_WhenOwner()
+    {
+        Scenario();
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, teamId: CAIXA_TEAM));
+
+        Flatten(panel).Select(e => e.Name).Distinct().Should().Equal("Pedro Alves");
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldFilterByManagedTeam_WhenManager()
+    {
+        Scenario();
+
+        var panel = await _sut.GetPanelAsync(COMPANY, JOAO_USER, Range(MON, WED, teamId: ATENDIMENTO_TEAM));
+
+        Flatten(panel).Select(e => e.Name).Distinct().Should().Equal("Maria Souza");
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldThrowForbidden_WhenManagerFiltersByTeamHeDoesNotManage()
+    {
+        Scenario();
+
+        var act = () => _sut.GetPanelAsync(COMPANY, JOAO_USER, Range(MON, WED, teamId: CAIXA_TEAM));
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldThrowNotFound_WhenTeamFilterDoesNotExist()
+    {
+        var act = () => _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, teamId: 999));
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldRestrictToManagedTeamsAndHideManagerHimself_WhenManager()
     {
         Scenario();
 
         var panel = await _sut.GetPanelAsync(COMPANY, JOAO_USER, Range(MON, WED));
 
         Flatten(panel).Select(e => e.Name).Distinct().Should().Equal("Maria Souza");
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldDropMember_WhenRemovedFromTheManagedTeam()
+    {
+        Scenario();
+        _teams.Collaborators.Single(l => l.MemberId == MARIA).Remove(ANA_USER, NOW);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, JOAO_USER, Range(MON, WED));
+
+        panel.Should().BeEmpty();
+    }
+
+    // ---------- Painel: equipes atuais do membro (A-10 da revisão T065) ----------
+
+    private const long ABERTURA_TEAM = 62;
+    private const long ENTREGA_TEAM = 63;
+
+    private static IEnumerable<PendingPanelMember> EntriesOf(IEnumerable<PendingPanelDay> days, long memberId) =>
+        days.SelectMany(d => d.Members).Where(m => m.MemberId == memberId);
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldListMemberTeamsByName_InSingleBatchQuery()
+    {
+        Scenario();
+        _teams.AddTeam(ABERTURA_TEAM, COMPANY, "Abertura");
+        _teams.AddCollaborator(ABERTURA_TEAM, MARIA);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        var maria = EntriesOf(panel, MARIA).ToList();
+        maria.Should().HaveCount(2);
+        foreach (var entry in maria)
+            entry.Teams.Select(t => (t.TeamId, t.Name)).Should().Equal(
+                (ABERTURA_TEAM, "Abertura"), (ATENDIMENTO_TEAM, "Atendimento"));
+        _teams.Mock.Verify(r => r.ListCollaboratorLinksOfMembersAsync(It.IsAny<IEnumerable<long>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldNotListTeam_WhenCollaboratorLinkWasRemoved()
+    {
+        Scenario();
+        _teams.AddCollaborator(ATENDIMENTO_TEAM, PEDRO).Remove(ANA_USER, NOW);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        EntriesOf(panel, PEDRO).Should().NotBeEmpty()
+            .And.OnlyContain(m => m.Teams.Select(t => t.TeamId).SequenceEqual(new[] { CAIXA_TEAM }));
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldNotListTeam_WhenTeamWasDeleted()
+    {
+        Scenario();
+        _teams.AddTeam(ENTREGA_TEAM, COMPANY, "Entrega").Delete(ANA_USER, NOW);
+        _teams.AddCollaborator(ENTREGA_TEAM, PEDRO);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        EntriesOf(panel, PEDRO).Should().NotBeEmpty()
+            .And.OnlyContain(m => m.Teams.Select(t => t.TeamId).SequenceEqual(new[] { CAIXA_TEAM }));
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldReturnEmptyTeams_WhenMemberHasNoTeam()
+    {
+        Scenario();
+        _teams.Collaborators.Single(l => l.MemberId == PEDRO).Remove(ANA_USER, NOW);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        EntriesOf(panel, PEDRO).Should().NotBeEmpty()
+            .And.OnlyContain(m => m.Teams != null && m.Teams.Count == 0);
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldListAllMemberTeams_IncludingTeamsNotManaged_WhenManager()
+    {
+        Scenario();
+        _teams.AddCollaborator(CAIXA_TEAM, MARIA);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, JOAO_USER, Range(MON, WED));
+
+        EntriesOf(panel, MARIA).Should().NotBeEmpty()
+            .And.OnlyContain(m => m.Teams.Select(t => t.Name).SequenceEqual(new[] { "Atendimento", "Caixa" }));
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldNeverListMissing_WhenPositionDoesNotRecordPunches()
+    {
+        // Caixa deixa de registrar ponto a partir de terça (vigência): segunda continua faltando, terça e quarta não.
+        var noPunch = ScheduleFactory.NoPunch(COMPANY, CAIXA, TUE, ANA_USER, NOW);
+        noPunch.ScheduleId = 99;
+        _scheduleStore.Add(noPunch);
+        Scenario();
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, "missing"));
+
+        Flatten(panel).Where(e => e.Name == "Pedro Alves").Should().Equal((MON, "Pedro Alves", "missing"));
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldStillListOldPendingPunch_WhenPositionStoppedRecordingPunches()
+    {
+        var pending = AddPunch(PEDRO, TUE, "08:00", PunchStatus.Pending, PunchKind.Manual);
+        var noPunch = ScheduleFactory.NoPunch(COMPANY, CAIXA, MON, ANA_USER, NOW);
+        noPunch.ScheduleId = 99;
+        _scheduleStore.Add(noPunch);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        Flatten(panel).Where(e => e.Name == "Pedro Alves").Should().Equal((TUE, "Pedro Alves", "pending"));
+        var approved = await _sut.ApproveAsync(COMPANY, ANA_USER, pending.PunchId, null);
+        approved.Status.Should().Be("approved");
     }
 
     [Fact]
@@ -338,7 +500,7 @@ public class ApprovalServiceTests
     }
 
     [Fact]
-    public async Task RejectAsync_ShouldRejectWithReason_WhenManagerOfMembersPosition()
+    public async Task RejectAsync_ShouldRejectWithReason_WhenManagerOfMembersTeam()
     {
         var (mariaManual, _) = Scenario();
 
@@ -362,7 +524,7 @@ public class ApprovalServiceTests
     }
 
     [Fact]
-    public async Task ApproveAsync_ShouldThrowForbidden_WhenManagerReviewsMemberOutsideHisPositions()
+    public async Task ApproveAsync_ShouldThrowForbidden_WhenManagerReviewsMemberOutsideHisTeams()
     {
         var pedroPending = AddPunch(PEDRO, TUE, "09:00", PunchStatus.Pending, PunchKind.Manual);
 
@@ -414,9 +576,24 @@ public class ApprovalServiceTests
 
         var act = () => _sut.ApproveAsync(COMPANY, ANA_USER, mariaManual.PunchId, null);
 
-        await act.Should().ThrowAsync<ConflictException>();
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("Esta marcação já foi decidida.");
         _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
         _unitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task RejectAsync_ShouldThrowConflict_WhenAnotherManagerAlreadyDecided()
+    {
+        // Maria entra também na equipe Caixa, gerida por Pedro: os dois gerentes veem a mesma pendência.
+        var (mariaManual, _) = Scenario();
+        _teams.AddManager(CAIXA_TEAM, PEDRO);
+        _teams.AddCollaborator(CAIXA_TEAM, MARIA);
+
+        await _sut.ApproveAsync(COMPANY, JOAO_USER, mariaManual.PunchId, null);
+        var act = () => _sut.RejectAsync(COMPANY, PEDRO_USER, mariaManual.PunchId, null);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("Esta marcação já foi decidida.");
+        mariaManual.Status.Should().Be(PunchStatus.Approved);
     }
 
     [Fact]

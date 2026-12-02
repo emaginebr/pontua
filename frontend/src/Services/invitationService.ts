@@ -9,19 +9,23 @@ const invitationsPath = (companyId: number): string => `/api/companies/${company
 
 /** Convites (API › Invitations). */
 class InvitationService {
-  /** Convites do período, opcionalmente filtrados por situação (só o responsável). */
+  /**
+   * Convites do período, opcionalmente filtrados por situação e equipe (responsável: todos;
+   * gerente: só os das equipes que gerencia — 403 com equipe não gerenciada).
+   */
   async list(
     companyId: number,
     range: DateRangeQuery,
     status?: InvitationStatus | null,
+    teamId?: number | null,
   ): Promise<ApiResponse<InvitationInfo[]>> {
     return apiRequest<InvitationInfo[]>(invitationsPath(companyId), {
-      query: { ...rangeQuery(range), status: status ?? undefined },
+      query: { ...rangeQuery(range), status: status ?? undefined, teamId: teamId ?? undefined },
       cache: "network-first",
     });
   }
 
-  /** Gera um convite para um cargo (validade 1–30 dias, padrão 7). */
+  /** Gera um convite para um cargo e, opcionalmente, uma equipe (validade 1–30 dias, padrão 7). */
   async create(companyId: number, data: InvitationInput): Promise<InvitationInfo> {
     return apiFetch<InvitationInfo>(invitationsPath(companyId), { method: "POST", body: data });
   }

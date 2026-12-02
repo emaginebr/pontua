@@ -1,0 +1,113 @@
+/** Tipos de equipe (API › Teams, feature 003-equipes-gerentes). */
+import type { PositionRef } from "./position";
+
+/** Referência curta a uma equipe (`MyAccessInfo.managedTeams`, `MemberInfo.teams`). */
+export interface TeamRef {
+  teamId: number;
+  name: string;
+}
+
+/** Gerente na lista de equipes. */
+export interface TeamManagerRef {
+  memberId: number;
+  name: string;
+}
+
+/** Equipe na lista (`GET .../teams`). */
+export interface TeamInfo {
+  teamId: number;
+  name: string;
+  /** Número de colaboradores ativos */
+  collaborators: number;
+  managers: TeamManagerRef[];
+  /** ISO UTC */
+  createdAt: string;
+}
+
+/** Gerente no detalhe da equipe. */
+export interface TeamManagerInfo {
+  memberId: number;
+  name: string;
+  /** ISO UTC */
+  assignedAt: string;
+  /** Nome de quem designou */
+  assignedBy: string | null;
+}
+
+/** Colaborador no detalhe da equipe. */
+export interface TeamCollaboratorInfo {
+  memberId: number;
+  name: string;
+  /** Cargo vigente hoje (nulo se não houver) */
+  position: PositionRef | null;
+  /** Também é gerente desta equipe */
+  isManager: boolean;
+  /** Nomes das outras equipes de que é colaborador */
+  otherTeams: string[];
+  /** ISO UTC */
+  addedAt: string;
+  /** Nome de quem incluiu */
+  addedBy: string | null;
+}
+
+/** Detalhe da equipe com gerentes e colaboradores (`GET .../teams/{teamId}`). */
+export interface TeamDetail {
+  teamId: number;
+  name: string;
+  managers: TeamManagerInfo[];
+  collaborators: TeamCollaboratorInfo[];
+}
+
+/** Membro elegível para inclusão na equipe (`GET .../teams/{teamId}/candidates`). */
+export interface MemberPick {
+  memberId: number;
+  name: string;
+  /** Nome do cargo vigente (nulo se não houver) */
+  position: string | null;
+  /** Nomes das equipes de que já é colaborador */
+  teams: string[];
+}
+
+/** Resumo de hoje por equipe (`GET .../teams/overview`); `teamId` nulo = "Sem equipe". */
+export interface TeamOverview {
+  teamId: number | null;
+  name: string;
+  collaborators: number;
+  missingToday: number;
+  pendingPunches: number;
+  /** Gerentes da equipe (vazio no grupo "Sem equipe") */
+  managers: TeamManagerRef[];
+}
+
+/** Situação do colaborador hoje. */
+export type DaySituation = "working" | "missing" | "complete" | "dayOff" | "noPunch";
+
+/** Colaborador com a situação de hoje (`GET .../teams/{teamId}/collaborators`). */
+export interface CollaboratorStatus {
+  memberId: number;
+  name: string;
+  /** Nome do cargo vigente (nulo se não houver) */
+  position: string | null;
+  /** O cargo vigente hoje registra ponto */
+  recordsPunches: boolean;
+  daySituation: DaySituation;
+  pendingPunches: number;
+  /** É gerente desta equipe */
+  isManager: boolean;
+  punchesToday: number;
+}
+
+/** `POST .../teams` e `PUT .../teams/{teamId}` */
+export interface TeamInput {
+  name: string;
+}
+
+/** `POST .../teams/{teamId}/members` (1–50 membros) */
+export interface TeamMembersInput {
+  memberIds: number[];
+}
+
+/** `POST .../teams/{teamId}/managers` */
+export interface TeamManagerInput {
+  memberId: number;
+}

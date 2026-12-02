@@ -29,12 +29,19 @@ export const isLivePunch = (punch: PunchInfo): boolean => LIVE_STATUSES.includes
 export const isStruckPunch = (punch: PunchInfo): boolean =>
   punch.status === "cancelled" || punch.status === "superseded" || punch.status === "rejected";
 
-/** Dia útil passado sem nenhuma marcação feita ou pedida. */
+/** Dia em que o cargo vigente não registra ponto (feature 003; dados antigos sem o campo = registra). */
+export const isNoPunchDay = (day: DayRecord): boolean => day.recordsPunches === false;
+
+/** Dia útil passado sem nenhuma marcação feita ou pedida (dia sem ponto nunca é "sem marcação"). */
 export const isMissingDay = (day: DayRecord, today: string): boolean =>
-  day.isWorkDay && day.date < today && !day.punches.some(isLivePunch);
+  !isNoPunchDay(day) && day.isWorkDay && day.date < today && !day.punches.some(isLivePunch);
 
 /** Dia de folga sem marcações (cartão recolhido "Folga"). */
-export const isQuietDayOff = (day: DayRecord): boolean => !day.isWorkDay && day.punches.length === 0;
+export const isQuietDayOff = (day: DayRecord): boolean =>
+  !isNoPunchDay(day) && !day.isWorkDay && day.punches.length === 0;
+
+/** Dia sem ponto e sem marcações (cartão recolhido "Não registra ponto"). */
+export const isQuietNoPunchDay = (day: DayRecord): boolean => isNoPunchDay(day) && day.punches.length === 0;
 
 /** Monta as linhas do dia na ordem dos horários (períodos sem marcação pelo horário previsto). */
 export const buildDayRows = (day: DayRecord): DayRow[] => {
@@ -162,22 +169,32 @@ export const daysOffLabel = (days: DayRecord[]): string => {
 };
 
 /** Item da lista do histórico: um dia ou uma sequência de folgas recolhidas. */
-export type DayListItem = { kind: "day"; day: DayRecord } | { kind: "off"; days: DayRecord[] };
+export type DayListItem =
+  | { kind: "day"; day: DayRecord }
+  /** Folgas seguidas, ou (`noPunch`) dias seguidos em que o cargo não registra ponto */
+  | { kind: "off"; days: DayRecord[]; noPunch: boolean };
 
 /**
  * Dias do mais recente para o mais antigo, sem datas futuras; folgas seguidas sem marcação viram
- * um único item ("dom, 23 nov · sáb, 22 nov — Folga", mockup history.html).
+ * um único item ("dom, 23 nov · sáb, 22 nov — Folga", mockup history.html). Dias seguidos sem
+ * ponto (feature 003) viram um item "Não registra ponto" separado das folgas.
  */
 export const groupDays = (days: DayRecord[], today: string): DayListItem[] => {
   const sorted = days.filter((day) => day.date <= today).sort((a, b) => b.date.localeCompare(a.date));
   const items: DayListItem[] = [];
   sorted.forEach((day) => {
     const last = items[items.length - 1];
-    if (isQuietDayOff(day) && last?.kind === "off") {
+    const quietOff = isQuietDayOff(day);
+    const quietNoPunch = isQuietNoPunchDay(day);
+    if (!quietOff && !quietNoPunch) {
+      items.push({ kind: "day", day });
+      return;
+    }
+    if (last?.kind === "off" && last.noPunch === quietNoPunch) {
       last.days.push(day);
       return;
     }
-    items.push(isQuietDayOff(day) ? { kind: "off", days: [day] } : { kind: "day", day });
+    items.push({ kind: "off", days: [day], noPunch: quietNoPunch });
   });
   return items;
 };

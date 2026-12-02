@@ -16,7 +16,7 @@ class SummaryService {
     });
   }
 
-  /** Totais, semanas e dias de um membro (responsável, gestor do cargo ou o próprio). */
+  /** Totais, semanas e dias de um membro (responsável, gerente de uma equipe do membro ou o próprio). */
   async getMember(companyId: number, memberId: number, range: DateRangeQuery): Promise<ApiResponse<HoursSummary>> {
     return apiRequest<HoursSummary>(`${companyPath(companyId)}/members/${memberId}/summary`, {
       query: rangeQuery(range),

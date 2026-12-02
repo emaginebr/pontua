@@ -16,6 +16,10 @@ export interface PageHeaderProps {
   actions?: ReactNode;
   /** Link "Voltar" acima do título */
   backTo?: string;
+  /** Texto do link de voltar quando diferente de "Voltar" (ex.: nome da equipe de origem) */
+  backLabel?: string;
+  /** Elemento decorativo à esquerda do título (ex.: avatar do colaborador) */
+  leading?: ReactNode;
   /** Título visualmente oculto (telas cuja identidade já está no layout) */
   hideTitle?: boolean;
   /** Título da aba quando diferente do `h1` (ex.: saudação) */
@@ -31,6 +35,8 @@ export const PageHeader = ({
   subtitle,
   actions,
   backTo,
+  backLabel,
+  leading,
   hideTitle = false,
   documentTitle,
   centered = false,
@@ -68,13 +74,22 @@ export const PageHeader = ({
             className="-ml-1 inline-flex min-h-touch items-center gap-1 self-start rounded-control px-1 text-[0.9375rem] font-semibold text-primary"
           >
             <ChevronLeft aria-hidden="true" className="size-5" />
-            {t("comum:back")}
+            {backLabel ?? t("comum:back")}
           </Link>
         )}
-        <h1 ref={headingRef} tabIndex={-1} className={cn("text-title-lg text-text", hideTitle && "sr-only")}>
-          {title}
-        </h1>
-        {subtitle && <p className="text-body-sm text-muted">{subtitle}</p>}
+        <div className={cn(leading ? "flex items-center gap-3" : "contents")}>
+          {leading}
+          <div className={cn(leading ? "flex min-w-0 flex-col gap-1" : "contents")}>
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className={cn("text-title-lg break-words text-text", hideTitle && "sr-only")}
+            >
+              {title}
+            </h1>
+            {subtitle && <p className="text-body-sm text-muted">{subtitle}</p>}
+          </div>
+        </div>
       </div>
       {actions && <div className="flex flex-col gap-2 lg:flex-row [&>*]:w-full lg:[&>*]:w-auto">{actions}</div>}
     </header>

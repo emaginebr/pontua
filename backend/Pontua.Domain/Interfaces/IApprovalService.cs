@@ -8,15 +8,17 @@ public interface IApprovalService
 {
     /// <summary>
     /// Painel (R-12): para cada (membro, dia) do intervalo em que o membro estava ativo e dentro do escopo
-    /// (responsável: todos; gestor: membros cujo cargo vigente no dia é um dos seus, exceto ele mesmo), situação
+    /// (responsável: todos; gerente: colaboradores das equipes que gerencia, exceto ele mesmo), situação
     /// <c>missing</c> (dia útil até hoje sem marcação efetiva) ou <c>pending</c> (alguma marcação pendente). Dias
-    /// decrescentes, membros por nome. Membro comum → 403.
+    /// decrescentes, membros por nome. Filtros: tipo, cargo e equipe (<c>teamId</c>: colaboradores atuais; gerente só
+    /// com equipe que gerencia → 403). Membro comum → 403.
     /// </summary>
     Task<List<PendingPanelDay>> GetPanelAsync(long companyId, long userId, PanelQuery? query);
 
     /// <summary>
-    /// Aprova uma marcação pendente (FR-024). Gestor analisando a própria marcação ou fora dos seus cargos → 403;
-    /// não pendente → 409. Correção aprovada: a original vira <c>superseded</c> na mesma transação (409 se ela já
+    /// Aprova uma marcação pendente (FR-024). Gerente analisando a própria marcação ou de membro fora das suas equipes
+    /// → 403; já decidida (inclusive por decisão simultânea: atualização condicionada a <c>Pending</c>) → 409
+    /// "Esta marcação já foi decidida.". Correção aprovada: a original vira <c>superseded</c> na mesma transação (409 se ela já
     /// não estiver <c>valid</c>/<c>approved</c>).
     /// </summary>
     Task<PunchInfo> ApproveAsync(long companyId, long userId, long punchId, ReviewInsertInfo? info);

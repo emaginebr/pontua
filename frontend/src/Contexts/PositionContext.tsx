@@ -5,7 +5,7 @@ import { useCompany } from "../hooks/useCompany";
 import { toErrorMessage } from "../Services/apiClient";
 import { positionService } from "../Services/positionService";
 import type { PositionInfo, PositionInput } from "../types/position";
-import type { ScheduleInfo, ScheduleInput } from "../types/schedule";
+import type { PositionScheduleInput, ScheduleInfo } from "../types/schedule";
 
 export interface PositionContextType {
   // Estado
@@ -21,7 +21,8 @@ export interface PositionContextType {
   get: (positionId: number) => Promise<PositionInfo>;
   create: (data: PositionInput) => Promise<PositionInfo>;
   rename: (positionId: number, name: string) => Promise<PositionInfo>;
-  saveSchedule: (positionId: number, schedule: ScheduleInput) => Promise<ScheduleInfo>;
+  /** Nova versão: jornada com horário ou `{ recordsPunches: false, effectiveFrom }` (feature 003) */
+  saveSchedule: (positionId: number, schedule: PositionScheduleInput) => Promise<ScheduleInfo>;
   remove: (positionId: number) => Promise<void>;
   clearError: () => void;
 }
@@ -131,7 +132,7 @@ export const PositionProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const saveSchedule = useCallback(
-    async (positionId: number, schedule: ScheduleInput): Promise<ScheduleInfo> => {
+    async (positionId: number, schedule: PositionScheduleInput): Promise<ScheduleInfo> => {
       try {
         const id = requireCompany();
         setError(null);

@@ -1,0 +1,326 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import CollaboratorPunchesPage from "../CollaboratorPunchesPage";
+import { AppShell } from "../../components/AppShell";
+import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import type { MockRoute, RecordedRequest } from "../../test/fetchMock";
+import { YESTERDAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
+import {
+  axeInAct,
+  companyInfo,
+  companySummary,
+  memberInfo,
+  myAccessInfo,
+  renderRouteReady,
+  seedSession,
+} from "../../test/renderWithProviders";
+import type { MyAccessInfo } from "../../types/company";
+import type { MemberInfo } from "../../types/member";
+import type { DayRecord, PunchInfo } from "../../types/punch";
+import type { CollaboratorStatus } from "../../types/team";
+
+const ROUTE = "/equipes/:teamId/colaboradores/:memberId";
+
+/** Gerente da Loja Centro (memberId 30), não responsável. */
+const MANAGER: Partial<MyAccessInfo> = { memberId: 30, isOwner: false, managedTeams: [{ teamId: 3, name: "Loja Centro" }] };
+
+const bia = (overrides: Partial<MemberInfo> = {}): MemberInfo =>
+  memberInfo({
+    memberId: 21,
+    userId: 40,
+    name: "Bia Souza",
+    email: "bia@ex.com",
+    isOwner: false,
+    teams: [{ teamId: 3, name: "Loja Centro" }],
+    position: { positionId: 4, name: "Atendente" },
+    positionHistory: [{ positionId: 4, name: "Atendente", effectiveFrom: "2026-11-03" }],
+    scheduleHistory: [],
+    ...overrides,
+  });
+
+const collaborator = (overrides: Partial<CollaboratorStatus> = {}): CollaboratorStatus => ({
+  memberId: 21,
+  name: "Bia Souza",
+  position: "Atendente",
+  recordsPunches: true,
+  daySituation: "working",
+  pendingPunches: 1,
+  isManager: false,
+  punchesToday: 2,
+  ...overrides,
+});
+
+const pendingExit = (overrides: Partial<PunchInfo> = {}): PunchInfo =>
+  punch({
+    punchId: 901,
+    memberId: 21,
+    kind: "manual",
+    status: "pending",
+    pendingReason: "manual",
+    periodName: "Saída",
+    localTime: "18:00",
+    justification: "Fechei o caixa e esqueci de marcar.",
+    countsAsWorked: false,
+    workDate: YESTERDAY,
+    ...overrides,
+  });
+
+const dayWith = (exit: PunchInfo): DayRecord =>
+  dayRecord({
+    date: YESTERDAY,
+    hasPending: exit.status === "pending",
+    periods: [
+      { sequence: 1, name: "Entrada", expectedTime: "08:00", punchId: 900 },
+      { sequence: 2, name: "Saída", expectedTime: "18:00", punchId: exit.punchId },
+    ],
+    punches: [punch({ punchId: 900, memberId: 21, periodName: "Entrada", localTime: "08:00" }), exit],
+  });
+
+const filterOf = (request: RecordedRequest): string | null =>
+  new URL(request.path, "http://localhost").searchParams.get("filter");
+
+interface SetupOptions {
+  access?: Partial<MyAccessInfo>;
+  member?: MemberInfo;
+  collaborators?: CollaboratorStatus[];
+  initialEntry?: string;
+  routes?: MockRoute[];
+  /** Dias devolvidos por filtro (`all`, `pending`, `manual`) */
+  daysFor?: (filter: string, request: RecordedRequest) => DayRecord[];
+  /** Renderiza dentro da casca (navegação) */
+  shell?: boolean;
+}
+
+const setup = async ({
+  access = MANAGER,
+  member = bia(),
+  collaborators = [collaborator()],
+  initialEntry = `/equipes/3/colaboradores/${member.memberId}`,
+  routes = [],
+  daysFor = (filter) => (filter === "manual" ? [] : [dayWith(pendingExit())]),
+  shell = false,
+}: SetupOptions = {}) => {
+  seedSession();
+  const myAccess = myAccessInfo(access);
+  const api = mockFetch([
+    ...routes,
+    {
+      method: "GET",
+      url: "/api/companies",
+      response: jsonResponse([
+        companySummary({ isOwner: myAccess.isOwner, managesTeams: myAccess.managedTeams.length > 0, memberId: myAccess.memberId }),
+      ]),
+    },
+    { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess })) },
+    { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ memberId: myAccess.memberId, isOwner: myAccess.isOwner })) },
+    { method: "GET", url: `/api/companies/3/members/${member.memberId}`, response: jsonResponse(member) },
+    {
+      method: "GET",
+      url: `/api/companies/3/members/${member.memberId}/punches`,
+      response: (request) => jsonResponse(daysFor(filterOf(request) ?? "all", request)),
+    },
+    { method: "GET", url: `/api/companies/3/members/${member.memberId}/summary`, response: jsonResponse(hoursSummary()) },
+    { method: "GET", url: "/api/companies/3/teams/3/collaborators", response: jsonResponse(collaborators) },
+    { method: "GET", url: "/api/companies/3/approvals", response: jsonResponse([]) },
+  ]);
+  const page = shell ? (
+    <AppShell>
+      <CollaboratorPunchesPage />
+    </AppShell>
+  ) : (
+    <CollaboratorPunchesPage />
+  );
+  const view = await renderRouteReady(page, { path: ROUTE, initialEntry });
+  await screen.findByRole("heading", { level: 1, name: new RegExp(`^${member.name}`) });
+  return { api, view, user: userEvent.setup() };
+};
+
+const location = () => screen.getByTestId("location").textContent ?? "";
+const punchRequests = (api: { requestsTo: (path: string, method?: string) => RecordedRequest[] }) =>
+  api.requestsTo("/api/companies/3/members/21/punches", "GET");
+
+describe("CollaboratorPunchesPage", () => {
+  it("mostra cabeçalho, situação de hoje, totais, filtros e a pendência com aprovar/rejeitar, sem violações", async () => {
+    const { view } = await setup();
+
+    expect(screen.getByRole("link", { name: "Loja Centro" })).toHaveAttribute("href", "/?aba=equipes&equipe=3");
+    expect(screen.getByText("Atendente · Loja Centro")).toBeInTheDocument();
+    expect(await screen.findByText("Em jornada")).toBeInTheDocument();
+    // A-3: selo de pendências ao lado da situação de hoje (ícone + texto)
+    expect(screen.getByText("1 pendência")).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Situação" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Todas" })).toBeChecked();
+    expect(await screen.findByRole("region", { name: "Totais do período" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Rejeitar Saída 18:00 de Bia Souza" })).toBeEnabled();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("navegação: \"Início\" fica ativo (aria-current) no menu lateral e na barra inferior, sem violações (A-1)", async () => {
+    const { view } = await setup({ shell: true });
+
+    // Menu lateral e barra inferior estão no DOM (o CSS escolhe qual aparece)
+    const home = screen.getAllByRole("link", { name: "Início" });
+    expect(home).toHaveLength(2);
+    home.forEach((link) => {
+      expect(link).toHaveAttribute("href", "/");
+      expect(link).toHaveAttribute("aria-current", "page");
+    });
+    screen.getAllByRole("link", { name: /^(Histórico|Aprovações|Equipes|Empresa)/ }).forEach((link) => {
+      expect(link).not.toHaveAttribute("aria-current");
+    });
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("filtros alteram a URL e a chamada; vazio por filtro volta para \"Todas\"", async () => {
+    const { api, user } = await setup();
+    await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" });
+    expect(filterOf(punchRequests(api)[0] as RecordedRequest)).toBeNull();
+
+    await user.click(screen.getByRole("radio", { name: "Pendentes" }));
+    expect(location()).toContain("filtro=pendentes");
+    await waitFor(() => expect(punchRequests(api).some((request) => filterOf(request) === "pending")).toBe(true));
+
+    await user.click(screen.getByRole("radio", { name: "Manuais" }));
+    expect(location()).toContain("filtro=manuais");
+    expect(await screen.findByRole("heading", { name: "Nenhuma marcação manual neste período." })).toBeInTheDocument();
+    expect(punchRequests(api).some((request) => filterOf(request) === "manual")).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Ver todas" }));
+    expect(location()).not.toContain("filtro=");
+    expect(screen.getByRole("radio", { name: "Todas" })).toBeChecked();
+    expect(await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" })).toBeInTheDocument();
+  });
+
+  it("filtro avançado \"Um dia\" envia start = end", async () => {
+    const { api, user } = await setup();
+    await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" });
+
+    await user.click(screen.getByRole("button", { name: "Filtro avançado" }));
+    const dialog = await screen.findByRole("dialog", { name: "Filtro avançado" });
+    await user.click(within(dialog).getByRole("radio", { name: "Um dia" }));
+    expect(within(dialog).getByLabelText("Data")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Data final")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Ontem" }));
+    await user.click(within(dialog).getByRole("button", { name: "Aplicar" }));
+
+    expect(location()).toContain(`start=${YESTERDAY}&end=${YESTERDAY}`);
+    await waitFor(() =>
+      expect(punchRequests(api).some((request) => request.path.includes(`start=${YESTERDAY}&end=${YESTERDAY}`))).toBe(true),
+    );
+  });
+
+  it("aprovar atualiza a lista e recarrega o dia", async () => {
+    let approved = false;
+    const { api, user } = await setup({
+      daysFor: () => [dayWith(pendingExit(approved ? { status: "approved", countsAsWorked: true } : {}))],
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/punches/901/approve",
+          response: () => {
+            approved = true;
+            return jsonResponse(pendingExit({ status: "approved", countsAsWorked: true, review: { by: "Carla", at: new Date().toISOString(), note: null } }));
+          },
+        },
+      ],
+    });
+
+    expect(await screen.findByText("1 pendência")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" }));
+
+    expect(await screen.findByText("Marcação aprovada")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/punches/901/approve", "POST")).toHaveLength(1);
+    // A-3: a análise feita aqui desconta do selo (sem pendências, o selo some)
+    await waitFor(() => expect(screen.queryByText("1 pendência")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Aprovar Saída/ })).not.toBeInTheDocument());
+    expect(screen.getAllByText("Aprovada").length).toBeGreaterThan(0);
+    // Recarga do dia (start = end) depois de decidir (N-02)
+    await waitFor(() =>
+      expect(punchRequests(api).some((request) => request.path.includes(`start=${YESTERDAY}&end=${YESTERDAY}`))).toBe(true),
+    );
+  });
+
+  it("409 ao aprovar: avisa que já foi decidida e recarrega a lista", async () => {
+    const { api, user } = await setup({
+      routes: [
+        { method: "POST", url: "/api/companies/3/punches/901/approve", response: errorResponse(409, "Esta marcação já foi decidida.") },
+      ],
+    });
+    const before = (await screen.findAllByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" })).length;
+    const requestsBefore = punchRequests(api).length;
+
+    await user.click(screen.getByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" }));
+
+    expect(await screen.findByText("Esta marcação já foi decidida")).toBeInTheDocument();
+    await waitFor(() => expect(punchRequests(api).length).toBeGreaterThan(requestsBefore));
+    expect(before).toBe(1);
+  });
+
+  it("rejeitar com motivo opcional envia a observação", async () => {
+    const { api, user } = await setup({
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/punches/901/reject",
+          response: jsonResponse(pendingExit({ status: "rejected", review: { by: "Carla", at: new Date().toISOString(), note: "Saiu às 17h." } })),
+        },
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Rejeitar Saída 18:00 de Bia Souza" }));
+    const dialog = await screen.findByRole("dialog", { name: "Rejeitar marcação?" });
+    await user.type(within(dialog).getByLabelText(/Motivo/), "Saiu às 17h.");
+    await user.click(within(dialog).getByRole("button", { name: "Rejeitar marcação" }));
+
+    expect(await screen.findByText("Marcação rejeitada")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/punches/901/reject", "POST")[0]?.body).toEqual({ note: "Saiu às 17h." });
+  });
+
+  it("gerente vendo os próprios pontos não pode aprovar", async () => {
+    await setup({
+      access: { ...MANAGER, memberId: 21 },
+      collaborators: [collaborator({ isManager: true })],
+    });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Bia Souza (você)" })).toBeInTheDocument();
+    expect(
+      await screen.findByText("Você não pode aprovar a própria marcação. Outro gerente da equipe ou o responsável aprova."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Aprovar/ })).not.toBeInTheDocument();
+  });
+
+  it("colaborador que hoje não registra ponto: aviso no topo com a data e o cargo", async () => {
+    await setup({
+      member: bia({
+        position: { positionId: 9, name: "Diretoria" },
+        positionHistory: [
+          { positionId: 4, name: "Atendente", effectiveFrom: "2026-11-03" },
+          { positionId: 9, name: "Diretoria", effectiveFrom: YESTERDAY },
+        ],
+        currentSchedule: { scheduleId: 5, mode: "weekly", effectiveFrom: "2026-01-01", recordsPunches: false, weeklyMinutes: 0, days: [] },
+      }),
+      collaborators: [collaborator({ recordsPunches: false, daySituation: "noPunch", pendingPunches: 0 })],
+    });
+
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent(/Bia não registra ponto desde \d{2}\/\d{2}\/\d{4} \(cargo Diretoria\)/);
+    expect(screen.getAllByText("Não registra ponto").length).toBeGreaterThan(0);
+  });
+
+  it("\"sem-equipe\" na rota só vale para o responsável", async () => {
+    seedSession();
+    mockFetch([
+      {
+        method: "GET",
+        url: "/api/companies",
+        response: jsonResponse([companySummary({ isOwner: false, managesTeams: true, memberId: 30 })]),
+      },
+      { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess: myAccessInfo(MANAGER) })) },
+      { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ memberId: 30, isOwner: false })) },
+    ]);
+    await renderRouteReady(<CollaboratorPunchesPage />, { path: ROUTE, initialEntry: "/equipes/sem-equipe/colaboradores/21" });
+
+    expect(await screen.findByText("Colaborador não encontrado")).toBeInTheDocument();
+  });
+});

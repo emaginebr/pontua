@@ -5,7 +5,8 @@ namespace Pontua.DTO.Approvals;
 
 /// <summary>
 /// Filtro do painel de pendências (FR-023): intervalo (<see cref="DateRangeQuery"/>), situação
-/// (<c>all</c> padrão, <c>missing</c> ou <c>pending</c>) e cargo (cargo vigente do membro em cada dia).
+/// (<c>all</c> padrão, <c>missing</c> ou <c>pending</c>), cargo (cargo vigente do membro em cada dia) e equipe
+/// (colaboradores atuais da equipe).
 /// </summary>
 public class PanelQuery : DateRangeQuery
 {
@@ -18,4 +19,7 @@ public class PanelQuery : DateRangeQuery
 
     [JsonPropertyName("positionId")]
     public long? PositionId { get; set; }
+
+    [JsonPropertyName("teamId")]
+    public long? TeamId { get; set; }
 }

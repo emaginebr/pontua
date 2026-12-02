@@ -11,6 +11,10 @@ public class InvitationPublicInfo
     [JsonPropertyName("positionName")]
     public string PositionName { get; set; } = string.Empty;
 
+    /// <summary>Nome da equipe em que o membro entra ao aceitar (nulo se o convite não tem equipe).</summary>
+    [JsonPropertyName("teamName")]
+    public string? TeamName { get; set; }
+
     /// <summary><c>active</c>, <c>expired</c> ou <c>revoked</c>.</summary>
     [JsonPropertyName("status")]
     public string Status { get; set; } = string.Empty;

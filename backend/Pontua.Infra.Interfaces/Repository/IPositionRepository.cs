@@ -8,7 +8,7 @@ public interface IPositionRepository<TModel> where TModel : class
     Task<List<TModel>> ListByCompanyAsync(long companyId);
     Task<bool> ExistsNameAsync(long companyId, string name, long? exceptPositionId = null);
 
-    /// <summary>Indica se o cargo tem histórico (membros, convites ou gestores) e não pode ser excluído (FR-008).</summary>
+    /// <summary>Indica se o cargo tem histórico (membros ou convites) e não pode ser excluído (FR-008).</summary>
     Task<bool> HasHistoryAsync(long positionId);
 
     Task<TModel> InsertAsync(TModel position);

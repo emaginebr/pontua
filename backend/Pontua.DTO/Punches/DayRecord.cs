@@ -11,6 +11,10 @@ public class DayRecord
     [JsonPropertyName("isWorkDay")]
     public bool IsWorkDay { get; set; }
 
+    /// <summary><c>false</c> quando o cargo do membro não registra ponto no dia (não útil, previsto 0).</summary>
+    [JsonPropertyName("recordsPunches")]
+    public bool RecordsPunches { get; set; } = true;
+
     [JsonPropertyName("expectedMinutes")]
     public int ExpectedMinutes { get; set; }
 

@@ -45,4 +45,9 @@ public class InvitationRepository : IInvitationRepository<Invitation>
         _context.Invitations
             .Where(i => i.InvitationId == invitationId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(i => i.AcceptedCount, i => i.AcceptedCount + 1));
+
+    public Task<int> RevokeActiveByTeamAsync(long teamId, DateTime utcNow) =>
+        _context.Invitations
+            .Where(i => i.TeamId == teamId && i.RevokedAt == null && i.ExpiresAt > utcNow)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(i => i.RevokedAt, utcNow));
 }

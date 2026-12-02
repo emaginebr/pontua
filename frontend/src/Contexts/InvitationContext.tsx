@@ -25,7 +25,8 @@ export interface InvitationContextType {
   stale: boolean;
   fetchedAt: string | null;
   // Métodos
-  load: (range: DateRangeQuery, status?: InvitationStatus | null) => Promise<void>;
+  /** Convites do período; `teamId` filtra pela equipe (seção "Convites da equipe") */
+  load: (range: DateRangeQuery, status?: InvitationStatus | null, teamId?: number | null) => Promise<void>;
   create: (data: InvitationInput) => Promise<InvitationInfo>;
   revoke: (invitationId: number) => Promise<void>;
   getPublic: (token: string) => Promise<InvitationPublicInfo>;
@@ -62,13 +63,13 @@ export const InvitationProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const load = useCallback(
-    async (range: DateRangeQuery, status?: InvitationStatus | null): Promise<void> => {
+    async (range: DateRangeQuery, status?: InvitationStatus | null, teamId?: number | null): Promise<void> => {
       if (companyId === null) return;
       const ticket = ++requestId.current;
       try {
         setLoading(true);
         setError(null);
-        const result = await invitationService.list(companyId, range, status);
+        const result = await invitationService.list(companyId, range, status, teamId);
         if (ticket !== requestId.current) return;
         setInvitations(result.data);
         setStale(result.stale);

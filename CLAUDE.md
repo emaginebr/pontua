@@ -11,11 +11,11 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
 
 | Área | Agente (`subagent_type`) |
 |---|---|
-| Backend .NET (`backend/`): entidades, services, repositórios, migrations, controllers, DI, testes | `dotnet-senior-developer` |
-| Frontend React/TypeScript (`frontend/`): tipos, services, contexts, hooks, páginas, componentes, i18n | `frontend-react-developer` |
+| Backend .NET (`backend/`): entidades, services, repositórios, migrations, controllers, DI, testes | `dotnet-developer` |
+| Frontend React/TypeScript (`frontend/`): tipos, services, contexts, hooks, páginas, componentes, i18n | `react-developer` |
 | Layout e aparência do frontend: direção visual, design tokens, mockups, especificação de componentes, ícones | `ux-designer` |
 
-- Telas novas passam primeiro pelo `ux-designer` e só depois pelo `frontend-react-developer`.
+- Telas novas passam primeiro pelo `ux-designer` e só depois pelo `react-developer`.
 - Mudanças que atravessam backend e frontend viram tarefas separadas, uma por agente, com o
   contrato da API definido antes.
 - A sessão principal pode ler código, planejar, revisar e editar `specs/`, `.specify/` e este
@@ -32,6 +32,9 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
   Radix Dialog, sonner, lucide-react; Fetch API; Vitest + vitest-axe (002-pontua-frontend-pwa)
 - Navegador: `localStorage` `pontua:auth`/`pontua:company`; IndexedDB `pontua-queue` (marcações
   offline) e `pontua-cache` (leitura offline) (002-pontua-frontend-pwa)
+- Sem dependências novas; PostgreSQL ganha `teams`, `team_members`, `team_managers` (vínculos
+  com remoção lógica) e `schedules.records_punches`; gestor por cargo (`manager_positions`)
+  removido (003-equipes-gerentes)
 
 ## Commits e versionamento
 

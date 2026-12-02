@@ -15,6 +15,7 @@ import { MemberProvider } from "./Contexts/MemberContext";
 import { PositionProvider } from "./Contexts/PositionContext";
 import { PunchProvider } from "./Contexts/PunchContext";
 import { PunchQueueProvider } from "./Contexts/PunchQueueContext";
+import { TeamProvider } from "./Contexts/TeamContext";
 import { startInstallPromptCapture } from "./hooks/useInstallPrompt";
 
 // `beforeinstallprompt` pode disparar antes do React montar
@@ -28,7 +29,7 @@ if (!rootElement) {
 
 // Ordem dos providers: Connectivity (independente) → Auth → Company (depende de Auth) →
 // PunchQueue (Auth + Connectivity) → Punch (Company + fila) → Position/Invitation/History/
-// Approval/Member (Company)
+// Approval/Member/Team (Company)
 createRoot(rootElement).render(
   <StrictMode>
     <ConnectivityProvider>
@@ -41,7 +42,9 @@ createRoot(rootElement).render(
                   <HistoryProvider>
                     <ApprovalProvider>
                       <MemberProvider>
-                        <App />
+                        <TeamProvider>
+                          <App />
+                        </TeamProvider>
                       </MemberProvider>
                     </ApprovalProvider>
                   </HistoryProvider>

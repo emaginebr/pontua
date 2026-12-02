@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, UserPlus, Users } from "lucide-react";
@@ -17,22 +17,27 @@ import { useIsDesktop } from "../hooks/useMediaQuery";
 import { useMembers } from "../hooks/useMembers";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
-import type { MemberStatus } from "../types/member";
+import { useTeamOptions } from "../hooks/useTeamOptions";
+import type { MemberInfo, MemberStatus } from "../types/member";
+import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
+import { joinNames } from "../utils/search";
 
 const STATUS_PARAM = "situacao";
 const POSITION_PARAM = "cargo";
+const TEAM_PARAM = "equipe";
 const INACTIVE_VALUE = "inativos";
 
 /**
  * Membros (`/empresa/membros`, mockup members.html; US7, FR-020): ativos/inativos, filtro por
- * cargo e papel em texto + ícone. Gestor vê só os membros dos cargos que supervisiona.
+ * cargo e equipe e papel em texto + ícone. Gerente vê só os colaboradores das equipes que
+ * gerencia (o escopo vem do servidor) e filtra pelas suas equipes.
  */
 const MembersPage = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { activeCompany } = useCompany();
-  const { isOwner, managedPositionIds } = useRole();
+  const { isOwner, managedTeams } = useRole();
   const { members, loading, error, stale, fetchedAt, load } = useMembers();
   const isDesktop = useIsDesktop();
   const { positions, load: loadPositions } = usePositions();
@@ -41,19 +46,17 @@ const MembersPage = () => {
   const status: MemberStatus = searchParams.get(STATUS_PARAM) === INACTIVE_VALUE ? "inactive" : "active";
   const rawPosition = Number(searchParams.get(POSITION_PARAM));
   const positionId = Number.isInteger(rawPosition) && rawPosition > 0 ? rawPosition : null;
+  const rawTeam = Number(searchParams.get(TEAM_PARAM));
+  const teamId = Number.isInteger(rawTeam) && rawTeam > 0 ? rawTeam : null;
+  const teamOptions = useTeamOptions();
 
   useEffect(() => {
-    void load("all", positionId);
-  }, [load, positionId]);
+    void load("all", positionId, teamId);
+  }, [load, positionId, teamId]);
 
   useEffect(() => {
     void loadPositions();
   }, [loadPositions]);
-
-  const visiblePositions = useMemo(
-    () => (isOwner ? positions : positions.filter((item) => managedPositionIds.includes(item.positionId))),
-    [isOwner, positions, managedPositionIds],
-  );
 
   const activeCount = members.filter((member) => member.status === "active").length;
   const inactiveCount = members.length - activeCount;
@@ -73,6 +76,24 @@ const MembersPage = () => {
     );
   };
 
+  /** A-9: equipes do membro unidas por ", " ("sem equipe" quando não há). */
+  const teamsText = (member: MemberInfo): string => {
+    const names = (member.teams ?? []).map((team) => team.name);
+    return names.length > 0 ? names.join(", ") : t("membros:teams.noTeam");
+  };
+
+  /** A-9 (c): o gerente vê de quais equipes são os colaboradores ("… da Loja Centro e da Loja Norte"). */
+  const managerSubtitle =
+    !isOwner && managedTeams.length > 0
+      ? t("membros:teams.managerSubtitle", {
+          teams: joinNames(
+            managedTeams.map((team, index) =>
+              index === 0 ? team.name : t("membros:teams.managerSubtitleNext", { name: team.name }),
+            ),
+          ),
+        })
+      : undefined;
+
   const inviteLink = isOwner ? (
     <Link to="/empresa/convites" className={buttonClasses({ variant: "secondary", size: "sm" })}>
       <UserPlus aria-hidden="true" className="size-5" />
@@ -82,7 +103,7 @@ const MembersPage = () => {
 
   return (
     <>
-      <PageHeader title={t("membros:title")} backTo="/empresa" actions={inviteLink} />
+      <PageHeader title={t("membros:title")} subtitle={managerSubtitle} backTo="/empresa" actions={inviteLink} />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end">
         <SegmentedControl
@@ -95,6 +116,21 @@ const MembersPage = () => {
           ]}
           className="lg:flex-1"
         />
+        {teamOptions.length > 0 && (
+          <Select
+            label={t("membros:teamFilter")}
+            value={teamId !== null ? String(teamId) : ""}
+            onChange={(event) => setParam(TEAM_PARAM, event.target.value || null)}
+            containerClassName="lg:w-64"
+          >
+            <option value="">{t("aprovacoes:allTeams")}</option>
+            {teamOptions.map((team) => (
+              <option key={team.teamId} value={team.teamId}>
+                {team.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select
           label={t("membros:positionFilter")}
           value={positionId !== null ? String(positionId) : ""}
@@ -102,7 +138,7 @@ const MembersPage = () => {
           containerClassName="lg:w-64"
         >
           <option value="">{t("aprovacoes:allPositions")}</option>
-          {visiblePositions.map((position) => (
+          {positions.map((position) => (
             <option key={position.positionId} value={position.positionId}>
               {position.name}
             </option>
@@ -115,7 +151,7 @@ const MembersPage = () => {
       {loading && members.length === 0 ? (
         <LoadingState lines={5} />
       ) : error && members.length === 0 ? (
-        <ErrorState message={error} onRetry={() => void load("all", positionId)} retrying={loading} />
+        <ErrorState message={error} onRetry={() => void load("all", positionId, teamId)} retrying={loading} />
       ) : shown.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -135,6 +171,9 @@ const MembersPage = () => {
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-semibold">
                     {t("membros:table.position")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">
+                    {t("membros:table.teams")}
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-semibold">
                     {t("membros:table.role")}
@@ -167,6 +206,14 @@ const MembersPage = () => {
                     </td>
                     <td className="px-3 py-2.5 align-middle break-words text-text">
                       {member.position?.name ?? t("empresa:hub.noPosition")}
+                    </td>
+                    <td
+                      className={cn(
+                        "px-3 py-2.5 align-middle break-words",
+                        (member.teams ?? []).length > 0 ? "text-text" : "text-muted",
+                      )}
+                    >
+                      {teamsText(member)}
                     </td>
                     <td className="px-3 py-2.5 align-middle">
                       {/* "Inativo" fica na coluna Situação */}
@@ -201,7 +248,10 @@ const MembersPage = () => {
                       )}
                     </span>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm text-muted">
-                      <span className="break-words">{member.position?.name ?? t("empresa:hub.noPosition")}</span>
+                      {/* A-9: "Cargo · Equipes" */}
+                      <span className="break-words">
+                        {member.position?.name ?? t("empresa:hub.noPosition")} · {teamsText(member)}
+                      </span>
                       <RoleBadges member={member} />
                     </span>
                     <span className="text-caption text-muted">

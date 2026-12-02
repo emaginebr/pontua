@@ -44,4 +44,10 @@ public interface IPunchRepository<TPunch, TStatusChange>
 
     /// <summary>Histórico de status de várias marcações, em lote (por marcação e data).</summary>
     Task<List<TStatusChange>> ListStatusHistoriesAsync(IEnumerable<long> punchIds);
+
+    /// <summary>
+    /// Quantidade de marcações pendentes (de qualquer data) por membro, numa consulta agregada
+    /// (<c>GROUP BY member_id</c>). Membros sem pendências não aparecem no resultado.
+    /// </summary>
+    Task<Dictionary<long, int>> CountPendingByMembersAsync(long companyId, IEnumerable<long> memberIds);
 }

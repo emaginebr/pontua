@@ -111,4 +111,17 @@ public class PunchRepository : IPunchRepository<Punch, PunchStatusChange>
             .OrderBy(c => c.PunchId).ThenBy(c => c.ChangedAt).ThenBy(c => c.PunchStatusChangeId)
             .ToListAsync();
     }
+
+    public async Task<Dictionary<long, int>> CountPendingByMembersAsync(long companyId, IEnumerable<long> memberIds)
+    {
+        var ids = memberIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<long, int>();
+
+        return await _context.Punches.AsNoTracking()
+            .Where(p => p.CompanyId == companyId && ids.Contains(p.MemberId) && p.Status == PunchStatus.Pending)
+            .GroupBy(p => p.MemberId)
+            .Select(g => new { MemberId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.MemberId, x => x.Count);
+    }
 }

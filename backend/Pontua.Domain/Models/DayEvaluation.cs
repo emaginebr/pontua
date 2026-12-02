@@ -10,6 +10,9 @@ public sealed class DayEvaluation
 
     public bool IsWorkDay { get; init; }
 
+    /// <summary><c>false</c> quando o cargo do membro não registra ponto no dia (R-02): não útil, previsto 0, nunca <c>missing</c>.</summary>
+    public bool RecordsPunches { get; init; } = true;
+
     /// <summary>
     /// O previsto do dia conta: o dia não é posterior a hoje e o membro estava ativo nele. Quando <c>false</c>,
     /// <see cref="ExpectedMinutes"/> é 0 e o dia não é <see cref="Missing"/> (R-09, atualização).

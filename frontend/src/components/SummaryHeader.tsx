@@ -94,8 +94,8 @@ export const SummaryHeader = ({ summary, today, title, weeks = "open", className
         </div>
         <TotalsGrid totals={summary.totals} />
         <p className="px-4 pb-3 text-caption text-muted">
-          {t("historico:summary.pendingNote")}
-          {pending > 0 && ` ${t("historico:summary.pendingCount", { count: pending })}`}
+          {/* A-4: com pendências, o número vem primeiro ("1 marcação pendente no período · …") */}
+          {pending > 0 ? t("historico:summary.pendingCount", { count: pending }) : t("historico:summary.pendingNote")}
         </p>
         {weeks === "collapsed" && summary.weeks.length > 0 && (
           <details className="border-t border-separator">

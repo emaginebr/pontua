@@ -14,6 +14,7 @@ import {
   companyInfo,
   companySummary,
   memberInfo,
+  myAccessInfo,
   renderRouteReady,
   seedSession,
   waitForAppReady,
@@ -54,14 +55,14 @@ interface SetupOptions {
 const setup = async ({ routes = [], list = () => panel(), manager = false }: SetupOptions = {}) => {
   seedSession();
   const access = manager
-    ? { memberId: 15, isOwner: false, isManager: true, managedPositionIds: [4] }
-    : { memberId: 12, isOwner: true, isManager: false, managedPositionIds: [] };
+    ? myAccessInfo({ memberId: 15, isOwner: false, managedTeams: [{ teamId: 3, name: "Suporte" }] })
+    : myAccessInfo();
   const api = mockFetch([
     ...routes,
     {
       method: "GET",
       url: "/api/companies",
-      response: jsonResponse([companySummary({ isOwner: !manager, isManager: manager, memberId: access.memberId })]),
+      response: jsonResponse([companySummary({ isOwner: !manager, managesTeams: manager, memberId: access.memberId })]),
     },
     { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess: access })) },
     { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ memberId: access.memberId })) },
@@ -71,6 +72,14 @@ const setup = async ({ routes = [], list = () => panel(), manager = false }: Set
       response: jsonResponse([
         { positionId: 4, name: "Atendente", activeMembers: 3, currentSchedule: null },
         { positionId: 6, name: "Padeiro", activeMembers: 2, currentSchedule: null },
+      ]),
+    },
+    {
+      method: "GET",
+      url: "/api/companies/3/teams",
+      response: jsonResponse([
+        { teamId: 3, name: "Suporte", collaborators: 2, managers: [], createdAt: "2026-12-01T12:00:00Z" },
+        { teamId: 7, name: "Vendas", collaborators: 1, managers: [], createdAt: "2026-12-01T12:00:00Z" },
       ]),
     },
     { method: "GET", url: "/api/companies/3/approvals", response: () => jsonResponse(list()) },
@@ -239,7 +248,7 @@ describe("ApprovalsPage", () => {
           url: "/api/companies/3/punches/990/approve",
           response: () => {
             reviewedElsewhere = true;
-            return errorResponse(409, "A marcação não está pendente.");
+            return errorResponse(409, "Esta marcação já foi decidida.");
           },
         },
       ],
@@ -249,12 +258,60 @@ describe("ApprovalsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Aprovar Saída 18:00 de Ana Souza" }));
 
-    expect(await screen.findByText("Esta marcação já foi analisada")).toBeInTheDocument();
+    expect(await screen.findByText("Esta marcação já foi decidida")).toBeInTheDocument();
     await waitFor(() => expect(panelLoads()).toBe(before + 1));
     expect(await screen.findByText(/Aprovada por Carlos/)).toBeInTheDocument();
+    // A marcação já decidida não volta a oferecer Aprovar/Rejeitar
+    expect(screen.queryByRole("button", { name: "Aprovar Saída 18:00 de Ana Souza" })).not.toBeInTheDocument();
   });
 
-  it("gestor não vê botões nas próprias marcações", async () => {
+  it("legenda do cartão: cargo · equipes unidas por vírgula; sem o campo `teams`, só o cargo (A-10)", async () => {
+    await setup({
+      list: () => [
+        panelDay([
+          panelMember({
+            teams: [
+              { teamId: 3, name: "Suporte" },
+              { teamId: 7, name: "Vendas" },
+            ],
+            punches: [correction],
+          }),
+          // Servidor anterior ao campo: `teams` ausente vale como `[]`
+          panelMember({ memberId: 16, name: "João Lima", position: "Padeiro", situation: "missing", punches: [] }),
+        ]),
+      ],
+    });
+
+    expect(screen.getByText("Atendente · Suporte, Vendas")).toBeInTheDocument();
+    // "Padeiro" também é opção do filtro "Cargo": confere a legenda (`p`) do cartão
+    expect(screen.getAllByText("Padeiro").some((element) => element.tagName === "P")).toBe(true);
+  });
+
+  it("filtro \"Equipe\": responsável escolhe entre todas as equipes e a API recebe o teamId", async () => {
+    const { api, user } = await setup();
+
+    const select = await screen.findByLabelText("Equipe");
+    await within(select).findByRole("option", { name: "Vendas" });
+    await user.selectOptions(select, "7");
+
+    await waitFor(() =>
+      expect(
+        api
+          .requestsTo("/api/companies/3/approvals", "GET")
+          .some((request) => !isCountRequest(request) && request.path.includes("teamId=7")),
+      ).toBe(true),
+    );
+  });
+
+  it("filtro \"Equipe\" do gerente lista só as equipes que ele gerencia, sem buscar todas", async () => {
+    const { api } = await setup({ manager: true });
+
+    const select = screen.getByLabelText("Equipe");
+    expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual(["Todas as equipes", "Suporte"]);
+    expect(api.requestsTo("/api/companies/3/teams", "GET")).toHaveLength(0);
+  });
+
+  it("gerente não vê botões nas próprias marcações", async () => {
     await setup({ manager: true });
 
     expect(screen.getByText("Você não pode aprovar a própria marcação.")).toBeInTheDocument();
@@ -269,7 +326,7 @@ describe("ApprovalsPage", () => {
       {
         method: "GET",
         url: "/api/companies/3",
-        response: jsonResponse(companyInfo({ myAccess: { memberId: 12, isOwner: false, isManager: false, managedPositionIds: [] } })),
+        response: jsonResponse(companyInfo({ myAccess: myAccessInfo({ isOwner: false }) })),
       },
       { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ isOwner: false })) },
     ]);

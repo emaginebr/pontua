@@ -5,7 +5,10 @@ Feature `002-pontua-frontend-pwa` · revisão feita em 25/11/2026 por `ux-design
 e os mockups em [`screens/`](./screens/index.html). Ambiente: homologação `http://localhost:8081`
 (nginx + API em `/api`), Chrome 158 headless, 360 × 740 (DSF 2, toque) e 1280 × 800.
 
-Destino: `frontend-react-developer` aplica em T071. Nada em `frontend/src` foi alterado aqui.
+Destino: `react-developer` aplica em T071. Nada em `frontend/src` foi alterado aqui.
+
+> Feature 003: a revisão de contraste das cores novas (selos de situação do dia e "Não registra
+> ponto") está no fim deste arquivo, em [Feature 003 — revisão de contraste (T006)](#feature-003--revisão-de-contraste-t006).
 
 ## Resumo
 
@@ -119,7 +122,7 @@ Sem desvios. Cartões-botão, textos e largura em 1280 iguais a `welcome.html` �
   1. **Backend** — `DayRecord.periods` e `PunchInfo.periodName` já contam as pendentes: a
      correção #29 ocupa "Entrada" e empurra a original #5 (19:03, ainda válida) para "Retorno".
      A original deveria continuar no período dela até a correção ser aprovada. Encaminhar ao
-     `dotnet-senior-developer` (cálculo de períodos deve ignorar `pending` ou tratá-las à parte).
+     `dotnet-developer` (cálculo de períodos deve ignorar `pending` ou tratá-las à parte).
   2. **Frontend** — o `DayCard` renderiza o par original/correção a partir de cada linha que o
      referencia. → Renderizar cada par **uma vez**, na linha do período da **original**
      (`replacesPunchId`); ordenar as linhas por `sequence` do período e, para extras, pelo
@@ -471,7 +474,7 @@ Legenda: ✅ resolvido · ⚠️ parcial · ❌ não resolvido.
 - **[N-02] Importante (backend, continuação do B-02)** — Uma **inclusão** manual pendente ainda
   entra no cálculo de períodos: com 4 válidas (20:00–20:03) e uma inclusão pendente 07:30, a API
   devolve 07:30 como "Entrada", 20:00 válida como "Pausa", … e a Saída válida 20:03 como **Extra**
-  (histórico, Aprovações e tela de ponto). As horas não mudam. → `dotnet-senior-developer`:
+  (histórico, Aprovações e tela de ponto). As horas não mudam. → `dotnet-developer`:
   períodos das válidas calculados só com `valid`/`approved`; a pendente recebe o período que
   *teria* se aprovada, sem empurrar as demais. No front, o painel de Aprovações atualiza só a
   marcação analisada: após rejeitar, as outras linhas continuam com o período antigo até recarregar
@@ -498,3 +501,376 @@ N-02 ✅ · N-03 ✅ (11 de 11 fechamentos devolvem o foco ao gatilho) · N-04 �
   (116 px por item), o resumo "4 períodos · 07:00" quebra e "· 07:00" começa a 2ª linha pelo
   separador (`review/v3/N01-cargo-diario-1440-lista-dias`). → Pôr separador e carga num `span`
   `whitespace-nowrap`, ou mostrar a carga em linha própria sem "·".
+
+---
+
+## Feature 003 — revisão de contraste (T006)
+
+Tarefa T006 de [`specs/003-equipes-gerentes/tasks.md`](../../specs/003-equipes-gerentes/tasks.md).
+Revisão **dos mockups** (o app ainda não implementa a 003): cores novas e combinações novas
+usadas em [`home.html`](./screens/home.html), [`collaborator-punches.html`](./screens/collaborator-punches.html),
+[`teams.html`](./screens/teams.html), [`position-editor.html`](./screens/position-editor.html)
+(variantes 4–5) e [`members.html`](./screens/members.html) (variante 4). Razões calculadas com
+a fórmula de luminância relativa da WCAG 2.1 (mesmo script da tabela de `tokens.css`).
+Mínimos: 4,5:1 texto normal; 3:1 ícones, bordas de controle, indicadores e anel de foco.
+
+### Cor nova: `exempt` / `exempt-soft` ("Não registra ponto")
+
+| Combinação | Razão | Uso | Resultado |
+|---|---|---|---|
+| `exempt` #0E6767 / `surface` #FFFFFF | 6,66 | ícone `TimerOff` e texto fora do selo | ✓ AA |
+| `exempt` / `bg` #F3F6F9 | 6,14 | — | ✓ AA |
+| `exempt` / `surface-2` #EAF0F5 | 5,79 | selo sobre linha em hover | ✓ AA |
+| `exempt` / `surface-3` #DCE5EE (pior caso) | 5,23 | selo sobre linha pressionada | ✓ AA |
+| `exempt` / `exempt-soft` #E0F2F1 | 5,75 | texto do selo "Não registra ponto" | ✓ AA |
+| `text` / `exempt-soft` | 13,42 | corpo do `NoPunchNotice` e do aviso no colaborador | ✓ AAA |
+| `text-muted` / `exempt-soft` | 6,35 | texto de apoio no aviso | ✓ AA |
+| `focus` #C2410C / `exempt-soft` | 4,47 | anel de foco sobre o aviso | ✓ (≥ 3:1) |
+| trilho do interruptor ligado `exempt` / `surface` | 6,66 | componente não textual | ✓ (≥ 3:1) |
+
+### Selos de situação do dia (`DaySituationBadge`)
+
+| Situação | Texto/ícone · fundo | Razão | Ícone (forma) | Resultado |
+|---|---|---|---|---|
+| Em jornada | `primary` · `primary-soft` | 6,67 | `Timer` (relógio) | ✓ AA |
+| Sem marcação | `danger` · `danger-soft` | 5,75 | `CalendarX` (calendário com X) | ✓ AA |
+| Completo | `success` · `success-soft` | 5,44 | `CircleCheck` (círculo com check) | ✓ AA |
+| Folga | `neutral` · `neutral-soft` | 6,25 | `CalendarOff` (calendário cortado) | ✓ AA |
+| Não registra ponto | `exempt` · `exempt-soft` | 5,75 | `TimerOff` (relógio cortado) | ✓ AA |
+
+- **Nunca só cor (1.4.1)**: todo selo tem rótulo escrito; os cinco ícones têm silhuetas
+  diferentes, então a situação continua identificável em escala de cinza ou com daltonismo
+  (protanopia/deuteranopia confundem `success` × `danger`, mas "Completo" e "Sem marcação"
+  estão escritos e os ícones diferem).
+- `Em jornada` usa o mesmo par do selo "Manual"; os dois nunca aparecem no mesmo lugar (selo
+  de situação fica no resumo/cabeçalho do colaborador; "Manual" fica na linha da marcação) e
+  têm ícones distintos.
+
+### Outras combinações novas
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| Aba ativa (`HomeTabs`) | `primary` / `surface` (texto e barra de 3 px) | 7,84 | ✓ AA (barra ≥ 3:1) |
+| Aba inativa | `text-muted` / `surface` | 7,35 | ✓ AA |
+| Contador na aba "Equipes" | `brand-navy` / `warning-solid` | 6,78 | ✓ AA (já validado na 002) |
+| Foco interno da aba | `focus` / `surface` | 5,18 | ✓ (≥ 3:1) |
+| `TeamCard` contador zerado | `text-muted` / `surface` | 7,35 | ✓ AA |
+| Borda tracejada "Sem equipe" | `border` / `bg` | 3,66 | ✓ (≥ 3:1, embora decorativa) |
+| Caixa do picker desmarcada | `border` / `surface` · / `primary-soft` | 3,96 · 3,37 | ✓ (≥ 3:1) |
+| Caixa marcada | branco / `primary` (check) | 7,84 | ✓ AA |
+| Legenda do candidato na linha marcada | `text-muted` / `primary-soft` | 6,25 | ✓ AA |
+| Chip de selecionado (picker) | `primary` / `primary-soft` | 6,67 | ✓ AA |
+| Foco sobre linha marcada | `focus` / `primary-soft` | 4,40 | ✓ (≥ 3:1) |
+| Aprovar/Rejeitar no dia (fundo `warning-soft`) | `text` / `warning-soft` · `focus` / `warning-soft` | 13,91 · 4,64 | ✓ |
+| Ação bloqueada ("Trocar cargo") | `text-disabled` / `surface` + motivo em `text-muted` | 3,03 + 7,35 | ✓ (desabilitado é isento — 1.4.3; o **motivo** tem contraste AA) |
+| Aviso de migração | `text` / `warning-soft`, ícone `warning` | 13,91 · 6,09 | ✓ |
+
+### Outros pontos verificados nos mockups
+
+- **Alvos ≥ 44 px**: abas 48 px; `TeamCard` ≥ 96 px; `CollaboratorRow` ≥ 64 px; linha do
+  picker 56 px (caixa visual de 24 px dentro de um `label` de 56 px); chips de filtro 44 px;
+  botão "Mais ações" 44 px; interruptor com linha-rótulo de 56 px; `X` dos chips de
+  selecionados 44 px (o chip visual tem 32 px, o botão interno extrapola com margem negativa).
+- **Foco visível**: demonstrado na aba "Equipes" (home, variante 3; anel interno para não ser
+  cortado pela barra grudada), no interruptor (cargo, variante 4), na caixa do picker e no botão
+  "Mais ações" (equipes, variantes 5–6).
+- **Tablist**: `role="tablist"`/`tab`/`tabpanel`, `aria-selected`, `aria-controls`, `tabindex`
+  0/−1, painéis montados com `hidden`; setas, `Home`/`End` especificados em components.md §12.2.
+- **Pendência para o app**: validar com leitor de tela (NVDA + Chrome, TalkBack) o anúncio
+  "Equipes, 5 pendências" da aba e o `aria-label` composto do `TeamCard`/`CollaboratorRow`
+  depois da implementação; a revisão visual pós-implementação (como a T070) fica para a fase de
+  polimento da 003.
+
+Totais: **0 combinações reprovadas**. Nenhuma cor existente mudou.
+
+---
+
+## Feature 003 — revisão das telas implementadas (T065)
+
+Tarefa T065 de [`specs/003-equipes-gerentes/tasks.md`](../../specs/003-equipes-gerentes/tasks.md).
+Comparação do **app real** (Chrome headless, 390 px e 1280 px, 02/12/2026) com os mockups da
+Fase 1 ([`home.html`](./screens/home.html), [`collaborator-punches.html`](./screens/collaborator-punches.html),
+[`teams.html`](./screens/teams.html), [`position-editor.html`](./screens/position-editor.html)
+variantes 4–5, [`members.html`](./screens/members.html) variante 4) e com
+[`components.md` §12](./components.md#12-equipes--feature-003). Roteiro de dados: Ana
+(responsável), João (gerente de Suporte), Lia (gerente de Vendas e colaboradora de Suporte), Rui
+(sem ponto, gerente de Vendas), Nova (sem ponto, sem gerência), Caio (colaborador comum), Bia
+(colaboradora com pendência), Duda (colaboradora de Vendas com 2 pendências).
+
+Classificação: **bloqueante** (quebra o Princípio IX — contraste, informação só por cor, alvo
+< 44 px, texto ilegível, layout quebrado), **ajuste** (diferença visual que vale corrigir) e
+**aceita** (diferença deliberada, melhoria ou já combinada). Os ajustes numerados (A-n) estão
+detalhados na lista final, com arquivo e correção.
+
+### Tela principal — quatro variantes (`HomePage`, `HomeTabs`, `ClockTabContent`, `NoPunchNotice`)
+
+Capturas: `joao-home-ponto`, `joao-home-equipes`, `caio-home-colaborador`,
+`rui-home-sem-ponto-gerente`, `nova-home-sem-ponto`.
+
+- **Fiel**: as quatro combinações de §12.1 aparecem como especificado — Caio (registra, não
+  gerencia) vê só o ponto, sem abas, e o primeiro destino da navegação é "Ponto" (`Clock`); João e
+  Ana veem `HomeTabs` "Meu ponto · Equipes"; Rui (gerente sem ponto) vê o resumo da equipe direto,
+  sem abas, com "Início" (`House`) na navegação; Nova vê o `NoPunchNotice`.
+- **HomeTabs**: < 1024 largura total, colada sob a TopBar, abas `flex-1` de 48 px; ≥ 1024
+  alinhada à esquerda com largura mínima. Aba ativa com texto `primary` em peso maior **e** barra
+  inferior (duas pistas além da cor). Contador âmbar na aba "Equipes" com nome acessível
+  "Equipes, N pendências" (confirmado no texto da página). `role="tab"`, `aria-selected`,
+  `tabIndex` 0/−1 e foco interno (`outline-offset: -5px`) conferidos em `HomeTabs.tsx`.
+- **Aba "Meu ponto"**: idêntica à tela de ponto da 002 (relógio navy, botão redondo, linha do
+  dia, semana); nada mudou para quem só registra.
+- **NoPunchNotice**: círculo `exempt-soft` com `TimerOff`, título, texto com empresa e cargo em
+  negrito, "Ver histórico" e "Empresa" empilhados < 1024 e lado a lado ≥ 1024, legenda final —
+  fiel ao §12.8. A navegação de Nova fica com 3 destinos (sem Aprovações), correto.
+- **Ajuste A-2**: o contador da navegação ("Aprovações") e o da aba "Equipes" mostram números
+  diferentes na mesma tela: Ana 2 × 3, Lia 1 × 2 (João 1 × 1). Os dois são anunciados como
+  "N pendências". A navegação soma as pendentes dos **últimos 31 dias** (`PENDING_COUNT_DAYS`); a
+  aba soma `pendingPunches` das equipes (**qualquer data**) — provavelmente uma das pendências de
+  Duda está fora da janela. Não é bloqueante (cada número está certo no seu critério), mas o
+  usuário vê dois números para a mesma coisa.
+
+### Lista e resumo de equipes (`TeamsView`, `TeamCard`, `CollaboratorRow`, `DaySituationBadge`)
+
+Capturas: `ana-home-equipes`, `ana-home-equipe-aberta`, `joao-home-equipes`, `lia-home-equipes`,
+`rui-home-sem-ponto-gerente`.
+
+- **Fiel — lista (responsável)**: `h2` "Equipes" + "Hoje, qua, 2 dez" + secundário "Gerenciar
+  equipes"; grade de `TeamCard` (1 coluna < 1024, 3 colunas a 1280); cartão inteiro clicável
+  com `ChevronRight`; contadores zerados como texto `text-muted` ("0 sem marcação",
+  "0 pendências") e não zerados como selo (`CalendarX` `danger`, `Hourglass` `warning`); cartão
+  "Sem equipe" por último, borda tracejada, `CircleDashed` e legenda; nota de rodapé "Quem está em
+  duas equipes conta nas duas…" igual ao mockup.
+- **Fiel — resumo**: gerente de uma equipe cai direto no resumo; cabeçalho com nome, subtítulo
+  "N colaboradores · N sem marcação hoje · N pendências" e "Gerenciar equipe"; equipe aberta a
+  partir da lista ganha "‹ Equipes" acima. Rótulo visível "Buscar colaborador" com ícone; chips
+  "Situação" com `Check` no selecionado (forma além da cor), quebrando em linha a 390 px e ao lado
+  da busca a 1280 px.
+- **Fiel — CollaboratorRow**: < 1024 avatar + nome + legenda "Atendente · 2 marcações hoje" +
+  selos; ≥ 1024 tabela com cabeçalho visual "Colaborador · Situação de hoje · Pendências" e "—"
+  quando não há pendência. Linhas ≥ 64 px. Os selos usados aparecem com texto e ícone próprios:
+  "Em jornada" (`Timer`), "Sem marcação" (`CalendarX`), "Não registra ponto" (`TimerOff`, cor
+  `exempt`) — Nova aparece na lista de Vendas como linha normal e clicável, nunca "desabilitada"
+  (US5-5).
+- **Aceita**: subtítulo da lista "Hoje, qua, 2 dez" sem o complemento "· 4 equipes e membros sem
+  equipe" do mockup (redundante com a grade). Chips "Todos · Sem marcação · Com pendência" (já
+  combinado).
+
+### Pontos do colaborador (`CollaboratorPunchesPage`)
+
+Capturas: `joao-colaborador-bia`, `joao-colaborador-bia-pendentes`.
+
+- **Fiel**: "‹ Suporte" (nome da equipe) → avatar 56 + `h1` "Bia" + "Atendente · Suporte" + selo
+  de hoje "Em jornada" (com "Hoje:" oculto); `PeriodFilter` + `SegmentedControl` "Todas ·
+  Pendentes · Manuais"; totais no topo < 1024 e na coluna direita ≥ 1024; marcação pendente com
+  fundo `warning-soft`, justificativa em bloco e **Rejeitar / Aprovar** de 44 px (50/50 < 1024, à
+  direita ≥ 1024); "Pendentes" mostra só os dias com pendência. Marcação já analisada mostra
+  "Analisada por Joao em 02/12 às 14:24".
+- **Ajuste A-1**: nenhum item da navegação fica ativo nesta rota (nem no `SideNav`, nem na
+  `BottomNav`) — o usuário perde a referência de onde está. O mockup (`data-nav="ponto"`) marca
+  "Início", que é a origem (aba "Equipes" da tela principal).
+- **Ajuste A-3**: o cabeçalho do mockup mostra, ao lado do selo de situação, o selo
+  [`Hourglass` "N pendências" · `warning`]; o app mostra só a situação. Para o gerente é a
+  informação que motivou abrir a tela.
+- **Ajuste A-4**: a legenda dos totais diz "Marcações pendentes não entram no total. 1 marcação
+  pendente no período." — o mockup põe o número primeiro ("1 marcação pendente no período ·
+  pendentes não entram no total."). Vale também para o detalhe do membro, que usa o mesmo texto.
+- **Aceitas**: "Um dia · Intervalo" global no `PeriodFilter`; aviso 409 sem o nome de quem
+  decidiu; data "Não registra ponto desde" derivada; cartão "Pendências fora do período" não
+  implementado (todas já combinadas).
+
+### Empresa › Equipes (`TeamsPage`)
+
+Capturas: `ana-empresa-equipes`.
+
+- **Fiel**: título "Equipes" + "2 equipes" + primário "Nova equipe"; `TeamRow` de 64 px com nome
+  e "2 colaboradores · Gerente: Joao" / "Gerentes: Lia e Rui"; botão `Ellipsis` 44 px por equipe;
+  nota sobre "Sem equipe" no rodapé. No celular "Empresa" fica ativo na `BottomNav`; no computador
+  "Equipes" fica ativo no `SideNav` — como em §12.1.
+- **Aceita**: link de volta "‹ Voltar" em vez de "‹ Empresa" (padrão do `PageHeader` desde a 002;
+  vale para todas as telas desta revisão).
+
+### Gestão da equipe (`TeamDetailPage`)
+
+Capturas: `ana-gestao-suporte` (responsável), `lia-gestao-vendas` (gerente).
+
+- **Fiel**: `h1` + "2 colaboradores · 1 gerente"; três cartões — empilhados < 1024; colaboradores
+  à esquerda e gerentes + convites numa coluna de 360 px ≥ 1024. Colaboradores com "Trocar
+  cargo" (`Briefcase`) e "Remover" (`UserMinus`, `danger`) visíveis ≥ 1024 e `Ellipsis` 44 px
+  < 1024. Gerentes com `ShieldCheck` `success`, "Não é colaborador desta equipe · Designado por
+  Ana em 02/12/2026", "Designar gerente" e "Remover" (com `aria-label` "Remover a gerência de …",
+  como no mockup) só para a responsável; Lia vê a lista sem ações + "Só o responsável designa ou
+  remove gerentes." e "(você)" no próprio nome. Convites com "Gerar convite" e vazio "Nenhum
+  convite ativo para esta equipe.".
+- **Ajuste A-5**: na visão da gerente (linha sem botão "Remover"), a legenda do gerente encosta na
+  borda direita do cartão a 1280 px — a linha tem `pr-2`, pensado para quando há botão.
+- **Ajuste A-6**: o convite aparece como **cartão dentro do cartão** (borda + sombra do
+  `InvitationRow` dentro do cartão "Convites da equipe", com recuo de 12 px). No mockup é uma linha
+  da lista, separada por divisória, com "Compartilhar · Copiar link · Revogar" numa única linha de
+  ações. A moldura dupla rouba largura na coluna de 360 px e faz "Revogar" cair sozinho numa
+  terceira linha.
+- **Aceita**: ações da equipe num secundário rotulado "··· Ações" em vez do `Ellipsis` só com
+  ícone do mockup (rótulo visível é melhor).
+- **Não verificado nas capturas**: ação desabilitada com motivo (FR-014), `MemberPickerModal`,
+  confirmações e "também em …".
+
+### Editor de cargo sem ponto (`PositionEditorPage`, `RecordsPunchesSwitch`)
+
+Capturas: `ana-cargo-diretoria` (cargo já salvo como "Não registra ponto").
+
+- **Fiel**: interruptor logo abaixo de "Nome do cargo", título + descrição + trilho `exempt`
+  ligado com o botão à direita (posição + cor); alvo do `switch` 44 × 44 (`size-touch`); Modo,
+  Dias úteis, Períodos e Carga fora do DOM; "Versões da jornada" com o selo `exempt`; resumo
+  `exempt-soft` com `TimerOff`.
+- **Ajuste A-7**: "Não registra ponto" aparece **quatro vezes** na mesma tela (título do
+  interruptor, faixa no cartão do meio, selo em "Versões da jornada" e faixa no "Resumo"), e o
+  "Resumo" perdeu a data — o mockup diz "Não registra ponto · a partir de 02/12/2026".
+- **Aceitas**: para cargo já salvo e sem mudança, o app mostra o texto "Este cargo já não registra
+  ponto. Para voltar a registrar, desligue o interruptor…" em vez do campo "Vale a partir de" (a
+  vigência só faz sentido quando o valor muda — FR-004); só o rótulo e o `switch` são clicáveis,
+  não a linha inteira (o alvo de 44 px está garantido).
+- **Não verificado nas capturas**: variantes 4 (cargo novo) e 5 (aviso `warning` com membros
+  afetados ao ligar/desligar).
+
+### Detalhe do membro (`MemberDetailPage`)
+
+Capturas: `ana-membro-bia`.
+
+- **Fiel**: sem "Tornar gestor(a)"; `dl` com Entrou em / Cargo / Jornada / **Equipes**;
+  marcações e horas do membro; ações "Trocar cargo", "Definir jornada própria", "Desativar Bia";
+  histórico de cargo e jornada.
+- **Ajuste A-8**: a linha "Equipes" mostra texto corrido ("Suporte"; várias equipes viram
+  "Suporte, Vendas") e as equipes gerenciadas vão para uma linha `dt` separada. O mockup e o
+  §12.13 pedem chips `tchip` por equipe, com `ShieldCheck` + "· gerente" nas que a pessoa
+  gerencia, e "Sem equipe" em `text-muted`.
+
+### Lista de membros do gerente (`MembersPage`)
+
+Capturas: `joao-membros`.
+
+- **Fiel**: filtro "Equipe" ("Todas as equipes" + equipes do gerente) ao lado de "Cargo"; só
+  colaboradores das equipes do gerente (Bia, Lia); `RoleBadge` "Gerente" (`ShieldCheck`,
+  `success`) para Lia; nenhuma ação de responsável visível.
+- **Ajuste A-9**: falta a equipe de cada membro — o mockup traz a legenda "Atendente · Loja
+  Centro, Loja Norte" na linha e o subtítulo "Colaboradores da Loja Centro e da Loja Norte" no
+  cabeçalho; na tabela ≥ 1024 não há coluna de equipes. Com "Todas as equipes", o gerente de duas
+  equipes não sabe de qual equipe é cada pessoa.
+
+### Aprovações (`ApprovalsPage`)
+
+Capturas: `joao-aprovacoes`.
+
+- **Fiel**: filtro "Equipe" ao lado de "Cargo" (< 1024 empilhados; ≥ 1024 na linha do
+  `SegmentedControl`); o gerente só vê colaboradores das suas equipes; cartão do membro,
+  justificativa e Rejeitar/Aprovar como na 002.
+- **Ajuste A-10**: a legenda do cartão do membro mostra só o cargo ("Atendente"); o §12.13 e o
+  mockup pedem "Atendente · Suporte" (cargo · equipes do membro).
+- **Aceitas**: filtro "Equipe" como `Select` (igual ao "Cargo") em vez do chip `Users` do mockup —
+  mais consistente; subtítulo da 002 ("1 pendência · nenhum dia útil sem marcação") em vez de
+  "Colaboradores da …".
+
+### Histórico de quem não registra ponto (`HistoryPage`, `DayCard`)
+
+Capturas: `nova-historico`.
+
+- **Fiel**: dia sem ponto como `DayCard` recolhido, cabeçalho `text-muted`, selo [`TimerOff` Não
+  registra ponto · `exempt`], sem saldo e sem "Incluir marcação"; totais com previsto 00:00.
+- **Aceitas**: a legenda genérica "Marcações pendentes não entram no total." e a semana "00:00 /
+  00:00 em andamento" continuam aparecendo para quem não registra (textos da 002, inofensivos).
+
+### Acessibilidade (Princípio IX) — conferido nas capturas e no código
+
+- Todos os selos têm texto + ícone de forma própria; nada depende só de cor.
+- Alvos: abas 48 px, `TeamCard` ≥ 96 px, `CollaboratorRow` ≥ 64 px, chips 44 px, `Ellipsis` e
+  `switch` em `size-touch` (44 px), Aprovar/Rejeitar 44 px.
+- Nenhum texto cortado ou sobreposto a 390 px; nenhuma quebra de layout a 1280 px.
+- Pendente (fora do alcance das capturas): leitor de tela (NVDA/TalkBack) para "Equipes, N
+  pendências", `aria-label` composto do `TeamCard`/`CollaboratorRow` e o foco ao voltar da equipe
+  aberta para o cartão de origem.
+
+### Resumo
+
+| Tela | Status | Itens |
+|---|---|---|
+| Tela principal (4 variantes) | Ajuste | A-2 |
+| Lista / resumo de equipes | Fiel | — |
+| Pontos do colaborador | Ajuste | A-1, A-3, A-4 |
+| Empresa › Equipes | Fiel | — |
+| Gestão da equipe | Ajuste | A-5, A-6 |
+| Editor de cargo sem ponto | Ajuste | A-7 |
+| Detalhe do membro | Ajuste | A-8 (+ A-4) |
+| Lista de membros do gerente | Ajuste | A-9 |
+| Aprovações | Ajuste | A-10 |
+| Histórico de quem não registra | Fiel | — |
+
+Totais: **0 bloqueantes · 10 ajustes · 14 aceitas** (5 já combinadas — aviso 409 sem nome, data
+"desde" derivada, cartão "Pendências fora do período", "Um dia · Intervalo" global, chips
+"Todos · Sem marcação · Com pendência" — e 9 novas: subtítulo curto da lista de equipes, "Voltar"
+genérico, botão "Ações" rotulado, texto no lugar da vigência em cargo salvo, linha do interruptor
+não inteira clicável, filtro "Equipe" como `Select`, subtítulo da 002 em Aprovações, legenda
+genérica e semana 00:00/00:00 no Histórico sem ponto).
+
+### Ajustes para o react-developer
+
+1. **A-1 — Navegação sem item ativo nos pontos do colaborador.** Arquivos:
+   `frontend/src/components/SideNav.tsx` e `frontend/src/components/BottomNav.tsx` (ou
+   `navItems.ts`, para centralizar). O item `clock` (`/`, `end: true`) deve ficar ativo também
+   quando `pathname.startsWith("/equipes/")` — mesma técnica do `inTeams` que o `SideNav` já usa
+   para "Empresa". Resultado: "Início" destacado (fundo `primary-soft` + barra lateral no
+   `SideNav`; pílula `primary-soft` + texto `primary` bold na `BottomNav`) e
+   `aria-current="page"`.
+2. **A-2 — Dois números de "pendências" na mesma tela.** Arquivos:
+   `frontend/src/hooks/usePendingCount.ts`, `frontend/src/Contexts/ApprovalContext.tsx`,
+   `frontend/src/pages/HomePage.tsx`. Os dois contadores devem contar a mesma coisa. Recomendado:
+   quando o resumo das equipes estiver carregado, a navegação usa a mesma soma de
+   `pendingPunches` da aba "Equipes" (qualquer data); sem resumo, mantém a contagem atual. Se a
+   janela de 31 dias tiver de ficar, ao menos o texto oculto da navegação vira "N pendências nos
+   últimos 31 dias" — mas os números visíveis continuarão diferentes, por isso a primeira opção é
+   a recomendada.
+3. **A-3 — Selo de pendências no cabeçalho do colaborador.** Arquivo:
+   `frontend/src/pages/CollaboratorPunchesPage.tsx` (bloco `subtitle`, ao lado do
+   `DaySituationBadge`). Quando `collaborator.pendingPunches > 0`, acrescentar na mesma fila
+   (`flex flex-wrap gap-1.5`) o selo de 24 px `rounded-sm bg-warning-soft text-warning px-2
+   text-caption font-semibold` com `Hourglass` 14 px `aria-hidden` + "1 pendência" / "N
+   pendências" (o mesmo selo do `CollaboratorRow`). Com 0, nada.
+4. **A-4 — Ordem da legenda dos totais.** Arquivo: o componente que renderiza `pendingNote`
+   (resumo do período usado em `CollaboratorPunchesPage` e `MemberDetailPage`; chaves em
+   `frontend/src/i18n/pt-BR.json`). Com N > 0: "1 marcação pendente no período · pendentes não
+   entram no total." (número primeiro, separador "·", "pendentes" minúsculo). Com 0: manter
+   "Marcações pendentes não entram no total.".
+5. **A-5 — Legenda do gerente colada na borda.** Arquivo:
+   `frontend/src/pages/TeamDetailPage.tsx`, `li` da lista de gerentes (hoje
+   `py-2.5 pr-2 pl-4`). Usar `pr-4` quando não houver botão (`!isOwner`) e manter `pr-2` com o
+   botão "Remover" — ou sempre `pr-4` e o botão com `-mr-2`.
+6. **A-6 — Convite como cartão dentro de cartão.** Arquivos:
+   `frontend/src/pages/TeamDetailPage.tsx` (lista de convites, hoje
+   `ul className="flex flex-col gap-3 p-3"`) e `frontend/src/components/InvitationRow.tsx`. Criar
+   uma variante `appearance="row"` do `InvitationRow` sem borda, sombra e raio, com padding
+   14/16 px; a lista vira `ul className="divide-y divide-separator"` sem padding. "Compartilhar"
+   e "Copiar link" (terciários `sm`) e "Revogar" (`danger-ghost` `sm`, `ml-auto`) ficam numa só
+   linha, que quebra só se faltar espaço.
+7. **A-7 — "Não registra ponto" repetido e Resumo sem data.** Arquivos:
+   `frontend/src/pages/PositionEditorPage.tsx` / `frontend/src/components/ScheduleEditor.tsx`
+   (cartão do meio e cartão "Resumo"). (a) No cartão do meio, tirar a faixa `exempt-soft`
+   duplicada e deixar só o texto, com a data: "Este cargo não registra ponto desde 02/12/2026.
+   Para voltar a registrar, desligue o interruptor e defina a jornada.". (b) No "Resumo", a faixa
+   passa a dizer "Não registra ponto · a partir de 02/12/2026" (`effectiveFrom` da versão vigente,
+   ou a vigência digitada quando houver mudança), como no mockup.
+8. **A-8 — Equipes do membro em chips.** Arquivo: `frontend/src/pages/MemberDetailPage.tsx`
+   (`dd` de `membros:teams.label`, hoje `teamNames.join(", ")`, e a linha `managedLabel`).
+   Trocar por uma fila `flex flex-wrap gap-1.5` de chips (`h-7 inline-flex items-center gap-1
+   rounded-full border border-separator bg-surface-2 px-2.5 text-caption font-semibold
+   text-text`), um por equipe de `member.teams`; equipe de `member.managedTeams` ganha
+   `ShieldCheck` 14 px `text-success` antes do nome e "· gerente" depois (se for colaborador e
+   gerente da mesma equipe, um chip só). Remover a linha `managedLabel` separada. Sem nenhuma:
+   "Sem equipe" em `text-muted`.
+9. **A-9 — Equipe de cada membro na lista do gerente.** Arquivo:
+   `frontend/src/pages/MembersPage.tsx`. (a) < 1024: legenda da linha "Atendente · Suporte"
+   (cargo · nomes de `member.teams` unidos por ", "; sem equipe: "sem equipe"), mantendo "desde …"
+   abaixo. (b) ≥ 1024: coluna "Equipes" entre "Cargo" e "Papel", com o mesmo texto. (c) Para o
+   gerente (`!isOwner`), subtítulo no `PageHeader`: "Colaboradores da Suporte" / "Colaboradores
+   da Loja Centro e da Loja Norte" (nomes de `managedTeams`).
+10. **A-10 — Equipe na legenda do cartão de Aprovações.** Arquivo:
+    `frontend/src/pages/ApprovalsPage.tsx` (legenda do membro, hoje só `member.position`).
+    Mostrar "Atendente · Suporte" (cargo · equipes unidas por ", "). `PendingPanelMember` não traz
+    equipes: o caminho preferido é a API devolver `teams` no painel (tarefa separada para o
+    `dotnet-developer`, com o contrato definido antes); como alternativa só de frontend, cruzar
+    `memberId` com `teams` da lista de membros já carregada.
