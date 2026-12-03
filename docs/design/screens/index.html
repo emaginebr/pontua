@@ -24,7 +24,7 @@
 <body>
 <div class="doc">
   <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Pontua — mockups da direção "Expediente"</h1><p class="lead">Telas estáticas (T004) em 360 px e 1280 px. Abra direto no navegador; o arquivo <code>mockup.js</code> só monta as molduras e a casca do app a partir de cada <code>&lt;template&gt;</code>. Especificação em <a href="../components.md">components.md</a>, tokens em <a href="../tokens.css">tokens.css</a>, direção em <a href="../DESIGN_DIRECTION.md">DESIGN_DIRECTION.md</a>.</p></div></header>
-  <nav class="docnav" aria-label="Telas"><a href="index.html" aria-current="page">Índice</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="plan.html">Plano</a><a href="plan-limits.html">Limites do plano</a><a href="states.html">Estados e PWA</a></nav>
+  <nav class="docnav" aria-label="Telas"><a href="index.html" aria-current="page">Índice</a><a href="landing.html">Landing</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="plan.html">Plano</a><a href="plan-limits.html">Limites do plano</a><a href="payment.html">Pagamento</a><a href="states.html">Estados e PWA</a></nav>
 
   <section class="variant"><h2>Telas</h2>
     <div class="grid">
@@ -55,6 +55,18 @@
     <div class="grid">
       <a class="card tile" href="plan.html"><h2>Plano</h2><p class="sm muted">Responsável no Grátis; Equipe anual com troca agendada e histórico; não responsável sem ações; modais de upgrade, pagamento recusado, downgrade agendado e downgrade bloqueado; offline e carregando.</p></a>
       <a class="card tile" href="plan-limits.html"><h2>Limites do plano</h2><p class="sm muted">Equipes no Grátis e no limite; convite com "Quantas pessoas podem usar este convite", sem vagas e "Esgotado"; reativar recusado; aceite recusado pelo convidado; aviso de acima do limite em /empresa; cargos (adendo): limite, Ativos/Arquivados, arquivar e excluir, editor só leitura; peças isoladas.</p></a>
+    </div>
+  </section>
+
+  <section class="variant"><h2>Feature 005 — pagamento pelo Asaas</h2><p>Especificação em <a href="../components.md#15-pagamento--feature-005">components.md §15</a>; revisão de contraste e foco em <a href="../REVIEW.md#feature-005--revisão-de-contraste-e-foco-t005">REVIEW.md</a>. Nenhum token novo.</p>
+    <div class="grid">
+      <a class="card tile" href="payment.html"><h2>Pagamento e bloqueio</h2><p class="sm muted">Plano com ambiente de testes, meio das renovações, cobrança pendente, dados de cobrança e "Cobranças"; troca em passos (resumo, dados de cobrança, forma de pagamento, PIX, boleto, cartão, confirmado, recusado, serviço indisponível); bloqueio: banner do responsável e do membro, ponto bloqueado, fila offline recusada, criação desabilitada, plano só com o Grátis.</p></a>
+    </div>
+  </section>
+
+  <section class="variant"><h2>Landing pública — proposta</h2><p>Página inicial para visitantes não autenticados. Especificação em <a href="../components.md#14-landing-pública--proposta">components.md §14</a>. Nenhum token novo.</p>
+    <div class="grid">
+      <a class="card tile" href="landing.html"><h2>Landing (<code>/</code> para visitantes)</h2><p class="sm muted">Cabeçalho, hero com prévia do app, como funciona, planos com Mensal/Anual funcional, chamada final e rodapé; 360 e 1280 px.</p></a>
     </div>
   </section>
 

@@ -650,3 +650,212 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .conf-list li { display: flex; gap: 10px; align-items: flex-start; }
 .conf-list li > .ic { width: 20px; height: 20px; flex: none; margin-top: 1px; color: var(--pt-text-muted); }
 @container app (min-width: 1024px) { .page-head:has(.head-act) { align-items: flex-start; } }
+
+/* =============================================================================
+   Landing pública (proposta) — screens/landing.html
+   Especificação: components.md §14. Classes só para os mockups; nenhum token novo.
+   Usa data-shell="public": .lp ocupa a .pub inteira (que vira linha ≥ 1024).
+   ============================================================================= */
+.lp { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--pt-bg); }
+.lp-in { width: 100%; max-width: var(--pt-content-max); margin: 0 auto; }
+
+/* LandingHeader */
+.lp-head { position: sticky; top: 0; z-index: var(--pt-z-nav); background: var(--pt-surface); border-bottom: 1px solid var(--pt-separator); }
+.lp-head .lp-in { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 0 12px 0 16px; }
+.lp-head .home { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; border-radius: var(--pt-radius-sm); }
+.lp-head .home img { height: 28px; display: block; }
+.lp-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: var(--pt-radius-md); font-weight: 650; font-size: .9375rem; color: var(--pt-text); text-decoration: none; }
+.lp-link:hover { background: var(--pt-surface-2); }
+.lp-head .btn { margin-left: 4px; }
+.lp-head .only-wide { display: none; }
+.lp .only-narrow { display: inline-flex; }
+
+/* Seções */
+.lp-sec { padding: 40px 16px; }
+.lp-sh { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; max-width: 640px; }
+.lp-sh h2 { font-size: var(--pt-text-title-lg); line-height: var(--pt-text-title-lg--lh); font-weight: 750; letter-spacing: var(--pt-tracking-tight); }
+.lp-sh p { color: var(--pt-text-muted); }
+.lp-sh.center { margin-left: auto; margin-right: auto; text-align: center; align-items: center; }
+
+/* Hero */
+.lp-hero { padding-top: 28px; }
+.lp-hero .lp-in { display: flex; flex-direction: column; gap: 32px; }
+.lp-copy { display: flex; flex-direction: column; gap: 16px; }
+.lp-eyebrow { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px; border-radius: 999px; background: var(--pt-primary-soft); color: var(--pt-primary); font-size: .8125rem; font-weight: 700; }
+.lp-eyebrow .ic { width: 16px; height: 16px; }
+.lp-copy h1 { font-size: 2rem; line-height: 2.5rem; font-weight: 750; letter-spacing: var(--pt-tracking-tight); color: var(--pt-text); }
+.lp-copy h1 em { font-style: normal; color: var(--pt-brand-green); }
+.lp-copy .lead { font-size: 1.0625rem; line-height: 1.625rem; color: var(--pt-text-muted); max-width: 52ch; }
+.lp-ctas { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.lp-trust { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .875rem; color: var(--pt-text-muted); font-weight: 550; }
+.lp-trust li { display: inline-flex; align-items: center; gap: 6px; }
+.lp-trust .ic { width: 16px; height: 16px; color: var(--pt-success); }
+
+/* Prévia do produto (decorativa, aria-hidden) */
+.lp-preview { position: relative; display: flex; justify-content: center; padding: 8px 0 4px; }
+.lp-preview::before { content: ""; position: absolute; inset: 24px 8% 0; border-radius: 100% 0 100% 0; background: var(--pt-primary-soft); transform: rotate(-8deg); }
+.lp-device { position: relative; width: 100%; max-width: 300px; background: var(--pt-surface); border: 1px solid var(--pt-separator); border-radius: 32px; box-shadow: var(--pt-shadow-lg); padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+.lp-device .clockpanel { padding: 14px 16px 12px; }
+.lp-device .clockpanel time.clock { font-size: 2.75rem; }
+.lp-device .steps { margin-top: 10px; padding-top: 10px; }
+.lp-device .punchzone { padding: 12px 0 0; gap: 8px; }
+.lp-device .punchwrap { --sz: 124px; }
+.lp-device .punch { cursor: default; gap: 2px; }
+.lp-device .punch .pl { font-size: 1rem; line-height: 1.25rem; text-align: center; }
+.lp-device .punch .ps { font-size: .75rem; }
+.lp-device .qpill { min-height: 32px; font-size: .8125rem; padding: 0 12px; }
+.lp-device .qpill .ic { width: 16px; height: 16px; }
+
+/* FeatureGrid */
+.lp-feats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.lp-feat { display: flex; gap: 14px; align-items: flex-start; padding: 16px; }
+.lp-feat .fi-ic { width: 48px; height: 48px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--pt-primary-soft); color: var(--pt-primary); }
+.lp-feat h3 { font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; }
+.lp-feat p { font-size: .9375rem; line-height: 1.375rem; color: var(--pt-text-muted); margin-top: 4px; }
+
+/* PricingSection (reaproveita .seg.bptoggle, .pgrid e .plan) */
+.lp-pricing { background: var(--pt-surface); border-top: 1px solid var(--pt-separator); border-bottom: 1px solid var(--pt-separator); scroll-margin-top: 64px; }
+.lp-pricing .plan { background: var(--pt-bg); box-shadow: none; }
+.lp-pricing .bptoggle { margin: 0 auto 20px; max-width: 400px; }
+.lp-pricing .bptoggle label { position: relative; }
+.lp-pricing .bptoggle label:not(.on) .ic.chk { display: none; }
+.lp-note { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: .875rem; line-height: 1.25rem; color: var(--pt-text-muted); }
+.lp-note .ic { width: 18px; height: 18px; color: var(--pt-primary); margin-top: 1px; }
+
+/* FinalCta (faixa navy sólida — sem degradê) */
+.lp-final { background: var(--pt-brand-navy); color: var(--pt-text-on-dark); border-radius: var(--pt-radius-xl); padding: 28px 20px; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden; }
+.lp-final::after { content: ""; position: absolute; right: -60px; bottom: -80px; width: 240px; height: 160px; background: var(--pt-brand-leaf); opacity: .08; border-radius: 100% 0 100% 0; transform: rotate(-18deg); pointer-events: none; }
+.lp-final h2 { font-size: var(--pt-text-title-lg); line-height: var(--pt-text-title-lg--lh); font-weight: 750; letter-spacing: var(--pt-tracking-tight); }
+.lp-final > div > p { color: var(--pt-text-on-dark-muted); margin-top: 6px; }
+.lp-steps { display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 1; }
+.lp-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.lp-steps .n { width: 28px; height: 28px; border-radius: 99px; background: var(--pt-brand-leaf); color: var(--pt-brand-navy); display: grid; place-items: center; font-weight: 800; font-size: .8125rem; }
+.lp-steps strong { display: block; font-weight: 700; }
+.lp-steps span.d { display: block; color: var(--pt-text-on-dark-muted); font-size: .9375rem; line-height: 1.375rem; }
+.lp-final .lp-ctas { position: relative; z-index: 1; }
+.btn-light { background: var(--pt-surface); color: var(--pt-primary); }
+.btn-light:hover { background: var(--pt-primary-soft); }
+.btn-outline-dark { background: transparent; color: var(--pt-text-on-dark); border-color: rgb(255 255 255 / .7); }
+.btn-outline-dark:hover { background: rgb(255 255 255 / .08); }
+
+/* LandingFooter */
+.lp-foot { margin-top: auto; background: var(--pt-surface); border-top: 1px solid var(--pt-separator); padding: 24px 16px; }
+.lp-foot .lp-in { display: flex; flex-direction: column; gap: 12px; }
+.lp-foot img { height: 28px; align-self: flex-start; }
+.lp-foot nav { display: flex; flex-wrap: wrap; gap: 0 4px; margin-left: -10px; }
+.lp-foot .lp-link { font-weight: 600; font-size: .875rem; color: var(--pt-text-muted); }
+.lp-foot small { font-size: .8125rem; color: var(--pt-text-muted); }
+
+@container app (min-width: 600px) {
+  .lp-head .only-wide { display: inline-flex; }
+  .lp .only-narrow { display: none; }
+  .lp-ctas { flex-direction: row; flex-wrap: wrap; }
+  .lp-ctas .btn { width: auto; }
+  .lp-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container app (min-width: 1024px) {
+  .lp-head .lp-in { min-height: 72px; padding: 0 24px; gap: 8px; }
+  .lp-head .home img { height: 34px; }
+  .lp-sec { padding: 72px 24px; }
+  .lp-hero { padding-top: 56px; padding-bottom: 64px; }
+  .lp-hero .lp-in { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 48px; align-items: center; }
+  .lp-copy { gap: 20px; }
+  .lp-copy h1 { font-size: 3rem; line-height: 3.5rem; }
+  .lp-copy .lead { font-size: 1.1875rem; line-height: 1.875rem; }
+  .lp-device { max-width: 340px; }
+  .lp-device .clockpanel time.clock { font-size: 3.25rem; }
+  .lp-device .punchwrap { --sz: 148px; }
+  .lp-sh { margin-bottom: 32px; }
+  .lp-sh h2 { font-size: 2rem; line-height: 2.5rem; }
+  .lp-feats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .lp-feat { flex-direction: column; padding: 20px; }
+  .lp-pricing { scroll-margin-top: 72px; }
+  .lp-pricing .plan { padding: 20px; }
+  .lp-final { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; padding: 48px 56px; align-items: center; }
+  .lp-final h2 { font-size: 2rem; line-height: 2.5rem; }
+  .lp-final .lp-ctas { grid-column: 1; }
+  .lp-final .lp-steps { grid-column: 2; grid-row: 1 / span 2; }
+  .lp-foot { padding: 28px 24px; }
+  .lp-foot .lp-in { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+  .lp-foot img { align-self: center; }
+}
+
+/* =============================================================================
+   Feature 005 — pagamento pelo Asaas (T004–T005) — screens/payment.html
+   Especificação: components.md §15. Classes só para os mockups; nenhum token novo.
+   ============================================================================= */
+
+/* Indicador de passo do PlanChangeModal */
+.stepnum { font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); font-weight: 650; color: var(--pt-text-muted); margin-bottom: -10px; }
+.sheet-f .btn-back { margin-right: auto; }
+@container app (max-width: 1023px) { .sheet-f .btn-back { margin-right: 0; } }
+
+/* PaymentMethodPicker */
+.methods { display: flex; flex-direction: column; gap: 8px; }
+.method { position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px 14px; border: 1px solid var(--pt-border); border-radius: var(--pt-radius-lg); background: var(--pt-surface); cursor: pointer; }
+.method:hover { background: var(--pt-surface-2); }
+.method input { position: absolute; opacity: 0; pointer-events: none; }
+.method .mi { width: 40px; height: 40px; flex: none; border-radius: var(--pt-radius-md); display: grid; place-items: center; background: var(--pt-primary-soft); color: var(--pt-primary); }
+.method .mt { display: block; font-weight: 650; line-height: 1.375rem; }
+.method .md { display: block; font-size: .875rem; color: var(--pt-text-muted); line-height: 1.25rem; }
+.method .rd { width: 22px; height: 22px; flex: none; margin-left: auto; border-radius: 99px; border: 2px solid var(--pt-border); background: var(--pt-surface); display: grid; place-items: center; }
+.method.on { border: 2px solid var(--pt-primary); padding: 11px 13px; background: var(--pt-primary-soft); }
+.method.on .mi { background: var(--pt-surface); }
+.method.on .rd { border-color: var(--pt-primary); background: var(--pt-primary); }
+.method.on .rd::after { content: ""; width: 8px; height: 8px; border-radius: 99px; background: #fff; }
+.method.off { border-color: var(--pt-separator); cursor: not-allowed; }
+.method.off .mt, .method.off .md { color: var(--pt-text-muted); }
+
+/* PaymentInstructions */
+.payamt { display: flex; flex-direction: column; gap: 2px; }
+.payamt .v { font-size: var(--pt-text-title-lg); line-height: 2rem; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.paycode { font-family: var(--pt-font-mono); font-size: .875rem; line-height: 1.25rem; background: var(--pt-surface-2); border-radius: var(--pt-radius-md); padding: 10px 12px; overflow-wrap: anywhere; color: var(--pt-text); }
+.qrwrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.qr { width: 232px; height: 232px; padding: 16px; background: #fff; border: 1px solid var(--pt-separator); border-radius: var(--pt-radius-md); display: block; }
+.pix { display: flex; flex-direction: column; gap: 12px; }
+.pix .qrwrap { order: 3; }
+.pix .valid { order: 4; }
+@container app (min-width: 1024px) {
+  .pix { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 12px 20px; align-items: start; }
+  .pix > * { grid-column: 2; }
+  .pix .qrwrap { order: 0; grid-column: 1; grid-row: 1 / span 4; }
+  .pix .valid { order: 0; }
+  .qr { width: 232px; height: 232px; }
+}
+@container app (max-width: 1023px) { .qr { width: 200px; height: 200px; } }
+.extl .ic { width: 16px; height: 16px; }
+.waitbox { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-warning-soft); color: var(--pt-text); font-size: .875rem; line-height: 1.25rem; }
+.waitbox > .ic { color: var(--pt-warning); }
+.waitbox strong { display: block; font-size: 1rem; line-height: 1.5rem; font-weight: 700; }
+.paid { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 16px 0 8px; }
+.paid .circ { width: 72px; height: 72px; border-radius: 99px; background: var(--pt-success-soft); color: var(--pt-success); display: grid; place-items: center; margin-bottom: 4px; }
+.paid h3 { font-size: var(--pt-text-title); line-height: 1.75rem; font-weight: 700; }
+
+/* PlanPage — blocos de cobrança */
+.billgrid { display: flex; flex-direction: column; gap: 16px; }
+@container app (min-width: 1024px) { .billgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; } }
+.billcard { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.billcard .bh { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.billcard .bh h2 { font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; }
+.billcard .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.billcard .dl dd { font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; }
+.paymeth { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--pt-separator); }
+.paymeth .row { flex: 1; min-width: 180px; }
+
+/* PaymentsList (sobre .hist) */
+.hist .pact { display: block; margin-top: 6px; }
+.hist .pact .btn { margin-left: -12px; }
+.hist .pact .btn.btn-secondary { margin-left: 0; }
+
+/* CompanyBlockedBanner */
+.blockban { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--pt-radius-lg); background: var(--pt-danger-soft); color: var(--pt-text); }
+.blockban > .ic { width: 24px; height: 24px; color: var(--pt-danger); }
+.blockban .t { font-weight: 700; line-height: 1.5rem; }
+.blockban .d { font-size: .875rem; line-height: 1.25rem; margin-top: 2px; }
+.blockban .d2 { font-size: .8125rem; line-height: 1.125rem; color: var(--pt-text-muted); margin-top: 4px; }
+.blockban .acts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+@container app (min-width: 1024px) { .blockban .acts { flex-direction: row; } }
+
+/* Botão de ponto bloqueado (sobre .punch.wait) */
+.punch.locked .pl { font-size: 1.125rem; }
+.punchhint.why { color: var(--pt-text); max-width: 34ch; }

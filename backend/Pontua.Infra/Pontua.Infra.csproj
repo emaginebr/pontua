@@ -7,6 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 005: IHttpClientFactory (Asaas) do framework compartilhado, sem pacote novo. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Pontua.Domain\Pontua.Domain.csproj" />
     <ProjectReference Include="..\Pontua.Infra.Interfaces\Pontua.Infra.Interfaces.csproj" />
   </ItemGroup>

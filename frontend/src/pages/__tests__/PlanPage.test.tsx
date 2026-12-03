@@ -33,6 +33,9 @@ const FREE_SUBSCRIPTION: SubscriptionInfo = {
   billingPeriod: null,
   currentPeriodStart: "2026-12-01",
   currentPeriodEnd: null,
+  paymentMethod: null,
+  renewalPaymentRequired: false,
+  blocked: null,
   scheduledChange: null,
 };
 
@@ -41,6 +44,9 @@ const BUSINESS_MONTHLY: SubscriptionInfo = {
   billingPeriod: "monthly",
   currentPeriodStart: "2026-12-02",
   currentPeriodEnd: "2027-01-02",
+  paymentMethod: "pix",
+  renewalPaymentRequired: false,
+  blocked: null,
   scheduledChange: null,
 };
 
@@ -52,6 +58,8 @@ const overview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   limits: { maxTeams: 0, maxMembers: 10 },
   overLimit: false,
   canManage: true,
+  pendingPayment: null,
+  billingProfileComplete: true,
   ...overrides,
 });
 
@@ -128,7 +136,16 @@ describe("PlanPage", () => {
 
   it("upgrade: confirma no modal com o valor e o aviso simulado, avisa e recarrega a empresa", async () => {
     const upgraded = overview({
-      subscription: { plan: "team", billingPeriod: "yearly", currentPeriodStart: "2026-12-02", currentPeriodEnd: "2027-12-02", scheduledChange: null },
+      subscription: {
+        plan: "team",
+        billingPeriod: "yearly",
+        currentPeriodStart: "2026-12-02",
+        currentPeriodEnd: "2027-12-02",
+        paymentMethod: "pix",
+        renewalPaymentRequired: false,
+        blocked: null,
+        scheduledChange: null,
+      },
       limits: { maxTeams: 5, maxMembers: 30 },
     });
     const { api, user } = await setup(

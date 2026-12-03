@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pontua.API.Extensions;
+using Pontua.API.Filters;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.DTO;
@@ -49,6 +50,7 @@ public class PunchesController : ControllerBase
     /// (mesmo <c>clientId</c>), <c>future</c> ou <c>too_old</c>.
     /// </summary>
     [HttpPost("punches/offline")]
+    [AllowWhenCompanyBlocked]
     [ProducesResponseType(typeof(OfflineSyncResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]

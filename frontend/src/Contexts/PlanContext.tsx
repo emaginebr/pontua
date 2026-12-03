@@ -4,7 +4,13 @@ import i18n from "../i18n";
 import { useCompany } from "../hooks/useCompany";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { planService } from "../Services/planService";
-import type { PlanChangeInfo, PlanChangeInsertInfo, PlanChangeResult, PlanOverview } from "../types/plan";
+import type {
+  PaymentMethodInsertInfo,
+  PlanChangeInfo,
+  PlanChangeInsertInfo,
+  PlanChangeResult,
+  PlanOverview,
+} from "../types/plan";
 
 export interface PlanContextType {
   // Estado
@@ -25,6 +31,13 @@ export interface PlanContextType {
   change: (data: PlanChangeInsertInfo) => Promise<PlanChangeResult>;
   /** Cancela a troca agendada; depois recarrega o `overview` e a empresa ativa */
   cancelScheduled: () => Promise<void>;
+  /**
+   * Depois de um pagamento confirmado ou de uma cobrança cancelada (005): recarrega o `overview`
+   * e a empresa ativa (limites novos valem na hora)
+   */
+  refreshAfterPayment: () => Promise<void>;
+  /** Troca o meio das renovações (005); depois recarrega o `overview`. Erros são relançados */
+  changePaymentMethod: (data: PaymentMethodInsertInfo) => Promise<void>;
   loadHistory: () => Promise<void>;
   clearError: () => void;
 }
@@ -138,6 +151,19 @@ export const PlanProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [requireCompany, loadOverview, afterChange, handleError]);
 
+  const refreshAfterPayment = useCallback(async (): Promise<void> => {
+    await Promise.all([loadOverview(), afterChange()]);
+  }, [loadOverview, afterChange]);
+
+  const changePaymentMethod = useCallback(
+    async (data: PaymentMethodInsertInfo): Promise<void> => {
+      const id = requireCompany();
+      await planService.changePaymentMethod(id, data);
+      await loadOverview();
+    },
+    [requireCompany, loadOverview],
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<PlanContextType>(
@@ -152,6 +178,8 @@ export const PlanProvider = ({ children }: { children: ReactNode }) => {
       loadOverview,
       change,
       cancelScheduled,
+      refreshAfterPayment,
+      changePaymentMethod,
       loadHistory,
       clearError,
     }),
@@ -166,6 +194,8 @@ export const PlanProvider = ({ children }: { children: ReactNode }) => {
       loadOverview,
       change,
       cancelScheduled,
+      refreshAfterPayment,
+      changePaymentMethod,
       loadHistory,
       clearError,
     ],

@@ -2,7 +2,15 @@ import { Suspense, lazy } from "react";
 import type { ComponentType, LazyExoticComponent } from "react";
 import type { RouteObject } from "react-router-dom";
 import { LoadingState } from "./components/LoadingState";
-import { AccountLayout, NoCompanyLayout, RequireAuth, RequireCompany, RequireRole } from "./components/RouteGuards";
+import { PlanPageUnavailable } from "./components/PlanPageUnavailable";
+import {
+  AccountLayout,
+  LandingUnavailable,
+  NoCompanyLayout,
+  RequireAuth,
+  RequireCompany,
+  RequireRole,
+} from "./components/RouteGuards";
 // Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e login.
 // Cadastro e boas-vindas (uso único) são sob demanda para o chunk inicial ficar abaixo de
 // 500 kB (feature 004); todos os chunks continuam no precache, então abrem offline.
@@ -33,7 +41,35 @@ const lazyPage = (load: () => Promise<{ default: ComponentType }>): LazyExoticCo
     }
   });
 
-// Demais páginas: um chunk por tela, baixado na primeira visita (e pré-cacheado pelo SW)
+/**
+ * Landing pública (`/` sem sessão): chunk próprio e **fora do precache** (`vite.config.ts`), pois
+ * só serve ao visitante com conexão no navegador. Falhou o download: com conexão, recarrega uma
+ * vez (deploy novo, como `lazyPage`); sem conexão (ou na segunda falha), vai para `/entrar`.
+ */
+const LandingPage = lazy(async () => {
+  try {
+    const module = await import("./pages/LandingPage");
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    return module;
+  } catch {
+    if (navigator.onLine && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+      window.location.reload();
+      return new Promise<never>(() => undefined);
+    }
+    return { default: LandingUnavailable };
+  }
+});
+
+/** `/` do visitante: a landing ocupa a tela toda (sem casca), então o fallback também. */
+const visitorHome = (
+  <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
+    <LandingPage />
+  </Suspense>
+);
+
+// Demais páginas: um chunk por tela, baixado na primeira visita (e pré-cacheado pelo SW, menos a
+// `PlanPage`)
 const AccountPage = lazyPage(() => import("./pages/AccountPage"));
 const ApprovalsPage = lazyPage(() => import("./pages/ApprovalsPage"));
 const CollaboratorPunchesPage = lazyPage(() => import("./pages/CollaboratorPunchesPage"));
@@ -47,7 +83,26 @@ const MembersPage = lazyPage(() => import("./pages/MembersPage"));
 const NewCompanyPage = lazyPage(() => import("./pages/NewCompanyPage"));
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"));
 const PositionEditorPage = lazyPage(() => import("./pages/PositionEditorPage"));
-const PlanPage = lazyPage(() => import("./pages/PlanPage"));
+/**
+ * Plano e pagamento (features 004/005): chunk **fora do precache** (`vite.config.ts`) — a tela só
+ * funciona com conexão e nada de pagamento fica guardado no aparelho. Falhou o download: com
+ * conexão, recarrega uma vez (deploy novo); sem conexão (ou na segunda falha), mostra o aviso
+ * offline da página com "Tentar de novo".
+ */
+const PlanPage = lazy(async () => {
+  try {
+    const module = await import("./pages/PlanPage");
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    return module;
+  } catch {
+    if (navigator.onLine && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+      window.location.reload();
+      return new Promise<never>(() => undefined);
+    }
+    return { default: PlanPageUnavailable };
+  }
+});
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
 const RegisterPage = lazyPage(() => import("./pages/RegisterPage"));
@@ -70,7 +125,9 @@ export const routes: RouteObject[] = [
   { path: "/convite/:token", element: page(InvitePage) },
 
   {
-    element: <RequireAuth />,
+    // Sem sessão: `/` mostra a landing (navegador) ou vai para `/entrar` (PWA instalado); as
+    // demais rotas protegidas seguem para `/entrar` com a rota pedida em `state.from`
+    element: <RequireAuth visitorHome={visitorHome} />,
     children: [
       // Autenticadas sem empresa
       {

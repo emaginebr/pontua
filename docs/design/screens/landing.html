@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing pública (proposta) · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Landing pública — PROPOSTA (<code>/</code> para visitantes)</h1><p class="lead">Página inicial para quem ainda não entrou: cabeçalho, hero com prévia real do app, quatro benefícios, planos com alternância Mensal/Anual (mesmos cartões de <a href="plan.html">plan.html</a>), chamada final e rodapé. Todos os CTAs levam a <code>/cadastro</code> ou <code>/entrar</code>. Nenhum recurso além dos que o produto já tem; nenhuma forma de pagamento prometida. O seletor Mensal/Anual é funcional neste mockup (clique ou setas do teclado). Especificação em <a href="../components.md#14-landing-pública--proposta">components.md §14</a>.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="landing.html" aria-current="page">Landing</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="plan.html">Plano</a><a href="states.html">Estados e PWA</a></nav>
+
+  <section class="variant" data-tpl="t-landing" data-sizes="360x780,1280x800" data-caption="primeira dobra">
+    <h2>1. Primeira dobra</h2>
+    <p>No celular, a proposta de valor e os dois CTAs cabem acima da dobra (780 px); a prévia do app começa logo abaixo. No cabeçalho de 360 px ficam só logo, "Entrar" e "Criar conta" — "Planos" vira o link "Ver planos e preços" sob os CTAs. A partir de 600 px o link "Planos" volta ao cabeçalho. No computador, texto à esquerda e prévia à direita.</p>
+  </section>
+
+  <section class="variant" data-tpl="t-landing" data-sizes="360x4580,1280x2360" data-caption="página inteira, Mensal">
+    <h2>2. Página inteira — seletor em "Mensal"</h2>
+    <p>Ordem: cabeçalho (fixo no topo) → hero → "Como funciona" (4 cartões + 3 fatos curtos) → Planos (faixa branca) → chamada final navy com os 3 passos → rodapé. No mensal, cada plano pago mostra o preço por mês e, abaixo, o valor anual com a economia — a economia fica visível sem trocar o seletor.</p>
+  </section>
+
+  <section class="variant" data-tpl="t-pricing-annual" data-sizes="360x1690,1280x770" data-caption="Planos, Anual, foco no seletor">
+    <h2>3. Planos — seletor em "Anual", foco de teclado demonstrado</h2>
+    <p>Preço anual com "equivale a R$ X/mês" e o selo de economia exato de cada plano. Grátis não muda. A troca anuncia "Mostrando preços anuais." numa região <code>aria-live="polite"</code> única (não anuncia cada cartão). Anel de foco laranja de 3 px no rádio "Anual".</p>
+  </section>
+</div>
+
+<!-- ======================= Seção Planos (fonte única, incluída nos dois templates) ======================= -->
+<template id="lp-pricing-src">
+  <section class="lp-sec lp-pricing" id="planos" aria-labelledby="planos-t">
+    <div class="lp-in">
+      <div class="lp-sh center">
+        <p class="section-t">Planos</p>
+        <h2 id="planos-t">Comece grátis e cresça quando precisar</h2>
+        <p>Preço por empresa, com limite de equipes, colaboradores e cargos.</p>
+      </div>
+      <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade dos preços">
+        <label class="on" role="radio" aria-checked="true" tabindex="0" data-p="mensal"><i data-i="check" class="chk"></i>Mensal</label>
+        <label role="radio" aria-checked="false" tabindex="-1" data-p="anual"><i data-i="check" class="chk"></i>Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label>
+      </div>
+      <p class="sr" aria-live="polite" data-live></p>
+
+      <div class="pgrid">
+        <article class="card plan" aria-labelledby="lp-g">
+          <div class="ph"><h3 id="lp-g">Grátis</h3></div>
+          <p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p>
+          <p class="eq"><span>Sem vencimento</span></p>
+          <ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul>
+          <div class="act"><a class="btn btn-primary btn-block" href="#/cadastro" aria-label="Criar conta grátis — plano Grátis">Criar conta grátis</a></div>
+        </article>
+        <article class="card plan" aria-labelledby="lp-e">
+          <div class="ph"><h3 id="lp-e">Equipe</h3></div>
+          <p class="price"><span class="v" data-m="R$&nbsp;39,90" data-a="R$&nbsp;399,00">R$&nbsp;39,90</span><span class="per" data-m="/mês" data-a="/ano">/mês</span></p>
+          <p class="eq"><span data-m="ou R$&nbsp;399,00 no anual" data-a="equivale a R$&nbsp;33,25/mês">ou R$&nbsp;399,00 no anual</span><span class="badge bg-save"><i data-i="percent"></i>economize 16,7%</span></p>
+          <ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul>
+          <div class="act"><a class="btn btn-secondary btn-block" href="#/cadastro" aria-label="Criar conta — plano Equipe">Criar conta</a></div>
+        </article>
+        <article class="card plan" aria-labelledby="lp-m">
+          <div class="ph"><h3 id="lp-m">Empresa</h3></div>
+          <p class="price"><span class="v" data-m="R$&nbsp;99,90" data-a="R$&nbsp;959,00">R$&nbsp;99,90</span><span class="per" data-m="/mês" data-a="/ano">/mês</span></p>
+          <p class="eq"><span data-m="ou R$&nbsp;959,00 no anual" data-a="equivale a R$&nbsp;79,92/mês">ou R$&nbsp;959,00 no anual</span><span class="badge bg-save"><i data-i="percent"></i>economize 20%</span></p>
+          <ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul>
+          <div class="act"><a class="btn btn-secondary btn-block" href="#/cadastro" aria-label="Criar conta — plano Empresa">Criar conta</a></div>
+        </article>
+        <article class="card plan" aria-labelledby="lp-i">
+          <div class="ph"><h3 id="lp-i">Ilimitado</h3></div>
+          <p class="price"><span class="v" data-m="R$&nbsp;249,90" data-a="R$&nbsp;2.249,00">R$&nbsp;249,90</span><span class="per" data-m="/mês" data-a="/ano">/mês</span></p>
+          <p class="eq"><span data-m="ou R$&nbsp;2.249,00 no anual" data-a="equivale a R$&nbsp;187,42/mês">ou R$&nbsp;2.249,00 no anual</span><span class="badge bg-save"><i data-i="percent"></i>economize 25%</span></p>
+          <ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul>
+          <div class="act"><a class="btn btn-secondary btn-block" href="#/cadastro" aria-label="Criar conta — plano Ilimitado">Criar conta</a></div>
+        </article>
+      </div>
+      <p class="lp-note"><i data-i="info"></i><span>Toda empresa começa no plano Grátis. Quem é responsável pela empresa troca de plano quando quiser, pelo próprio app, em Empresa › Plano.</span></p>
+    </div>
+  </section>
+</template>
+
+<!-- ======================= Landing completa ======================= -->
+<template id="t-landing" data-shell="public">
+  <div class="lp" data-period="mensal">
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+    <header class="lp-head">
+      <div class="lp-in">
+        <a class="home" href="#/"><img src="../assets/logo.png" alt="Pontua — página inicial"></a>
+        <nav class="row" style="gap:4px" aria-label="Principal">
+          <a class="lp-link only-wide" href="#planos">Planos</a>
+          <a class="lp-link" href="#/entrar">Entrar</a>
+          <a class="btn btn-primary btn-sm" href="#/cadastro">Criar conta</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="conteudo">
+      <!-- Hero -->
+      <section class="lp-sec lp-hero" aria-labelledby="hero-t">
+        <div class="lp-in">
+          <div class="lp-copy">
+            <p class="lp-eyebrow"><i data-i="smartphone"></i>Ponto eletrônico no celular</p>
+            <h1 id="hero-t">Registre o ponto em dois toques, <em>até sem internet.</em></h1>
+            <p class="lead">Sua equipe marca entrada, saída e intervalos pelo celular. Você acompanha horas, saldos e ajustes num só lugar.</p>
+            <div class="lp-ctas">
+              <a class="btn btn-primary btn-lg btn-block" href="#/cadastro">Criar conta grátis</a>
+              <a class="btn btn-secondary btn-lg btn-block" href="#/entrar">Já tenho conta</a>
+            </div>
+            <ul class="lp-trust">
+              <li><i data-i="circle-check"></i>Plano Grátis sem vencimento</li>
+              <li><i data-i="circle-check"></i>Instala na tela inicial</li>
+            </ul>
+            <a class="btn btn-tertiary only-narrow" href="#planos" style="align-self:flex-start;padding-left:0"><i data-i="arrow-down"></i>Ver planos e preços</a>
+          </div>
+
+          <!-- Prévia decorativa: mesmas peças da tela de ponto (clock.html), sem foco nem leitura -->
+          <div class="lp-preview" aria-hidden="true">
+            <div class="lp-device">
+              <div class="clockpanel on-dark"><p class="date">quarta-feira, 3 de dezembro</p><time class="clock">12:58</time><p class="tz">Horário de Brasília</p>
+                <ol class="steps"><li><span class="nm">Entrada</span><span class="tm"><i data-i="check"></i>08:02</span></li><li><span class="nm">Pausa</span><span class="tm"><i data-i="check"></i>12:01</span></li><li class="next"><span class="nm">Retorno</span><span class="tm">13:00</span></li><li class="todo"><span class="nm">Saída</span><span class="tm">17:00</span></li></ol></div>
+              <div class="punchzone">
+                <div class="punchwrap"><svg class="ring" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="46" fill="none" stroke-width="3.5"/><circle class="prog" cx="50" cy="50" r="46" fill="none" stroke-width="3.5" pathLength="100" stroke-dasharray="50 100"/></svg>
+                  <span class="punch"><i data-i="clock" class="s24"></i><span class="pl">Registrar ponto</span><span class="ps">Retorno · 13:00</span></span></div>
+                <span class="qpill"><i data-i="cloud-upload"></i>1 aguardando envio</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Como funciona -->
+      <section class="lp-sec" id="como-funciona" aria-labelledby="cf-t" style="padding-top:8px">
+        <div class="lp-in">
+          <div class="lp-sh">
+            <p class="section-t">Como funciona</p>
+            <h2 id="cf-t">O ponto do dia a dia, sem papel</h2>
+          </div>
+          <ul class="lp-feats">
+            <li class="card lp-feat"><span class="fi-ic"><i data-i="clock" class="s24"></i></span><div><h3>Ponto em dois toques</h3><p>Entrada, saída e intervalos pelo celular. Histórico e saldo de horas do mês sempre à mão.</p></div></li>
+            <li class="card lp-feat"><span class="fi-ic"><i data-i="cloud-off" class="s24"></i></span><div><h3>Funciona sem internet</h3><p>Sem sinal, a marcação fica guardada no aparelho e é enviada quando a conexão voltar.</p></div></li>
+            <li class="card lp-feat"><span class="fi-ic"><i data-i="lock" class="s24"></i></span><div><h3>Marcações que não se alteram</h3><p>Cada marcação recebe um NSR sequencial da empresa. Esquecimentos viram solicitações para aprovação.</p></div></li>
+            <li class="card lp-feat"><span class="fi-ic"><i data-i="shield-check" class="s24"></i></span><div><h3>Equipes com gerentes</h3><p>Jornada por cargo, semanal ou por períodos. Gerentes acompanham a equipe e aprovam ajustes.</p></div></li>
+          </ul>
+          <ul class="lp-trust" style="margin-top:20px">
+            <li><i data-i="user-plus"></i>Convites por link</li>
+            <li><i data-i="building-2"></i>Uma conta, várias empresas</li>
+            <li><i data-i="download"></i>Celular ou computador</li>
+          </ul>
+        </div>
+      </section>
+
+      <!--PRICING-->
+
+      <!-- Chamada final -->
+      <section class="lp-sec" aria-labelledby="fim-t">
+        <div class="lp-in">
+          <div class="lp-final on-dark">
+            <div><h2 id="fim-t">Comece hoje, no plano Grátis</h2><p>Em poucos minutos sua equipe registra o primeiro ponto.</p></div>
+            <ol class="lp-steps">
+              <li><span class="n" aria-hidden="true">1</span><span><strong>Crie sua conta</strong><span class="d">Com o Google ou com e-mail e senha.</span></span></li>
+              <li><span class="n" aria-hidden="true">2</span><span><strong>Crie a empresa e os cargos</strong><span class="d">Defina a jornada de cada cargo: semanal ou por períodos.</span></span></li>
+              <li><span class="n" aria-hidden="true">3</span><span><strong>Convide a equipe por link</strong><span class="d">Cada pessoa entra com a própria conta e pode participar de mais de uma empresa.</span></span></li>
+            </ol>
+            <div class="lp-ctas">
+              <a class="btn btn-light btn-lg btn-block" href="#/cadastro">Criar conta grátis</a>
+              <a class="btn btn-outline-dark btn-lg btn-block" href="#/entrar">Já tenho conta</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-foot">
+      <div class="lp-in">
+        <img src="../assets/logo.png" alt="Pontua">
+        <nav aria-label="Rodapé"><a class="lp-link" href="#planos">Planos</a><a class="lp-link" href="#/entrar">Entrar</a><a class="lp-link" href="#/cadastro">Criar conta</a></nav>
+        <small>© 2026 Pontua · Ponto eletrônico para celular</small>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<!-- ======================= Só a seção Planos, em Anual ======================= -->
+<template id="t-pricing-annual" data-shell="public">
+  <div class="lp" data-period="anual" data-demo-focus="1"><!--PRICING--></div>
+</template>
+
+<script>
+  /* Inclui a seção Planos (fonte única) nos templates antes de o mockup.js montar as molduras. */
+  (function () {
+    var src = document.getElementById("lp-pricing-src").innerHTML;
+    ["t-landing", "t-pricing-annual"].forEach(function (id) {
+      var t = document.getElementById(id); t.innerHTML = t.innerHTML.replace("<!--PRICING-->", function () { return src; }); /* função: "R$&nbsp;" não vira padrão "$&" */
+    });
+  })();
+</script>
+<script src="mockup.js"></script>
+<script>
+  /* BillingPeriodToggle funcional no mockup: radiogroup com roving tabindex.
+     ←/→/↑/↓ movem e selecionam (circular); Espaço marca o focado; anúncio único em aria-live. */
+  (function () {
+    function apply(sec, period, announce) {
+      var key = period === "anual" ? "a" : "m";
+      sec.querySelectorAll("[data-m]").forEach(function (el) { el.textContent = el.dataset[key]; });
+      sec.querySelectorAll(".bptoggle [role=radio]").forEach(function (r) {
+        var on = r.dataset.p === period;
+        r.classList.toggle("on", on); r.setAttribute("aria-checked", String(on)); r.tabIndex = on ? 0 : -1;
+      });
+      if (announce) sec.querySelector("[data-live]").textContent = period === "anual" ? "Mostrando preços anuais." : "Mostrando preços mensais.";
+    }
+    document.querySelectorAll(".fi .lp-pricing").forEach(function (sec) {
+      var root = sec.closest("[data-period]");
+      apply(sec, root ? root.dataset.period : "mensal", false);
+      var radios = Array.prototype.slice.call(sec.querySelectorAll(".bptoggle [role=radio]"));
+      radios.forEach(function (r, i) {
+        r.addEventListener("click", function () { apply(sec, r.dataset.p, true); r.focus(); });
+        r.addEventListener("keydown", function (e) {
+          var j = null;
+          if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % radios.length;
+          else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + radios.length) % radios.length;
+          else if (e.key === " ") { e.preventDefault(); apply(sec, r.dataset.p, true); return; }
+          if (j !== null) { e.preventDefault(); apply(sec, radios[j].dataset.p, true); radios[j].focus(); }
+        });
+      });
+      if (root && root.dataset.demoFocus) sec.querySelector(".bptoggle [aria-checked=true]").classList.add("demo-focus");
+    });
+  })();
+</script>
+</body>
+</html>

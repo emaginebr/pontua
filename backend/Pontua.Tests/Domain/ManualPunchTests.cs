@@ -128,6 +128,7 @@ public class ManualPunchTests
             _clock.Object,
             new OfflinePunchBatchInfoValidator(),
             new ManualPunchInsertInfoValidator(),
+            new Mock<ISubscriptionService>().Object,
             NullLogger<PunchService>.Instance);
     }
 

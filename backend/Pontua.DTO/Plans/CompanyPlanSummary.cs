@@ -26,6 +26,10 @@ public class CompanyPlanSummary
     [JsonPropertyName("overLimit")]
     public bool OverLimit { get; set; }
 
+    /// <summary>Empresa bloqueada por falta de pagamento (005, R-06), para todos os membros.</summary>
+    [JsonPropertyName("blocked")]
+    public bool Blocked { get; set; }
+
     [JsonPropertyName("scheduledChange")]
     public ScheduledChangeInfo? ScheduledChange { get; set; }
 }

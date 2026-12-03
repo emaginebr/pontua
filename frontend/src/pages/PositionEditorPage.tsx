@@ -27,7 +27,8 @@ import type { PositionInfo } from "../types/position";
 import type { NoPunchScheduleInput, ScheduleInfo } from "../types/schedule";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, isValidYmd, todayInZone } from "../utils/dateTime";
 import { notifySuccess } from "../utils/notify";
-import { planOf, positionsLimitOf } from "../utils/plan";
+import { isCompanyBlocked, planOf, positionsLimitOf } from "../utils/plan";
+import { BlockedReason } from "../components/BlockedReason";
 import { canDeletePosition, isArchivedPosition } from "../utils/position";
 import {
   POSITION_NAME_MAX_LENGTH,
@@ -216,8 +217,8 @@ const PositionEditorPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // No limite (aviso já na tela): "Salvar cargo" está `aria-disabled` e não envia
-    if (createAtLimit) return;
+    // No limite ou com a empresa bloqueada (aviso já na tela): "Salvar cargo" está `aria-disabled`
+    if (createAtLimit || createBlocked) return;
     setSubmitted(true);
     setFormError(null);
     setLimitError(null);
@@ -331,6 +332,8 @@ const PositionEditorPage = () => {
     plan !== null &&
     plan.usage.positions !== undefined &&
     plan.usage.positions >= maxPositions;
+  /** Feature 005: cargo novo com a empresa bloqueada — o 422 `company_blocked` vira aviso em linha */
+  const createBlocked = isNew && isCompanyBlocked(activeCompany);
   const actionTarget = position
     ? { positionId: position.positionId, name: position.name, archived: isArchivedPosition(position) }
     : null;
@@ -582,12 +585,15 @@ const PositionEditorPage = () => {
               loading={saving}
               loadingText={t("comum:saving")}
               disabled={offline}
-              aria-disabled={createAtLimit || undefined}
-              aria-describedby={offline ? "cargo-offline" : createAtLimit ? "cargo-limite" : undefined}
+              aria-disabled={createAtLimit || createBlocked || undefined}
+              aria-describedby={
+                offline ? "cargo-offline" : createBlocked ? "cargo-bloqueio" : createAtLimit ? "cargo-limite" : undefined
+              }
               icon={<Save aria-hidden="true" className="size-5" />}
             >
               {t("cargos:save")}
             </Button>
+            {createBlocked && <BlockedReason id="cargo-bloqueio" inline />}
             {offline && (
               <p id="cargo-offline" className="text-caption text-muted">
                 {t("comum:availableOnline")}

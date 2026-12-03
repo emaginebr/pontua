@@ -18,8 +18,11 @@ public class PlanChange
 
     public PaymentResult PaymentResult { get; set; }
 
-    /// <summary>Referência devolvida pelo gateway (simulado: <c>sim-{guid}</c>).</summary>
+    /// <summary>Referência devolvida pelo gateway (Asaas: <c>pay_…</c>; simulado: <c>sim-{guid}</c>).</summary>
     public string? PaymentReference { get; set; }
+
+    /// <summary>Cobrança que efetivou a mudança (005); nula nas mudanças sem cobrança e nas da 004.</summary>
+    public long? PaymentId { get; set; }
 
     /// <summary>Nulo em mudanças automáticas (renovação, aplicação do agendamento, carga inicial).</summary>
     public long? ChangedByUserId { get; set; }

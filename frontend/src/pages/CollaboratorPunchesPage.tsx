@@ -20,6 +20,9 @@ import { TextArea } from "../components/TextArea";
 import { UNASSIGNED_KEY } from "../components/TeamsView";
 import { useApprovals } from "../hooks/useApprovals";
 import { useCompany } from "../hooks/useCompany";
+import { useCompanyBlocked } from "../hooks/useCompanyBlocked";
+import { BlockedReason } from "../components/BlockedReason";
+import { Notice } from "../components/Notice";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
@@ -102,6 +105,8 @@ const CollaboratorPunchesPage = () => {
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = todayInZone(timeZone);
   const offline = !isOnline;
+  // Feature 005: empresa bloqueada — aprovar/rejeitar indisponíveis com o motivo (§15.9)
+  const { blocked: companyBlocked, blockedError, handleBlockedError } = useCompanyBlocked();
   const { month, start, end } = period.query;
 
   const memberId = Number(rawMember);
@@ -242,6 +247,7 @@ const CollaboratorPunchesPage = () => {
   };
 
   const reviewFailed = (err: unknown) => {
+    if (handleBlockedError(err)) return;
     if (isApiError(err) && err.status === ALREADY_REVIEWED_STATUS) {
       notifyWarning(t("aprovacoes:conflict"), t("aprovacoes:conflictText"));
       return;
@@ -293,9 +299,11 @@ const CollaboratorPunchesPage = () => {
             variant="reject"
             size="sm"
             disabled={offline || busy}
-            aria-describedby={offline ? offlineId : undefined}
+            aria-disabled={companyBlocked || undefined}
+            aria-describedby={companyBlocked ? "colaborador-bloqueio" : offline ? offlineId : undefined}
             aria-label={t("aprovacoes:rejectLabel", { punch: label, name: member.name })}
             onClick={() => {
+              if (companyBlocked) return;
               setRejectNote("");
               setRejectTarget({ punch, label, date: punch.workDate, correctionOf: originalTimeOf(punch) });
             }}
@@ -307,9 +315,12 @@ const CollaboratorPunchesPage = () => {
             variant="success"
             size="sm"
             disabled={offline || busy}
-            aria-describedby={offline ? offlineId : undefined}
+            aria-disabled={companyBlocked || undefined}
+            aria-describedby={companyBlocked ? "colaborador-bloqueio" : offline ? offlineId : undefined}
             aria-label={t("aprovacoes:approveLabel", { punch: label, name: member.name })}
-            onClick={() => void handleApprove(punch)}
+            onClick={() => {
+              if (!companyBlocked) void handleApprove(punch);
+            }}
             icon={<Check aria-hidden="true" className="size-5" />}
           >
             {t("aprovacoes:approve")}
@@ -423,6 +434,12 @@ const CollaboratorPunchesPage = () => {
             options={FILTERS.map((value) => ({ value, label: t(`equipes:collaborator.filters.${value}`) }))}
           />
           <StaleDataNotice stale={history.stale} fetchedAt={history.fetchedAt} timeZone={timeZone} />
+          {companyBlocked && canReview && <BlockedReason id="colaborador-bloqueio" inline />}
+          {blockedError && (
+            <Notice variant="danger" role="alert">
+              {blockedError}
+            </Notice>
+          )}
           {!isDesktop && summaryCard}
           {history.loading && days.length === 0 ? (
             <LoadingState lines={5} />

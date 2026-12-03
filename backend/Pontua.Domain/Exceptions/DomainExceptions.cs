@@ -95,3 +95,45 @@ public class PlanLimitException : BusinessRuleException, ICodedException
     /// <summary>Diferença para caber no destino (só em <see cref="PLAN_DOWNGRADE_BLOCKED"/>).</summary>
     public Pontua.DTO.Plans.DowngradeGapInfo? Gap { get; }
 }
+
+/// <summary>
+/// Empresa bloqueada por falta de pagamento (005, R-06) → 422 com <c>codigo = company_blocked</c>. A mensagem depende
+/// do papel: o responsável pode pagar ou ir para o Grátis; os demais falam com ele.
+/// </summary>
+public class CompanyBlockedException : BusinessRuleException, ICodedException
+{
+    public const string COMPANY_BLOCKED = "company_blocked";
+    public const string OWNER_MESSAGE =
+        "A empresa está bloqueada por falta de pagamento. Pague a cobrança pendente ou mude para o plano Grátis.";
+    public const string MEMBER_MESSAGE =
+        "A empresa está bloqueada por falta de pagamento. Fale com o responsável pela empresa.";
+
+    public CompanyBlockedException(bool isOwner) : base(isOwner ? OWNER_MESSAGE : MEMBER_MESSAGE) { }
+
+    public string Code => COMPANY_BLOCKED;
+}
+
+/// <summary>Contratar ou trocar para plano pago sem dados de cobrança (005) → 422 <c>billing_profile_required</c>.</summary>
+public class BillingProfileRequiredException : BusinessRuleException, ICodedException
+{
+    public const string BILLING_PROFILE_REQUIRED = "billing_profile_required";
+    public const string DEFAULT_MESSAGE = "Informe os dados de cobrança antes de contratar.";
+
+    public BillingProfileRequiredException() : base(DEFAULT_MESSAGE) { }
+
+    public string Code => BILLING_PROFILE_REQUIRED;
+}
+
+/// <summary>
+/// Serviço de pagamento fora do ar, timeout, 429/5xx ou recusando a configuração (005) → 503
+/// <c>payment_gateway_unavailable</c>. Nada fica pendente pela metade (plan.md › Fluxos-chave).
+/// </summary>
+public class PaymentGatewayException : DomainException, ICodedException
+{
+    public const string PAYMENT_GATEWAY_UNAVAILABLE = "payment_gateway_unavailable";
+    public const string DEFAULT_MESSAGE = "Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.";
+
+    public PaymentGatewayException(string message = DEFAULT_MESSAGE) : base(message) { }
+
+    public string Code => PAYMENT_GATEWAY_UNAVAILABLE;
+}

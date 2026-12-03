@@ -12,6 +12,7 @@ import {
   CloudOff,
   History,
   Info,
+  Lock,
   Minus,
   RefreshCw,
   Undo2,
@@ -27,16 +28,27 @@ import { PlanCard } from "../components/PlanCard";
 import { PlanChangeModal } from "../components/PlanChangeModal";
 import type { PlanChangeTarget } from "../components/PlanChangeModal";
 import { PlanUsage } from "../components/PlanUsage";
-import { SimulatedPaymentNotice } from "../components/SimulatedPaymentNotice";
+import { PaymentModeNotice } from "../components/PaymentModeNotice";
+import { PLAN_FREE_PARAM, PLAN_PAY_PARAM } from "../components/CompanyBlockedBanner";
+import { PaymentsSection } from "../components/PaymentsList";
+import {
+  BillingProfileCard,
+  PendingPaymentCard,
+  RenewalMethod,
+  RenewalNotice,
+  RenewalRequiredNotice,
+} from "../components/PlanBillingBlocks";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePlan } from "../hooks/usePlan";
 import { toErrorMessage } from "../Services/apiClient";
+import type { PaymentInfo } from "../types/payment";
+import { isPayableStatus } from "../types/payment";
 import type { BillingPeriod, PaymentResult, PlanCatalogItem, PlanChangeInfo, PlanCode, PlanOverview } from "../types/plan";
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
-import { formatCents, maxDiscountPercent } from "../utils/plan";
+import { formatCents, isCompanyBlocked, maxDiscountPercent } from "../utils/plan";
 
 const PERIOD_PARAM = "periodo";
 const PERIOD_VALUES: Record<BillingPeriod, string> = { monthly: "mensal", yearly: "anual" };
@@ -50,9 +62,11 @@ const PAYMENT_BADGE: Record<PaymentResult, { icon: LucideIcon; className: string
 
 /**
  * Plano da empresa (`/empresa/plano`, components.md §13.8, mockup plan.html; US2/US3, FR-023):
- * aviso de pagamento simulado, "Seu plano" (vigência, uso e troca agendada), seletor de
+ * aviso de ambiente de pagamento, "Seu plano" (vigência, uso e troca agendada), seletor de
  * periodicidade, os quatro cartões e o histórico de trocas (responsável). Só o responsável troca
- * o plano; os demais veem tudo sem ações. Sem conexão: aviso, sem cache.
+ * o plano; os demais veem tudo sem ações. Sem conexão: aviso, sem cache. Feature 005 (Asaas, só o
+ * responsável): "Cobrança pendente" e "Dados de cobrança" (components.md §15.6). O chunk desta
+ * página fica fora do precache (`vite.config.ts`): plano e pagamento só funcionam com conexão.
  */
 const PlanPage = () => {
   const { t } = useTranslation();
@@ -65,11 +79,48 @@ const PlanPage = () => {
   const myPlanRef = useRef<HTMLHeadingElement>(null);
   const [target, setTarget] = useState<PlanChangeTarget | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  /** "Pagar" uma cobrança pendente: o modal abre direto nas instruções */
+  const [payment, setPayment] = useState<PaymentInfo | null>(null);
+  /** Pagar a renovação de assinatura sem cobrança no provedor (R-10) */
+  const [renewal, setRenewal] = useState(false);
   const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  // Vindo do aviso de bloqueio ou da renovação em `/empresa`: `?pagar=1` abre as instruções da
+  // cobrança aberta; `?gratis=1` abre a troca para o Grátis
+  const payParam = searchParams.get(PLAN_PAY_PARAM);
+  const freeParam = searchParams.get(PLAN_FREE_PARAM);
+  useEffect(() => {
+    if (!overview || (!payParam && !freeParam)) return;
+    if (overview.canManage) {
+      const pending = overview.pendingPayment;
+      const free = overview.plans.find((item) => item.code === "free") ?? null;
+      if (payParam && pending && isPayableStatus(pending.status)) {
+        const plan = overview.plans.find((item) => item.code === pending.plan) ?? null;
+        setTarget(pending.kind !== "renewal" && plan ? { plan, billingPeriod: pending.billingPeriod } : null);
+        setPayment(pending);
+        setRenewal(false);
+        setModalOpen(true);
+      } else if (freeParam && free) {
+        setTarget({ plan: free, billingPeriod: null });
+        setPayment(null);
+        setRenewal(false);
+        setModalOpen(true);
+      }
+    }
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        params.delete(PLAN_PAY_PARAM);
+        params.delete(PLAN_FREE_PARAM);
+        return params;
+      },
+      { replace: true },
+    );
+  }, [overview, payParam, freeParam, setSearchParams]);
 
   const rawPeriod = searchParams.get(PERIOD_PARAM);
   const period: BillingPeriod =
@@ -108,7 +159,33 @@ const PlanPage = () => {
 
   const openChange = (plan: PlanCatalogItem, billingPeriod: BillingPeriod | null) => {
     setTarget({ plan, billingPeriod });
+    setPayment(null);
+    setRenewal(false);
     setModalOpen(true);
+  };
+
+  /** Troca pendente: o alvo permite "Gerar nova cobrança"; renovação não tem alvo. */
+  const openPay = (pending: PaymentInfo) => {
+    const plan = overview?.plans.find((item) => item.code === pending.plan) ?? null;
+    setTarget(pending.kind !== "renewal" && plan ? { plan, billingPeriod: pending.billingPeriod } : null);
+    setPayment(pending);
+    setRenewal(false);
+    setModalOpen(true);
+  };
+
+  /** Renovação exigida (R-10): mesmo plano e periodicidade, direto na forma de pagamento. */
+  const openRenewal = () => {
+    const current = overview?.plans.find((item) => item.code === overview.subscription.plan) ?? null;
+    if (!current || !overview?.subscription.billingPeriod) return;
+    setTarget({ plan: current, billingPeriod: overview.subscription.billingPeriod });
+    setPayment(null);
+    setRenewal(true);
+    setModalOpen(true);
+  };
+
+  const openFree = () => {
+    const free = overview?.plans.find((item) => item.code === "free") ?? null;
+    if (free) openChange(free, null);
   };
 
   const header = <PageHeader title={t("plano:title")} backTo="/empresa" backLabel={t("empresa:title")} />;
@@ -129,12 +206,57 @@ const PlanPage = () => {
   }
 
   const canManage = overview.canManage;
+  // 005: cobrança real (Asaas) — o simulado segue a 004, sem dados de cobrança nem pendências
+  const billing = canManage && overview.paymentMode !== "simulated";
+  const pending = overview.pendingPayment;
+  // Renovação ainda não vencida é só um aviso discreto (US2); troca pendente ou renovação vencida
+  // exigem ação e ganham o bloco "Cobrança pendente"
+  const showPending = billing && pending !== null && (pending.kind !== "renewal" || pending.status === "overdue");
+  const upcomingRenewal =
+    billing && pending !== null && pending.kind === "renewal" && pending.status === "pending" ? pending : null;
+  // US3: empresa bloqueada — a cobrança vencida sobe ao topo e só o Grátis fica selecionável
+  const companyBlocked = overview.subscription.blocked !== null || isCompanyBlocked(activeCompany);
+  const pendingOnTop = showPending && companyBlocked && pending?.status === "overdue";
+  const renewalRequired =
+    billing && overview.subscription.renewalPaymentRequired && pending === null && !companyBlocked;
+  const currentName =
+    overview.plans.find((item) => item.code === overview.subscription.plan)?.name ?? t(`plano:names.${overview.subscription.plan}`);
+  const pendingCard =
+    showPending && pending ? (
+      <PendingPaymentCard
+        overview={overview}
+        payment={pending}
+        offline={offline}
+        onPay={() => openPay(pending)}
+        onFree={pendingOnTop ? openFree : undefined}
+      />
+    ) : null;
 
   return (
     <>
       {header}
       <div className="flex flex-col gap-5">
-        {overview.paymentMode === "simulated" && <SimulatedPaymentNotice />}
+        {pendingOnTop && pendingCard}
+
+        <PaymentModeNotice mode={overview.paymentMode} />
+
+        {upcomingRenewal && <RenewalNotice payment={upcomingRenewal} onPay={() => openPay(upcomingRenewal)} />}
+
+        {renewalRequired && (
+          <RenewalRequiredNotice
+            planLabel={
+              overview.subscription.billingPeriod
+                ? t("plano:planWithPeriod", {
+                    plan: currentName,
+                    period: t(`plano:periodsLower.${overview.subscription.billingPeriod}`),
+                  })
+                : currentName
+            }
+            periodEnd={overview.subscription.currentPeriodEnd}
+            offline={offline}
+            onPay={openRenewal}
+          />
+        )}
 
         <MyPlan
           overview={overview}
@@ -142,7 +264,16 @@ const PlanPage = () => {
           offline={offline}
           canceling={canceling}
           onCancelScheduled={() => void handleCancelScheduled()}
+          showMethod={billing}
         />
+
+        {billing && (
+          // Lado a lado só com os dois cartões; sozinho, "Dados de cobrança" ocupa a largura toda (A-3)
+          <div className={pendingCard && !pendingOnTop ? "grid grid-cols-1 gap-5 lg:grid-cols-2" : "grid grid-cols-1 gap-5"}>
+            {!pendingOnTop && pendingCard}
+            <BillingProfileCard offline={offline} />
+          </div>
+        )}
 
         <section aria-labelledby="plano-escolha" className="flex flex-col gap-3">
           <h2 id="plano-escolha" className="text-title text-text">
@@ -152,6 +283,11 @@ const PlanPage = () => {
           {!canManage && (
             <Notice variant="info" icon={Info}>
               {t("plano:page.ownerOnly")}
+            </Notice>
+          )}
+          {canManage && companyBlocked && (
+            <Notice id="plano-bloqueado" variant="danger" icon={Lock} role={null}>
+              {t("pagamento:blocked.gridNotice")}
             </Notice>
           )}
           <ul
@@ -170,11 +306,14 @@ const PlanPage = () => {
                     canManage={canManage}
                     offline={offline}
                     onSelect={openChange}
+                    lockedReasonId={canManage && companyBlocked ? "plano-bloqueado" : undefined}
                   />
                 </li>
               ))}
           </ul>
         </section>
+
+        {canManage && <PaymentsSection plans={overview.plans} timeZone={timeZone} onPay={openPay} />}
 
         {canManage && <PlanHistory overview={overview} timeZone={timeZone} />}
       </div>
@@ -186,6 +325,9 @@ const PlanPage = () => {
         overview={overview}
         timeZone={timeZone}
         onDone={focusMyPlan}
+        payment={payment}
+        renewal={renewal}
+        companyBlocked={companyBlocked}
       />
     </>
   );
@@ -201,12 +343,14 @@ interface MyPlanProps {
   offline: boolean;
   canceling: boolean;
   onCancelScheduled: () => void;
+  /** 005 (👑, Asaas): linha "Renovação por PIX" + "Alterar" */
+  showMethod?: boolean;
 }
 
 const planNameOf = (overview: PlanOverview, code: PlanCode, fallback: string): string =>
   overview.plans.find((plan) => plan.code === code)?.name ?? fallback;
 
-const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled }: MyPlanProps) => {
+const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled, showMethod = false }: MyPlanProps) => {
   const { t } = useTranslation();
   const { subscription, usage, limits, canManage } = overview;
   const current = overview.plans.find((plan) => plan.code === subscription.plan) ?? null;
@@ -223,7 +367,9 @@ const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled }:
         : t("plano:page.billingMonthly", { price: formatCents(current.monthlyCents) });
   const validity = !end
     ? t("plano:page.noExpiry")
-    : scheduled
+    : subscription.blocked
+      ? t("pagamento:page.renewalOverdue", { date: formatYmdNumeric(end) })
+      : scheduled
       ? t("plano:page.validUntil", { date: formatYmdNumeric(end) })
       : t("plano:page.renewsOn", { date: formatYmdNumeric(end) });
 
@@ -272,6 +418,10 @@ const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled }:
           )}
         </div>
       </div>
+
+      {showMethod && subscription.plan !== "free" && subscription.paymentMethod && (
+        <RenewalMethod method={subscription.paymentMethod} offline={offline} />
+      )}
 
       {scheduled && (
         <div className="mt-4 flex items-start gap-2.5 rounded-control bg-warning-soft px-3.5 py-3 text-body-sm text-text">

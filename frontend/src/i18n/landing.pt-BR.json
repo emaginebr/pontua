@@ -1,0 +1,82 @@
+{
+  "documentTitle": "Pontua — ponto eletrônico no celular",
+  "homeLink": "Pontua — página inicial",
+  "nav": {
+    "label": "Principal",
+    "plans": "Planos",
+    "signIn": "Entrar",
+    "signUp": "Criar conta"
+  },
+  "hero": {
+    "eyebrow": "Ponto eletrônico no celular",
+    "titleStart": "Registre o ponto em dois toques,",
+    "titleHighlight": "até sem internet.",
+    "lead": "Sua equipe marca entrada, saída e intervalos pelo celular. Você acompanha horas, saldos e ajustes num só lugar.",
+    "signUp": "Criar conta grátis",
+    "signIn": "Já tenho conta",
+    "factFree": "Plano Grátis sem vencimento",
+    "factInstall": "Instala na tela inicial",
+    "seePlans": "Ver planos e preços"
+  },
+  "preview": {
+    "date": "quarta-feira, 3 de dezembro",
+    "time": "12:58",
+    "zone": "Horário de Brasília",
+    "in": "Entrada",
+    "break": "Pausa",
+    "back": "Retorno",
+    "out": "Saída",
+    "punch": "Registrar ponto",
+    "next": "Retorno · 13:00",
+    "queue": "1 aguardando envio"
+  },
+  "features": {
+    "label": "Como funciona",
+    "title": "O ponto do dia a dia, sem papel",
+    "punchTitle": "Ponto em dois toques",
+    "punchText": "Entrada, saída e intervalos pelo celular. Histórico e saldo de horas do mês sempre à mão.",
+    "offlineTitle": "Funciona sem internet",
+    "offlineText": "Sem sinal, a marcação fica guardada no aparelho e é enviada quando a conexão voltar.",
+    "nsrTitle": "Marcações que não se alteram",
+    "nsrText": "Cada marcação recebe um NSR sequencial da empresa. Esquecimentos viram solicitações para aprovação.",
+    "teamsTitle": "Equipes com gerentes",
+    "teamsText": "Jornada por cargo, semanal ou por períodos. Gerentes acompanham a equipe e aprovam ajustes.",
+    "factInvites": "Convites por link",
+    "factCompanies": "Uma conta, várias empresas",
+    "factDevices": "Celular ou computador"
+  },
+  "pricing": {
+    "label": "Planos",
+    "title": "Comece grátis e cresça quando precisar",
+    "text": "Preço por empresa, com limite de equipes, colaboradores e cargos.",
+    "toggleLabel": "Periodicidade dos preços",
+    "announceYearly": "Mostrando preços anuais.",
+    "announceMonthly": "Mostrando preços mensais.",
+    "note": "Toda empresa começa no plano Grátis. Quem é responsável pela empresa troca de plano quando quiser, pelo próprio app, em Empresa › Plano."
+  },
+  "planCard": {
+    "noExpiry": "Sem vencimento",
+    "orYearly": "ou {{value}} no anual",
+    "priceFreeLabel": "{{value}}, sem cobrança, sem vencimento",
+    "priceMonthlyLabel": "{{value}} por mês, ou {{yearly}} no anual, economia de {{percent}}%",
+    "signUpFree": "Criar conta grátis",
+    "signUp": "Criar conta",
+    "signUpLabel": "{{label}} — plano {{plan}}"
+  },
+  "final": {
+    "title": "Comece hoje, no plano Grátis",
+    "text": "Em poucos minutos sua equipe registra o primeiro ponto.",
+    "step1Title": "Crie sua conta",
+    "step1Text": "Com o Google ou com e-mail e senha.",
+    "step2Title": "Crie a empresa e os cargos",
+    "step2Text": "Defina a jornada de cada cargo: semanal ou por períodos.",
+    "step3Title": "Convide a equipe por link",
+    "step3Text": "Cada pessoa entra com a própria conta e pode participar de mais de uma empresa.",
+    "signUp": "Criar conta grátis",
+    "signIn": "Já tenho conta"
+  },
+  "footer": {
+    "label": "Rodapé",
+    "copyright": "© {{year}} Pontua · Ponto eletrônico para celular"
+  }
+}

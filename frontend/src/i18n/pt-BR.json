@@ -251,7 +251,10 @@
       "offlineHint": ". A marcação será guardada neste aparelho e enviada depois.",
       "lineOutside": "Marcação extra · pendente de aprovação",
       "lineOffline": "{{period}} · enviada depois",
-      "lineExpected": "{{period}} · previsto {{time}}"
+      "lineExpected": "{{period}} · previsto {{time}}",
+      "blocked": "Ponto bloqueado",
+      "blockedLine": "Empresa com pagamento pendente",
+      "blockedHint": "Não é possível registrar ponto: a empresa está bloqueada por falta de pagamento."
     },
     "today": {
       "title": "Marcações de hoje",
@@ -263,6 +266,8 @@
       "outsideWorkday": "Fora do dia útil",
       "valid": "Válida",
       "notYet": "ainda não marcada",
+      "offlineRejected": "Marcação sem conexão",
+      "notSentBlocked": "Não enviado: empresa bloqueada",
       "queuedHint": "Ao reconectar, as marcações são enviadas e ficam como \"Offline · Pendente\" até a aprovação."
     },
     "confirm": {
@@ -293,11 +298,13 @@
       "notAllowedToast_other": "{{count}} marcações feitas sem conexão não foram registradas.",
       "notAllowedDescription": "Seu cargo não registra ponto na data da marcação.",
       "rejectedTitle": "Uma marcação feita sem conexão foi recusada.",
+      "rejectedTitleBlocked": "Uma marcação feita sem conexão não foi enviada.",
       "rejectedDetail": "{{date}} às {{time}} — {{reason}}.",
       "rejectedCompany": "Empresa: {{name}}.",
       "reasons": {
         "future": "horário no futuro",
-        "too_old": "horário fora do limite permitido"
+        "too_old": "horário fora do limite permitido",
+        "company_blocked": "empresa bloqueada por falta de pagamento"
       },
       "dismiss": "Entendi",
       "unavailable": "Este navegador não permite guardar marcações sem conexão (navegação privada ou armazenamento cheio). Registre o ponto com internet."
@@ -517,6 +524,22 @@
   },
   "empresa": {
     "title": "Empresa",
+    "blocked": {
+      "title": "A empresa está bloqueada por falta de pagamento.",
+      "ownerDetail": "Renovação do plano {{plan}} de {{value}} vencida em {{date}}. Ninguém registra ponto nem cadastra nada novo até o pagamento.",
+      "ownerGeneric": "Ninguém registra ponto nem cadastra nada novo até o pagamento.",
+      "memberDetail": "Fale com o responsável pela empresa.",
+      "memberCaption": "Enquanto isso, não é possível registrar ponto. O histórico continua disponível.",
+      "payNow": "Pagar agora",
+      "toFree": "Mudar para o Grátis",
+      "createReason": "Indisponível: a empresa está bloqueada por falta de pagamento."
+    },
+    "renewal": {
+      "due": "Sua renovação de {{value}} vence em {{date}}.",
+      "dueCard": "Sua renovação de {{value}} será cobrada no cartão em {{date}}.",
+      "pay": "Pagar",
+      "payLabel": "Pagar a renovação de {{value}}"
+    },
     "newTitle": "Criar empresa",
     "settingsTitle": "Configurações",
     "settings": {
@@ -620,7 +643,8 @@
         "plan": {
           "title": "Plano",
           "withPeriod": "{{plan}} · {{period}}",
-          "scheduled": "{{plan}} · muda para {{target}} em {{date}}"
+          "scheduled": "{{plan}} · muda para {{target}} em {{date}}",
+          "blocked": "{{plan}} · pagamento vencido"
         },
         "settings": {
           "title": "Configurações",

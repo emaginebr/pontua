@@ -38,6 +38,8 @@ import { SummaryHeader } from "../components/SummaryHeader";
 import { TextField } from "../components/TextField";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
+import { useCompanyBlocked } from "../hooks/useCompanyBlocked";
+import { BlockedReason } from "../components/BlockedReason";
 import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { useMembers } from "../hooks/useMembers";
@@ -92,6 +94,8 @@ const MemberDetailPage = () => {
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = todayInZone(timeZone);
   const offline = !isOnline;
+  // Feature 005: empresa bloqueada — "Reativar" indisponível com o motivo (§15.9)
+  const { blocked: companyBlocked, blockedError, handleBlockedError } = useCompanyBlocked();
   const { month, start, end } = filter.query;
 
   const [loadingMember, setLoadingMember] = useState(validId);
@@ -300,6 +304,8 @@ const MemberDetailPage = () => {
         setReactivateRefusal(err.mensagem);
         return;
       }
+      // Feature 005: empresa bloqueada no meio do caminho — aviso em linha, abaixo de "Reativar"
+      if (handleBlockedError(err)) return;
       failed(err);
       throw err;
     }
@@ -444,9 +450,25 @@ const MemberDetailPage = () => {
                   </>
                 ) : (
                   <>
-                    <Button variant="secondary" fullWidth disabled={offline} onClick={() => setDialog("reactivate")} icon={<UserCheck aria-hidden="true" className="size-5" />}>
+                    <Button
+                      variant="secondary"
+                      fullWidth
+                      disabled={offline}
+                      aria-disabled={companyBlocked || undefined}
+                      aria-describedby={companyBlocked ? "membro-bloqueio" : undefined}
+                      onClick={() => {
+                        if (!companyBlocked) setDialog("reactivate");
+                      }}
+                      icon={<UserCheck aria-hidden="true" className="size-5" />}
+                    >
                       {t("membros:reactivate.button", { name: firstName })}
                     </Button>
+                    {companyBlocked && <BlockedReason id="membro-bloqueio" inline />}
+                    {blockedError && (
+                      <Notice variant="danger" role="alert">
+                        {blockedError}
+                      </Notice>
+                    )}
                     {reactivateLimit && <PlanLimitError message={reactivateLimit} canManage={isOwner} />}
                     {reactivateRefusal && (
                       <Notice variant="danger" role="alert">

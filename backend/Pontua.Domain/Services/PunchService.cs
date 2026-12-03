@@ -51,6 +51,7 @@ public class PunchService : IPunchService
     private readonly IClock _clock;
     private readonly IValidator<OfflinePunchBatchInfo> _offlineValidator;
     private readonly IValidator<ManualPunchInsertInfo> _manualValidator;
+    private readonly ISubscriptionService _subscriptionService;
     private readonly ILogger<PunchService> _logger;
 
     public PunchService(
@@ -67,6 +68,7 @@ public class PunchService : IPunchService
         IClock clock,
         IValidator<OfflinePunchBatchInfo> offlineValidator,
         IValidator<ManualPunchInsertInfo> manualValidator,
+        ISubscriptionService subscriptionService,
         ILogger<PunchService> logger)
     {
         _punchRepository = punchRepository;
@@ -82,6 +84,7 @@ public class PunchService : IPunchService
         _clock = clock;
         _offlineValidator = offlineValidator;
         _manualValidator = manualValidator;
+        _subscriptionService = subscriptionService;
         _logger = logger;
     }
 
@@ -156,6 +159,9 @@ public class PunchService : IPunchService
         var now = _clock.UtcNow;
         var retroLimit = _companyClock.LocalDate(now, company.TimeZone).AddDays(-company.ManualRetroDays);
 
+        // 005 (R-06): empresa bloqueada aceita só as marcações feitas antes do início do bloqueio.
+        var blockedAt = await _subscriptionService.GetBlockedAtAsync(companyId);
+
         // Cargo sem ponto (R-03 da 003): avaliado na data local do punchedAt de cada item, com as versões carregadas uma vez.
         var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, new[] { memberId });
         bool RecordsPunchesOn(DateOnly date) =>
@@ -167,7 +173,7 @@ public class PunchService : IPunchService
             OfflinePunchBatchInfoValidator.TryParseClientId(item.ClientId, out var clientId);
             OfflinePunchBatchInfoValidator.TryParsePunchedAt(item.PunchedAt, out var punchedAt);
             var (result, punch) = await SyncItemAsync(
-                company, memberId, userId, clientId, punchedAt.UtcDateTime, now, retroLimit, RecordsPunchesOn);
+                company, memberId, userId, clientId, punchedAt.UtcDateTime, now, retroLimit, RecordsPunchesOn, blockedAt);
             outcomes.Add((item.ClientId!.Trim(), result, punch));
         }
 
@@ -366,11 +372,14 @@ public class PunchService : IPunchService
         DateTime punchedAtUtc,
         DateTime now,
         DateOnly retroLimit,
-        Func<DateOnly, bool> recordsPunchesOn)
+        Func<DateOnly, bool> recordsPunchesOn,
+        DateTime? blockedAt)
     {
         var existing = await _punchRepository.GetByClientIdAsync(memberId, clientId);
         if (existing != null)
             return (OfflineSyncItemResult.DUPLICATE, existing);
+        if (blockedAt != null && punchedAtUtc >= blockedAt.Value)
+            return (OfflineSyncItemResult.COMPANY_BLOCKED, null);
 
         if (punchedAtUtc > now + FUTURE_TOLERANCE)
             return (OfflineSyncItemResult.FUTURE, null);

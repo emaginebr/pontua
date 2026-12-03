@@ -63,7 +63,9 @@ export const QueueIndicator = ({
         const company = companyNameOf?.(item.companyId) ?? null;
         return (
           <Notice key={item.clientId} variant="danger" role="alert" icon={TriangleAlert} className="w-full">
-            <p className="font-bold">{t("ponto:queue.rejectedTitle")}</p>
+            <p className="font-bold">
+              {item.rejectReason === "company_blocked" ? t("ponto:queue.rejectedTitleBlocked") : t("ponto:queue.rejectedTitle")}
+            </p>
             <p>
               {t("ponto:queue.rejectedDetail", {
                 date,

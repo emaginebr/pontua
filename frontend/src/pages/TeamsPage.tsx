@@ -20,7 +20,8 @@ import { useTeam } from "../hooks/useTeam";
 import { toErrorMessage } from "../Services/apiClient";
 import type { TeamInfo } from "../types/team";
 import { notifyError, notifySuccess } from "../utils/notify";
-import { planOf } from "../utils/plan";
+import { isCompanyBlocked, planOf } from "../utils/plan";
+import { BlockedReason } from "../components/BlockedReason";
 import { joinNames } from "../utils/search";
 
 type FormState = { mode: "create" } | { mode: "rename"; team: TeamInfo };
@@ -47,6 +48,9 @@ const TeamsPage = () => {
   const teamsLoaded = !(loading && teams.length === 0);
   const teamsNotAllowed = isOwner && maxTeams === 0;
   const atTeamLimit = isOwner && maxTeams !== null && maxTeams > 0 && teamsLoaded && teams.length >= maxTeams;
+  // Feature 005: empresa bloqueada por falta de pagamento — criar fica indisponível com o motivo
+  const companyBlocked = isCompanyBlocked(activeCompany);
+  const createDisabled = atTeamLimit || companyBlocked;
 
   useEffect(() => {
     void load();
@@ -90,16 +94,20 @@ const TeamsPage = () => {
         <Button
           size="sm"
           disabled={offline}
-          aria-disabled={atTeamLimit || undefined}
-          aria-describedby={atTeamLimit ? "equipes-limite" : offline ? "equipes-offline" : undefined}
+          aria-disabled={createDisabled || undefined}
+          aria-describedby={
+            companyBlocked ? "equipes-bloqueio" : atTeamLimit ? "equipes-limite" : offline ? "equipes-offline" : undefined
+          }
           onClick={() => {
-            if (!atTeamLimit) openForm({ mode: "create" });
+            if (!createDisabled) openForm({ mode: "create" });
           }}
           icon={<Plus aria-hidden="true" className="size-5" />}
         >
           {t("equipes:new")}
         </Button>
-        {atTeamLimit && maxTeams !== null ? (
+        {companyBlocked ? (
+          <BlockedReason id="equipes-bloqueio" />
+        ) : atTeamLimit && maxTeams !== null ? (
           <div className="flex flex-col lg:items-end">
             <p id="equipes-limite" className="text-caption text-muted lg:max-w-[320px] lg:text-right">
               {t("plano:limit.teamsMax", { count: maxTeams })}
@@ -155,7 +163,8 @@ const TeamsPage = () => {
           title={t("equipes:empty")}
           description={isOwner ? t("equipes:emptyText") : undefined}
           action={
-            isOwner ? (
+            // Bloqueio (005): a ação do cabeçalho já mostra o motivo; aqui não duplica o botão
+            isOwner && !companyBlocked ? (
               <Button
                 variant="secondary"
                 disabled={offline}

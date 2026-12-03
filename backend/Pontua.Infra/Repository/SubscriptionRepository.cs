@@ -41,6 +41,9 @@ public class SubscriptionRepository : ISubscriptionRepository<CompanySubscriptio
     public Task<CompanySubscription?> GetAsync(long companyId) =>
         _context.CompanySubscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId);
 
+    public Task<CompanySubscription?> GetByProviderSubscriptionIdAsync(string providerSubscriptionId) =>
+        _context.CompanySubscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.ProviderSubscriptionId == providerSubscriptionId);
+
     public async Task<CompanySubscription> InsertAsync(CompanySubscription subscription)
     {
         _context.CompanySubscriptions.Add(subscription);

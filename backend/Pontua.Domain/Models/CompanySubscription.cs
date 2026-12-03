@@ -30,6 +30,22 @@ public class CompanySubscription
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Meio das renovações (005); nulo no Grátis.</summary>
+    public PaymentMethod? PaymentMethod { get; set; }
+
+    /// <summary>
+    /// Assinatura vigente no provedor (005, <c>sub_…</c>); nula no Grátis e nas pagas herdadas do simulado da 004 (R-10).
+    /// </summary>
+    public string? ProviderSubscriptionId { get; set; }
+
+    /// <summary>Início do bloqueio por falta de pagamento (005, R-06); nulo = não bloqueada. Nunca no Grátis.</summary>
+    public DateTime? BlockedAt { get; set; }
+
+    /// <summary>Cobrança que causou o bloqueio.</summary>
+    public long? BlockedPaymentId { get; set; }
+
+    public bool IsBlocked => BlockedAt != null;
+
     public bool HasScheduledChange => ScheduledPlan != null;
 
     /// <summary>O período pago terminou (<c>current_period_end ≤ agora</c>) e precisa ser renovado ou trocado (R-03).</summary>

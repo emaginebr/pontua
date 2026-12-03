@@ -1,5 +1,6 @@
 /** Dados de exemplo para os testes das telas de histórico, aprovações e membros. */
 import type { PendingPanelDay, PendingPanelMember } from "../types/approval";
+import type { PaymentDetailInfo, PaymentInfo } from "../types/payment";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import type { HoursSummary } from "../types/summary";
 import { addDays, todayInZone } from "../utils/dateTime";
@@ -64,3 +65,40 @@ export const panelMember = (overrides: Partial<PendingPanelMember> = {}): Pendin
 });
 
 export const panelDay = (members: PendingPanelMember[], date: string = YESTERDAY): PendingPanelDay => ({ date, members });
+
+/** Cobrança de troca (feature 005): Empresa mensal por PIX, aguardando pagamento. */
+export const paymentInfo = (overrides: Partial<PaymentInfo> = {}): PaymentInfo => ({
+  paymentId: 41,
+  kind: "change",
+  plan: "business",
+  billingPeriod: "monthly",
+  amountCents: 9990,
+  method: "pix",
+  status: "pending",
+  dueDate: "2026-12-04",
+  confirmedAt: null,
+  periodStart: null,
+  periodEnd: null,
+  invoiceUrl: "https://sandbox.asaas.com/i/abc123",
+  failureReason: null,
+  ...overrides,
+});
+
+export const PIX_PAYLOAD = "00020126580014br.gov.bcb.pix0136a3f1c2d4-7e8b-4c19-9a0f-2b6d5e8c1f475204000053039865406099.90";
+
+/** Cobrança com as instruções do meio (PIX ou boleto). */
+export const paymentDetail = (overrides: Partial<PaymentDetailInfo> = {}): PaymentDetailInfo => {
+  const base = paymentInfo(overrides);
+  return {
+    ...base,
+    pix:
+      base.method === "pix"
+        ? { payload: PIX_PAYLOAD, qrCodeImage: "data:image/png;base64,iVBORw0KGgo=", expiresAt: "2026-12-04T23:59:59" }
+        : null,
+    boleto:
+      base.method === "boleto"
+        ? { identificationField: "23793.38128 60082.677132 47000.063306 1 12340000009990", bankSlipUrl: "https://sandbox.asaas.com/b/pdf/abc" }
+        : null,
+    ...overrides,
+  };
+};

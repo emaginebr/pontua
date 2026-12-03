@@ -23,6 +23,8 @@ public static class ControllerErrorExtensions
 
     public static int StatusCodeFor(DomainException exception) => exception switch
     {
+        // 005: Asaas indisponível → 503 com codigo payment_gateway_unavailable.
+        PaymentGatewayException => StatusCodes.Status503ServiceUnavailable,
         ValidationException => StatusCodes.Status400BadRequest,
         UnauthorizedException => StatusCodes.Status401Unauthorized,
         ForbiddenException => StatusCodes.Status403Forbidden,
@@ -39,7 +41,8 @@ public static class ControllerErrorExtensions
         Erros = exception.Errors
             .Select(e => new ErrorItem { Campo = e.Field, Mensagem = e.Message })
             .ToList(),
-        // 004 (R-07): recusas por plano levam o código legível pelo app e, no downgrade bloqueado, o gap.
+        // 004 (R-07) e 005: recusas com código legível pelo app (plan_*, payment_declined, company_blocked,
+        // billing_profile_required, payment_gateway_unavailable) e, no downgrade bloqueado, o gap.
         Codigo = (exception as ICodedException)?.Code,
         Gap = (exception as PlanLimitException)?.Gap
     };

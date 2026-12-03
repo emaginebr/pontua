@@ -15,7 +15,8 @@ A entrada compartilhada (ingress-nginx e cloudflared) é infra do **cluster** e 
 mantida neste repositório.
 
 Nenhum arquivo daqui contém credenciais. Os Secrets `pontua-api-secrets` e `ghcr-pull` são
-criados pela pipeline a partir dos secrets do environment `production` do GitHub; o job
+criados pela pipeline a cada deploy a partir dos secrets do GitHub (seção [Secrets](#secrets)) —
+nenhum Secret do projeto é criado à mão no cluster. O job
 `manifests` da pipeline confere a cada execução que nenhum Secret com dados foi versionado. O token
 do túnel (Secret `cloudflared-token`, namespace `cloudflared`) é credencial do cluster e não vai
 para o GitHub do projeto.
@@ -36,19 +37,86 @@ cliente → Cloudflare (HTTPS, Always Use HTTPS, Redirect Rule do www)
 
 ## Secrets
 
-| Nome no GitHub | Onde | Uso |
-|---|---|---|
-| `KUBECONFIG` | environment `production` | kubeconfig da ServiceAccount `pontua-deployer` (gerado no bootstrap) |
-| `GHCR_PULL_USER` (variable) / `GHCR_PULL_TOKEN` | organização ou environment `production` | Secret `ghcr-pull` (PAT classic só com `read:packages`) |
-| `PONTUA_CONNECTION_STRING` (**obrigatório**) | repositório ou environment `production` | chave `ConnectionStrings__PontuaContext` do Secret `pontua-api-secrets` (PostgreSQL ≥ 15) |
-| `PONTUA_JWT_SECRET` (**obrigatório**, ≥ 32 bytes) | repositório ou environment `production` | chave `Jwt__Secret` do Secret `pontua-api-secrets` |
-| `PONTUA_GOOGLE_CLIENT_ID` (variable, **opcional**) | repositório ou environment `production` | chave `Google__ClientId` do Secret `pontua-api-secrets` e build arg `VITE_GOOGLE_CLIENT_ID` do PWA. Vazia: login com Google desabilitado (`POST /api/auth/google` → 404) e botão oculto; o deploy não falha |
+Fonte única: os segredos da aplicação têm **o mesmo nome** no GitHub (produção) e no `.env` local
+(homologação, ver `.env.example`). A pipeline lê `secrets.X`, que resolve o secret do environment
+`production` e, na falta dele, o do repositório: os secrets novos podem ir em qualquer um dos dois
+níveis, mas o recomendado é o environment `production` (os antigos estão no repositório e
+continuam valendo). O passo **Validar secrets** falha antes de tocar no cluster, com o nome do que
+falta e sem imprimir valores.
+
+| Nome (GitHub e `.env` local) | Onde no GitHub | Obrigatoriedade | Destino no cluster | No `.env` local |
+|---|---|---|---|---|
+| `PONTUA_CONNECTION_STRING` | secret (repositório; ou environment `production`) | **obrigatório** | chave `ConnectionStrings__PontuaContext` de `pontua-api-secrets` (PostgreSQL ≥ 15) | — (montada no `docker-compose.yml` a partir de `POSTGRES_*`) |
+| `PONTUA_JWT_SECRET` | secret (repositório; ou environment `production`) | **obrigatório**, ≥ 32 bytes | chave `Jwt__Secret` de `pontua-api-secrets` | `PONTUA_JWT_SECRET` (obrigatório) |
+| `PONTUA_ASAAS_API_KEY` | secret (recomendado: environment `production`) | **obrigatório**; prefixo conforme `Asaas__Environment` do ConfigMap (Sandbox `$aact_hmlg_`, Production `$aact_prod_`) | chave `Asaas__ApiKey` de `pontua-api-secrets` | `PONTUA_ASAAS_API_KEY` (opcional; vazio + `PAYMENT_PROVIDER=simulated`) |
+| `PONTUA_ASAAS_WEBHOOK_TOKEN` | secret (recomendado: environment `production`) | **obrigatório** | chave `Asaas__WebhookToken` de `pontua-api-secrets` | `PONTUA_ASAAS_WEBHOOK_TOKEN` (opcional) |
+| `PONTUA_GOOGLE_CLIENT_ID` | **variable** (repositório ou environment `production`) | opcional | chave `Google__ClientId` de `pontua-api-secrets` e build arg `VITE_GOOGLE_CLIENT_ID` do PWA. Vazia: login com Google desabilitado (`POST /api/auth/google` → 404) e botão oculto; o deploy não falha | `PONTUA_GOOGLE_CLIENT_ID` (API e build arg do frontend) |
+| `KUBECONFIG` | secret do environment `production` | obrigatório (infra da pipeline) | — (kubeconfig da ServiceAccount `pontua-deployer`, gerado no bootstrap) | — |
+| `GHCR_PULL_USER` (variable ou secret) / `GHCR_PULL_TOKEN` | organização, repositório ou environment `production` | obrigatório (infra da pipeline) | Secret `ghcr-pull` (PAT classic só com `read:packages`) | — |
+
+Para acrescentar um segredo: mesmo nome `PONTUA_*` no `.env.example`/`docker-compose.yml` e no
+GitHub, e o par `Chave__DoNet:PONTUA_*` nos passos **Validar secrets** (se obrigatório) e
+**Secrets do cluster** de `.github/workflows/deploy-prod.yml`.
 
 Configuração não secreta (ConfigMap `pontua-api-env`): `ASPNETCORE_ENVIRONMENT=Production`,
-`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` e `Database__MigrateOnStartup=true` — com 1 réplica as
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, `Payment__Provider=asaas`, `Asaas__Environment=Sandbox`
+e `Database__MigrateOnStartup=true` — com 1 réplica as
 migrations rodam no startup do pod (a `startupProbe` dá até 5 min). Antes de aumentar as réplicas,
 mover as migrations para um `Job`. Domínio, CORS (`https://pontua.site`) e URL dos convites ficam em
 `backend/Pontua.API/appsettings.Production.json`.
+
+## Asaas (secrets `PONTUA_ASAAS_API_KEY` e `PONTUA_ASAAS_WEBHOOK_TOKEN`)
+
+> **Atenção — pré-requisito do deploy da 005 (pagamento Asaas).** Com `Payment__Provider=asaas`, a
+> API em Production **não sobe** sem `Asaas__ApiKey` e `Asaas__WebhookToken` válidos: a validação
+> é intencional (FR-020) e derruba o startup em vez de rodar sem pagamento. Também falha se a chave
+> não bater com `Asaas__Environment` (chave `$aact_hmlg_…` com `Production`, ou `$aact_prod_…` com
+> `Sandbox`). Por isso os dois secrets **precisam estar no GitHub antes** do primeiro deploy da 005;
+> sem eles (ou com a chave de outro ambiente) o passo **Validar secrets** falha antes de tocar no
+> cluster, e a versão anterior segue no ar.
+
+| Secret no GitHub | Chave no cluster | Valor |
+|---|---|---|
+| `PONTUA_ASAAS_API_KEY` | `Asaas__ApiKey` | chave de API da conta Asaas do ambiente configurado em `Asaas__Environment` (Sandbox: começa com `$aact_hmlg_`; Produção: `$aact_prod_`) |
+| `PONTUA_ASAAS_WEBHOOK_TOKEN` | `Asaas__WebhookToken` | token de autenticação do webhook (ex.: `openssl rand -hex 32`); o **mesmo** valor vai no campo *Token de autenticação* do webhook no painel do Asaas, que o envia no header `asaas-access-token` |
+
+A pipeline grava as duas chaves no Secret `pontua-api-secrets` junto com as demais, a cada deploy.
+
+**Cadastrar** (na raiz do repositório, com o `gh` autenticado; o `gh` lê o valor da entrada
+padrão — sem eco no terminal e sem ficar no histórico do shell; mantenha as aspas, a chave começa
+com `$`):
+
+```bash
+read -rs PONTUA_ASAAS_API_KEY && echo          # cole a chave de API do Asaas e tecle Enter
+printf '%s' "$PONTUA_ASAAS_API_KEY" | gh secret set PONTUA_ASAAS_API_KEY --env production
+unset PONTUA_ASAAS_API_KEY
+
+openssl rand -hex 32                    # gera o token do webhook; copie-o para o painel do Asaas
+read -rs PONTUA_ASAAS_WEBHOOK_TOKEN && echo    # cole o mesmo token e tecle Enter
+printf '%s' "$PONTUA_ASAAS_WEBHOOK_TOKEN" | gh secret set PONTUA_ASAAS_WEBHOOK_TOKEN --env production
+unset PONTUA_ASAAS_WEBHOOK_TOKEN
+
+gh secret list --env production         # mostra só nomes e datas
+```
+
+(Sem `--env production` o secret vai para o nível do repositório, que a pipeline também lê.)
+
+**Webhook no painel do Asaas** (Integrações → Webhooks, na conta do ambiente da chave): URL
+`https://pontua.site/api/webhooks/asaas`, *Token de autenticação* = o mesmo valor de
+`PONTUA_ASAAS_WEBHOOK_TOKEN`, eventos de cobrança e de assinatura. Depois do deploy, conferir no
+painel que as entregas respondem 200.
+
+- **Rotação** (chave ou token): atualizar o secret no GitHub com o mesmo bloco acima e rodar
+  **Deploy Production** (pode ser com a ref atual e `skip_tests=true`). O deploy recria
+  `pontua-api-secrets`, e o rollout sobe pods novos com os valores novos. Ao trocar o token,
+  atualizar também o painel do Asaas — entre a troca no painel e o fim do deploy, entregas podem
+  ser recusadas com 401; o Asaas as reenvia e a reconciliação cobre o intervalo.
+- **Sandbox → Produção**: no mesmo deploy, trocar `PONTUA_ASAAS_API_KEY` no GitHub pela chave
+  `$aact_prod_…` **e** `Asaas__Environment` para `"Production"` em `pontua/api-configmap.yaml`
+  (via PR). Cadastrar o webhook na conta de produção (com o token de `PONTUA_ASAAS_WEBHOOK_TOKEN`,
+  ou um novo). Com chave e ambiente divergentes o passo **Validar secrets** falha antes do apply.
+- Nunca colocar os valores em arquivo versionado; o job `manifests` da pipeline barra chaves do
+  Asaas em `deploy/k8s/`.
 
 ## Bootstrap (admin, uma vez)
 
@@ -74,7 +142,8 @@ nunca vai para o GitHub nem para o repositório.
    rm -f "$TMP/pontua-deployer.kubeconfig"
    ```
 
-   Cadastrar também os demais secrets (tabela acima).
+   Cadastrar também os demais secrets no GitHub (seção [Secrets](#secrets)), inclusive os do
+   Asaas (seção [Asaas](#asaas-secrets-pontua_asaas_api_key-e-pontua_asaas_webhook_token)).
 
 ## Deploy
 
@@ -138,4 +207,5 @@ proxies de outros servidores e remover do GitHub os secrets do deploy antigo (ex
 | Logs | `kubectl -n pontua logs deploy/pontua-api --tail=200 -f` |
 | Status | `kubectl -n pontua get deploy,pods,ingress -o wide` / `kubectl -n pontua describe pod <pod>` |
 | Túnel | `kubectl -n cloudflared logs deploy/cloudflared --tail=50` (erro 1033 na Cloudflare = túnel sem conector) |
+| Rotacionar chave/token do Asaas (ou outro secret `PONTUA_*`) | atualizar o secret no GitHub (`gh secret set … --env production`, seção Asaas) e rodar Deploy Production (ref atual, `skip_tests=true`) |
 | Rotacionar a credencial da pipeline | apagar o Secret `pontua-deployer-token`, reaplicar `bootstrap/deployer-rbac.yaml`, gerar outro kubeconfig e atualizar o secret `KUBECONFIG` |

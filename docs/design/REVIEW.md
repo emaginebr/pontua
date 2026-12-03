@@ -1508,3 +1508,318 @@ Nenhum dado foi alterado pelas interceptações.
 
 Nenhum bloqueante: contraste, foco, alvos e textos passam em todas as telas revisadas; as
 diferenças são de rótulo e de um estado de entrada não desenhado.
+
+---
+
+## Feature 005 — revisão de contraste e foco (T005)
+
+Tarefa T005 de [`specs/005-pagamento-asaas/tasks.md`](../../specs/005-pagamento-asaas/tasks.md).
+Revisão **dos mockups** de [`payment.html`](./screens/payment.html) (var. 1–21; o app ainda não
+implementa a 005), feita em 03/12/2026 com Chrome headless (molduras de 360 px e 1280 px) e o mesmo
+cálculo de luminância relativa da WCAG 2.1 de `tokens.css`. Especificação em
+[`components.md` §15](./components.md#15-pagamento--feature-005). Mínimos: 4,5:1 texto normal; 3:1
+ícones, bordas de controle e anel de foco. **Nenhum token novo**; ícones novos no sprite: `qr-code`,
+`barcode`, `external-link`, `receipt`, `file-text`.
+
+### Combinações novas
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| Faixa "Ambiente de testes" | `text` / `primary-soft` · ícone `primary` / `primary-soft` | 13,21 · 6,67 | ✓ AAA / ✓ |
+| Caixa "Aguardando pagamento…" — texto · ícone `Hourglass` | `text` / `warning-soft` · `warning` / `warning-soft` | 13,91 · 6,09 | ✓ AAA / ✓ |
+| Selo "Aguardando pagamento" | `warning` / `warning-soft` | 6,09 | ✓ AA |
+| Selo "Paga" | `success` / `success-soft` | 5,44 | ✓ AA |
+| Selos "Vencida" · "Recusada" · "Não enviado: empresa bloqueada" | `danger` / `danger-soft` | 5,75 | ✓ AA |
+| Selos "Cancelada" · "Estornada" | `neutral` / `neutral-soft` | 6,25 | ✓ AA |
+| `CompanyBlockedBanner` — título/detalhe · linha secundária · `Lock` | `text` / `danger-soft` · `text-muted` / `danger-soft` · `danger` / `danger-soft` | 13,59 · 6,42 · 5,75 | ✓ AA |
+| "Pagar agora" (`primary`) dentro do banner | branco / `primary` · contorno do botão `primary` / `danger-soft` | 7,84 · 6,86 | ✓ |
+| "Mudar para o Grátis" (`secondary`) dentro do banner | `primary` / `surface` · borda `border` / `danger-soft` | 7,84 · 3,47 | ✓ (≥ 3:1) |
+| Opção do `PaymentMethodPicker` — borda (não selecionada) | `border` / `surface` · / `bg` | 3,96 · 3,66 | ✓ (≥ 3:1) |
+| Opção selecionada — borda 2 px · rádio cheio · texto · descrição | `primary` / `primary-soft` · `primary` · `text` / `primary-soft` · `text-muted` / `primary-soft` | 6,67 · 6,67 · 13,21 · 6,25 | ✓ AA |
+| Ícone do meio em quadrado | `primary` / `primary-soft` (ou `surface` quando selecionada) | 6,67 · 7,84 | ✓ |
+| Opção desabilitada (gerando cobrança) | `text-muted` / `surface` + borda `separator` | 7,35 | ✓ (desabilitado é isento; o texto continua AA) |
+| Código PIX e linha digitável (mono) | `text` / `surface-2` | 13,53 | ✓ AAA |
+| QR code | preto / branco, margem branca de 16 px | 21,00 | ✓ |
+| "Ver fatura" / "Abrir boleto (PDF)" | `primary` / `surface` | 7,84 | ✓ AA |
+| Estado confirmado — ícone · texto | `success` / `success-soft` · `text` / `surface` | 5,44 · 15,54 | ✓ AA |
+| Botão de ponto bloqueado — rótulo · borda · motivo abaixo | `text` / `surface-2` · `border` / `bg` · `text` / `bg` | 13,53 · 3,66 · 14,32 | ✓ (o botão não usa `text-disabled`: o rótulo "Ponto bloqueado" é lido) |
+| "Gerar convite" e "Fazer upgrade" bloqueados | `text-disabled` / `surface-2` + motivo `text-muted` / `bg` | 2,64 + 6,77 | ✓ isento (1.4.3); o **motivo** é AA |
+| Aviso único de bloqueio acima da grade | `text` / `danger-soft` · `Lock` `danger` | 13,59 · 5,75 | ✓ AA |
+| Aviso de cobrança pendente a cancelar | `text` / `warning-soft` · ícone `warning` | 13,91 · 6,09 | ✓ AA |
+| Aviso de cartão no ambiente do Asaas | `text` / `primary-soft` · `ShieldCheck` `primary` | 13,21 · 6,67 | ✓ AA |
+| "Passo 2 de 4" | `text-muted` / `surface` | 7,35 | ✓ AA |
+
+### Foco
+
+| Onde | Combinação | Razão | Demonstrado em |
+|---|---|---|---|
+| "Alterar" (meio das renovações) | `focus` / `surface` | 5,18 | var. 1 |
+| "Continuar" do passo 1 · "Concluir" · "Mudar para o Grátis" (modal) | `focus` / `surface` | 5,18 | var. 3, 9 e 20 |
+| Opção PIX do picker | `focus` / `bg` (modal: `surface`) | 4,77 · 5,18 | var. 5 |
+| "Pagar com cartão" | `focus` / `surface` | 5,18 | var. 8 |
+| "Tentar de novo" (serviço indisponível) | `focus` / `surface` | 5,18 | var. 11 |
+| Campo CPF/CNPJ na edição | `focus` / `surface` | 5,18 | var. 13 |
+| "Pagar agora" no banner | `focus` / `danger-soft` | 4,53 | var. 15 |
+| "Mudar para o Grátis" no cartão Grátis | `focus` / `surface` | 5,18 | var. 19 |
+| "Pagar" no aviso de renovação · "Entendi" no aviso da fila recusada | `focus` / `primary-soft` · / `danger-soft` | 4,40 · 4,53 | — (mesmo anel) |
+| "Fechar" do downgrade bloqueado | `focus` / `surface` | 5,18 | var. 21 |
+
+Todos ≥ 3:1. O anel é `outline` com recuo de 2 px, então aparece no modo de alto contraste e não
+encosta no fundo vermelho do botão `danger`.
+
+### Outros pontos verificados
+
+- **Nada só por cor (1.4.1)**: situação da cobrança = texto + ícone; meio selecionado = borda 2 px +
+  rádio cheio + `aria-checked`; bloqueio = título escrito + `Lock`; ponto bloqueado = "Ponto
+  bloqueado" + motivo escrito; item da fila recusado = selo escrito.
+- **Alvos ≥ 44 px**: botões 48 px (`sm` 44); opções do picker 72 px; "Ver fatura" 44 px; links dos
+  passos 44 px; divulgação "Cobranças" 56 px.
+- **Anúncios**: `role="status"` + `aria-live="polite"` na espera e no confirmado (um texto por
+  mudança, sem anúncio a cada consulta de 5 s); `role="alert"` só em resposta a ação (recusa, 503,
+  fila recusada, gap) e na primeira exibição do banner na sessão; `role="note"` no aviso de ambiente.
+- **Movimento**: a espera não tem spinner contínuo (só `Hourglass` estático); o único spinner é o
+  do botão "Gerando cobrança…", que para com `prefers-reduced-motion`.
+- **Nova aba**: "Pagar com cartão", "Abrir boleto (PDF)" e "Ver fatura" têm `ExternalLink` e "(abre
+  em nova aba)" no nome acessível.
+- **Privacidade (FR-023/FR-024)**: nenhum campo de cartão em nenhuma tela; CPF/CNPJ só mascarado na
+  leitura; na edição, o documento é pedido de novo (a API não devolve o valor completo).
+- **360 px**: código PIX e linha digitável quebram em qualquer ponto, sem rolagem horizontal; banner
+  com as duas ações empilhadas em largura total; "Aguardando pagamento" cabe em 3 linhas.
+- **Pendências para o app**: conferir com leitor de tela (NVDA + Chrome, TalkBack) que a troca de
+  "Aguardando pagamento…" para "Pagamento confirmado…" é anunciada uma vez; que o botão de ponto
+  bloqueado lê o motivo (`aria-describedby`); e que o QR tem o `alt` com o valor.
+
+Totais: **0 combinações reprovadas**. Nenhuma cor existente mudou.
+
+---
+
+## Feature 005 — revisão das telas implementadas (T044)
+
+Tarefa T044 de [`specs/005-pagamento-asaas/tasks.md`](../../specs/005-pagamento-asaas/tasks.md).
+Comparação do código do frontend com [`payment.html`](./screens/payment.html) (var. 1–21) e
+[`components.md` §15](./components.md#15-pagamento--feature-005), feita em 03/12/2026. A homologação
+(`http://localhost:8081`) roda com pagamento **simulado**, então os passos com cobrança real (PIX,
+boleto, cartão, espera, confirmado), o bloqueio e a lista de cobranças não aparecem nela: a revisão
+foi feita **pelo código** (componentes, páginas, `pagamento.pt-BR.json`, `pt-BR.json`) e pelos testes
+de `frontend/src/components/__tests__/`. Os pontos de layout em dúvida foram conferidos num
+arquivo de teste com as **classes exatas** dos componentes sobre o CSS do build de produção
+(`vite build` fora do repositório), no Chrome headless a 360 px e 1280 px, com `getComputedStyle`.
+Nada em `frontend/` foi alterado.
+
+Classificação pedida para esta revisão: **ajuste necessário** (diverge do mockup/especificação ou
+fere o Princípio IX) e **aceitável** (diferença que não muda o entendimento nem a acessibilidade).
+
+### Faixa de ambiente, selos e textos (`PaymentModeNotice`, `PaymentStatusBadge`, i18n)
+
+- **Fiel**: "**Ambiente de testes:** nenhuma cobrança real é feita." com `FlaskConical`, `role="note"`;
+  simulado mantém a frase da 004; produção não mostra nada. Selos com ícone + texto nas seis situações
+  e nas cores da §15.0. Textos de `pagamento.pt-BR.json` batem com a §15 palavra por palavra (meios,
+  prazos, passos, espera, confirmado, erros, bloqueio, lista).
+- **Aceitável**: na edição dos dados de cobrança a ajuda do documento diz "Atual: 12.\*\*\*.\*\*\*/0001-\*\*.
+  Deixe em branco para manter." e o campo é opcional — é o ramo que a §15.2 já previa ("se a API passar
+  a aceitar `cpfCnpj` vazio para manter"). A §15.2 foi atualizada para registrar a decisão.
+
+### `PlanChangeModal` em passos (var. 3–12)
+
+- **Fiel**: "Passo N de M" acima do título (visível com `aria-hidden` e repetido no
+  `Dialog.Description`), total 3 ou 4 conforme `billingProfileComplete`; foco inicial em "Continuar" no
+  passo 1 e no `h2` a cada troca de passo; "Quando vale: Assim que o pagamento for confirmado" com a
+  legenda de vigência; aviso `warning` "A cobrança pendente de … será cancelada."; passo 3 com a linha
+  "Empresa mensal · R$ 99,90", o seletor e a nota das renovações; recusa e 503 em `Notice danger
+  role="alert"` depois da faixa de ambiente, com o principal virando "Tentar de novo" (`RefreshCw`);
+  "Gerando cobrança…" com `Esc`/clique fora bloqueados; passo 4 com 640 px só no PIX; espera em
+  `role="status"` com `Hourglass` estático (sem spinner); confirmado com o círculo `success`, anúncio
+  `sr-only` "Pagamento confirmado.", limites novos, vigência e foco em "Concluir"; fechar no passo 4 com
+  o toast "A cobrança continua pendente…".
+- **Ajuste necessário — "Voltar" à direita no computador** (**A-4**): a 1280 px o mockup (var. 4, 5, 10,
+  11) põe "Voltar" na ponta esquerda do rodapé (`margin-right: auto`); o app deixa "Voltar" colado ao
+  botão principal, à direita.
+- **Ajuste necessário — `X` ativo enquanto gera a cobrança** (**A-5**): o clique no `X` é ignorado
+  (`close` retorna), mas o botão continua com aparência e foco de ativo. O mockup (var. 12) mostra o `X`
+  desabilitado.
+- **Aceitável**: carregando as instruções mostra o `LoadingState` de 3 linhas em vez do esqueleto com o
+  quadrado do QR; `aria-busy` e o texto oculto estão lá.
+- **Aceitável**: "Pagar" aberto pela página (cobrança pendente) começa direto no passo de pagamento sem
+  "Passo N de M" — não há passos anteriores nesse caminho.
+
+### `PaymentMethodPicker` (var. 5, 10–12, 14)
+
+- **Fiel**: `radiogroup` com `role="radio"` + `aria-checked`, roving tabindex, setas circulares que
+  movem e selecionam, opções de 72 px, borda 1 px `border` nas não selecionadas, rádio cheio de 22 px,
+  anel de foco global.
+- **Ajuste necessário — opção selecionada sem fundo `primary-soft`** (**A-2**): o `cn` do projeto só
+  junta classes (não resolve conflitos), e `bg-surface` vence `bg-primary-soft` na ordem do CSS. Medido
+  no build: a opção marcada fica com fundo **branco** (`rgb(255,255,255)`), sobrando só a borda 2 px e o
+  rádio. Pelo mesmo motivo, com o seletor desabilitado ("Gerando cobrança…") a opção marcada perde a
+  borda `primary` (vira `separator`), diferente da var. 12, em que a marcada continua com a aparência de
+  selecionada e só as outras ficam apagadas. O quadrado do ícone na opção marcada deve ir para `surface`
+  (mockup `.method.on .mi`), senão some no fundo `primary-soft` depois da correção.
+
+### `PaymentInstructions` (var. 6–8)
+
+- **Fiel**: PIX com a ordem do celular (valor → copiar → código → QR com a dica → validade) e o QR à
+  esquerda a 1280; QR de 200 px de imagem + 16 px de margem branca (232 px no total; 232 + 32 ≥ 1024),
+  borda `separator`, `alt` com o valor; código e linha digitável em mono que quebra em qualquer ponto;
+  falha da área de transferência seleciona o código; boleto com "Copiar" (`aria-label` "Copiar linha
+  digitável"), "Abrir boleto (PDF)" com `ExternalLink` e "(abre em nova aba)" no nome acessível, prazo de
+  3 dias úteis escrito; cartão sem nenhum campo, aviso `ShieldCheck` e "Pagar com cartão" em nova aba.
+- **Aceitável**: a 1280 o boleto põe "Copiar" e "Abrir boleto (PDF)" lado a lado (o mockup empilha);
+  alvos e ordem de leitura não mudam.
+- **Aceitável**: sem instruções do Asaas ainda, PIX/boleto mostram "Abrir a fatura" — estado não
+  desenhado, mas coerente com o cartão.
+
+### `/empresa/plano` — blocos novos (var. 1, 2, 13, 14, 19)
+
+- **Fiel**: ordem `PageHeader` → faixa → aviso de renovação (`CalendarClock`, "Pagar" com `aria-label`
+  "Pagar a renovação de R$ 39,90"; no cartão, sem botão) → "Seu plano" com "Renovação por **PIX**" +
+  "Alterar" → "Cobrança pendente" (selo, `dl`, "Pagar", "Cancelar cobrança" só para troca, com
+  confirmação) → "Dados de cobrança" (`dl` com CPF/CNPJ mascarado, "Editar"; vazio com "Informar
+  dados") → grade → "Cobranças" (divulgação 56 px fechada) → histórico. Modais de edição e de "Meio de
+  pagamento das renovações" com os textos da §15.2/§15.3. Bloqueado: o bloco vencido sobe ao topo com o
+  `Notice danger` + `Lock`, "Pagar" e "Mudar para o Grátis"; aviso único acima da grade; cartões pagos com
+  `aria-disabled` + `aria-describedby` para ele; Grátis habilitado.
+- **Ajuste necessário — "Dados de cobrança" com meia largura** (**A-3**): a grade
+  `lg:grid-cols-2` existe sempre, então, sem cobrança pendente (var. 1) ou com a pendente no topo
+  (var. 19), o cartão "Dados de cobrança" fica sozinho na coluna da esquerda a 1280, com a direita
+  vazia. Conferido no build. O lado a lado só vale quando há os dois cartões (var. 2).
+- **Ajuste necessário — vigência ao bloquear** (**A-6**): com a empresa bloqueada, "Seu plano" continua
+  dizendo "Renova em 02/12/2026"; o mockup (var. 19) diz "Renovação vencida em 02/12/2026".
+- **Ajuste necessário — "Mudar para o Grátis" sem ícone** (**A-7**): no bloco vencido do topo falta o
+  `CircleArrowDown` (var. 19), e o `dd` do plano diz só "Equipe mensal" — o mockup diz "Equipe mensal
+  (renovação)" para deixar claro que é a renovação.
+- **Ajuste necessário — botões indisponíveis offline sem motivo** (**A-9**): "Alterar" (meio das
+  renovações), "Editar"/"Informar dados" e "Pagar a renovação" ficam com `aria-disabled` offline, mas
+  sem o texto "Disponível com conexão" nem `aria-describedby` — o leitor de tela ouve "indisponível" sem
+  saber por quê (os demais botões da página já seguem o padrão).
+- **Aceitável**: com a empresa bloqueada, o bloco vencido aparece **antes** da faixa "Ambiente de
+  testes" (o mockup põe a faixa primeiro). Segue a frase da §15.6 ("logo abaixo do `PageHeader`") e é o
+  que precisa ser lido primeiro.
+- **Aceitável**: no cartão Grátis bloqueado o rótulo é "Mudar para Grátis" (texto da 004) em vez de
+  "Mudar para o Grátis", e o nome acessível não tem "agora".
+- **Aceitável**: falha ao salvar dados de cobrança mostra "Tentar de novo" sem o `RefreshCw`.
+
+### `PaymentsList` (var. 1)
+
+- **Fiel**: título "Renovação · Equipe mensal", legenda por situação ("Vence em…", "Paga em…",
+  "Cancelada · Boleto", "Recusada em…" + motivo), valor `tabular-nums` 650, selo; "Pagar" nas abertas e
+  "Ver fatura" (`ExternalLink`, nome acessível "Ver fatura de … (abre em nova aba)") nas demais;
+  `ul aria-label="Cobranças"`; vazio, carregando e erro.
+- **Ajuste necessário — linha transborda a 360 px** (**A-1**, prioritário): valor e selo ficam lado a
+  lado na mesma linha do título; o título tem `flex-1` com base 0, então a linha não quebra e o selo
+  "Aguardando pagamento" sai do cartão (cortado, com rolagem horizontal). Conferido no build a 360 px.
+  O mockup empilha valor e selo numa coluna à direita (`.amt`: valor em cima, selo embaixo, alinhados à
+  direita). Na mesma linha: a 360 "Pagar" ocupa a largura toda (o mockup põe um botão `sm` à esquerda,
+  sob a legenda) e a 1280 "Pagar"/"Ver fatura" ficam **à esquerda** do valor, quando a §15.7 pede à
+  direita do selo.
+- **Aceitável**: "Ver fatura de {data}" usa a data de vencimento; o mockup usa a data do pagamento.
+
+### Bloqueio (var. 15–18, 20, 21)
+
+- **Fiel**: `CompanyBlockedBanner` no topo do conteúdo (antes do `PageHeader`), fora de `/empresa/plano`;
+  `Lock` 24 `danger`, título 700; responsável com valor e vencimento, "Pagar agora" e "Mudar para o
+  Grátis" empilhados a 360 e lado a lado a 1280; demais com "Fale com o responsável…" e a legenda;
+  `role="alert"` só na primeira exibição da sessão por empresa, depois `status`; offline com "Pagar
+  agora" `aria-disabled` + "Disponível com conexão". Ponto bloqueado com a aparência "Aguarde", `Lock` 40,
+  "Ponto bloqueado", legenda, `aria-disabled`, motivo visível ligado por `aria-describedby`, sem anel de
+  progresso e sem ação. Fila recusada com "Uma marcação feita sem conexão não foi enviada." e
+  "Entendi". "Nova equipe", "Novo cargo" e "Gerar convite" visíveis com `aria-disabled` e o motivo; as
+  ações permitidas continuam habilitadas. Modal do Grátis no bloqueio: título, "Agora — desbloqueia a
+  empresa", aviso da cobrança vencida, "Mudando…", toast; acima dos limites, o `gap` com "Enquanto isso,
+  você também pode pagar…" + "Pagar agora" no mesmo modal.
+- **Ajuste necessário — "Mudar para o Grátis" sem ícone no banner** (**A-7**): falta o
+  `CircleArrowDown` (var. 15 e 18). Os dois botões do banner são `sm` (44 px) e o mockup usa o tamanho
+  normal (48 px) — aceitável, o alvo continua ≥ 44 px.
+- **Ajuste necessário — linha do dia sem o selo de recusada** (**A-8**): a marcação recusada com
+  `company_blocked` sai da lista "Marcações de hoje" (o filtro descarta `state === "rejected"`), então o
+  selo [`CircleX` Não enviado: empresa bloqueada] com a bolinha `bad` da var. 17 nunca aparece; só o
+  aviso abaixo do botão fica.
+- **Ajuste necessário — `/empresa` não diz que o plano está bloqueado** (**A-10**): o item "Plano" do
+  hub mostra "Equipe · mensal" com a empresa bloqueada; o mockup (var. 15) diz "Equipe · mensal ·
+  pagamento vencido".
+- **Ajuste necessário — demais ações de criação sem o estado bloqueado** (**A-11**): a §15.9 lista
+  também "Incluir marcação", "Aprovar/Rejeitar", "Reativar", "Transferir" e o "Salvar cargo" de cargo
+  novo; nessas telas não há `aria-disabled` + motivo com a empresa bloqueada — o 422 `company_blocked`
+  só aparece depois de tentar. (Fora da lista de arquivos desta revisão; levantado porque a T038 cita
+  membros e aprovações.)
+
+### Acessibilidade (Princípio IX) — pelo código
+
+- **Alvos**: botões 48 px (`sm` 44); opções do seletor 72 px; "Ver fatura", "Abrir boleto", links dos
+  passos e do `gap` com `min-h-touch`; divulgação "Cobranças" 56 px.
+- **Foco**: anel global `:focus-visible` em botões, links e opções; foco inicial e de troca de passo
+  conforme §15.5; "Concluir" recebe o foco no confirmado; fechar devolve o foco a "Seu plano".
+- **Nada só por cor**: situação sempre escrita + ícone; meio marcado com borda 2 px + rádio cheio +
+  `aria-checked` (o fundo de A-2 é a terceira pista); bloqueio com título escrito + `Lock`.
+- **Anúncios**: `role="alert"` só em recusa, 503, erro de envio, fila recusada e primeira exibição do
+  banner; espera e confirmado em `role="status"` sem repetir a cada consulta; faixa em `role="note"`.
+- **Movimento**: nenhum spinner contínuo na espera; o do botão "Gerando cobrança…" para com
+  `prefers-reduced-motion`.
+- **Privacidade**: nenhum campo de cartão; CPF/CNPJ só mascarado na leitura.
+- **Pendente** (precisa de homologação em `sandbox`, T045): ouvir no NVDA/TalkBack a troca
+  "Aguardando pagamento…" → "Pagamento confirmado" uma vez só, o motivo do ponto bloqueado e o `alt`
+  do QR; conferir os passos 4 a 360 e 1280 com dados reais.
+
+### Resumo
+
+| Tela / peça | Status | Itens |
+|---|---|---|
+| Faixa de ambiente, selos, textos | Fiel | — |
+| `PlanChangeModal` em passos | Ajuste | A-4, A-5 |
+| `PaymentMethodPicker` | Ajuste | A-2 |
+| `PaymentInstructions` (PIX, boleto, cartão) | Fiel | — |
+| `/empresa/plano` — blocos novos e bloqueada | Ajuste | A-3, A-6, A-7, A-9 |
+| `PaymentsList` | Ajuste (prioritário) | A-1 |
+| `CompanyBlockedBanner`, ponto bloqueado, criação bloqueada, Grátis no bloqueio | Ajuste | A-7, A-8, A-10, A-11 |
+
+Totais: **11 ajustes necessários** (A-1 prioritário: transborda a 360 px) · **10 aceitáveis**. Nenhum
+contraste novo; as combinações são as já aprovadas na T005.
+
+### Ajustes para o react-developer
+
+1. **A-1 — Linha da lista de cobranças.** `frontend/src/components/PaymentsList.tsx`, linhas 65–102.
+   Trocar o `<li>` por duas colunas sem `flex-wrap`: à esquerda (`min-w-0 flex-1`) título, legenda e, abaixo
+   da legenda, a ação (`Button`/link `sm`, **sem** `basis-full`, alinhada à esquerda); à direita
+   (`flex flex-col items-end gap-1 shrink-0`) o valor em cima e o `PaymentStatusBadge` embaixo. A
+   1280 a ação pode subir para a direita, **depois** do selo (`lg:order-last`), como pede a §15.7. Conferir
+   a 360 px que nada sai do cartão com "Aguardando pagamento" e "Cartão de crédito".
+2. **A-2 — Opção selecionada do seletor.** `frontend/src/components/PaymentMethodPicker.tsx`, linhas 87–99.
+   Tirar `bg-surface` da lista fixa e aplicá-lo só quando `!checked`; marcada = `border-2 border-primary
+   bg-primary-soft px-[13px] py-[11px]` e o quadrado do ícone (linha 97) com `bg-surface` quando
+   `checked`. Desabilitado: aplicar `border-separator text-muted` só às **não** marcadas (a marcada
+   mantém a aparência de selecionada, var. 12). Como o `cn` não resolve conflitos, nenhuma classe da
+   mesma propriedade deve aparecer duas vezes na mesma combinação.
+3. **A-3 — Largura de "Dados de cobrança".** `frontend/src/pages/PlanPage.tsx`, linha 271: usar
+   `lg:grid-cols-2` só quando `pendingCard` estiver dentro da grade (`showPending && !pendingOnTop`);
+   senão o cartão ocupa a largura toda.
+4. **A-4 — "Voltar" à esquerda.** `frontend/src/components/PlanChangeModal.tsx`, linhas 742–746
+   (`backButton`): `className="lg:mr-auto"`. Vale para os passos 2 e 3.
+5. **A-5 — `X` desabilitado ao gerar a cobrança.** `frontend/src/components/Modal.tsx`, linhas 116–122:
+   aceitar uma prop (ex.: `closeDisabled`) que passe `disabled` ao `DialogPrimitive.Close` (cor
+   `text-disabled`); `PlanChangeModal.tsx` linha 920 passa `closeDisabled={submitting}`.
+6. **A-6 — Vigência com a empresa bloqueada.** `frontend/src/pages/PlanPage.tsx`, linhas 367–371
+   (`MyPlan`): com `overview.subscription.blocked` (ou a empresa bloqueada), usar um texto novo
+   `plano:page.renewalOverdue` "Renovação vencida em {{date}}".
+7. **A-7 — Ícone de "Mudar para o Grátis" e rótulo da renovação.** `CompanyBlockedBanner.tsx` linhas
+   89–91 e `PlanBillingBlocks.tsx` linhas 109–113: `CircleArrowDown` 20 px antes do texto.
+   `PlanBillingBlocks.tsx` linha 86: para `payment.kind === "renewal"`, `dd` "Equipe mensal
+   (renovação)" (texto novo `pagamento:page.planRenewal` "{{plan}} (renovação)").
+8. **A-8 — Selo na linha do dia.** `frontend/src/components/ClockTabContent.tsx`, linhas 146–155 e o
+   `PunchBadge` da linha 439: manter na lista do dia as recusadas da empresa ativa com
+   `rejectReason === "company_blocked"`, com a bolinha `bad` e o selo [`CircleX` Não enviado: empresa
+   bloqueada · `danger`] (texto novo em `ponto:`), até o "Entendi" dispensar o item. Elas não contam no
+   progresso nem no "próximo período".
+9. **A-9 — Motivo offline.** `frontend/src/components/PlanBillingBlocks.tsx`: "Editar"/"Informar dados"
+   (linhas 166–176), "Pagar a renovação" (linhas 288–295) e "Alterar" (linhas 345–350) ganham
+   `aria-describedby` para um `caption text-muted` "Disponível com conexão" (`comum:availableOnline`)
+   visível quando offline, como já faz o `PendingPaymentCard`.
+10. **A-10 — Plano bloqueado no hub.** `frontend/src/pages/CompanyPage.tsx`, linhas 66–82 (`planText`):
+    com `isCompanyBlocked(activeCompany)`, acrescentar " · pagamento vencido" (texto novo
+    `empresa:hub.shortcuts.plan.blocked` "{{plan}} · {{period}} · pagamento vencido").
+11. **A-11 — Ações de criação nas demais telas.** `CollaboratorPunchesPage.tsx` ("Incluir marcação"),
+    `ApprovalsPage.tsx` ("Aprovar"/"Rejeitar"), `MemberDetailPage.tsx` ("Reativar", "Transferir") e
+    `PositionEditorPage.tsx` (modo criação, "Salvar cargo"): com `isCompanyBlocked(activeCompany)`,
+    botão visível com `aria-disabled` + `aria-describedby` para o `BlockedReason`; a resposta
+    `422 company_blocked` vira `Notice danger role="alert"` em linha com a `mensagem` da API.
+
+Nenhum ajuste muda tokens nem textos já aprovados além das quatro chaves novas citadas (A-6, A-7, A-8,
+A-10).

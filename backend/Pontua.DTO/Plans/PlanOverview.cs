@@ -1,11 +1,12 @@
 using System.Text.Json.Serialization;
+using Pontua.DTO.Billing;
 
 namespace Pontua.DTO.Plans;
 
 /// <summary><c>GET /api/companies/{companyId}/plan</c>: catálogo, assinatura e uso.</summary>
 public class PlanOverview
 {
-    /// <summary><c>simulated</c> enquanto o pagamento real não existe (FR-023).</summary>
+    /// <summary><c>simulated</c>, <c>sandbox</c> ou <c>production</c>: decide o aviso de ambiente no app (FR-021).</summary>
     [JsonPropertyName("paymentMode")]
     public string PaymentMode { get; set; } = PlanCodes.PAYMENT_MODE_SIMULATED;
 
@@ -29,4 +30,15 @@ public class PlanOverview
     /// <summary>Só o responsável pode trocar o plano (FR-014).</summary>
     [JsonPropertyName("canManage")]
     public bool CanManage { get; set; }
+
+    /// <summary>
+    /// Tentativa de troca ou renovação pendente/vencida (005); só para o responsável (nulo para os demais). A leitura
+    /// reconcilia com o provedor (R-05).
+    /// </summary>
+    [JsonPropertyName("pendingPayment")]
+    public PaymentInfo? PendingPayment { get; set; }
+
+    /// <summary>A empresa já tem dados de cobrança (005); só para o responsável (falso para os demais).</summary>
+    [JsonPropertyName("billingProfileComplete")]
+    public bool BillingProfileComplete { get; set; }
 }

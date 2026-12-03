@@ -25,7 +25,8 @@ import { toErrorMessage } from "../Services/apiClient";
 import type { InvitationInfo, InvitationStatus } from "../types/invitation";
 import { DEFAULT_TIME_ZONE } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
-import { freeSeats, planOf } from "../utils/plan";
+import { freeSeats, isCompanyBlocked, planOf } from "../utils/plan";
+import { BlockedReason } from "../components/BlockedReason";
 
 const STATUS_PARAM = "situacao";
 const STATUSES: InvitationStatus[] = ["active", "used", "expired", "revoked"];
@@ -90,8 +91,11 @@ const InvitationsPage = () => {
   const plan = planOf(activeCompany);
   const seats = plan ? freeSeats(plan.limits.maxMembers, plan.usage) : null;
   const noSeats = seats !== null && seats <= 0;
+  // Feature 005: empresa bloqueada por falta de pagamento — gerar convite fica indisponível
+  const companyBlocked = isCompanyBlocked(activeCompany);
+  const createDisabled = noSeats || companyBlocked;
   const openNew = () => {
-    if (!noSeats) setNewOpen(true);
+    if (!createDisabled) setNewOpen(true);
   };
 
   // Sem vagas: o motivo e o caminho de upgrade ficam na mesma coluna do botão bloqueado, colados a
@@ -102,13 +106,17 @@ const InvitationsPage = () => {
         size="sm"
         onClick={openNew}
         disabled={offline}
-        aria-disabled={noSeats || undefined}
-        aria-describedby={noSeats ? "convites-sem-vagas" : offline ? "convites-offline" : undefined}
+        aria-disabled={createDisabled || undefined}
+        aria-describedby={
+          companyBlocked ? "convites-bloqueio" : noSeats ? "convites-sem-vagas" : offline ? "convites-offline" : undefined
+        }
         icon={<UserPlus aria-hidden="true" className="size-5" />}
       >
         {t("convites:new")}
       </Button>
-      {plan && noSeats ? (
+      {companyBlocked ? (
+        <BlockedReason id="convites-bloqueio" />
+      ) : plan && noSeats ? (
         <div className="flex flex-col lg:items-end">
           <p id="convites-sem-vagas" className="text-caption text-muted lg:max-w-[320px] lg:text-right">
             {plan.usage.reservedSeats > 0

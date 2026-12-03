@@ -81,6 +81,30 @@ export const isPlanLimitError = (value: unknown): value is PlanLimitApiError =>
 export const isPositionArchivedError = (value: unknown): value is ApiError =>
   isApiError(value) && value.codigo === "position_archived";
 
+/**
+ * Códigos de negócio da feature 005 (contracts/api.md › Envelope de erro): empresa bloqueada por
+ * falta de pagamento (422), dados de cobrança ausentes (422) e Asaas indisponível (503).
+ */
+export const COMPANY_BLOCKED = "company_blocked";
+export const BILLING_PROFILE_REQUIRED = "billing_profile_required";
+export const PAYMENT_GATEWAY_UNAVAILABLE = "payment_gateway_unavailable";
+export const PAYMENT_DECLINED = "payment_declined";
+
+/** `true` quando o erro tem o `codigo` informado. */
+export const hasErrorCode = (value: unknown, codigo: string): value is ApiError =>
+  isApiError(value) && value.codigo === codigo;
+
+/** 422 `company_blocked`: ação recusada com a empresa inadimplente (mensagem por papel). */
+export const isCompanyBlockedError = (value: unknown): value is ApiError => hasErrorCode(value, COMPANY_BLOCKED);
+
+/** 422 `billing_profile_required`: contratar sem dados de cobrança. */
+export const isBillingProfileRequiredError = (value: unknown): value is ApiError =>
+  hasErrorCode(value, BILLING_PROFILE_REQUIRED);
+
+/** 503 `payment_gateway_unavailable`: serviço de pagamento fora do ar; nada mudou. */
+export const isPaymentGatewayError = (value: unknown): value is ApiError =>
+  hasErrorCode(value, PAYMENT_GATEWAY_UNAVAILABLE);
+
 /** Mensagem amigável de qualquer erro (para `error` dos contexts e toasts). */
 export const toErrorMessage = (err: unknown): string => {
   if (isApiError(err)) return err.mensagem;

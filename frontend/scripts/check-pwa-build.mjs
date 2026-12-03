@@ -146,6 +146,12 @@ if (existsSync(swFile)) {
   for (const banned of ["og-image.png", "logo.png", "logo-symbol.png"]) {
     check(!urls.includes(banned), `precache não deve incluir ${banned}`);
   }
+  // Feature 005: nada de pagamento no aparelho — o chunk da PlanPage (plano, pagamento e textos
+  // `pagamento`) fica fora do precache, assim como o da landing
+  for (const pattern of [/(^|\/)PlanPage-[^/]*\.js$/, /(^|\/)LandingPage-[^/]*\.js$/]) {
+    const found = urls.find((url) => pattern.test(url));
+    check(!found, `precache não deve incluir ${found}`);
+  }
   let total = 0;
   for (const url of urls) {
     const file = join(DIST, url);

@@ -1,7 +1,8 @@
 # Pontua — ambiente de homologação (ASPNETCORE_ENVIRONMENT=Docker).
 # Docker roda SOMENTE no WSL2 (skill wsl-docker):
 #   wsl --cd /mnt/c/repos/pontua -e docker compose up -d --build
-# Variáveis vêm do .env (não versionado); modelo em .env.example.
+# Variáveis vêm do .env (não versionado); modelo em .env.example. Os segredos usam os mesmos
+# nomes PONTUA_* dos secrets do GitHub usados pela pipeline de produção.
 
 name: pontua
 
@@ -40,10 +41,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Docker
       ConnectionStrings__PontuaContext: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      Jwt__Secret: ${JWT_SECRET}
+      Jwt__Secret: ${PONTUA_JWT_SECRET}
       Jwt__ExpirationHours: ${JWT_EXPIRATION_HOURS:-12}
-      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Google__ClientId: ${PONTUA_GOOGLE_CLIENT_ID:-}
       Payment__SimulatedResult: ${PAYMENT_SIMULATED_RESULT:-approve}
+      Payment__Provider: ${PAYMENT_PROVIDER:-simulated}
+      Asaas__Environment: ${ASAAS_ENVIRONMENT:-Sandbox}
+      Asaas__ApiKey: ${PONTUA_ASAAS_API_KEY:-}
+      Asaas__WebhookToken: ${PONTUA_ASAAS_WEBHOOK_TOKEN:-}
       # Link do convite e CORS apontam para o frontend de homologação (pontua-frontend, porta 8081).
       # O frontend chama a API pela mesma origem (proxy do nginx); CORS fica para o dev (Vite 5173)
       # e para quem chamar a API direto na 5080.
@@ -65,13 +70,14 @@ services:
   # frontend: PWA React (Vite) servido por nginx (research R-15). As VITE_* são embutidas no
   # bundle no build: mudou o .env, rode `docker compose up -d --build frontend`.
   # VITE_API_URL vazio = mesma origem (o nginx encaminha /api/ e /health para api:8080).
+  # VITE_GOOGLE_CLIENT_ID vem de PONTUA_GOOGLE_CLIENT_ID (o mesmo Client ID da API, como em produção).
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-}
-        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_GOOGLE_CLIENT_ID: ${PONTUA_GOOGLE_CLIENT_ID:-}
         VITE_APP_VERSION: ${VITE_APP_VERSION:-dev}
     image: pontua-frontend:homolog
     container_name: pontua-frontend

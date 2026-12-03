@@ -1,0 +1,79 @@
+namespace Pontua.Infra.Interfaces.Repository;
+
+/// <summary>
+/// Dados de cobrança, cobranças e avisos do provedor (005, data-model.md). As leituras "para alteração" devolvem a
+/// entidade rastreada e relida do banco (use depois de travar a assinatura, R-04).
+/// </summary>
+public interface IBillingRepository<TProfile, TPayment, TEvent>
+    where TProfile : class
+    where TPayment : class
+    where TEvent : class
+{
+    // ---------- Dados de cobrança ----------
+
+    /// <summary>Perfil da empresa (rastreado) ou nulo.</summary>
+    Task<TProfile?> GetProfileAsync(long companyId);
+
+    /// <summary>Existe perfil de cobrança para a empresa.</summary>
+    Task<bool> HasProfileAsync(long companyId);
+
+    /// <summary>Insere; perfil duplicado da empresa → <see cref="UniqueConstraintViolationException"/>.</summary>
+    Task<TProfile> InsertProfileAsync(TProfile profile);
+
+    Task<TProfile> UpdateProfileAsync(TProfile profile);
+
+    // ---------- Cobranças ----------
+
+    /// <summary>Cobrança relida do banco e rastreada (para alteração) ou nula.</summary>
+    Task<TPayment?> GetPaymentAsync(long paymentId);
+
+    /// <summary>Cobrança pelo id no provedor (<c>pay_…</c>), relida e rastreada, ou nula.</summary>
+    Task<TPayment?> GetPaymentByProviderIdAsync(string providerPaymentId);
+
+    /// <summary>Tentativas de troca (<c>contract</c>/<c>change</c>) pendentes da empresa, rastreadas (no máximo uma — FR-007).</summary>
+    Task<List<TPayment>> ListPendingChangeAttemptsAsync(long companyId);
+
+    /// <summary>Renovação pendente ou vencida mais recente (rastreada) ou nula.</summary>
+    Task<TPayment?> GetOpenRenewalAsync(long companyId);
+
+    /// <summary>Renovações pendentes ou vencidas (rastreadas).</summary>
+    Task<List<TPayment>> ListOpenRenewalsAsync(long companyId);
+
+    /// <summary>
+    /// Renovação já confirmada cuja vigência começa em <paramref name="periodStart"/> (paga antes do fim da vigência —
+    /// aplicada na virada), rastreada, ou nula.
+    /// </summary>
+    Task<TPayment?> GetConfirmedRenewalStartingAtAsync(long companyId, DateTime periodStart);
+
+    /// <summary>Cobrança pendente ou vencida mais recente (troca ou renovação), sem rastreamento, ou nula.</summary>
+    Task<TPayment?> GetOpenPaymentAsync(long companyId);
+
+    /// <summary>Cobranças pendentes ou vencidas com id no provedor, sem rastreamento (reconciliação, R-05).</summary>
+    Task<List<TPayment>> ListOpenPaymentsAsync(long companyId);
+
+    /// <summary>Cobranças da empresa, mais recentes primeiro, no máximo <paramref name="take"/>.</summary>
+    Task<List<TPayment>> ListPaymentsAsync(long companyId, int take);
+
+    /// <summary>
+    /// Insere; segunda tentativa de troca pendente (<c>ix_payments_company_pending_change</c>) ou
+    /// <c>provider_payment_id</c> repetido → <see cref="UniqueConstraintViolationException"/> (o chamador faz rollback).
+    /// </summary>
+    Task<TPayment> InsertPaymentAsync(TPayment payment);
+
+    Task<TPayment> UpdatePaymentAsync(TPayment payment);
+
+    // ---------- Avisos do provedor ----------
+
+    /// <summary>
+    /// Grava o aviso. Id já recebido (índice único em <c>provider_event_id</c>) → <c>false</c>; a transação do
+    /// PostgreSQL fica abortada e o chamador DEVE fazer rollback.
+    /// </summary>
+    Task<bool> TryInsertEventAsync(TEvent webhookEvent);
+
+    Task UpdateEventAsync(TEvent webhookEvent);
+
+    // ---------- Bloqueio ----------
+
+    /// <summary>Empresa bloqueada por falta de pagamento (<c>blocked_at</c> não nulo) — uma consulta indexada (R-06).</summary>
+    Task<bool> IsCompanyBlockedAsync(long companyId);
+}

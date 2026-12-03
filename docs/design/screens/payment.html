@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagamento · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Pagamento pelo Asaas (<code>/empresa/plano</code> e bloqueio)</h1><p class="lead">Feature 005 · US1, US3, US4, US5 · FR-001 a FR-013c, FR-017, FR-018, FR-021, FR-023, FR-024. Contratar ou subir de plano gera uma cobrança real (PIX, boleto ou cartão) e o plano só muda na confirmação. O cartão é digitado só na fatura segura do Asaas, em nova aba: <strong>nenhum campo de cartão existe no Pontua</strong>. Renovação vencida bloqueia a empresa até pagar ou mudar para o Grátis. Especificação em <a href="../components.md#15-pagamento--feature-005">components.md §15</a>; contraste e foco em <a href="../REVIEW.md#feature-005--revisão-de-contraste-e-foco-t005">REVIEW.md</a>. Nenhum token novo.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="clock.html">Ponto</a><a href="settings.html">Configurações</a><a href="plan.html">Plano</a><a href="plan-limits.html">Limites do plano</a><a href="payment.html" aria-current="page">Pagamento</a><a href="states.html">Estados e PWA</a></nav>
+
+  <h2 style="font-size:1.375rem;margin-top:32px">A. Página do plano (responsável)</h2>
+
+  <section class="variant" data-tpl="t-plan" data-sizes="360x2300,1280x1480">
+    <h2>1. Equipe mensal no ambiente de testes — renovação a vencer e "Cobranças" aberta</h2>
+    <p>Faixa "Ambiente de testes" no lugar do aviso simulado. Aviso discreto "Sua renovação de R$ 39,90 vence em 10/12." com "Pagar" (renovação ainda não vencida não gera o bloco "Cobrança pendente"). Em "Seu plano", o meio das renovações com "Alterar" (foco demonstrado). "Dados de cobrança" com CPF/CNPJ mascarado e "Editar". "Cobranças" aberta: cada situação com texto + ícone + cor; pendente com "Pagar", as demais com "Ver fatura" (nova aba).</p>
+  </section>
+  <section class="variant" data-tpl="t-plan-pending" data-sizes="360x1280,1280x940">
+    <h2>2. Troca de plano aguardando pagamento — bloco "Cobrança pendente"</h2>
+    <p>Upgrade para Empresa mensal pago por boleto e ainda não confirmado: o plano continua Equipe e os limites são os do Equipe. "Pagar" reabre as instruções (passo 4); "Cancelar cobrança" só existe para tentativas de troca. No computador, "Cobrança pendente" e "Dados de cobrança" ficam lado a lado. A grade de planos (igual a <a href="plan.html">plan.html</a>) foi omitida.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">B. <code>PlanChangeModal</code> em passos</h2>
+
+  <section class="variant" data-tpl="t-s1" data-sizes="360x920,1280x860">
+    <h2>3. Passo 1 — Resumo, com cobrança pendente a cancelar</h2>
+    <p>"Quando vale" passa a ser a confirmação do pagamento. O aviso "A cobrança pendente de Equipe anual será cancelada." aparece antes de continuar. Dados de cobrança já existem, então o fluxo tem 3 passos. Foco inicial em "Continuar".</p>
+  </section>
+  <section class="variant" data-tpl="t-s2" data-sizes="360x940,1280x860">
+    <h2>4. Passo 2 — Dados de cobrança (primeira contratação), com erro no documento</h2>
+    <p>Só aparece quando <code>billingProfileComplete = false</code> (fluxo de 4 passos). Máscara pela quantidade de dígitos; a ajuda diz "CNPJ." ao reconhecer 14 dígitos. Erro por campo com borda de 2 px, ícone e mensagem ligada por <code>aria-describedby</code>. "Voltar" à esquerda no computador.</p>
+  </section>
+  <section class="variant" data-tpl="t-s3" data-sizes="360x900,1280x860">
+    <h2>5. Passo 3 — Forma de pagamento</h2>
+    <p><code>radiogroup</code> com setas; cada meio explica o prazo. Selecionado = borda 2 px + fundo suave + rádio cheio. Foco demonstrado na opção PIX.</p>
+  </section>
+  <section class="variant" data-tpl="t-pix" data-sizes="360x1180,1280x900">
+    <h2>6. Passo 4 — PIX, aguardando pagamento</h2>
+    <p>No celular, "Copiar código PIX" vem antes do QR (quem paga pelo mesmo aparelho não escaneia a própria tela). No computador, o modal tem 640 px e o QR fica à esquerda. "Aguardando pagamento…" em <code>role="status"</code>, sem spinner contínuo; consulta a cada 5 s com o modal aberto. Toast "Código copiado." após copiar.</p>
+  </section>
+  <section class="variant" data-tpl="t-boleto" data-sizes="360x960,1280x860">
+    <h2>7. Passo 4 — Boleto</h2>
+    <p>Linha digitável em fonte mono, sem cortes; "Copiar" e "Abrir boleto (PDF)" (nova aba, anunciado). Prazo de confirmação de até 3 dias úteis dito em texto.</p>
+  </section>
+  <section class="variant" data-tpl="t-card" data-sizes="360x900,1280x860">
+    <h2>8. Passo 4 — Cartão de crédito (fatura do Asaas em nova aba)</h2>
+    <p>Nenhum campo de cartão no Pontua. Aviso "Você vai digitar o cartão no ambiente seguro do Asaas." e botão "Pagar com cartão" que abre a fatura em nova aba. A espera continua nesta aba.</p>
+  </section>
+  <section class="variant" data-tpl="t-paid" data-sizes="360x780,1280x820">
+    <h2>9. Pagamento confirmado</h2>
+    <p>Anunciado pelo mesmo <code>role="status"</code>: "Pagamento confirmado. Plano alterado para Empresa." A empresa é recarregada na hora; o foco vai para "Concluir", que fecha o modal e leva o foco ao título "Seu plano".</p>
+  </section>
+  <section class="variant" data-tpl="t-declined" data-sizes="360x980">
+    <h2>10. Pagamento não aprovado (pagamento simulado recusando, dev/testes)</h2>
+    <p>Fica no passo 3 com <code>role="alert"</code> "Pagamento não aprovado. Tente novamente." e "Seu plano continua Equipe."; o botão principal vira "Tentar de novo". Com o provedor simulado, a faixa é "Pagamento simulado".</p>
+  </section>
+  <section class="variant" data-tpl="t-gateway" data-sizes="360x980,1280x860">
+    <h2>11. Serviço de pagamento indisponível (503)</h2>
+    <p>"Não foi possível falar com o serviço de pagamento. Tente de novo em instantes." + "Nada foi cobrado e seu plano não mudou." O botão principal vira "Tentar de novo".</p>
+  </section>
+  <section class="variant" data-tpl="t-loading" data-sizes="360x760">
+    <h2>12. Gerando a cobrança (passo 3 → 4)</h2>
+    <p>Botão em "Gerando cobrança…" com <code>aria-busy</code>; opções e "Voltar" desabilitados; <code>X</code> e <code>Esc</code> não fecham enquanto a cobrança é criada.</p>
+  </section>
+  <section class="variant" data-tpl="t-edit" data-sizes="360x900,1280x860">
+    <h2>13. Editar dados de cobrança</h2>
+    <p>Nome e e-mail preenchidos; o documento não volta da API, então é pedido de novo, com o valor atual mascarado na ajuda.</p>
+  </section>
+  <section class="variant" data-tpl="t-method" data-sizes="360x860">
+    <h2>14. Alterar o meio das renovações</h2>
+    <p>Mesmo <code>PaymentMethodPicker</code>, com o efeito explicado. Permitido também com a empresa bloqueada.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">C. Bloqueio por falta de pagamento</h2>
+
+  <section class="variant" data-tpl="t-blk-owner" data-sizes="360x960,1280x780">
+    <h2>15. Responsável em <code>/empresa</code> — <code>CompanyBlockedBanner</code></h2>
+    <p>Valor e vencimento, "Pagar agora" e "Mudar para o Grátis". <code>role="alert"</code> só na primeira exibição da sessão; depois <code>role="status"</code>. Foco demonstrado em "Pagar agora" (anel sobre <code>danger-soft</code>).</p>
+  </section>
+  <section class="variant" data-tpl="t-blk-punch" data-sizes="360x900,1280x820">
+    <h2>16. Membro na tela de ponto — botão bloqueado com o motivo visível</h2>
+    <p>Banner do membro ("Fale com o responsável pela empresa."). O botão de ponto usa a aparência "Aguarde" com cadeado e "Ponto bloqueado", <code>aria-disabled</code> e o motivo escrito logo abaixo (<code>aria-describedby</code>). Nada vai para a fila offline.</p>
+  </section>
+  <section class="variant" data-tpl="t-blk-queue" data-sizes="360x1000">
+    <h2>17. Fila offline recusada — "Não enviado: empresa bloqueada"</h2>
+    <p>Marcação feita sem conexão depois do início do bloqueio: aviso persistente abaixo do botão (§9.3) com "Entendi" e selo na linha do dia.</p>
+  </section>
+  <section class="variant" data-tpl="t-blk-create" data-sizes="360x860,1280x760">
+    <h2>18. Ação de criação desabilitada com motivo; ações permitidas habilitadas</h2>
+    <p>"Gerar convite" visível com <code>aria-disabled</code> + motivo; "Revogar" segue habilitado (ação permitida no bloqueio). O banner já foi anunciado nesta sessão, então é <code>role="status"</code>.</p>
+  </section>
+  <section class="variant" data-tpl="t-blk-plan" data-sizes="360x2050,1280x1260">
+    <h2>19. Página do plano bloqueada — só o Grátis selecionável</h2>
+    <p>Sem o banner: o bloco "Cobrança pendente" (Vencida) sobe para o topo com "Pagar" e "Mudar para o Grátis". Nos cartões, os planos pagos ficam desabilitados com um motivo único acima da grade; o Grátis mostra "Mudar para o Grátis". Trocar o meio de pagamento continua permitido.</p>
+  </section>
+  <section class="variant" data-tpl="t-blk-free" data-sizes="360x860,1280x820">
+    <h2>20. Mudar para o Grátis no bloqueio — dentro dos limites</h2>
+    <p>Vale na hora e desbloqueia; a cobrança vencida é cancelada e as renovações param. Nada é apagado.</p>
+  </section>
+  <section class="variant" data-tpl="t-blk-gap" data-sizes="360x1000,1280x880">
+    <h2>21. Mudar para o Grátis no bloqueio — acima dos limites</h2>
+    <p>Estado C da §13.9 com o <code>gap</code> (equipes → cargos → colaboradores) e a lembrança de que também dá para pagar.</p>
+  </section>
+</div>
+
+<!-- ======================= 1. PlanPage — Equipe mensal, sandbox ======================= -->
+<template id="t-plan" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="notice n-info" style="flex-wrap:wrap;align-items:center"><i data-i="calendar-clock"></i><span class="grow">Sua renovação de R$&nbsp;39,90 vence em 10/12.</span><button class="btn btn-secondary btn-sm" aria-label="Pagar a renovação de R$ 39,90">Pagar</button></div>
+
+  <section class="card myplan" aria-labelledby="mp1">
+    <div class="cols">
+      <div class="stack" style="gap:6px">
+        <h2 class="section-t" id="mp1" tabindex="-1">Seu plano</h2>
+        <p class="nm">Equipe</p>
+        <p class="sm muted">Mensal · R$&nbsp;39,90/mês</p>
+        <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 10/12/2026</p>
+      </div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 12 de 30 usados"><p class="ut" aria-hidden="true">12 de 30 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:40%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 3 de 5 usadas"><p class="ut" aria-hidden="true">3 de 5 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:60%"></span></div></div>
+        <div class="usage" role="group" aria-label="Cargos: 6 de 10 usados"><p class="ut" aria-hidden="true">6 de 10 cargos</p><div class="bar" aria-hidden="true"><span class="fill" style="width:60%"></span></div></div>
+      </div>
+    </div>
+    <div class="paymeth"><p class="row sm"><i data-i="qr-code" class="s16 muted"></i><span>Renovação por <strong>PIX</strong></span></p><button class="btn btn-secondary btn-sm demo-focus" aria-label="Alterar o meio de pagamento das renovações"><i data-i="pencil" class="s16"></i>Alterar</button></div>
+  </section>
+
+  <section class="card billcard" aria-labelledby="bd1">
+    <div class="bh"><h2 id="bd1">Dados de cobrança</h2><button class="btn btn-secondary btn-sm" aria-label="Editar dados de cobrança"><i data-i="pencil" class="s16"></i>Editar</button></div>
+    <dl class="dl"><dt>Nome</dt><dd>Padaria Sol Ltda</dd><dt>CPF/CNPJ</dt><dd>12.***.***/0001-**</dd><dt>E-mail</dt><dd>financeiro@padariasol.com.br</dd></dl>
+  </section>
+
+  <div class="stack">
+    <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Escolha o plano</h2>
+    <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade"><label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Mensal</label><label role="radio" aria-checked="false" tabindex="-1">Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label></div>
+  </div>
+  <div class="pgrid">
+    <article class="card plan" aria-labelledby="p1-g"><div class="ph"><h3 id="p1-g">Grátis</h3></div><p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p><ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul><div class="act"><button class="btn btn-secondary btn-block" aria-label="Mudar para o plano Grátis"><i data-i="circle-arrow-down"></i>Mudar para Grátis</button></div></article>
+    <article class="card plan current" aria-labelledby="p1-e"><div class="ph"><h3 id="p1-e">Equipe</h3><span class="badge bg-current"><i data-i="check"></i>Plano atual</span></div><p class="price"><span class="v">R$&nbsp;39,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul><div class="act"><p class="cap">Seu plano hoje</p></div></article>
+    <article class="card plan" aria-labelledby="p1-m"><div class="ph"><h3 id="p1-m">Empresa</h3></div><p class="price"><span class="v">R$&nbsp;99,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul><div class="act"><button class="btn btn-primary btn-block" aria-label="Fazer upgrade para o plano Empresa, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div></article>
+    <article class="card plan" aria-labelledby="p1-i"><div class="ph"><h3 id="p1-i">Ilimitado</h3></div><p class="price"><span class="v">R$&nbsp;249,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul><div class="act"><button class="btn btn-primary btn-block" aria-label="Fazer upgrade para o plano Ilimitado, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div></article>
+  </div>
+
+  <section class="card">
+    <button class="disc" aria-expanded="true" aria-controls="pay1"><i data-i="receipt"></i>Cobranças<i data-i="chevron-down" class="chev"></i></button>
+    <ul class="hist" id="pay1" aria-label="Cobranças">
+      <li><span class="grow"><span class="what">Renovação · Equipe mensal</span><span class="meta">Vence em 10/12/2026 · PIX</span><span class="pact"><button class="btn btn-secondary btn-sm" aria-label="Pagar a renovação de 10/12/2026">Pagar</button></span></span><span class="amt">R$&nbsp;39,90<span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando pagamento</span></span></li>
+      <li><span class="grow"><span class="what">Renovação · Equipe mensal</span><span class="meta">Paga em 10/11/2026 · PIX</span><span class="pact"><a class="btn btn-tertiary btn-sm extl" href="#" target="_blank" rel="noopener">Ver fatura<i data-i="external-link"></i><span class="sr"> de 10/11/2026 (abre em nova aba)</span></a></span></span><span class="amt">R$&nbsp;39,90<span class="badge bg-approved"><i data-i="circle-check"></i>Paga</span></span></li>
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">Estornada · PIX</span><span class="pact"><a class="btn btn-tertiary btn-sm extl" href="#" target="_blank" rel="noopener">Ver fatura<i data-i="external-link"></i><span class="sr"> de 28/10/2026 (abre em nova aba)</span></a></span></span><span class="amt">R$&nbsp;99,90<span class="badge bg-neutral"><i data-i="undo-2"></i>Estornada</span></span></li>
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">Cancelada · Boleto</span></span><span class="amt">R$&nbsp;99,90<span class="badge bg-neutral"><i data-i="ban"></i>Cancelada</span></span></li>
+      <li><span class="grow"><span class="what">Contratação · Equipe mensal</span><span class="meta">Paga em 10/10/2026 · Cartão de crédito</span><span class="pact"><a class="btn btn-tertiary btn-sm extl" href="#" target="_blank" rel="noopener">Ver fatura<i data-i="external-link"></i><span class="sr"> de 10/10/2026 (abre em nova aba)</span></a></span></span><span class="amt">R$&nbsp;39,90<span class="badge bg-approved"><i data-i="circle-check"></i>Paga</span></span></li>
+      <li><span class="grow"><span class="what">Contratação · Equipe mensal</span><span class="meta">Recusada em 10/10/2026 · Cartão de crédito</span></span><span class="amt">R$&nbsp;39,90<span class="badge bg-rejected"><i data-i="circle-x"></i>Recusada</span></span></li>
+    </ul>
+  </section>
+  <section class="card"><button class="disc" aria-expanded="false" aria-controls="h1"><i data-i="history"></i>Histórico de trocas<i data-i="chevron-down" class="chev"></i></button></section>
+</template>
+
+<!-- ======================= 2. PlanPage — troca pendente ======================= -->
+<template id="t-plan-pending" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <section class="card myplan" aria-labelledby="mp2">
+    <div class="cols">
+      <div class="stack" style="gap:6px"><h2 class="section-t" id="mp2" tabindex="-1">Seu plano</h2><p class="nm">Equipe</p><p class="sm muted">Mensal · R$&nbsp;39,90/mês</p><p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 10/12/2026</p></div>
+      <div class="stack" style="gap:14px">
+        <div class="usage full" role="group" aria-label="Colaboradores: 30 de 30 usados. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>30 de 30 colaboradores <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 4 de 5 usadas"><p class="ut" aria-hidden="true">4 de 5 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:80%"></span></div></div>
+      </div>
+    </div>
+    <div class="paymeth"><p class="row sm"><i data-i="barcode" class="s16 muted"></i><span>Renovação por <strong>Boleto</strong></span></p><button class="btn btn-secondary btn-sm" aria-label="Alterar o meio de pagamento das renovações"><i data-i="pencil" class="s16"></i>Alterar</button></div>
+  </section>
+  <div class="billgrid">
+    <section class="card billcard" aria-labelledby="cp2">
+      <div class="bh"><h2 id="cp2">Cobrança pendente</h2><span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando pagamento</span></div>
+      <dl class="dl"><dt>Plano</dt><dd>Empresa mensal</dd><dt>Valor</dt><dd>R$&nbsp;99,90</dd><dt>Vencimento</dt><dd>06/12/2026</dd><dt>Meio</dt><dd>Boleto</dd></dl>
+      <p class="cap muted">Até a confirmação, valem os limites do plano Equipe.</p>
+      <div class="acts"><button class="btn btn-primary">Pagar</button><button class="btn btn-tertiary">Cancelar cobrança</button></div>
+    </section>
+    <section class="card billcard" aria-labelledby="bd2">
+      <div class="bh"><h2 id="bd2">Dados de cobrança</h2><button class="btn btn-secondary btn-sm" aria-label="Editar dados de cobrança"><i data-i="pencil" class="s16"></i>Editar</button></div>
+      <dl class="dl"><dt>Nome</dt><dd>Padaria Sol Ltda</dd><dt>CPF/CNPJ</dt><dd>12.***.***/0001-**</dd><dt>E-mail</dt><dd>financeiro@padariasol.com.br</dd></dl>
+    </section>
+  </div>
+  <section class="card"><button class="disc" aria-expanded="false" aria-controls="pay2"><i data-i="receipt"></i>Cobranças<i data-i="chevron-down" class="chev"></i></button></section>
+  <section class="card"><button class="disc" aria-expanded="false" aria-controls="h2"><i data-i="history"></i>Histórico de trocas<i data-i="chevron-down" class="chev"></i></button></section>
+</template>
+
+<!-- ======================= Página por trás dos modais ======================= -->
+<!-- (cada variante de modal usa uma casca mínima da página de plano) -->
+
+<!-- ======================= 3. Passo 1 — Resumo ======================= -->
+<template id="t-s1" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-s1">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-s1">
+  <p class="stepnum">Passo 1 de 3</p>
+  <div class="sheet-h"><h2 id="{T}">Fazer upgrade para o plano Empresa</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="sumdl"><dt>Plano</dt><dd>Empresa</dd><dt>Periodicidade</dt><dd>Mensal</dd><dt>Valor</dt><dd>R$&nbsp;99,90 por mês</dd><dt>Quando vale</dt><dd>Assim que o pagamento for confirmado<span class="cap">vigência de 1 mês a partir da confirmação</span></dd></dl>
+  <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 15 equipes, 100 colaboradores e 25 cargos</p>
+  <div class="notice n-warning"><i data-i="triangle-alert"></i><span><strong>A cobrança pendente de Equipe anual será cancelada.</strong></span></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block demo-focus">Continuar</button></div>
+</template>
+
+<!-- ======================= 4. Passo 2 — Dados de cobrança ======================= -->
+<template id="t-s2" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-s2">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-s2">
+  <p class="stepnum">Passo 2 de 4</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Dados de cobrança</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm muted">Pedimos só uma vez. Servem para emitir as cobranças da empresa.</p>
+  <div class="field"><label for="bn">Nome ou razão social</label><input class="input" id="bn" autocomplete="name" value="Padaria Sol Ltda" aria-describedby="bn-h"><p class="help" id="bn-h">Como deve aparecer na cobrança.</p></div>
+  <div class="field invalid"><label for="bdoc">CPF ou CNPJ</label><input class="input tnum" id="bdoc" inputmode="numeric" autocomplete="off" value="12.345.678/0001-00" aria-invalid="true" aria-describedby="bdoc-e bdoc-h"><p class="err" id="bdoc-e"><i data-i="circle-alert" class="s16"></i>CPF ou CNPJ inválido.</p><p class="help" id="bdoc-h">CNPJ.</p></div>
+  <div class="field"><label for="bem">E-mail de cobrança</label><input class="input" type="email" id="bem" autocomplete="email" value="mariana@padariasol.com.br" aria-describedby="bem-h"><p class="help" id="bem-h">As cobranças e os boletos também chegam neste e-mail.</p></div>
+  <p class="row cap muted" style="align-items:flex-start"><i data-i="lock" class="s16" style="margin-top:1px"></i><span>Usados só para emitir as cobranças no Asaas. O documento aparece mascarado no Pontua.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block">Continuar</button></div>
+</template>
+
+<!-- ======================= 5. Passo 3 — Forma de pagamento ======================= -->
+<template id="t-s3" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-s3">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-s3">
+  <p class="stepnum">Passo 2 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa mensal</strong> · R$&nbsp;99,90</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method on demo-focus"><input type="radio" name="pm3" checked><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm3"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm3"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <p class="cap muted">O mesmo meio será usado nas renovações. Dá para trocar depois em Plano.</p>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block">Continuar para pagamento</button></div>
+</template>
+
+<!-- ======================= 6. Passo 4 — PIX ======================= -->
+<template id="t-pix" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-pix" data-toast="success|Código copiado.">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-pix" data-wide="1">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com PIX</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="pix">
+    <div class="payamt"><span class="v">R$&nbsp;99,90</span><span class="cap muted">Empresa mensal · vence em 04/12/2026</span></div>
+    <button class="btn btn-primary btn-block"><i data-i="copy"></i>Copiar código PIX</button>
+    <div class="field"><span class="lbl" id="pxl">Código PIX (Copia e Cola)</span><p class="paycode" aria-labelledby="pxl">00020126580014br.gov.bcb.pix0136a3f1c2d4-7e8b-4c19-9a0f-2b6d5e8c1f47520400005303986540699.905802BR5913PADARIA SOL6009SAO PAULO62070503***6304B1C2</p></div>
+    <div class="qrwrap"><svg class="qr" role="img" aria-label="QR code PIX para pagar R$ 99,90" viewBox="0 0 25 25" shape-rendering="crispEdges"></svg><p class="cap muted hide-d">Para pagar de outro aparelho, escaneie o QR code.</p></div>
+    <p class="row sm valid"><i data-i="clock" class="s16 muted"></i>Válido até 04/12/2026 às 23:59.</p>
+  </div>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 7. Passo 4 — Boleto ======================= -->
+<template id="t-boleto" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-boleto">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-boleto">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com boleto</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;99,90</span><span class="cap muted">Empresa mensal</span></div>
+  <div class="field"><span class="lbl" id="bll">Linha digitável</span><p class="paycode tnum" aria-labelledby="bll">23793.38128 60082.677132 47000.063306 1 12340000009990</p></div>
+  <div class="stack" style="gap:8px">
+    <button class="btn btn-primary btn-block" aria-label="Copiar linha digitável"><i data-i="copy"></i>Copiar</button>
+    <a class="btn btn-secondary btn-block extl" href="#" target="_blank" rel="noopener"><i data-i="file-text"></i>Abrir boleto (PDF)<i data-i="external-link"></i><span class="sr">(abre em nova aba)</span></a>
+  </div>
+  <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Vence em 06/12/2026.</p>
+  <p class="cap muted">Depois de pago, o banco leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 8. Passo 4 — Cartão ======================= -->
+<template id="t-card" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-card">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-card">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;99,90</span><span class="cap muted">Empresa mensal · renova todo mês no cartão</span></div>
+  <div class="notice n-info"><i data-i="shield-check"></i><span><strong>Você vai digitar o cartão no ambiente seguro do Asaas.</strong> O Pontua não vê nem guarda os dados do cartão.</span></div>
+  <a class="btn btn-primary btn-block extl demo-focus" href="#" target="_blank" rel="noopener"><i data-i="credit-card"></i>Pagar com cartão<i data-i="external-link"></i><span class="sr">(abre em nova aba)</span></a>
+  <p class="cap muted">Depois de pagar, volte para esta aba. As renovações serão cobradas automaticamente neste cartão.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 9. Confirmado ======================= -->
+<template id="t-paid" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-paid">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-paid">
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pagamento confirmado</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="paid" role="status" aria-live="polite"><span class="circ"><i data-i="circle-check" class="s40"></i></span><span class="sr">Pagamento confirmado.</span><p class="b" style="font-size:1.0625rem">Plano alterado para Empresa.</p><p class="sm muted">Os limites novos já valem: até 15 equipes, 100 colaboradores e 25 cargos.</p><p class="cap muted">Vigência até 03/01/2027.</p></div>
+  <div class="sheet-f"><button class="btn btn-primary btn-block demo-focus">Concluir</button></div>
+</template>
+
+<!-- ======================= 10. Recusado (simulado) ======================= -->
+<template id="t-declined" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-declined">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-declined">
+  <p class="stepnum">Passo 2 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa mensal</strong> · R$&nbsp;99,90</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method"><input type="radio" name="pm10"><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm10"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method on"><input type="radio" name="pm10" checked><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Pagamento não aprovado. Tente novamente.</strong> Seu plano continua Equipe.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="refresh-cw"></i>Tentar de novo</button></div>
+</template>
+
+<!-- ======================= 11. Serviço indisponível ======================= -->
+<template id="t-gateway" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-gateway">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-gateway">
+  <p class="stepnum">Passo 2 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa mensal</strong> · R$&nbsp;99,90</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method on"><input type="radio" name="pm11" checked><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm11"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm11"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.</strong> Nada foi cobrado e seu plano não mudou.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block demo-focus"><i data-i="refresh-cw"></i>Tentar de novo</button></div>
+</template>
+
+<!-- ======================= 12. Gerando a cobrança ======================= -->
+<template id="t-loading" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-loading">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-loading">
+  <p class="stepnum">Passo 2 de 3</p>
+  <div class="sheet-h"><h2 id="{T}">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar" disabled style="color:var(--pt-text-disabled)"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa mensal</strong> · R$&nbsp;99,90</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento" aria-disabled="true">
+    <label class="method on"><input type="radio" name="pm12" checked disabled><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method off"><input type="radio" name="pm12" disabled><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method off"><input type="radio" name="pm12" disabled><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back" disabled><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block" aria-busy="true"><i data-i="loader-circle" class="spin"></i>Gerando cobrança…</button></div>
+</template>
+
+<!-- ======================= 13. Editar dados de cobrança ======================= -->
+<template id="t-edit" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-edit">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-edit">
+  <div class="sheet-h"><h2 id="{T}">Dados de cobrança</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="en">Nome ou razão social</label><input class="input" id="en" autocomplete="name" value="Padaria Sol Ltda" aria-describedby="en-h"><p class="help" id="en-h">Como deve aparecer na cobrança.</p></div>
+  <div class="field"><label for="ed">CPF ou CNPJ</label><input class="input tnum demo-focus" id="ed" inputmode="numeric" autocomplete="off" value="" aria-describedby="ed-h"><p class="help" id="ed-h">Atual: <span class="tnum">12.***.***/0001-**</span>. Por segurança, digite o CPF ou CNPJ de novo para salvar.</p></div>
+  <div class="field"><label for="ee">E-mail de cobrança</label><input class="input" type="email" id="ee" autocomplete="email" value="financeiro@padariasol.com.br" aria-describedby="ee-h"><p class="help" id="ee-h">As cobranças e os boletos também chegam neste e-mail.</p></div>
+  <p class="row cap muted" style="align-items:flex-start"><i data-i="lock" class="s16" style="margin-top:1px"></i><span>Usados só para emitir as cobranças no Asaas. O documento aparece mascarado no Pontua.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Salvar dados</button></div>
+</template>
+
+<!-- ======================= 14. Alterar meio das renovações ======================= -->
+<template id="t-method" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-method">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-method">
+  <div class="sheet-h"><h2 id="{T}">Meio de pagamento das renovações</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="methods" role="radiogroup" aria-labelledby="{T}">
+    <label class="method"><input type="radio" name="pm14"><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method on"><input type="radio" name="pm14" checked><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm14"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <p class="cap muted">Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto.</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Salvar</button></div>
+</template>
+
+<!-- ======================= 15. Bloqueio — responsável em /empresa ======================= -->
+<template id="t-blk-owner" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <section class="blockban" role="alert" aria-labelledby="bb15"><i data-i="lock"></i>
+    <div class="grow">
+      <p class="t" id="bb15">A empresa está bloqueada por falta de pagamento.</p>
+      <p class="d">Renovação do plano Equipe de <strong>R$&nbsp;39,90</strong> vencida em <strong>02/12/2026</strong>. Ninguém registra ponto nem cadastra nada novo até o pagamento.</p>
+      <div class="acts"><a class="btn btn-primary demo-focus" href="#/empresa/plano">Pagar agora</a><button class="btn btn-secondary"><i data-i="circle-arrow-down"></i>Mudar para o Grátis</button></div>
+    </div>
+  </section>
+  <div class="page-head"><div><h1>Padaria Sol</h1><p class="sub">Você é a responsável · 8 membros</p></div></div>
+  <div class="l2">
+    <ul class="card list">
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="briefcase"></i></span><span class="grow"><span class="b" style="display:block">Cargos e jornadas</span><span class="sm muted">3 cargos ativos</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Membros</span><span class="sm muted">8 ativos</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="user-plus"></i></span><span class="grow"><span class="b" style="display:block">Convites</span><span class="sm muted">1 ativo</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="credit-card"></i></span><span class="grow"><span class="b" style="display:block">Plano</span><span class="sm muted">Equipe · mensal · pagamento vencido</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="settings-2"></i></span><span class="grow"><span class="b" style="display:block">Configurações</span><span class="sm muted">Dados, fuso, limites e transferência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul>
+    <section class="card pad stack"><h2 class="t">Sobre a empresa</h2><dl class="dl"><dt>CNPJ</dt><dd class="tnum">12.345.678/0001-90</dd><dt>Fuso</dt><dd>Horário de Brasília</dd><dt>Plano</dt><dd>Equipe · bloqueado</dd></dl></section>
+  </div>
+</template>
+
+<!-- ======================= 16. Bloqueio — membro na tela de ponto ======================= -->
+<template id="t-blk-punch" data-nav="ponto" data-role="member" data-me="Lucas Pereira|lucas@padariasol.com.br">
+  <section class="blockban" role="status" aria-labelledby="bb16"><i data-i="lock"></i>
+    <div class="grow"><p class="t" id="bb16">A empresa está bloqueada por falta de pagamento.</p><p class="d">Fale com o responsável pela empresa.</p><p class="d2">Enquanto isso, não é possível registrar ponto. O histórico continua disponível.</p></div>
+  </section>
+  <h1 class="sr">Ponto</h1>
+  <div class="l2r">
+    <section class="stack" aria-label="Registrar ponto">
+      <div class="clockpanel on-dark">
+        <p class="date">quinta-feira, 3 de dezembro</p>
+        <time class="clock" datetime="2026-12-03T08:01-03:00">08:01</time>
+        <p class="tz">Horário de Brasília</p>
+        <ol class="steps" aria-label="Jornada de hoje">
+          <li class="next"><span class="nm">Entrada</span><span class="tm">08:00</span><span class="sr">prevista</span></li>
+          <li class="todo"><span class="nm">Pausa</span><span class="tm">12:00</span><span class="sr">prevista</span></li>
+          <li class="todo"><span class="nm">Retorno</span><span class="tm">13:00</span><span class="sr">prevista</span></li>
+          <li class="todo"><span class="nm">Saída</span><span class="tm">17:00</span><span class="sr">prevista</span></li>
+        </ol>
+      </div>
+      <div class="punchzone">
+        <div class="punchwrap"><button class="punch wait locked" aria-disabled="true" aria-describedby="pb16"><i data-i="lock" class="s40"></i><span class="pl">Ponto bloqueado</span><span class="ps">Empresa com pagamento pendente</span></button></div>
+        <p class="punchhint why" id="pb16">Não é possível registrar ponto: a empresa está bloqueada por falta de pagamento.</p>
+      </div>
+    </section>
+    <section class="card"><div class="card-h"><h2>Marcações de hoje</h2></div>
+      <ol class="tl list">
+        <li><span class="dot"></span><span class="grow"><span class="nm">Entrada</span><span class="meta">previsto 08:00</span></span><span class="tm subtle">—</span></li>
+        <li><span class="dot"></span><span class="grow"><span class="nm">Pausa</span><span class="meta">previsto 12:00</span></span><span class="tm subtle">—</span></li>
+        <li><span class="dot"></span><span class="grow"><span class="nm">Retorno</span><span class="meta">previsto 13:00</span></span><span class="tm subtle">—</span></li>
+        <li><span class="dot"></span><span class="grow"><span class="nm">Saída</span><span class="meta">previsto 17:00</span></span><span class="tm subtle">—</span></li>
+      </ol>
+    </section>
+  </div>
+</template>
+
+<!-- ======================= 17. Fila offline recusada ======================= -->
+<template id="t-blk-queue" data-nav="ponto" data-role="member" data-me="Lucas Pereira|lucas@padariasol.com.br">
+  <section class="blockban" role="status" aria-labelledby="bb17"><i data-i="lock"></i>
+    <div class="grow"><p class="t" id="bb17">A empresa está bloqueada por falta de pagamento.</p><p class="d">Fale com o responsável pela empresa.</p></div>
+  </section>
+  <h1 class="sr">Ponto</h1>
+  <section class="stack" aria-label="Registrar ponto">
+    <div class="clockpanel on-dark"><p class="date">quinta-feira, 3 de dezembro</p><time class="clock">09:12</time><p class="tz">Horário de Brasília</p></div>
+    <div class="punchzone">
+      <div class="punchwrap"><button class="punch wait locked" aria-disabled="true" aria-describedby="pb17"><i data-i="lock" class="s40"></i><span class="pl">Ponto bloqueado</span><span class="ps">Empresa com pagamento pendente</span></button></div>
+      <p class="punchhint why" id="pb17">Não é possível registrar ponto: a empresa está bloqueada por falta de pagamento.</p>
+    </div>
+    <div class="notice n-danger" role="alert"><i data-i="triangle-alert"></i><div class="grow"><strong>Uma marcação feita sem conexão não foi enviada.</strong><br>03/12 às 07:58 — empresa bloqueada por falta de pagamento.<div class="acts"><button class="btn btn-secondary btn-sm">Entendi</button></div></div></div>
+  </section>
+  <section class="card"><div class="card-h"><h2>Marcações de hoje</h2></div>
+    <ol class="tl list">
+      <li><span class="dot bad"></span><span class="grow"><span class="nm">Entrada</span><span class="badges" style="margin-top:4px"><span class="badge bg-rejected"><i data-i="circle-x"></i>Não enviado: empresa bloqueada</span></span></span><span class="tm">07:58</span></li>
+      <li><span class="dot"></span><span class="grow"><span class="nm">Pausa</span><span class="meta">previsto 12:00</span></span><span class="tm subtle">—</span></li>
+    </ol>
+  </section>
+</template>
+
+<!-- ======================= 18. Ação de criação desabilitada ======================= -->
+<template id="t-blk-create" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <section class="blockban" role="status" aria-labelledby="bb18"><i data-i="lock"></i>
+    <div class="grow">
+      <p class="t" id="bb18">A empresa está bloqueada por falta de pagamento.</p>
+      <p class="d">Renovação do plano Equipe de <strong>R$&nbsp;39,90</strong> vencida em <strong>02/12/2026</strong>.</p>
+      <div class="acts"><a class="btn btn-primary" href="#/empresa/plano">Pagar agora</a><button class="btn btn-secondary"><i data-i="circle-arrow-down"></i>Mudar para o Grátis</button></div>
+    </div>
+  </section>
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a>
+    <div class="page-head"><div><h1>Convites</h1><p class="sub">2 ativos</p></div>
+      <div class="head-act"><button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why18"><i data-i="user-plus"></i>Gerar convite</button><p class="why" id="why18">Indisponível: a empresa está bloqueada por falta de pagamento.</p></div>
+    </div>
+  </div>
+  <ul class="card list">
+    <li class="mrow"><span class="who"><span class="nm">Atendente · Loja Centro</span><span class="mt">1 de 3 usos · vence em 09/12/2026</span></span><button class="btn btn-danger-ghost btn-sm" aria-label="Revogar o convite de Atendente, Loja Centro"><i data-i="ban" class="s16"></i>Revogar</button></li>
+    <li class="mrow"><span class="who"><span class="nm">Padeiro</span><span class="mt">0 de 1 uso · vence em 07/12/2026</span></span><button class="btn btn-danger-ghost btn-sm" aria-label="Revogar o convite de Padeiro"><i data-i="ban" class="s16"></i>Revogar</button></li>
+  </ul>
+  <p class="cap muted">Revogar convites, desativar membros, excluir equipes e excluir ou arquivar cargos continuam permitidos.</p>
+</template>
+
+<!-- ======================= 19. PlanPage bloqueada ======================= -->
+<template id="t-blk-plan" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <section class="card billcard" aria-labelledby="cp19">
+    <div class="notice n-danger"><i data-i="lock"></i><span><strong>A empresa está bloqueada por falta de pagamento.</strong> Pague esta cobrança ou mude para o plano Grátis.</span></div>
+    <div class="bh"><h2 id="cp19">Cobrança pendente</h2><span class="badge bg-rejected"><i data-i="circle-alert"></i>Vencida</span></div>
+    <dl class="dl"><dt>Plano</dt><dd>Equipe mensal (renovação)</dd><dt>Valor</dt><dd>R$&nbsp;39,90</dd><dt>Vencimento</dt><dd>02/12/2026</dd><dt>Meio</dt><dd>Boleto</dd></dl>
+    <div class="acts"><button class="btn btn-primary">Pagar</button><button class="btn btn-secondary"><i data-i="circle-arrow-down"></i>Mudar para o Grátis</button></div>
+  </section>
+  <section class="card myplan" aria-labelledby="mp19">
+    <div class="cols">
+      <div class="stack" style="gap:6px"><h2 class="section-t" id="mp19" tabindex="-1">Seu plano</h2><p class="nm">Equipe</p><p class="sm muted">Mensal · R$&nbsp;39,90/mês</p><p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renovação vencida em 02/12/2026</p></div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 8 de 30 usados"><p class="ut" aria-hidden="true">8 de 30 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:26.7%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 0 de 5 usadas"><p class="ut" aria-hidden="true">0 de 5 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:0"></span></div></div>
+        <div class="usage" role="group" aria-label="Cargos: 3 de 10 usados"><p class="ut" aria-hidden="true">3 de 10 cargos</p><div class="bar" aria-hidden="true"><span class="fill" style="width:30%"></span></div></div>
+      </div>
+    </div>
+    <div class="paymeth"><p class="row sm"><i data-i="barcode" class="s16 muted"></i><span>Renovação por <strong>Boleto</strong></span></p><button class="btn btn-secondary btn-sm" aria-label="Alterar o meio de pagamento das renovações"><i data-i="pencil" class="s16"></i>Alterar</button></div>
+  </section>
+  <div class="stack">
+    <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Escolha o plano</h2>
+    <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade"><label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Mensal</label><label role="radio" aria-checked="false" tabindex="-1">Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label></div>
+  </div>
+  <div class="notice n-danger" id="why19"><i data-i="lock"></i><span>Com a empresa bloqueada, só dá para mudar para o Grátis. Pague a cobrança vencida para trocar para um plano pago.</span></div>
+  <div class="pgrid">
+    <article class="card plan" aria-labelledby="b-g"><div class="ph"><h3 id="b-g">Grátis</h3></div><p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p><ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul><div class="act"><button class="btn btn-secondary btn-block demo-focus" aria-label="Mudar para o plano Grátis agora"><i data-i="circle-arrow-down"></i>Mudar para o Grátis</button></div></article>
+    <article class="card plan current" aria-labelledby="b-e"><div class="ph"><h3 id="b-e">Equipe</h3><span class="badge bg-current"><i data-i="check"></i>Plano atual</span></div><p class="price"><span class="v">R$&nbsp;39,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul><div class="act"><p class="cap">Seu plano hoje</p></div></article>
+    <article class="card plan" aria-labelledby="b-m"><div class="ph"><h3 id="b-m">Empresa</h3></div><p class="price"><span class="v">R$&nbsp;99,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul><div class="act"><button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why19" aria-label="Fazer upgrade para o plano Empresa, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div></article>
+    <article class="card plan" aria-labelledby="b-i"><div class="ph"><h3 id="b-i">Ilimitado</h3></div><p class="price"><span class="v">R$&nbsp;249,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul><div class="act"><button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why19" aria-label="Fazer upgrade para o plano Ilimitado, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div></article>
+  </div>
+  <section class="card"><button class="disc" aria-expanded="false" aria-controls="pay19"><i data-i="receipt"></i>Cobranças<i data-i="chevron-down" class="chev"></i></button></section>
+</template>
+
+<!-- ======================= 20. Grátis no bloqueio — dentro dos limites ======================= -->
+<template id="t-blk-free" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-blk-free">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-blk-free">
+  <div class="sheet-h"><h2 id="{T}">Mudar para o plano Grátis agora</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="sumdl"><dt>Plano</dt><dd>Grátis</dd><dt>Valor</dt><dd>Sem cobrança</dd><dt>Quando vale</dt><dd>Agora — desbloqueia a empresa</dd></dl>
+  <p class="row sm"><i data-i="circle-arrow-down" class="s16 muted"></i>Até 10 colaboradores e 3 cargos, sem equipes</p>
+  <div class="notice n-info"><i data-i="info"></i><span>A cobrança vencida de R$&nbsp;39,90 será cancelada e as renovações param. Os dados, as marcações e os membros continuam.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block demo-focus">Mudar para o Grátis</button></div>
+</template>
+
+<!-- ======================= 21. Grátis no bloqueio — acima dos limites ======================= -->
+<template id="t-blk-gap" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-blk-gap">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-blk-gap">
+  <div class="sheet-h"><h2 id="{T}">Ainda não dá para mudar para o plano Grátis</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span>Exclua 2 equipes, exclua ou arquive 2 cargos e desative 2 colaboradores para mudar para o plano Grátis.</span></div>
+  <ol class="gap-steps">
+    <li><span class="n" aria-hidden="true">1</span><span><strong>Excluir 2 equipes</strong><span class="cap muted" style="display:block">Hoje são 2; o plano Grátis não permite equipes.</span></span>
+      <span class="links"><a href="#/empresa/equipes">Ir para Equipes<i data-i="arrow-right"></i></a></span></li>
+    <li><span class="n" aria-hidden="true">2</span><span><strong>Excluir ou arquivar 2 cargos</strong><span class="cap muted" style="display:block">Hoje são 5 cargos ativos; o plano Grátis permite 3. Cargos arquivados não contam.</span></span>
+      <span class="links"><a href="#/empresa/cargos">Ir para Cargos<i data-i="arrow-right"></i></a></span></li>
+    <li><span class="n" aria-hidden="true">3</span><span><strong>Desativar 2 colaboradores</strong><span class="cap muted" style="display:block">Hoje são 12; o plano Grátis permite 10.</span></span>
+      <span class="links"><a href="#/empresa/membros">Ir para Membros<i data-i="arrow-right"></i></a></span></li>
+  </ol>
+  <p class="cap muted">Nada foi alterado. O Pontua não desativa nada sozinho. Essas ações continuam permitidas com a empresa bloqueada.</p>
+  <p class="sm">Enquanto isso, você também pode pagar a cobrança vencida. <a class="upg" href="#/empresa/plano" style="min-height:44px">Pagar agora</a></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Fechar</button></div>
+</template>
+
+<script src="mockup.js"></script>
+<script>
+/* Só para o mockup: desenha um QR fictício (não decodificável) nos <svg class="qr">. */
+(function () {
+  const N = 25; let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const finder = (x, y, r, c) => (r >= y && r < y + 7 && c >= x && c < x + 7);
+  const zone = (x, y, r, c) => (r >= y - 1 && r <= y + 7 && c >= x - 1 && c <= x + 7);
+  const inFinder = (r, c) => zone(0, 0, r, c) || zone(N - 7, 0, r, c) || zone(0, N - 7, r, c);
+  const finderOn = (r, c) => { for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) { if (finder(x, y, r, c)) { const a = r - y, b = c - x; return a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4); } } return false; };
+  let rects = "";
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const on = inFinder(r, c) ? finderOn(r, c) : (r === 6 || c === 6) ? (r + c) % 2 === 0 : rnd() > 0.52;
+    if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+  }
+  document.querySelectorAll("svg.qr").forEach((s) => { s.innerHTML = `<g fill="#000">${rects}</g>`; });
+})();
+</script>
+</body>
+</html>

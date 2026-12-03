@@ -21,6 +21,15 @@ public static class PlanCodes
     /// <summary><see cref="PlanChangeResult.Result"/>: a troca vale no fim do período atual.</summary>
     public const string RESULT_SCHEDULED = "scheduled";
 
-    /// <summary><see cref="PlanOverview.PaymentMode"/> enquanto não existe o pagamento real (FR-023).</summary>
+    /// <summary><see cref="PlanChangeResult.Result"/>: aguardando o pagamento (005, 202).</summary>
+    public const string RESULT_PENDING = "pending";
+
+    /// <summary><see cref="PlanOverview.PaymentMode"/>: pagamento simulado (dev/testes).</summary>
     public const string PAYMENT_MODE_SIMULATED = "simulated";
+
+    /// <summary><see cref="PlanOverview.PaymentMode"/>: Asaas no ambiente de testes (FR-021).</summary>
+    public const string PAYMENT_MODE_SANDBOX = "sandbox";
+
+    /// <summary><see cref="PlanOverview.PaymentMode"/>: Asaas no ambiente real.</summary>
+    public const string PAYMENT_MODE_PRODUCTION = "production";
 }

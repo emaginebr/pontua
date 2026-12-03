@@ -35,6 +35,8 @@ export interface ModalContentProps extends ComponentPropsWithoutRef<typeof Dialo
   size?: ModalSize;
   /** Mostra o botão "Fechar" (X) no canto */
   showClose?: boolean;
+  /** "Fechar" (X) desabilitado (ex.: enquanto a cobrança é gerada) */
+  closeDisabled?: boolean;
 }
 
 /** Elemento que tinha o foco ao abrir (gatilho), se ainda puder receber o foco de volta. */
@@ -58,7 +60,10 @@ interface ReturnFocus {
 }
 
 const ModalContent = forwardRef<ComponentRef<typeof DialogPrimitive.Content>, ModalContentProps>(
-  ({ className, children, size = "md", showClose = true, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  (
+    { className, children, size = "md", showClose = true, closeDisabled = false, onOpenAutoFocus, onCloseAutoFocus, ...props },
+    ref,
+  ) => {
     const { t } = useTranslation();
     /**
      * N-03 (WCAG 2.4.3, components.md §8.1): o Radix só devolve o foco a um `Dialog.Trigger`; os
@@ -115,7 +120,11 @@ const ModalContent = forwardRef<ComponentRef<typeof DialogPrimitive.Content>, Mo
           <div aria-hidden="true" className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-surface-3 lg:hidden" />
           {showClose && (
             <DialogPrimitive.Close
-              className="absolute right-2 top-2 inline-grid size-touch place-items-center rounded-full text-muted hover:bg-surface-2 lg:right-3 lg:top-3"
+              className={cn(
+                "absolute right-2 top-2 inline-grid size-touch place-items-center rounded-full lg:right-3 lg:top-3",
+                closeDisabled ? "cursor-not-allowed text-disabled" : "text-muted hover:bg-surface-2",
+              )}
+              disabled={closeDisabled}
               aria-label={t("comum:close")}
             >
               <X aria-hidden="true" className="size-5" />

@@ -60,6 +60,16 @@ export default defineConfig(({ mode }) => {
             // com letras de outras línguas (ex.: "Ł", "ő") usariam este arquivo, baixado com rede e
             // guardado pelo cache HTTP. Saiu no adendo de cargos da 004 para manter o teto de 900 KiB.
             "assets/*-latin-ext-*.woff2",
+            // Landing pública (`/` sem sessão): só para o visitante com conexão no navegador — o PWA
+            // instalado sem sessão vai direto a `/entrar`, e sem rede o app cai no login. Fica fora
+            // do precache para não pesar na casca (teto de 900 KiB); baixada sob demanda e guardada
+            // pelo cache HTTP (nome com hash). Os textos dela vão junto (src/i18n/landing.pt-BR.json).
+            "assets/LandingPage-*.js",
+            // Plano e pagamento (features 004/005): a tela só funciona com conexão (sem cache) e
+            // nada de pagamento fica no aparelho. Inclui os componentes de pagamento e os textos
+            // `pagamento` (src/i18n/pagamento.pt-BR.json). Sem rede e sem o chunk, a rota mostra
+            // `PlanPageUnavailable` (routes.tsx); com rede, baixada e guardada pelo cache HTTP.
+            "assets/PlanPage-*.js",
           ],
           navigateFallback: "/index.html",
           // Rotas do backend na mesma origem nunca são servidas pelo SW

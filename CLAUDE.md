@@ -40,6 +40,11 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
   limite); catálogo de
   planos fixo no código; pagamento simulado atrás de `IPaymentGatewayAppService`
   (`Payment__SimulatedResult`) (004-planos-assinatura)
+- Asaas (API REST v3, skill `dotnet-asaas`, sandbox primeiro) via `HttpClient` nativo, sem pacote
+  novo; assinatura recorrente por plano pago, webhook `/api/webhooks/asaas` idempotente +
+  reconciliação; PostgreSQL ganha `company_billing_profiles`, `payments`,
+  `payment_webhook_events` e bloqueio em `company_subscriptions.blocked_at` (filtro global com
+  `[AllowWhenCompanyBlocked]`); `Payment__Provider`, `Asaas__*` (005-pagamento-asaas)
 
 ## Commits e versionamento
 

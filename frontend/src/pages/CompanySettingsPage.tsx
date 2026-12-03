@@ -18,6 +18,8 @@ import { notifyError, notifySuccess } from "../utils/notify";
 import { BRAZIL_TIME_ZONES, findBrazilTimeZone, timeZoneHelp } from "../utils/timeZones";
 import { invalidFields } from "../utils/validation";
 import type { FieldErrors } from "../utils/validation";
+import { isCompanyBlocked } from "../utils/plan";
+import { BlockedReason } from "../components/BlockedReason";
 
 const COMPANY_NAME_MAX_LENGTH = 160;
 const COMPANY_DOCUMENT_MAX_LENGTH = 20;
@@ -159,6 +161,7 @@ const CompanySettingsPage = () => {
   };
 
   const errorCount = invalidFields(errors, FIELD_ORDER).length;
+  const companyBlocked = isCompanyBlocked(activeCompany);
   const firstName = target?.name.split(" ")[0] ?? "";
 
   return (
@@ -271,11 +274,17 @@ const CompanySettingsPage = () => {
             variant="reject"
             fullWidth
             disabled={offline || candidates.length === 0}
-            onClick={openTransfer}
+            aria-disabled={companyBlocked || undefined}
+            aria-describedby={companyBlocked ? "transferir-bloqueio" : undefined}
+            onClick={() => {
+              if (!companyBlocked) openTransfer();
+            }}
             icon={<ArrowLeftRight aria-hidden="true" className="size-5" />}
           >
             {t("empresa:transfer.button")}
           </Button>
+          {/* Feature 005: empresa bloqueada — transferir indisponível com o motivo (§15.9) */}
+          {companyBlocked && <BlockedReason id="transferir-bloqueio" inline />}
         </section>
       </div>
 

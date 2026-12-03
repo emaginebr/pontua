@@ -41,6 +41,14 @@ public class PontuaContext : DbContext
     public const string INVITATIONS_MAX_USES_CHECK = "invitations_max_uses_ck";
     public const string COMPANY_SUBSCRIPTIONS_COMPANY_INDEX = "ix_company_subscriptions_company_id";
 
+    // 005: pagamento pelo Asaas.
+    public const string BILLING_PROFILES_COMPANY_INDEX = "ix_company_billing_profiles_company_id";
+    public const string PAYMENTS_PROVIDER_PAYMENT_INDEX = "ix_payments_provider_payment_id";
+
+    /// <summary>Índice único parcial <c>(company_id) WHERE kind IN (1, 2) AND status = 1</c>: uma tentativa de troca pendente por empresa (FR-007).</summary>
+    public const string PAYMENTS_COMPANY_PENDING_CHANGE_INDEX = "ix_payments_company_pending_change";
+    public const string WEBHOOK_EVENTS_PROVIDER_EVENT_INDEX = "ix_payment_webhook_events_provider_event_id";
+
     public PontuaContext(DbContextOptions<PontuaContext> options) : base(options)
     {
     }
@@ -61,6 +69,9 @@ public class PontuaContext : DbContext
     public DbSet<PunchStatusChange> PunchStatusChanges => Set<PunchStatusChange>();
     public DbSet<CompanySubscription> CompanySubscriptions => Set<CompanySubscription>();
     public DbSet<PlanChange> PlanChanges => Set<PlanChange>();
+    public DbSet<CompanyBillingProfile> CompanyBillingProfiles => Set<CompanyBillingProfile>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -87,6 +98,7 @@ public class PontuaContext : DbContext
         ConfigurePunches(modelBuilder);
         ConfigurePunchStatusChanges(modelBuilder);
         ConfigureSubscriptions(modelBuilder);
+        ConfigurePayments(modelBuilder);
     }
 
     private static void ConfigureUsers(ModelBuilder modelBuilder)
@@ -514,12 +526,21 @@ public class PontuaContext : DbContext
             entity.Property(e => e.ScheduledAt).HasColumnName("scheduled_at");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.PaymentMethod).HasColumnName("payment_method").HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.ProviderSubscriptionId).HasColumnName("provider_subscription_id").HasMaxLength(60);
+            entity.Property(e => e.BlockedAt).HasColumnName("blocked_at");
+            entity.Property(e => e.BlockedPaymentId).HasColumnName("blocked_payment_id");
             entity.Ignore(e => e.HasScheduledChange);
+            entity.Ignore(e => e.IsBlocked);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
                 .HasConstraintName("fk_company_company_subscription").OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.ScheduledByUserId)
                 .HasConstraintName("fk_user_company_subscription_scheduled").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Payment>().WithMany().HasForeignKey(e => e.BlockedPaymentId)
+                .HasConstraintName("fk_payment_company_subscription_blocked").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasIndex(e => e.BlockedPaymentId).HasFilter("blocked_payment_id IS NOT NULL")
+                .HasDatabaseName("ix_company_subscriptions_blocked_payment_id");
 
             entity.HasIndex(e => e.CompanyId).IsUnique().HasDatabaseName(COMPANY_SUBSCRIPTIONS_COMPANY_INDEX);
             entity.HasIndex(e => e.ScheduledByUserId).HasFilter("scheduled_by_user_id IS NOT NULL")
@@ -545,6 +566,11 @@ public class PontuaContext : DbContext
             entity.Property(e => e.ChangedByUserId).HasColumnName("changed_by_user_id");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
             entity.Property(e => e.EffectiveAt).HasColumnName("effective_at");
+            entity.Property(e => e.PaymentId).HasColumnName("payment_id");
+            entity.HasOne<Payment>().WithMany().HasForeignKey(e => e.PaymentId)
+                .HasConstraintName("fk_payment_plan_change").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasIndex(e => e.PaymentId).HasFilter("payment_id IS NOT NULL")
+                .HasDatabaseName("ix_plan_changes_payment_id");
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
                 .HasConstraintName("fk_company_plan_change").OnDelete(DeleteBehavior.ClientSetNull);
@@ -555,6 +581,97 @@ public class PontuaContext : DbContext
                 .HasDatabaseName("ix_plan_changes_company_created_at");
             entity.HasIndex(e => e.ChangedByUserId).HasFilter("changed_by_user_id IS NOT NULL")
                 .HasDatabaseName("ix_plan_changes_changed_by_user_id");
+        });
+    }
+
+    /// <summary>005 (data-model.md): dados de cobrança, cobranças e avisos do provedor.</summary>
+    private static void ConfigurePayments(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CompanyBillingProfile>(entity =>
+        {
+            entity.ToTable("company_billing_profiles");
+            entity.HasKey(e => e.CompanyBillingProfileId).HasName("company_billing_profiles_pkey");
+            entity.Property(e => e.CompanyBillingProfileId).HasColumnName("company_billing_profile_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(120).IsRequired();
+            entity.Property(e => e.CpfCnpj).HasColumnName("cpf_cnpj").HasMaxLength(14).IsRequired();
+            entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(260).IsRequired();
+            entity.Property(e => e.AsaasCustomerId).HasColumnName("asaas_customer_id").HasMaxLength(60);
+            entity.Property(e => e.UpdatedByUserId).HasColumnName("updated_by_user_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Ignore(e => e.IsCompany);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_company_billing_profile").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UpdatedByUserId)
+                .HasConstraintName("fk_user_company_billing_profile").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => e.CompanyId).IsUnique().HasDatabaseName(BILLING_PROFILES_COMPANY_INDEX);
+            entity.HasIndex(e => e.UpdatedByUserId).HasFilter("updated_by_user_id IS NOT NULL")
+                .HasDatabaseName("ix_company_billing_profiles_updated_by_user_id");
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.ToTable("payments");
+            entity.HasKey(e => e.PaymentId).HasName("payments_pkey");
+            entity.Property(e => e.PaymentId).HasColumnName("payment_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Kind).HasColumnName("kind").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.Plan).HasColumnName("plan").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.BillingPeriod).HasColumnName("billing_period").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.AmountCents).HasColumnName("amount_cents");
+            entity.Property(e => e.Method).HasColumnName("method").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.Status).HasColumnName("status").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.DueDate).HasColumnName("due_date").HasColumnType("date");
+            entity.Property(e => e.ProviderPaymentId).HasColumnName("provider_payment_id").HasMaxLength(60);
+            entity.Property(e => e.ProviderSubscriptionId).HasColumnName("provider_subscription_id").HasMaxLength(60);
+            entity.Property(e => e.InvoiceUrl).HasColumnName("invoice_url").HasMaxLength(500);
+            entity.Property(e => e.BankSlipUrl).HasColumnName("bank_slip_url").HasMaxLength(500);
+            entity.Property(e => e.PeriodStart).HasColumnName("period_start");
+            entity.Property(e => e.PeriodEnd).HasColumnName("period_end");
+            entity.Property(e => e.FailureReason).HasColumnName("failure_reason").HasMaxLength(260);
+            entity.Property(e => e.LastSyncedAt).HasColumnName("last_synced_at");
+            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(e => e.ConfirmedAt).HasColumnName("confirmed_at");
+            entity.Property(e => e.CanceledAt).HasColumnName("canceled_at");
+            entity.Property(e => e.RefundedAt).HasColumnName("refunded_at");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Ignore(e => e.IsChangeAttempt);
+            entity.Ignore(e => e.IsOpen);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_payment").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId)
+                .HasConstraintName("fk_user_payment").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.CompanyId, e.CreatedAt }).IsDescending(false, true)
+                .HasDatabaseName("ix_payments_company_created_at");
+            entity.HasIndex(e => e.ProviderPaymentId).IsUnique().HasFilter("provider_payment_id IS NOT NULL")
+                .HasDatabaseName(PAYMENTS_PROVIDER_PAYMENT_INDEX);
+            entity.HasIndex(e => e.ProviderSubscriptionId).HasFilter("provider_subscription_id IS NOT NULL")
+                .HasDatabaseName("ix_payments_provider_subscription_id");
+            entity.HasIndex(e => e.CompanyId).IsUnique().HasFilter("kind IN (1, 2) AND status = 1")
+                .HasDatabaseName(PAYMENTS_COMPANY_PENDING_CHANGE_INDEX);
+            entity.HasIndex(e => e.CreatedByUserId).HasFilter("created_by_user_id IS NOT NULL")
+                .HasDatabaseName("ix_payments_created_by_user_id");
+        });
+
+        modelBuilder.Entity<PaymentWebhookEvent>(entity =>
+        {
+            entity.ToTable("payment_webhook_events");
+            entity.HasKey(e => e.PaymentWebhookEventId).HasName("payment_webhook_events_pkey");
+            entity.Property(e => e.PaymentWebhookEventId).HasColumnName("payment_webhook_event_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.ProviderEventId).HasColumnName("provider_event_id").HasMaxLength(80).IsRequired();
+            entity.Property(e => e.Event).HasColumnName("event").HasMaxLength(60).IsRequired();
+            entity.Property(e => e.ProviderPaymentId).HasColumnName("provider_payment_id").HasMaxLength(60);
+            entity.Property(e => e.ReceivedAt).HasColumnName("received_at");
+            entity.Property(e => e.ProcessedAt).HasColumnName("processed_at");
+            entity.Property(e => e.Error).HasColumnName("error").HasMaxLength(500);
+
+            entity.HasIndex(e => e.ProviderEventId).IsUnique().HasDatabaseName(WEBHOOK_EVENTS_PROVIDER_EVENT_INDEX);
         });
     }
 

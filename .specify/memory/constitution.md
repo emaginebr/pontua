@@ -1,6 +1,13 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 1.2.1 → 1.2.2
+Bump rationale: PATCH — a tabela de variáveis de ambiente do backend ganha `Payment__Provider` e
+`Asaas__*` (feature 005-pagamento-asaas, pagamento real pelo Asaas, sandbox primeiro);
+`Payment__SimulatedResult` passa a valer só para dev/testes. Nenhum princípio muda.
+Templates e artefatos: ✅ .env.example, docker-compose.yml e manifestos k8s; templates sem impacto.
+
+Histórico anterior:
 Version change: 1.2.0 → 1.2.1
 Bump rationale: PATCH — a tabela de variáveis de ambiente do backend ganha
 `Payment__SimulatedResult` (opcional), introduzida pela feature 004-planos-assinatura
@@ -270,7 +277,12 @@ corrigir depois.
 | `ASPNETCORE_ENVIRONMENT` | Sim | Development, Docker (homologação), Production |
 | `Jwt__Secret` | Sim | Chave HMAC do JWT, com pelo menos 32 bytes |
 | `Google__ClientId` | Para login Google | OAuth Client ID usado para validar o ID token |
-| `Payment__SimulatedResult` | Não | Resultado do pagamento simulado: `approve` (padrão) ou `decline` |
+| `Payment__Provider` | Sim em Production | Provedor de pagamento: `asaas` (obrigatório em Production) ou `simulated` (padrão em Development e testes) |
+| `Payment__SimulatedResult` | Não | Só com `simulated` (dev/testes): `approve` (padrão) ou `decline` |
+| `Asaas__Environment` | Não | `Sandbox` (padrão, inclusive em produção até decisão explícita) ou `Production` |
+| `Asaas__ApiKey` | Com `asaas` | Chave de API do ambiente escolhido (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção). Secret, nunca no Git |
+| `Asaas__WebhookToken` | Com `asaas` | Token enviado pelo Asaas no header `asaas-access-token` do webhook. Secret |
+| `Asaas__UserAgent` | Não | Identificação no header `User-Agent` (padrão `Pontua`) |
 
 **Frontend**
 
@@ -325,4 +337,4 @@ Antes de submeter qualquer código, verifique:
   justificativa explícita na seção "Complexity Tracking".
 - Revisões de código **DEVEM** verificar o checklist de contribuição acima.
 
-**Version**: 1.2.1 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-02
+**Version**: 1.2.2 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-03

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pontua.API.Extensions;
+using Pontua.API.Filters;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.DTO;
@@ -152,6 +153,7 @@ public class TeamsController : ControllerBase
     /// <response code="403">Não é o responsável.</response>
     /// <response code="404">Equipe inexistente ou já excluída.</response>
     [HttpDelete("{teamId:long}")]
+    [AllowWhenCompanyBlocked]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]

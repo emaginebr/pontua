@@ -1,4 +1,8 @@
-/** Tipos de planos de assinatura (feature 004 — specs/004-planos-assinatura/contracts/api.md). */
+/**
+ * Tipos de planos de assinatura (feature 004 — specs/004-planos-assinatura/contracts/api.md;
+ * deltas da 005 — specs/005-pagamento-asaas/contracts/api.md › Plano).
+ */
+import type { PaymentInfo, PaymentMethod } from "./payment";
 
 /** Código do plano, na ordem do catálogo. */
 export type PlanCode = "free" | "team" | "business" | "unlimited";
@@ -6,8 +10,19 @@ export type PlanCode = "free" | "team" | "business" | "unlimited";
 /** Periodicidade da cobrança (o Grátis não tem: `null`). */
 export type BillingPeriod = "monthly" | "yearly";
 
-/** Modo do gateway de pagamento (só existe o simulado nesta versão — FR-023). */
-export type PaymentMode = "simulated";
+/**
+ * Provedor de pagamento (005, FR-021): `simulated` (dev/testes), `sandbox` (Asaas, ambiente de
+ * testes) ou `production` (Asaas real).
+ */
+export type PaymentMode = "simulated" | "sandbox" | "production";
+
+/** Bloqueio por falta de pagamento (005, R-06). */
+export interface BlockedInfo {
+  /** `YYYY-MM-DD` no fuso da empresa */
+  since: string;
+  /** Cobrança que causou o bloqueio */
+  paymentId: number | null;
+}
 
 /** Limites de um plano; `null` = ilimitado. */
 export interface PlanLimits {
@@ -63,6 +78,16 @@ export interface SubscriptionInfo {
   currentPeriodStart: string;
   /** Nulo no Grátis */
   currentPeriodEnd: string | null;
+  /** Meio das renovações (005); nulo no Grátis ou sem assinatura no provedor */
+  paymentMethod: PaymentMethod | null;
+  /**
+   * Plano pago sem assinatura no Asaas (herdado do simulado da 004, R-10) a menos de 7 dias do fim
+   * ou vencido: o responsável paga a renovação com `POST plan/change` no plano e periodicidade
+   * atuais (responde `202 pending` com `payment.kind = "renewal"`)
+   */
+  renewalPaymentRequired: boolean;
+  /** Bloqueio por falta de pagamento (005); nulo quando não bloqueada */
+  blocked: BlockedInfo | null;
   scheduledChange: ScheduledChangeInfo | null;
 }
 
@@ -78,6 +103,13 @@ export interface PlanOverview {
   overLimit: boolean;
   /** `true` só para o responsável */
   canManage: boolean;
+  /**
+   * Tentativa de troca ou renovação pendente/vencida (005); só para o responsável (nulo para os
+   * demais). A leitura reconcilia com o provedor.
+   */
+  pendingPayment: PaymentInfo | null;
+  /** A empresa já tem dados de cobrança (005); só para o responsável (falso para os demais) */
+  billingProfileComplete: boolean;
 }
 
 /** Resumo do plano em `CompanyInfo.plan` (todos os membros). */
@@ -93,6 +125,11 @@ export interface CompanyPlanSummary {
   limits: PlanLimits;
   usage: PlanUsageInfo;
   overLimit: boolean;
+  /**
+   * Empresa bloqueada por falta de pagamento (005), para todos os membros. Opcional no tipo: o
+   * cache offline gravado antes do campo existir não o traz — ausência = não bloqueada.
+   */
+  blocked?: boolean;
   scheduledChange: ScheduledChangeInfo | null;
 }
 
@@ -100,11 +137,30 @@ export interface CompanyPlanSummary {
 export interface PlanChangeInsertInfo {
   plan: PlanCode;
   billingPeriod: BillingPeriod | null;
+  /**
+   * Obrigatório na troca imediata com o provedor real (contratação, upgrade, mensal → anual);
+   * ignorado no agendamento e no Grátis; no simulado, o servidor usa PIX
+   */
+  paymentMethod?: PaymentMethod;
 }
 
-/** Resposta da troca: aplicada agora ou agendada para o fim do período. */
+/**
+ * `PUT /api/companies/{id}/plan/payment-method` (005, só o responsável; permitido no bloqueio):
+ * meio das próximas renovações (e da renovação pendente/vencida). 204; 422 no Grátis ("O plano
+ * Grátis não tem cobrança."); 400 no campo `paymentMethod`.
+ */
+export interface PaymentMethodInsertInfo {
+  paymentMethod: PaymentMethod;
+}
+
+/**
+ * Resposta da troca: `applied` (vale já, 200), `scheduled` (fim do período, 200) ou `pending`
+ * (005, 202: aguardando o pagamento de `payment`).
+ */
 export interface PlanChangeResult {
-  result: "applied" | "scheduled";
+  result: "applied" | "scheduled" | "pending";
+  /** Só em `pending` */
+  payment?: PaymentInfo;
   overview: PlanOverview;
 }
 
@@ -154,7 +210,10 @@ export type PlanErrorCode =
   | "plan_limit_members"
   | "plan_limit_positions"
   | "plan_downgrade_blocked"
-  | "payment_declined";
+  | "payment_declined"
+  | "company_blocked"
+  | "billing_profile_required"
+  | "payment_gateway_unavailable";
 
 /** Códigos de recusa por limite (mostrados com `PlanLimitError`). */
 export type PlanLimitCode = "plan_limit_teams" | "plan_limit_members" | "plan_limit_positions";

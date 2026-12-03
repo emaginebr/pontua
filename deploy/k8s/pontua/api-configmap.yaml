@@ -5,6 +5,12 @@
 #   Kestrel confia em X-Forwarded-For/Proto vindos do ingress (o Service é ClusterIP).
 # - Database__MigrateOnStartup: com 1 réplica, as migrations rodam no startup do pod (a startupProbe
 #   dá até 5 min). Antes de subir para mais de 1 réplica, mover as migrations para um Job.
+# - Payment__Provider / Asaas__Environment (005): pagamento real pelo Asaas, ainda em Sandbox. Ao
+#   passar para "Production", troque também o secret PONTUA_ASAAS_API_KEY no GitHub por uma chave
+#   de produção ($aact_prod_…) antes do mesmo deploy — a API recusa chave de um ambiente com o outro
+#   configurado, e a pipeline confere o prefixo da chave contra este valor. Asaas__ApiKey e
+#   Asaas__WebhookToken vão para o Secret pontua-api-secrets, criado pela pipeline a partir de
+#   PONTUA_ASAAS_API_KEY e PONTUA_ASAAS_WEBHOOK_TOKEN (ver deploy/k8s/README.md).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,3 +19,5 @@ data:
   ASPNETCORE_ENVIRONMENT: Production
   ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
   Database__MigrateOnStartup: "true"
+  Payment__Provider: "asaas"
+  Asaas__Environment: "Sandbox"
