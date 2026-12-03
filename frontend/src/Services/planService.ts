@@ -1,4 +1,10 @@
-import type { PlanChangeInfo, PlanChangeInsertInfo, PlanChangeResult, PlanOverview } from "../types/plan";
+import type {
+  PaymentMethodInsertInfo,
+  PlanChangeInfo,
+  PlanChangeInsertInfo,
+  PlanChangeResult,
+  PlanOverview,
+} from "../types/plan";
 import { apiFetch } from "./apiClient";
 
 const planPath = (companyId: number): string => `/api/companies/${companyId}/plan`;
@@ -17,11 +23,22 @@ class PlanService {
 
   /**
    * Troca de plano (só o responsável): upgrade/mensal → anual cobra e vale agora (`applied`);
-   * downgrade/anual → mensal fica para o fim do período (`scheduled`). 422 `payment_declined` ou
-   * `plan_downgrade_blocked` (com `gap`).
+   * downgrade/anual → mensal fica para o fim do período (`scheduled`). 005: com o Asaas, a troca
+   * imediata responde 202 `pending` com `payment` (o plano muda na confirmação). 422
+   * `payment_declined`, `billing_profile_required`, `company_blocked` ou `plan_downgrade_blocked`
+   * (com `gap`); 409 (o plano mudou enquanto a cobrança era criada); 503
+   * `payment_gateway_unavailable`.
    */
   async change(companyId: number, data: PlanChangeInsertInfo): Promise<PlanChangeResult> {
     return apiFetch<PlanChangeResult>(`${planPath(companyId)}/change`, { method: "POST", body: data });
+  }
+
+  /**
+   * Meio das próximas renovações (005; permitido no bloqueio): 204. 422 no Grátis; 400 no campo
+   * `paymentMethod`.
+   */
+  async changePaymentMethod(companyId: number, data: PaymentMethodInsertInfo): Promise<void> {
+    await apiFetch<undefined>(`${planPath(companyId)}/payment-method`, { method: "PUT", body: data });
   }
 
   /** Cancela a troca agendada (idempotente, 204). */

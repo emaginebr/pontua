@@ -46,6 +46,27 @@ Ponto de consumo único para o `react-developer`. Direção visual: **Expediente
 
 Nenhum token novo nesta feature (`tokens.css` e `tailwind-theme.css` sem mudança).
 
+## Feature `005-pagamento-asaas` (Fase 2a, T004–T005)
+
+| Artefato | Finalidade | Tarefa | Origem |
+|---|---|---|---|
+| [`components.md` §15](./components.md#15-pagamento--feature-005) | Aviso "Ambiente de testes", BillingProfileForm, PaymentMethodPicker, PaymentInstructions (PIX, boleto, cartão; espera e confirmado), PlanChangeModal em passos, blocos novos da PlanPage, PaymentsList, CompanyBlockedBanner e bloqueio nas telas | T004 | ux-designer (`ui-styling`) |
+| [`screens/payment.html`](./screens/payment.html) | 21 variantes em 360 e 1280 px: plano do responsável, passos da troca, erros, edição, bloqueio (banner, ponto, fila offline, criação, plano só com Grátis) | T005 | ux-designer |
+| [`screens/index.html`](./screens/index.html), [`REVIEW.md`](./REVIEW.md#feature-005--revisão-de-contraste-e-foco-t005) | Link da tela nova; revisão de contraste e foco | T005 | ux-designer (`ui-ux-pro-max`) |
+| `screens/mockup.css`, `screens/mockup.js` | Classes da 005 (só mockup) e ícones `qr-code`, `barcode`, `external-link`, `receipt`, `file-text` | T005 | ux-designer |
+
+Nenhum token novo.
+
+## Landing pública (proposta, sem feature associada)
+
+| Artefato | Finalidade | Origem |
+|---|---|---|
+| [`screens/landing.html`](./screens/landing.html) | Proposta da página inicial pública para visitantes (`/` sem sessão): primeira dobra, página inteira em "Mensal" e Planos em "Anual" com foco, em 360 e 1280 px; seletor Mensal/Anual funcional | ux-designer (`ui-ux-pro-max`) |
+| [`components.md` §14](./components.md#14-landing-pública--proposta) | LandingPage, LandingHeader, LandingHero, ProductPreview, FeatureGrid, PricingSection (reusa `BillingPeriodToggle` e `PlanCard`), FinalCta, LandingFooter | ux-designer (`ui-styling`) |
+| `screens/mockup.css`, `screens/mockup.js` | Classes `.lp-*`, variantes de botão `btn-light`/`btn-outline-dark` (só mockup) e ícone `smartphone` no sprite | ux-designer |
+
+Nenhum token novo.
+
 Como abrir os mockups: duplo clique em `screens/index.html` (funciona via `file://`; a fonte vem do
 Google Fonts, com fallback do sistema sem internet).
 

@@ -18,6 +18,9 @@ public interface ISubscriptionRepository<TSubscription, TChange>
     /// <summary>Leitura sem trava e sem rastreamento.</summary>
     Task<TSubscription?> GetAsync(long companyId);
 
+    /// <summary>Assinatura ligada à assinatura do provedor (<c>sub_…</c>), sem trava e sem rastreamento (005).</summary>
+    Task<TSubscription?> GetByProviderSubscriptionIdAsync(string providerSubscriptionId);
+
     Task<TSubscription> InsertAsync(TSubscription subscription);
     Task<TSubscription> UpdateAsync(TSubscription subscription);
 

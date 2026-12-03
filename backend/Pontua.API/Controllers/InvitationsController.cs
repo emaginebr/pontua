@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pontua.API.Extensions;
+using Pontua.API.Filters;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.DTO;
@@ -77,6 +78,7 @@ public class InvitationsController : ControllerBase
     /// <response code="204">Convite revogado (ou já estava revogado).</response>
     /// <response code="403">Membro comum, ou convite fora das equipes do gerente.</response>
     [HttpPost("companies/{companyId:long}/invitations/{invitationId:long}/revoke")]
+    [AllowWhenCompanyBlocked]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]

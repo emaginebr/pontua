@@ -17,6 +17,9 @@ namespace Pontua.Tests.Domain;
 
 public class InvitationServiceTests
 {
+    /// <summary>005: bloqueio da empresa (início do bloqueio por empresa; nulo = não bloqueada).</summary>
+    private readonly Mock<ISubscriptionService> _subscriptions = new();
+
     private static readonly DateTime NOW = new(2026, 11, 25, 15, 0, 0, DateTimeKind.Utc);
     private static readonly DateOnly TODAY = new(2026, 11, 25);
 
@@ -146,6 +149,7 @@ public class InvitationServiceTests
             _clock.Object,
             new InvitationInsertInfoValidator(),
             Options.Create(new AppSettings { FrontendBaseUrl = BASE_URL }),
+            _subscriptions.Object,
             NullLogger<InvitationService>.Instance);
     }
 
@@ -267,6 +271,21 @@ public class InvitationServiceTests
         _invitations.Verify(r => r.UpdateAsync(It.IsAny<Invitation>()), Times.Never,
             "o contador é incrementado no banco, sem leitura-incremento-gravação");
         _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldRefuseWithCompanyBlocked_WhenTheCompanyIsBlocked()
+    {
+        // 005 (R-06, T035): o aceite fica fora de companies/{id} (o filtro não pega) — o serviço recusa.
+        var invitation = AddInvitation();
+        _subscriptions.Setup(s => s.GetBlockedAtAsync(COMPANY)).ReturnsAsync(NOW.AddDays(-1));
+
+        var act = () => _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        var error = (await act.Should().ThrowAsync<CompanyBlockedException>()).Which;
+        error.Code.Should().Be("company_blocked");
+        error.Message.Should().Be(CompanyBlockedException.MEMBER_MESSAGE);
+        _memberStore.Should().NotContain(m => m.UserId == NEW_USER);
     }
 
     [Fact]

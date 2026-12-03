@@ -6,21 +6,35 @@ import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
+import { isStandaloneDisplay } from "../utils/displayMode";
 import { AppShell } from "./AppShell";
+import { CompanyBlockedBanner } from "./CompanyBlockedBanner";
 import { BareLayout } from "./BareLayout";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { SkipLink } from "./SkipLink";
 
-/** Sem sessão → `/entrar`, levando a rota pedida em `state.from` (FR-008). */
-export const RequireAuth = () => {
+export interface RequireAuthProps {
+  /**
+   * O que `/` mostra para o visitante sem sessão no navegador (a landing pública). No PWA
+   * instalado (standalone) a landing não aparece: `/` segue para `/entrar` como as demais rotas.
+   */
+  visitorHome?: ReactNode;
+}
+
+/** Sem sessão → `/entrar`, levando a rota pedida em `state.from` (FR-008); `/` → landing. */
+export const RequireAuth = ({ visitorHome }: RequireAuthProps = {}) => {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   if (!isAuthenticated) {
+    if (visitorHome && location.pathname === "/" && !isStandaloneDisplay()) return <>{visitorHome}</>;
     return <Navigate to="/entrar" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
   return <Outlet />;
 };
+
+/** Landing indisponível (sem conexão; o chunk fica fora do precache): segue para o login. */
+export const LandingUnavailable = () => <Navigate to="/entrar" replace />;
 
 /** Tela cheia enquanto a lista de empresas carrega (ou falha sem dados). */
 const CompanyGate = ({ children }: { children: ReactNode }) => (
@@ -61,7 +75,7 @@ export const RequireCompany = () => {
   const gate = useCompanyGate();
   if (gate) return gate;
   if (!activeCompany) return <Navigate to="/bem-vindo" replace />;
-  return <AppShell />;
+  return <AppShell top={<CompanyBlockedBanner />} />;
 };
 
 /** `/conta` e telas sem empresa: casca do app quando há empresa, casca simples quando não há. */

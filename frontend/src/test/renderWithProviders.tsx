@@ -6,6 +6,7 @@ import { axe } from "vitest-axe";
 import { Toaster } from "../components/Toaster";
 import { ApprovalProvider } from "../Contexts/ApprovalContext";
 import { AuthProvider } from "../Contexts/AuthContext";
+import { BillingProvider } from "../Contexts/BillingContext";
 import { CompanyProvider } from "../Contexts/CompanyContext";
 import { ConnectivityProvider } from "../Contexts/ConnectivityContext";
 import { HistoryProvider } from "../Contexts/HistoryContext";
@@ -138,8 +139,10 @@ export const AppProviders = ({ children }: { children: ReactNode }) => (
                     <MemberProvider>
                       <TeamProvider>
                         <PlanProvider>
-                          {children}
-                          <ReadyProbe />
+                          <BillingProvider>
+                            {children}
+                            <ReadyProbe />
+                          </BillingProvider>
                         </PlanProvider>
                       </TeamProvider>
                     </MemberProvider>

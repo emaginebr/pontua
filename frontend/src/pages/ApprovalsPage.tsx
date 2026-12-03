@@ -18,6 +18,9 @@ import { TextArea } from "../components/TextArea";
 import { ALREADY_REVIEWED_STATUS, countPending } from "../Contexts/ApprovalContext";
 import { useApprovals } from "../hooks/useApprovals";
 import { useCompany } from "../hooks/useCompany";
+import { useCompanyBlocked } from "../hooks/useCompanyBlocked";
+import { BlockedReason } from "../components/BlockedReason";
+import { Notice } from "../components/Notice";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { usePositions } from "../hooks/usePositions";
@@ -83,6 +86,8 @@ const ApprovalsPage = () => {
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const myMemberId = activeCompany?.myAccess.memberId ?? null;
   const offline = !isOnline;
+  // Feature 005: empresa bloqueada — aprovar/rejeitar indisponíveis com o motivo (§15.9)
+  const { blocked: companyBlocked, blockedError, handleBlockedError } = useCompanyBlocked();
 
   const rawType = searchParams.get(TYPE_PARAM);
   const type: PanelType = isPanelType(rawType) ? rawType : "all";
@@ -145,6 +150,7 @@ const ApprovalsPage = () => {
   };
 
   const reviewFailed = (err: unknown) => {
+    if (handleBlockedError(err)) return;
     if (isApiError(err) && err.status === ALREADY_REVIEWED_STATUS) {
       notifyWarning(t("aprovacoes:conflict"), t("aprovacoes:conflictText"));
       return;
@@ -275,6 +281,12 @@ const ApprovalsPage = () => {
 
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} className="mb-4" />
       {offline && <p className="mb-4 text-caption text-muted">{t("aprovacoes:offline")}</p>}
+      {companyBlocked && <BlockedReason id="aprovacoes-bloqueio" inline className="mb-4" />}
+      {blockedError && (
+        <Notice variant="danger" role="alert" className="mb-4">
+          {blockedError}
+        </Notice>
+      )}
 
       {loading && days.length === 0 ? (
         <LoadingState lines={6} />
@@ -380,8 +392,11 @@ const ApprovalsPage = () => {
                                         variant="reject"
                                         size="sm"
                                         disabled={offline || busy}
+                                        aria-disabled={companyBlocked || undefined}
+                                        aria-describedby={companyBlocked ? "aprovacoes-bloqueio" : undefined}
                                         aria-label={t("aprovacoes:rejectLabel", { punch: label, name: member.name })}
                                         onClick={() => {
+                                          if (companyBlocked) return;
                                           setRejectNote("");
                                           setRejectTarget({
                                             punch,
@@ -399,8 +414,12 @@ const ApprovalsPage = () => {
                                         variant="success"
                                         size="sm"
                                         disabled={offline || busy}
+                                        aria-disabled={companyBlocked || undefined}
+                                        aria-describedby={companyBlocked ? "aprovacoes-bloqueio" : undefined}
                                         aria-label={t("aprovacoes:approveLabel", { punch: label, name: member.name })}
-                                        onClick={() => void handleApprove(punch)}
+                                        onClick={() => {
+                                          if (!companyBlocked) void handleApprove(punch);
+                                        }}
                                         icon={<Check aria-hidden="true" className="size-5" />}
                                       >
                                         {t("aprovacoes:approve")}

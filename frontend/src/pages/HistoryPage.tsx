@@ -28,6 +28,8 @@ import { DEFAULT_TIME_ZONE, applyServerOffset, formatTimeInZone, formatYmdShort,
 import { groupDays } from "../utils/dayRows";
 import { isInManualWindow, manualWindow } from "../utils/manualWindow";
 import { notifyError, notifySuccess } from "../utils/notify";
+import { isCompanyBlocked } from "../utils/plan";
+import { BlockedReason } from "../components/BlockedReason";
 
 const NO_DAYS: DayRecord[] = [];
 
@@ -64,6 +66,7 @@ const HistoryPage = () => {
   const manualRange = manualWindow(today, activeCompany?.manualRetroDays ?? 0, me?.joinedAt, timeZone);
   const { month, start, end } = filter.query;
   const offline = !isOnline;
+  const companyBlocked = isCompanyBlocked(activeCompany);
 
   const [manual, setManual] = useState<ManualState | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
@@ -134,14 +137,18 @@ const HistoryPage = () => {
     />
   );
 
-  // Feature 003: sem ponto hoje, "Incluir marcação" fica só nos dias (anteriores) que registravam ponto
+  // Feature 003: sem ponto hoje, "Incluir marcação" fica só nos dias (anteriores) que registravam ponto.
+  // Feature 005: empresa bloqueada — visível, indisponível e com o motivo; some dos dias (§15.9)
   const includeButton = hasClock && (
     <Button
       variant="secondary"
       size="sm"
-      onClick={() => openManual("include", today)}
+      onClick={() => {
+        if (!companyBlocked) openManual("include", today);
+      }}
       disabled={offline}
-      aria-describedby={offline ? "historico-offline" : undefined}
+      aria-disabled={companyBlocked || undefined}
+      aria-describedby={companyBlocked ? "historico-bloqueio" : offline ? "historico-offline" : undefined}
       icon={<Plus aria-hidden="true" className="size-5" />}
     >
       {t("historico:include")}
@@ -164,10 +171,15 @@ const HistoryPage = () => {
   return (
     <>
       <PageHeader title={t("historico:title")} subtitle={t("historico:subtitle")} actions={includeButton || undefined} />
-      {offline && hasClock && (
-        <p id="historico-offline" className="-mt-4 mb-4 text-caption text-muted">
-          {t("comum:availableOnline")}
-        </p>
+      {hasClock && companyBlocked ? (
+        <BlockedReason id="historico-bloqueio" inline className="-mt-4 mb-4" />
+      ) : (
+        offline &&
+        hasClock && (
+          <p id="historico-offline" className="-mt-4 mb-4 text-caption text-muted">
+            {t("comum:availableOnline")}
+          </p>
+        )
       )}
 
       <PeriodFilter filter={filter} className="mb-4 rounded-control border border-separator bg-surface p-0.5" />
@@ -187,7 +199,7 @@ const HistoryPage = () => {
                 title={t("historico:empty")}
                 description={t("historico:emptyText")}
                 action={
-                  hasClock ? (
+                  hasClock && !companyBlocked ? (
                     <Button variant="secondary" onClick={() => openManual("include", today)} disabled={offline}>
                       {t("historico:include")}
                     </Button>
@@ -209,7 +221,9 @@ const HistoryPage = () => {
                         timeZone={timeZone}
                         actionsDisabled={offline}
                         onInclude={
-                          isInManualWindow(item.day.date, manualRange) ? (date) => openManual("include", date) : undefined
+                          !companyBlocked && isInManualWindow(item.day.date, manualRange)
+                            ? (date) => openManual("include", date)
+                            : undefined
                         }
                         renderPunchAction={renderPunchAction}
                       />

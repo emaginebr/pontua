@@ -1,0 +1,189 @@
+{
+  "methods": {
+    "pix": "PIX",
+    "boleto": "Boleto",
+    "creditCard": "Cartão de crédito"
+  },
+  "methodHints": {
+    "pix": "Confirmação em instantes.",
+    "boleto": "Confirmação em até 3 dias úteis.",
+    "creditCard": "Renovações cobradas automaticamente."
+  },
+  "kinds": {
+    "contract": "Contratação",
+    "change": "Troca de plano",
+    "renewal": "Renovação"
+  },
+  "status": {
+    "pending": "Aguardando pagamento",
+    "confirmed": "Paga",
+    "overdue": "Vencida",
+    "canceled": "Cancelada",
+    "refunded": "Estornada",
+    "declined": "Recusada"
+  },
+  "mode": {
+    "sandboxLabel": "Ambiente de testes:",
+    "sandboxText": "nenhuma cobrança real é feita."
+  },
+  "picker": {
+    "label": "Forma de pagamento",
+    "footer": "O mesmo meio será usado nas renovações. Dá para trocar depois em Plano."
+  },
+  "profile": {
+    "name": "Nome ou razão social",
+    "nameHelp": "Como deve aparecer na cobrança.",
+    "document": "CPF ou CNPJ",
+    "documentHelpEmpty": "CPF para pessoa física, CNPJ para empresa.",
+    "documentHelpCpf": "CPF.",
+    "documentHelpCnpj": "CNPJ.",
+    "documentHelpCurrent": "Atual: {{masked}}. Deixe em branco para manter.",
+    "email": "E-mail de cobrança",
+    "emailHelp": "As cobranças e os boletos também chegam neste e-mail.",
+    "privacy": "Usados só para emitir as cobranças no Asaas. O documento aparece mascarado no Pontua.",
+    "save": "Salvar dados",
+    "saved": "Dados de cobrança salvos.",
+    "errors": {
+      "nameRequired": "Informe o nome ou a razão social.",
+      "nameLength": "Use de 2 a 120 caracteres.",
+      "documentRequired": "Informe o CPF ou o CNPJ.",
+      "documentInvalid": "CPF ou CNPJ inválido.",
+      "emailInvalid": "Informe um e-mail válido."
+    }
+  },
+  "instructions": {
+    "titles": {
+      "pix": "Pague com PIX",
+      "boleto": "Pague com boleto",
+      "creditCard": "Pague com cartão de crédito"
+    },
+    "caption": "{{plan}} · vence em {{date}}",
+    "captionCardMonthly": "{{plan}} · renova todo mês no cartão",
+    "captionCardYearly": "{{plan}} · renova todo ano no cartão",
+    "newTab": "(abre em nova aba)",
+    "pixCopy": "Copiar código PIX",
+    "pixCodeLabel": "Código PIX (Copia e Cola)",
+    "pixQrAlt": "QR code PIX para pagar {{value}}",
+    "pixQrHint": "Para pagar de outro aparelho, escaneie o QR code.",
+    "pixValidUntil": "Válido até {{date}} às {{time}}.",
+    "pixCopied": "Código copiado.",
+    "copyFailed": "Não foi possível copiar. Selecione o código e copie.",
+    "boletoLine": "Linha digitável",
+    "boletoCopy": "Copiar",
+    "boletoCopyLabel": "Copiar linha digitável",
+    "boletoCopied": "Linha digitável copiada.",
+    "boletoOpen": "Abrir boleto (PDF)",
+    "boletoDue": "Vence em {{date}}.",
+    "boletoHint": "Depois de pago, o banco leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado.",
+    "cardNoticeStrong": "Você vai digitar o cartão no ambiente seguro do Asaas.",
+    "cardNoticeText": "O Pontua não vê nem guarda os dados do cartão.",
+    "cardPay": "Pagar com cartão",
+    "cardHint": "Depois de pagar, volte para esta aba. As renovações serão cobradas automaticamente neste cartão.",
+    "invoice": "Abrir a fatura",
+    "loading": "Carregando as instruções de pagamento…",
+    "loadError": "Não foi possível carregar as instruções de pagamento."
+  },
+  "wait": {
+    "title": "Aguardando pagamento…",
+    "text": "Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.",
+    "invalid": "Esta cobrança não vale mais. Gere uma nova para continuar.",
+    "newCharge": "Gerar nova cobrança"
+  },
+  "confirmed": {
+    "title": "Pagamento confirmado",
+    "announce": "Pagamento confirmado.",
+    "planChanged": "Plano alterado para {{plan}}.",
+    "renewalPaid": "Renovação do plano {{plan}} paga.",
+    "limits": "Os limites novos já valem: {{limits}}.",
+    "validUntil": "Vigência até {{date}}.",
+    "done": "Concluir"
+  },
+  "steps": {
+    "indicator": "Passo {{current}} de {{total}}",
+    "profileTitle": "Dados de cobrança",
+    "profileIntro": "Pedimos só uma vez. Servem para emitir as cobranças da empresa.",
+    "methodTitle": "Como você quer pagar?",
+    "summaryLine": "{{plan}} · {{value}}",
+    "continue": "Continuar",
+    "toPayment": "Continuar para pagamento",
+    "generating": "Gerando cobrança…"
+  },
+  "change": {
+    "whenOnConfirm": "Assim que o pagamento for confirmado",
+    "whenOnConfirmMonthly": "vigência de 1 mês a partir da confirmação",
+    "whenOnConfirmYearly": "vigência de 12 meses a partir da confirmação",
+    "cancelsPending": "A cobrança pendente de {{plan}} será cancelada.",
+    "declinedDetail": "Seu plano continua {{plan}}.",
+    "gatewayDetail": "Nada foi cobrado e seu plano não mudou.",
+    "profileRequired": "Informe os dados de cobrança antes de contratar.",
+    "stillPending": "A cobrança continua pendente. Você pode pagar em Plano › Cobrança pendente."
+  },
+  "renewalRequired": {
+    "text": "Para continuar no plano {{plan}} depois de {{date}}, pague a renovação. Escolha a forma de pagamento: as próximas renovações seguem no mesmo meio.",
+    "pay": "Pagar a renovação"
+  },
+  "method": {
+    "renewalBy": "Renovação por <strong>{{method}}</strong>",
+    "change": "Alterar",
+    "changeLabel": "Alterar o meio de pagamento das renovações",
+    "title": "Meio de pagamento das renovações",
+    "hint": "Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto.",
+    "save": "Salvar",
+    "saved": "Meio de pagamento alterado."
+  },
+  "blocked": {
+    "pendingNotice": "A empresa está bloqueada por falta de pagamento. Pague esta cobrança ou mude para o plano Grátis.",
+    "gridNotice": "Com a empresa bloqueada, só dá para mudar para o Grátis. Pague a cobrança vencida para trocar para um plano pago.",
+    "toFree": "Mudar para o Grátis",
+    "freeTitle": "Mudar para o plano Grátis agora",
+    "whenFree": "Agora — desbloqueia a empresa",
+    "freeNotice": "A cobrança vencida de {{value}} será cancelada e as renovações param. Os dados, as marcações e os membros continuam.",
+    "freeNoticeGeneric": "A cobrança vencida será cancelada e as renovações param. Os dados, as marcações e os membros continuam.",
+    "freeConfirming": "Mudando…",
+    "freeDone": "Plano alterado para Grátis. A empresa foi desbloqueada.",
+    "gapPay": "Enquanto isso, você também pode pagar a cobrança vencida.",
+    "payNow": "Pagar agora"
+  },
+  "list": {
+    "title": "Cobranças",
+    "listLabel": "Cobranças",
+    "loading": "Carregando cobranças…",
+    "empty": "Nenhuma cobrança ainda.",
+    "rowTitle": "{{kind}} · {{plan}}",
+    "metaDue": "Vence em {{date}} · {{method}}",
+    "metaPaid": "Paga em {{date}} · {{method}}",
+    "metaCanceled": "Cancelada · {{method}}",
+    "metaRefunded": "Estornada · {{method}}",
+    "metaDeclined": "Recusada em {{date}} · {{method}}",
+    "pay": "Pagar",
+    "payLabel": "Pagar a cobrança de {{date}}",
+    "invoice": "Ver fatura",
+    "invoiceLabel": "Ver fatura de {{date}} (abre em nova aba)"
+  },
+  "page": {
+    "renewalOverdue": "Renovação vencida em {{date}}",
+    "planRenewal": "{{plan}} (renovação)",
+    "pendingTitle": "Cobrança pendente",
+    "plan": "Plano",
+    "value": "Valor",
+    "due": "Vencimento",
+    "method": "Meio",
+    "pendingHint": "Até a confirmação, valem os limites do plano {{plan}}.",
+    "pay": "Pagar",
+    "cancelCharge": "Cancelar cobrança",
+    "cancelConfirmTitle": "Cancelar a cobrança de {{plan}}?",
+    "cancelConfirmText": "O plano não muda. Se quiser, você gera uma nova cobrança depois.",
+    "keep": "Manter",
+    "canceling": "Cancelando…",
+    "canceled": "Cobrança cancelada.",
+    "profileTitle": "Dados de cobrança",
+    "edit": "Editar",
+    "editLabel": "Editar dados de cobrança",
+    "name": "Nome",
+    "document": "CPF/CNPJ",
+    "email": "E-mail",
+    "empty": "Nenhum dado de cobrança ainda. Eles são pedidos na primeira contratação.",
+    "add": "Informar dados",
+    "loading": "Carregando dados de cobrança…"
+  }
+}

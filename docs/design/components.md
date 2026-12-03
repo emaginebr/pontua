@@ -1282,3 +1282,404 @@ exibindo o nome de cargos arquivados, sem selo.
 pede o contrato da tela) o `PositionInfo` precisa de um booleano — sugestão `hasMemberHistory`
 (existe algum `member_positions` do cargo). Sem esse campo, a alternativa é mostrar "Excluir" sempre
 que `activeMembers === 0` e depender do estado 409 acima.
+
+## 14. Landing pública — proposta
+
+Mockup: [`screens/landing.html`](./screens/landing.html) (360 e 1280 px). Proposta, ainda sem
+feature/spec. Página pública para visitantes sem sessão; mesma direção "Expediente", **nenhum token
+novo**. Reaproveita `BillingPeriodToggle` (§13.6) e `PlanCard` (§13.7) numa variante pública.
+
+### 14.0 Decisões visuais
+
+- **Hero claro, não navy.** O fundo navy é reservado ao painel do relógio; a logo só funciona sobre
+  claro, então o cabeçalho é branco e o hero fica em `bg`. O "visual" do hero é o próprio produto
+  (`ProductPreview`: painel do relógio + botão de ponto + "1 aguardando envio"), não ilustração
+  genérica. Única cor de destaque no título: `brand-green` (permitido sobre `bg`, ≥ 24 px).
+- **Um só azul de ação por bloco.** Hero e cartão Grátis usam `primary`; cartões pagos usam
+  `secondary` — a conversão principal é "Criar conta grátis", pois toda empresa começa no Grátis.
+- **Nada de "Mais popular" nem promessas de pagamento.** Nenhum selo de destaque inventado; nenhuma
+  forma de pagamento; nenhum recurso além de ponto no celular, offline, NSR, histórico/saldo,
+  jornadas por cargo, equipes/gerentes/aprovações, convites por link e várias empresas.
+- **Chamada final** em faixa `brand-navy` **sólida** (sem degradê), com os 3 passos reais do
+  onboarding (conta → empresa e cargos → convite por link).
+
+### 14.1 LandingPage (`/` sem sessão — sugestão)
+
+Estrutura: `LandingHeader` → `main#conteudo` [`LandingHero` → `FeatureGrid` (`#como-funciona`) →
+`PricingSection` (`#planos`) → `FinalCta`] → `LandingFooter`. Link "Pular para o conteúdo" no topo.
+Seções: padding 40 px 16 px (< 1024) / 72 px 24 px (≥ 1024); conteúdo em `max-w-content` (1120).
+Sem `AppShell`, sem barra inferior, sem menu lateral. `<title>` "Pontua — ponto eletrônico no
+celular". Rolagem para âncoras com `scroll-margin-top` = altura do cabeçalho; `scroll-behavior:
+smooth` só sem `prefers-reduced-motion`.
+
+### 14.2 LandingHeader
+
+`header` `sticky top-0 z-nav bg-surface border-b border-separator`, altura 64 px (< 1024) / 72 px.
+- Logo (`logo.png`, 28 px / 34 px) dentro de link para `/` com `alt="Pontua — página inicial"`.
+- `nav aria-label="Principal"`: "Planos" (`#planos`, só ≥ 600 px) · "Entrar" (`/entrar`, link de
+  texto 650, alvo 44 px) · "Criar conta" (`/cadastro`, `primary` `sm` 44 px).
+- < 600 px "Planos" sai do cabeçalho (não cabe com logo + 2 ações em 360 px) e reaparece como
+  `tertiary` "Ver planos e preços" (`ArrowDown`) logo abaixo dos CTAs do hero.
+
+### 14.3 LandingHero
+
+- Selo (`primary-soft`/`primary`, `Smartphone` 16) "Ponto eletrônico no celular".
+- `h1` 32/40 (< 1024) · 48/56 (≥ 1024), 750, `tracking-tight`: "Registre o ponto em dois toques,
+  *até sem internet.*" (trecho final em `brand-green`).
+- Lead 17/26 · 19/30 `text-muted`, máx. 52ch.
+- CTAs `lg` (56 px): `primary` "Criar conta grátis" → `/cadastro`; `secondary` "Já tenho conta" →
+  `/entrar`. Empilhados e `w-full` < 600; lado a lado ≥ 600.
+- Fatos (`ul`, `CircleCheck` `success` 16 + `body-sm` muted): "Plano Grátis sem vencimento" ·
+  "Instala na tela inicial".
+- ≥ 1024: grade `1.15fr .85fr`, texto à esquerda, prévia à direita, centralizados verticalmente.
+
+### 14.4 ProductPreview (decorativo)
+
+`div aria-hidden="true"` — sem foco, sem botões reais (usar `span`, nunca `button`). Moldura
+`surface` `rounded-[32px]` `shadow-lg` 300 px (340 ≥ 1024) com: painel do relógio (§2, data/hora
+fixas), botão de ponto reduzido (124 / 148 px, anel em 50 %) e pílula de fila offline. Atrás, forma
+de folha em `primary-soft` girada −8°. Nenhuma animação (o halo pulsante **não** é usado aqui).
+
+### 14.5 FeatureGrid ("Como funciona")
+
+Rótulo `section-t` + `h2` "O ponto do dia a dia, sem papel". `ul` de 4 cartões (`card` p-4/p-5):
+ícone em quadrado 48 px `primary-soft`/`primary` (24 px) + `h3` `title-sm` 700 + texto 15/22 muted.
+Grade: 1 coluna < 600 · 2 colunas ≥ 600 · 4 colunas ≥ 1024 (ícone em cima).
+
+| Ícone | Título | Texto |
+|---|---|---|
+| `Clock` | Ponto em dois toques | Entrada, saída e intervalos pelo celular. Histórico e saldo de horas do mês sempre à mão. |
+| `CloudOff` | Funciona sem internet | Sem sinal, a marcação fica guardada no aparelho e é enviada quando a conexão voltar. |
+| `Lock` | Marcações que não se alteram | Cada marcação recebe um NSR sequencial da empresa. Esquecimentos viram solicitações para aprovação. |
+| `ShieldCheck` | Equipes com gerentes | Jornada por cargo, semanal ou por períodos. Gerentes acompanham a equipe e aprovam ajustes. |
+
+Abaixo, linha de fatos curtos: `UserPlus` "Convites por link" · `Building2` "Uma conta, várias
+empresas" · `Download` "Celular ou computador".
+
+### 14.6 PricingSection (`#planos`)
+
+Faixa `bg-surface` com bordas `separator` em cima e embaixo; cartões em `bg` sem sombra (contraste
+com a faixa). Cabeçalho centralizado: `section-t` "Planos" + `h2` "Comece grátis e cresça quando
+precisar" + "Preço por empresa, com limite de equipes, colaboradores e cargos."
+
+- **Seletor**: `BillingPeriodToggle` (§13.6) idêntico — `role="radiogroup"`
+  `aria-label="Periodicidade dos preços"`, roving tabindex, setas movem e selecionam, `Space` marca,
+  `Check` antes do rótulo selecionado, selo "economize até 25%" em "Anual". Centralizado, máx. 400
+  px. Valor inicial "Mensal"; opcional `?periodo=anual` com `replace`.
+- **Anúncio**: um único `p.sr-only aria-live="polite"` recebe "Mostrando preços anuais." /
+  "Mostrando preços mensais." na troca (vazio no carregamento). Os cartões não são live regions.
+- **Cartões** (`PlanCard` com `variant="public"`): mesma anatomia de §13.7, sem selo "Plano atual"
+  e sem `current`. Linha `eq` sempre presente para alinhar alturas:
+
+| Plano | Mensal | Anual | Linha `eq` (mensal · anual) | Limites |
+|---|---|---|---|---|
+| Grátis | R$ 0 sem cobrança | igual | "Sem vencimento" | 10 colaboradores · `Ban` Sem equipes · 3 cargos |
+| Equipe | R$ 39,90/mês | R$ 399,00/ano | "ou R$ 399,00 no anual" · "equivale a R$ 33,25/mês" + selo economize 16,7% | 30 · 5 equipes · 10 cargos |
+| Empresa | R$ 99,90/mês | R$ 959,00/ano | "ou R$ 959,00 no anual" · "equivale a R$ 79,92/mês" + selo economize 20% | 100 · 15 equipes · 25 cargos |
+| Ilimitado | R$ 249,90/mês | R$ 2.249,00/ano | "ou R$ 2.249,00 no anual" · "equivale a R$ 187,42/mês" + selo economize 25% | `Infinity` ilimitados (3 linhas) |
+
+- **Ação**: Grátis `primary` "Criar conta grátis"; pagos `secondary` "Criar conta"; todos `a` →
+  `/cadastro`, `w-full` 48 px, `aria-label` com o plano ("Criar conta — plano Equipe"; o texto
+  visível vem primeiro, WCAG 2.5.3). Opcional: `/cadastro?plano=equipe&periodo=anual` só se o
+  cadastro/plano passar a usar isso — hoje não há efeito.
+- **Nota** (`Info` `primary` + `body-sm` muted) abaixo da grade: "Toda empresa começa no plano
+  Grátis. Quem é responsável pela empresa troca de plano quando quiser, pelo próprio app, em
+  Empresa › Plano."
+- Grade: igual a §13.7 (1 coluna < 1024; 4 colunas ≥ 1024, ações alinhadas embaixo).
+
+### 14.7 FinalCta
+
+Cartão `bg-brand-navy` `rounded-xl` (sólido), `text-on-dark`, folha `brand-leaf` 8 % no canto;
+classe `on-dark` (foco `#FDBA74`). `h2` "Comece hoje, no plano Grátis" + "Em poucos minutos sua
+equipe registra o primeiro ponto." (`text-on-dark-muted`). `ol` de 3 passos com número em círculo
+`brand-leaf`/`brand-navy` 28 px (`aria-hidden`; a ordem vem do `ol`):
+1. **Crie sua conta** — Com o Google ou com e-mail e senha.
+2. **Crie a empresa e os cargos** — Defina a jornada de cada cargo: semanal ou por períodos.
+3. **Convide a equipe por link** — Cada pessoa entra com a própria conta e pode participar de mais
+   de uma empresa.
+
+Botões `lg`: **`light`** (fundo `surface`, texto `primary`, hover `primary-soft`) "Criar conta
+grátis" e **`outline-dark`** (transparente, texto branco, borda branco 70 %) "Já tenho conta".
+≥ 1024: duas colunas (título + botões | passos).
+
+### 14.8 LandingFooter
+
+`footer bg-surface border-t`: logo 28 px (`alt="Pontua"`), `nav aria-label="Rodapé"` (Planos ·
+Entrar · Criar conta, links 44 px muted) e `small` "© 2026 Pontua · Ponto eletrônico para
+celular". Empilhado < 1024; uma linha ≥ 1024.
+
+### 14.9 Acessibilidade e contraste
+
+Pares novos (demais herdados de `tokens.css`): `primary` sobre `surface` (botão `light`) 7,84:1;
+branco sobre `brand-navy` 14,43:1; `text-on-dark-muted` sobre `brand-navy` 9,52:1; `brand-navy`
+sobre `brand-leaf` (números dos passos) 8,21:1; borda do `outline-dark` sobre navy 7,71:1;
+`brand-green` no título 4,57:1 sobre `bg` (passa AA mesmo como texto normal; usado só em 32 px+). Todos os alvos ≥ 44 px; foco visível em
+todos os links/botões (laranja no claro, `#FDBA74` no navy); hierarquia `h1` → `h2` por seção →
+`h3` por cartão; nenhuma informação só por cor (economia sempre escrita, preços com sufixo).
+
+## 15. Pagamento — feature 005
+
+Tarefa T004 da feature [`005-pagamento-asaas`](../../specs/005-pagamento-asaas/spec.md) (US1, US3,
+US4, US5) · contratos [`ui-routes.md`](../../specs/005-pagamento-asaas/contracts/ui-routes.md)
+(fonte da verdade das telas) e [`api.md`](../../specs/005-pagamento-asaas/contracts/api.md)
+(mensagens e códigos) · mockup [`screens/payment.html`](./screens/payment.html) (360 e 1280 px) ·
+contraste e foco em [`REVIEW.md`](./REVIEW.md#feature-005--revisão-de-contraste-e-foco-t005).
+
+A direção continua **Expediente**. **Nenhum token novo**: tudo recombina cores e componentes já
+validados (§0, §7, §8, §13). Ícones novos do lucide: `QrCode`, `Barcode`, `ExternalLink`,
+`Receipt`, `FileText` (os demais já existem: `CreditCard`, `Lock`, `ShieldCheck`, `Hourglass`,
+`Copy`, `Pencil`, `FlaskConical`). Textos no namespace i18n novo `pagamento` (e ajustes em
+`plano`, `ponto`, `empresa`). **Nenhum campo de cartão existe no Pontua**: o cartão é digitado
+só na fatura do Asaas, aberta em nova aba (FR-023).
+
+### 15.0 Decisões visuais
+
+| Decisão | Motivo |
+|---|---|
+| Aviso "Ambiente de testes" = mesma faixa `primary-soft` + `FlaskConical` da §13.1 | substitui o aviso simulado no mesmo lugar; informativo, não erro (FR-021) |
+| "Aguardando pagamento" = `warning` + `Hourglass` (selo e caixa de espera) | mesma semântica de "Pendente": algo que ainda vai acontecer. **Sem spinner** girando por minutos (movimento contínuo); a frase diz que a tela se atualiza sozinha |
+| "Paga" = `success` + `CircleCheck`; "Vencida"/"Recusada" = `danger` + `CircleAlert`/`CircleX`; "Cancelada"/"Estornada" = `neutral` + `Ban`/`Undo2` | reaproveita a semântica dos selos de marcação (DIRECTION §2) |
+| Bloqueio da empresa = `Notice danger` grande com `Lock` | é a única situação em que **ninguém** marca ponto; precisa ser lido antes de tudo, mas sem cor nova |
+| Meios de pagamento = cartões de opção (radio) com ícone em quadrado `primary-soft`, não `SegmentedControl` | cada meio precisa de uma explicação curta (prazo de confirmação); três rótulos + descrições não cabem num segmentado de 360 px |
+| Botão de ponto bloqueado = aparência "Aguarde" da §2.2 (`surface-2` + borda `border`) com `Lock` | já conhecido pelo colaborador como "não dá agora"; o texto diz o porquê |
+| QR code sobre `surface` com 16 px de margem branca, 200 px (232 px ≥ 1024) | leitores de QR precisam da zona de silêncio; preto/branco 21:1 |
+| No celular, "Copiar código PIX" vem **antes** do QR; no computador, QR à esquerda | quem paga pelo mesmo celular não consegue escanear a própria tela (PIX Copia e Cola é o caminho principal no 360 px) |
+| Cobrança de **renovação ainda não vencida** = aviso discreto; cobrança de **troca** pendente ou renovação **vencida** = bloco "Cobrança pendente" | evita dois blocos para a mesma cobrança; o bloco só aparece quando exige ação |
+| Estado "confirmado" dentro do modal, com "Concluir" | o momento do pagamento confirmado merece um fim claro; a empresa é recarregada **na confirmação** (limites valem na hora), o modal fecha no "Concluir"/`Esc`/`X` |
+
+Formatação: valores como na §13.0 (`Intl.NumberFormat` BRL); datas `DD/MM/AAAA` sem conversão de
+fuso; validade do PIX `DD/MM/AAAA às HH:mm`; linha digitável e código PIX em fonte mono
+(`--pt-font-mono`) `body-sm`, `overflow-wrap: anywhere` (nunca truncados).
+
+Rótulos de dados da API (`pagamento.*`):
+
+| Campo | Valor → texto |
+|---|---|
+| `method` | `pix` "PIX" · `boleto` "Boleto" · `creditCard` "Cartão de crédito" |
+| `kind` | `contract` "Contratação" · `change` "Troca de plano" · `renewal` "Renovação" |
+| `status` | `pending` [`Hourglass` Aguardando pagamento · `warning`] · `confirmed` [`CircleCheck` Paga · `success`] · `overdue` [`CircleAlert` Vencida · `danger`] · `canceled` [`Ban` Cancelada · `neutral`] · `refunded` [`Undo2` Estornada · `neutral`] · `declined` [`CircleX` Recusada · `danger`] |
+
+### 15.1 TestEnvironmentNotice (faixa "Ambiente de testes")
+
+| Parte | Especificação |
+|---|---|
+| Quando | `overview.paymentMode === "sandbox"`. `simulated` → mantém o `SimulatedPaymentNotice` da §13.1; `production` → nada |
+| Onde | igual à §13.1: primeiro bloco de `/empresa/plano` (todos os papéis) e no `PlanChangeModal` acima do rodapé (passos 1, 3 e 4) |
+| Visual | `simnote` (§13.1): `FlaskConical` 20 px `text-primary` + `body-sm`: "**Ambiente de testes:** nenhuma cobrança real é feita." |
+| A11y | `role="note"`; não dispensável; não aparece offline |
+
+Sugestão de implementação: um único `PaymentModeNotice mode={paymentMode}` com as duas frases.
+
+### 15.2 BillingProfileForm
+
+Props: `initial?: BillingProfileInfo`, `defaultEmail` (e-mail do responsável), `onSaved`,
+`submitLabel` ("Continuar" no modal de troca · "Salvar dados" na edição).
+
+| Campo | Especificação |
+|---|---|
+| **Nome ou razão social** | `TextField` (§7.1), `autocomplete="name"`, 2–120 caracteres. Ajuda: "Como deve aparecer na cobrança." |
+| **CPF ou CNPJ** | `inputmode="numeric"`, `autocomplete="off"`, máscara aplicada enquanto digita pela quantidade de dígitos: até 11 → `000.000.000-00`; 12 a 14 → `00.000.000/0000-00` (colar com ou sem máscara funciona). Ajuda dinâmica (`aria-describedby`, **sem** `aria-live`): vazio "CPF para pessoa física, CNPJ para empresa." · 11 dígitos "CPF." · 14 dígitos "CNPJ." Validação local dos dígitos verificadores ao sair do campo: "CPF ou CNPJ inválido." |
+| **E-mail de cobrança** | `type="email"`, `autocomplete="email"`, pré-preenchido com o e-mail do responsável. Ajuda: "As cobranças e os boletos também chegam neste e-mail." Erro: "Informe um e-mail válido." |
+| Nota de privacidade | `caption text-muted` com `Lock` 16: "Usados só para emitir as cobranças no Asaas. O documento aparece mascarado no Pontua." |
+
+- **Edição** (bloco "Dados de cobrança" › "Editar"): nome e e-mail vêm preenchidos; o documento
+  **não** volta da API, então o campo fica vazio e obrigatório com ajuda "Atual: 12.\*\*\*.\*\*\*/0001-\*\*.
+  Por segurança, digite o CPF ou CNPJ de novo para salvar." (se a API passar a aceitar `cpfCnpj`
+  vazio para "manter", o campo vira opcional — decisão do contrato).
+  **Decisão do contrato da 005 (registrada na T044):** a API aceita `cpfCnpj` vazio na edição, então o
+  campo é **opcional** (marcado "opcional") e a ajuda é "Atual: 12.\*\*\*.\*\*\*/0001-\*\*. Deixe em
+  branco para manter."
+- **Estados**: padrão · foco (anel §0 em cada campo) · erro por campo (§7.1: borda 2 px `danger`,
+  `CircleAlert` + mensagem, `aria-invalid`; no envio, foco no primeiro campo com erro) · carregando
+  (botão "Salvando…" + `LoaderCircle`, campos `readonly`, `aria-busy` no formulário) ·
+  desabilitado (offline: botão `aria-disabled` + "Disponível com conexão").
+- **Erros da API**: 400 com campo (`cpfCnpj`, `email`, inclusive a descrição do Asaas) → erro no
+  campo; 503 `payment_gateway_unavailable` → `Notice danger role="alert"` acima do rodapé com a
+  mensagem da API e o botão vira "Tentar de novo".
+- Sucesso na edição: toast "Dados de cobrança salvos.", modal fecha, foco volta ao "Editar".
+
+### 15.3 PaymentMethodPicker
+
+Props: `value: PaymentMethod | null`, `onChange`, `name` (para o rótulo do grupo), `disabled?`.
+
+| Parte | Especificação |
+|---|---|
+| Estrutura | `div role="radiogroup" aria-labelledby` → `legend`/título "Forma de pagamento"; 3 opções `role="radio"` + `aria-checked` (ou `input type="radio"` nativo visualmente oculto dentro de `label` — preferível) |
+| Opção | cartão de largura total, mín. 72 px, `rounded-lg`, `surface`, borda 1 px **`border`** (controle: ≥ 3:1, não `separator`), padding 12/14: quadrado 40 px `primary-soft`/`primary` com ícone 24 px + título `body` 650 + descrição `body-sm text-muted` + círculo de rádio 22 px à direita |
+| Conteúdo | `QrCode` **PIX** — "Confirmação em instantes." · `Barcode` **Boleto** — "Confirmação em até 3 dias úteis." · `CreditCard` **Cartão de crédito** — "Renovações cobradas automaticamente." |
+| Selecionada | borda 2 px `primary` (padding −1 px para não pular) + fundo `primary-soft` + círculo cheio `primary` com miolo branco — três pistas além da cor (borda, preenchimento do rádio, `aria-checked`) |
+| Hover / pressionado | `surface-2` / `surface-3` |
+| Foco | anel §0 em volta do cartão (`focus` sobre `bg`/`surface` ≥ 4,77) |
+| Teclado | roving tabindex; `←`/`↑`/`→`/`↓` movem **e** selecionam (circular); `Space` marca |
+| Valor inicial | `subscription.paymentMethod` quando existir; senão **PIX** (o mais rápido) |
+| Desabilitado | offline ou enquanto a cobrança é gerada: opções `aria-disabled`, borda `separator`, texto `text-muted` (o motivo aparece no rodapé) |
+| Rodapé do grupo | `caption text-muted`: "O mesmo meio será usado nas renovações. Dá para trocar depois em Plano." |
+
+Uso 2: **"Alterar"** o meio das renovações (`PUT plan/payment-method`) — modal "Meio de pagamento
+das renovações" com o picker, `caption` "Vale a partir da próxima cobrança de renovação, inclusive
+a que estiver em aberto." e rodapé "Cancelar" · `primary` "Salvar" ("Salvando…"). Sucesso: toast
+"Meio de pagamento alterado.", foco volta a "Alterar". Permitido no bloqueio.
+
+### 15.4 PaymentInstructions
+
+Props: `payment: PaymentDetailInfo`, `onConfirmed`. Título `h3` por meio; valor em destaque
+(`title-lg` 750 `tabular-nums`) + `caption` "Equipe mensal · vence em 06/12/2026".
+
+**PIX** (`payment.pix`)
+- `img` do QR (`qrCodeImage`) 200 px (232 px ≥ 1024) sobre `surface` com margem branca de 16 px e
+  borda `separator`; `alt="QR code PIX para pagar R$ 39,90"`.
+- Código em caixa `surface-2` `rounded-md` padding 10/12, mono, quebra em qualquer ponto; rótulo
+  `label` "Código PIX (Copia e Cola)".
+- `primary` `Copy` **"Copiar código PIX"** (`w-full` < 1024) → `navigator.clipboard`; toast
+  "Código copiado." Falha da área de transferência: toast `danger` "Não foi possível copiar.
+  Selecione o código e copie." e o código fica selecionado.
+- Validade `body-sm`: `Clock` 16 + "Válido até 04/12/2026 às 23:59."
+- Ordem: < 1024 valor → botão copiar → código → QR (com `caption` "Para pagar de outro aparelho,
+  escaneie o QR code.") → validade. ≥ 1024: o modal deste passo usa **640 px** (como o
+  ScheduleEditor, §8.1); QR à esquerda, valor/botão/código/validade à direita.
+
+**Boleto** (`payment.boleto`)
+- Rótulo "Linha digitável" + caixa mono (como o código PIX).
+- `primary` `Copy` **"Copiar"** (`aria-label` "Copiar linha digitável") → toast "Linha digitável
+  copiada." · `secondary` `FileText` **"Abrir boleto (PDF)"** (`a target="_blank" rel="noopener"`,
+  `ExternalLink` 16 depois do texto, `sr-only` "(abre em nova aba)").
+- `body-sm`: `Calendar` 16 + "Vence em 06/12/2026." + `caption text-muted` "Depois de pago, o banco
+  leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado."
+
+**Cartão de crédito** (`invoiceUrl`)
+- `Notice info` com `ShieldCheck`: "**Você vai digitar o cartão no ambiente seguro do Asaas.** O
+  Pontua não vê nem guarda os dados do cartão."
+- `primary` `CreditCard` **"Pagar com cartão"** (link `target="_blank" rel="noopener"`, `ExternalLink`
+  16 depois do texto, nome acessível "Pagar com cartão (abre em nova aba)").
+- `caption text-muted`: "Depois de pagar, volte para esta aba. As renovações serão cobradas
+  automaticamente neste cartão."
+
+**Estado vivo** (`PaymentStatusLive`, comum aos três; logo abaixo das instruções):
+`div role="status" aria-live="polite"`, um só texto por vez.
+
+| Estado | Visual | Texto |
+|---|---|---|
+| Aguardando | caixa `warning-soft` `rounded-md` padding 12/14, `Hourglass` 20 `warning` (estático) | "**Aguardando pagamento…**" + `caption` "Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente." |
+| Confirmado | o título do modal vira "Pagamento confirmado" e o corpo é substituído: círculo 72 px `success-soft`/`success` com `CircleCheck` 40 + `body` 700 "Plano alterado para Equipe." + `body-sm text-muted` "Os limites novos já valem: até 5 equipes, 30 colaboradores e 10 cargos." + `caption` "Vigência até 03/01/2027." | anúncio: "Pagamento confirmado. Plano alterado para Equipe." |
+| Vencida/cancelada enquanto aberto | `Notice danger` | "Esta cobrança não vale mais. Gere uma nova para continuar." + "Gerar nova cobrança" (volta ao passo 3) |
+
+- Consulta `GET payments/{id}` a cada **5 s** só com o modal aberto e a aba visível
+  (`document.visibilityState`); pausa offline e retoma ao voltar. Não anuncia a cada consulta.
+- Confirmado: recarrega `PlanOverview` e a empresa ativa **na hora**; o foco vai para "Concluir"
+  (`primary`, único botão do rodapé). Fechar → foco no título "Seu plano".
+- Carregando as instruções: skeleton (QR 200 px + 2 linhas) com `aria-busy` e "Gerando
+  cobrança…" oculto.
+
+### 15.5 PlanChangeModal — fluxo em passos (substitui §13.9 A quando há cobrança)
+
+Radix Dialog (§8.1). Indicador acima do título: `caption text-muted` "Passo 2 de 4" (o total é 3
+quando `billingProfileComplete = true`) — também no `Dialog.Description`. Trocar de passo move o
+foco para o `h2` do passo (`tabIndex=-1`). "Voltar" (`tertiary`, `ChevronLeft`) nos passos 2 e 3.
+
+| Passo | Título | Conteúdo | Rodapé |
+|---|---|---|---|
+| 1. Resumo | "Fazer upgrade para o plano Empresa" (§13.9) | `dl` da §13.9, com **Quando vale** "Assim que o pagamento for confirmado" + `caption` "vigência de 1 mês a partir da confirmação" (anual: "de 12 meses"); ganho; avisos (abaixo); `TestEnvironmentNotice` | "Cancelar" · `primary` "Continuar" (foco inicial) |
+| 2. Dados de cobrança (só se `billingProfileComplete = false`) | "Dados de cobrança" | `BillingProfileForm` + `caption` "Pedimos só uma vez." | "Voltar" · `primary` "Continuar" ("Salvando…") |
+| 3. Forma de pagamento | "Como você quer pagar?" | resumo de 1 linha `body-sm` ("Empresa mensal · R$ 99,90") + `PaymentMethodPicker` | "Voltar" · `primary` "Continuar para pagamento" ("Gerando cobrança…", `aria-busy`; `X`/`Esc` desabilitados) |
+| 4. Pagamento | "Pague com PIX" / "Pague com boleto" / "Pague com cartão de crédito" | `PaymentInstructions` + estado vivo + `TestEnvironmentNotice` | `secondary` "Fechar" (a cobrança fica pendente) · no confirmado só `primary` "Concluir" |
+
+Avisos do passo 1 (`Notice`, na ordem):
+- Cobrança de troca pendente (`overview.pendingPayment.kind ∈ {contract, change}`): `Notice warning`
+  `TriangleAlert` "**A cobrança pendente de {plano} será cancelada.**" — `{plano}` = nome +
+  periodicidade em minúscula ("Equipe mensal"). Sem botão extra: "Continuar" já aceita.
+- Troca agendada: "A mudança agendada para Grátis será cancelada." (§13.9).
+- Sem pagamento imediato (agendamento, Grátis) o modal segue a §13.9 B/C: um passo só,
+  "Confirmar".
+
+Respostas de `POST plan/change` (passo 3):
+
+| Resposta | Comportamento |
+|---|---|
+| `202 pending` | vai ao passo 4 com `payment` (pede `GET payments/{id}` para `pix`/`boleto`) |
+| `200 applied` (simulado aprovando) | estado confirmado direto |
+| `422 billing_profile_required` | volta ao passo 2 com `Notice danger` "Informe os dados de cobrança antes de contratar." |
+| `422 payment_declined` | fica no passo 3; `Notice danger role="alert"` acima do rodapé: "**Pagamento não aprovado. Tente novamente.**" + "Seu plano continua Equipe." O `primary` vira **"Tentar de novo"** (`RefreshCw`) |
+| `503 payment_gateway_unavailable` | fica no passo 3; `Notice danger role="alert"`: "**Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.**" + "Nada foi cobrado e seu plano não mudou." O `primary` vira **"Tentar de novo"** |
+| `422 company_blocked` (destino pago no bloqueio) | não deveria ocorrer (só o Grátis é selecionável); se ocorrer, `Notice danger` com a mensagem |
+
+Fechar no passo 4 (`X`, `Esc`, "Fechar"): sem confirmação; toast `info` "A cobrança continua
+pendente. Você pode pagar em Plano › Cobrança pendente." e o bloco aparece na página.
+
+### 15.6 PlanPage (👑) — blocos novos
+
+Ordem: `PageHeader` → `PaymentModeNotice` → **aviso de renovação** → **Seu plano** (+ meio das
+renovações) → **Cobrança pendente** → **Dados de cobrança** → "Escolha o plano" + grade →
+**Cobranças** → Histórico de trocas. ≥ 1024: "Cobrança pendente" e "Dados de cobrança" lado a
+lado (`grid-cols-2`); os demais em largura total.
+
+| Bloco | Especificação |
+|---|---|
+| Aviso de renovação (`pendingPayment.kind = renewal`, `status = pending`) | `Notice info` discreto com `CalendarClock`: "Sua renovação de R$ 39,90 vence em 10/12." + `secondary sm` "Pagar" (abre o modal direto no passo 4). Cartão de crédito: "Sua renovação de R$ 39,90 será cobrada no cartão em 10/12." sem botão. Mesmo aviso em `/empresa` (abaixo do `PageHeader`) |
+| Seu plano + meio | nova linha abaixo da vigência: `CreditCard`/`QrCode`/`Barcode` 16 + "Renovação por PIX" + `secondary sm` `Pencil` "Alterar" (`aria-label` "Alterar o meio de pagamento das renovações"). Grátis: linha omitida |
+| Cobrança pendente (troca pendente ou renovação vencida) | `section.card` `h2` "Cobrança pendente" + selo de situação à direita; `dl`: **Plano** "Empresa mensal" · **Valor** "R$ 99,90" · **Vencimento** "06/12/2026" · **Meio** "Boleto". Ações: `primary` "Pagar" (passo 4 com as instruções) e, só para `kind ≠ renewal`, `tertiary` "Cancelar cobrança" (`POST payments/{id}/cancel`; confirmação curta `ConfirmModal` "Cancelar a cobrança de Empresa mensal?" → toast "Cobrança cancelada."). **Vencida com a empresa bloqueada**: o bloco sobe para logo abaixo do `PageHeader`, ganha `Notice danger` com `Lock` no topo ("A empresa está bloqueada por falta de pagamento. Pague esta cobrança ou mude para o plano Grátis.") e as ações "Pagar" · `secondary` "Mudar para o Grátis". Sem borda colorida grossa (DIRECTION §1): o selo "Vencida" e o aviso carregam o estado |
+| Dados de cobrança | `section.card` `h2` "Dados de cobrança" + `secondary sm` `Pencil` "Editar" (`aria-label` "Editar dados de cobrança"); `dl`: **Nome** · **CPF/CNPJ** `cpfCnpjMasked` (`tabular-nums`) · **E-mail**. Sem perfil: texto "Nenhum dado de cobrança ainda. Eles são pedidos na primeira contratação." e botão "Informar dados" |
+| Cobranças | divulgação igual à §13.8 (56 px, `Receipt` + "Cobranças" + `ChevronDown`, `aria-expanded`/`aria-controls`), fechada por padrão; abre `PaymentsList` |
+
+Não responsável: nada disso aparece (FR-018) — só o `PaymentModeNotice`, "Plano da empresa" sem
+valores de cobrança e a explicação da §13.8.
+
+### 15.7 PaymentsList
+
+Props: `payments: PaymentInfo[]`, `onPay(paymentId)`. `GET payments` ao abrir a divulgação.
+
+| Parte | Especificação |
+|---|---|
+| Linha (`li`, ≥ 64 px, padding 12/16, separador) | título `body` 650 "{kind} · {plano} {periodicidade}" ("Renovação · Equipe mensal") + legenda `caption text-muted` por situação: pendente/vencida "Vence em 03/12/2026 · PIX" · paga "Paga em 02/11/2026 · Cartão de crédito" · cancelada "Cancelada · Boleto" · estornada "Estornada · PIX" · recusada "Recusada em 02/11/2026 · Cartão de crédito" + `failureReason` se vier |
+| Direita | valor `tabular-nums` 650 + selo de situação (§15.0) |
+| Ação da linha | pendente/vencida: `secondary sm` "Pagar" (abre passo 4) · demais com `invoiceUrl`: link `tertiary sm` "Ver fatura" + `ExternalLink` 16, nome acessível "Ver fatura de 02/11/2026 (abre em nova aba)". < 1024 a ação fica numa segunda linha alinhada à esquerda do texto; ≥ 1024 à direita do selo |
+| Ordem | mais recentes primeiro (API); máx. 50, sem paginação |
+| Vazio | `caption` dentro do cartão: "Nenhuma cobrança ainda." |
+| Carregando / erro | skeleton de 3 linhas · `ErrorState` compacto com "Tentar de novo" |
+| A11y | `ul aria-label="Cobranças"`; situação sempre escrita (nunca só cor) |
+
+### 15.8 CompanyBlockedBanner
+
+Quando `company.plan.blocked === true`. Topo do conteúdo de **todas** as telas da empresa (logo
+abaixo da `OfflineBanner`/TopBar, antes do `PageHeader`); **não** é fixo ao rolar. Em
+`/empresa/plano` o banner não aparece: o bloco "Cobrança pendente" (Vencida) vai para o topo com as
+mesmas ações.
+
+| Parte | 👑 Responsável | 👤 Demais (gerente, membro) |
+|---|---|---|
+| Visual | `Notice danger` largo: `rounded-card`, padding 14/16, `Lock` 24 `danger` | igual |
+| Título (`body` 700) | "A empresa está bloqueada por falta de pagamento." | "A empresa está bloqueada por falta de pagamento." |
+| Detalhe (`body-sm`) | "Renovação do plano Equipe de **R$ 39,90** vencida em **03/12/2026**. Ninguém registra ponto nem cadastra nada novo até o pagamento." | "Fale com o responsável pela empresa." + `caption` "Enquanto isso, não é possível registrar ponto. O histórico continua disponível." |
+| Ações | `primary` "Pagar agora" (`a` → `/empresa/plano`, abre o passo 4) · `secondary` "Mudar para o Grátis" (abre o `PlanChangeModal` com o Grátis). Empilhadas `w-full` < 1024; lado a lado ≥ 1024 | nenhuma |
+| A11y | `role="alert"` na **primeira** exibição da sessão (`sessionStorage` por empresa), depois `role="status"`; `Lock` `aria-hidden` | igual |
+
+Estados: carregando — não renderiza até a empresa carregar; offline — continua visível com os dados
+em cache, "Pagar agora" `aria-disabled` + "Disponível com conexão".
+
+### 15.9 Bloqueio nas telas
+
+| Tela | Especificação |
+|---|---|
+| Ponto (`/` · `PunchButton`) | estado novo **Bloqueado**: aparência "Aguarde" da §2.2 (`surface-2`, borda `border`, texto `text`), `Lock` 40 + "Ponto bloqueado" + `caption` "Empresa com pagamento pendente"; `aria-disabled="true"` + `aria-describedby` → motivo visível abaixo (`punchhint`, `body-sm text-text`): "Não é possível registrar ponto: a empresa está bloqueada por falta de pagamento." (o banner acima já diz o que fazer para cada papel) Toque não abre confirmação e **nada vai para a fila offline**; anel de progresso some. O `ClockPanel` e a lista do dia continuam |
+| Ponto offline com bloqueio conhecido | igual (o `blocked` vem do cache da empresa) |
+| Fila offline (`company_blocked`) | `Notice danger role="alert"` abaixo do botão (§9.3): "**Uma marcação feita sem conexão não foi enviada.**" + "25/11 às 13:02 — empresa bloqueada por falta de pagamento." + "Entendi"; na lista do dia, a linha ganha o selo [`CircleX` Não enviado: empresa bloqueada · `danger`] (bolinha `bad`) até "Entendi" |
+| Ações de criação (Nova equipe, Novo cargo, Gerar convite, Incluir marcação, Aprovar/Rejeitar, Reativar, Transferir…) | visíveis com `aria-disabled` + `aria-describedby` → `caption text-muted` "Indisponível: a empresa está bloqueada por falta de pagamento." (padrão `head-act` da §13.12). Resposta `422 company_blocked` (corrida) → `Notice danger role="alert"` em linha com a `mensagem` da API |
+| Ações permitidas | Desativar membro, Excluir equipe, Excluir/Arquivar cargo, Revogar convite seguem **habilitadas** para o 👑 — sem aviso extra |
+| `PlanPage` no bloqueio | um único `Notice danger` com `Lock` acima da grade: "Com a empresa bloqueada, só dá para mudar para o Grátis. Pague a cobrança vencida para trocar para um plano pago."; botões dos cartões pagos `aria-disabled` + `aria-describedby` → esse aviso (sem repetir o motivo em cada cartão); cartão Grátis: `secondary` `CircleArrowDown` "Mudar para o Grátis" (habilitado). `BillingPeriodToggle` continua |
+| `PlanChangeModal` → Grátis no bloqueio | **Dentro dos limites**: título "Mudar para o plano Grátis agora"; `dl` Plano Grátis · Valor "Sem cobrança" · **Quando vale** "Agora — desbloqueia a empresa"; `Notice info` "A cobrança vencida de R$ 39,90 será cancelada e as renovações param. Os dados, as marcações e os membros continuam." Rodapé "Cancelar" · `primary` "Mudar para o Grátis" ("Mudando…"). Sucesso: toast "Plano alterado para Grátis. A empresa foi desbloqueada.", banner some. **Acima dos limites**: estado C da §13.9 (título "Ainda não dá para mudar para o plano Grátis", `gap` com links), mais a linha `caption` "Enquanto isso, você também pode pagar a cobrança vencida." + link "Pagar agora" |
+
+### 15.10 Acessibilidade (Princípio IX)
+
+- Alvos ≥ 44 px: botões 48 px (`sm` 44); opções do picker ≥ 72 px; links "Ver fatura"/"Abrir boleto"
+  44 px; divulgação "Cobranças" 56 px.
+- Nada só por cor: situação sempre escrita + ícone; meio selecionado = borda + rádio cheio +
+  `aria-checked`; bloqueio = título escrito + `Lock`; ponto bloqueado = rótulo "Ponto bloqueado" +
+  motivo visível.
+- Anúncios: `role="alert"` só em respostas a ação (recusa, serviço indisponível, fila recusada) e
+  na primeira exibição do banner; `role="status" aria-live="polite"` no estado vivo do pagamento
+  (um texto por mudança, sem repetir a cada consulta); `role="note"` no aviso de ambiente.
+- Links que abrem nova aba: ícone `ExternalLink` + "(abre em nova aba)" no nome acessível.
+- QR: `alt` com o valor; o código copiável é a alternativa textual equivalente.
+- Movimento: nenhum spinner contínuo na espera; transições de passo sem animação de deslize com
+  `prefers-reduced-motion`.
+- Privacidade: nenhum campo de cartão; CPF/CNPJ só mascarado na leitura (FR-024); dados de
+  pagamento fora do cache offline.

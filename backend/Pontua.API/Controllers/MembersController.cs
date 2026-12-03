@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pontua.API.Extensions;
+using Pontua.API.Filters;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.DTO;
@@ -139,6 +140,7 @@ public class MembersController : ControllerBase
     /// <summary>Desativa o membro; encerra os vínculos de equipe e de gerência (FR-010).</summary>
     /// <response code="422">O membro é o responsável pela empresa.</response>
     [HttpPost("{memberId:long}/deactivate")]
+    [AllowWhenCompanyBlocked]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]

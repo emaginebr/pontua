@@ -10,11 +10,38 @@ import {
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
-import type { CompanyPlanSummary } from "../../types/plan";
+import { paymentInfo } from "../../test/fixtures";
+import type { CompanyPlanSummary, PlanOverview, SubscriptionInfo } from "../../types/plan";
 
-const setup = async (plan: CompanyPlanSummary) => {
+const TEAM_YEARLY: SubscriptionInfo = {
+  plan: "team",
+  billingPeriod: "yearly",
+  currentPeriodStart: "2026-12-02",
+  currentPeriodEnd: "2027-12-02",
+  paymentMethod: "pix",
+  renewalPaymentRequired: false,
+  blocked: null,
+  scheduledChange: null,
+};
+
+/** `GET plan` do responsável de plano pago (005: a página consulta a renovação a vencer). */
+const planOverview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
+  paymentMode: "sandbox",
+  plans: [],
+  subscription: TEAM_YEARLY,
+  usage: { members: 2, reservedSeats: 0, teams: 0 },
+  limits: { maxTeams: 5, maxMembers: 30 },
+  overLimit: false,
+  canManage: true,
+  pendingPayment: null,
+  billingProfileComplete: true,
+  ...overrides,
+});
+
+const setup = async (plan: CompanyPlanSummary, overview: PlanOverview = planOverview()) => {
   seedSession();
   mockFetch([
+    { method: "GET", url: "/api/companies/3/plan", response: jsonResponse(overview) },
     { method: "GET", url: "/api/companies", response: jsonResponse([companySummary()]) },
     { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ plan })) },
     { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
@@ -61,5 +88,32 @@ describe("CompanyPage — item Plano", () => {
 
     expect(planLink).toHaveTextContent("Equipe · muda para Grátis em 02/12/2027");
     expect(planLink).not.toHaveTextContent("anual");
+  });
+});
+
+describe("CompanyPage — empresa bloqueada (005, REVIEW T044 A-10)", () => {
+  it("item Plano diz \"pagamento vencido\"", async () => {
+    const { planLink } = await setup(planSummary({ ...TEAM, billingPeriod: "monthly", blocked: true }));
+
+    expect(planLink).toHaveTextContent("Equipe · mensal · pagamento vencido");
+  });
+});
+
+describe("CompanyPage — renovação a vencer (005, US2)", () => {
+  it("responsável vê o aviso discreto com \"Pagar\" levando ao plano, sem violações", async () => {
+    const renewal = paymentInfo({ kind: "renewal", plan: "team", amountCents: 3990, dueDate: "2026-12-10" });
+    const { view } = await setup(planSummary({ ...TEAM, billingPeriod: "monthly" }), planOverview({ pendingPayment: renewal }));
+
+    expect(await screen.findByText("Sua renovação de R$ 39,90 vence em 10/12.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Pagar a renovação de R\$\s39,90$/ })).toHaveAttribute("href", "/empresa/plano?pagar=1");
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("cartão: avisa a cobrança automática, sem botão", async () => {
+    const renewal = paymentInfo({ kind: "renewal", plan: "team", amountCents: 3990, dueDate: "2026-12-10", method: "creditCard" });
+    await setup(planSummary({ ...TEAM, billingPeriod: "monthly" }), planOverview({ pendingPayment: renewal }));
+
+    expect(await screen.findByText("Sua renovação de R$ 39,90 será cobrada no cartão em 10/12.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Pagar a renovação/ })).not.toBeInTheDocument();
   });
 });

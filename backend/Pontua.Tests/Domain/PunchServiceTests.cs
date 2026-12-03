@@ -16,6 +16,9 @@ namespace Pontua.Tests.Domain;
 /// <summary>Testes de <see cref="PunchService"/> (marcação normal e offline, histórico) e do resumo de horas.</summary>
 public class PunchServiceTests
 {
+    /// <summary>005: bloqueio da empresa (início do bloqueio por empresa; nulo = não bloqueada).</summary>
+    private readonly Mock<ISubscriptionService> _subscriptions = new();
+
     /// <summary>Quarta-feira, 25/11/2026 08:02:41 em São Paulo (UTC−3).</summary>
     private static readonly DateTime WEDNESDAY_0802 = new(2026, 11, 25, 11, 2, 41, DateTimeKind.Utc);
 
@@ -135,6 +138,7 @@ public class PunchServiceTests
             _clock.Object,
             new OfflinePunchBatchInfoValidator(),
             new ManualPunchInsertInfoValidator(),
+            _subscriptions.Object,
             NullLogger<PunchService>.Instance);
     }
 
@@ -212,6 +216,40 @@ public class PunchServiceTests
         StopRecordingPunches(WEDNESDAY);
 
         var result = await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch((clientId, "2026-11-25T07:58:10-03:00")));
+
+        result.Items.Single().Result.Should().Be(OfflineSyncItemResult.DUPLICATE);
+    }
+
+    // ---------- 005: empresa bloqueada (R-06, T035) ----------
+
+    [Fact]
+    public async Task SyncOfflineAsync_ShouldAcceptPunchesBeforeTheBlock_AndRefuseTheOnesAfter()
+    {
+        // Bloqueada desde 2026-11-25 08:00 em São Paulo (11:00 UTC).
+        _subscriptions.Setup(s => s.GetBlockedAtAsync(COMPANY)).ReturnsAsync(new DateTime(2026, 11, 25, 11, 0, 0, DateTimeKind.Utc));
+        var before = Guid.NewGuid();
+        var after = Guid.NewGuid();
+
+        var result = await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch(
+            (before, "2026-11-25T07:58:10-03:00"),
+            (after, "2026-11-25T08:00:00-03:00")));
+
+        result.Items.Select(i => (i.ClientId, i.Result)).Should().Equal(
+            (before.ToString(), OfflineSyncItemResult.CREATED),
+            (after.ToString(), "company_blocked"));
+        result.Items[1].Punch.Should().BeNull();
+        _store.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SyncOfflineAsync_ShouldStillReturnDuplicate_WhenBlockedAfterTheFirstDelivery()
+    {
+        var clientId = Guid.NewGuid();
+        var first = await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch((clientId, "2026-11-25T07:30:00-03:00")));
+        first.Items.Single().Result.Should().Be(OfflineSyncItemResult.CREATED);
+        _subscriptions.Setup(s => s.GetBlockedAtAsync(COMPANY)).ReturnsAsync(new DateTime(2026, 11, 25, 10, 0, 0, DateTimeKind.Utc));
+
+        var result = await _sut.SyncOfflineAsync(COMPANY, OWNER_USER, Batch((clientId, "2026-11-25T07:30:00-03:00")));
 
         result.Items.Single().Result.Should().Be(OfflineSyncItemResult.DUPLICATE);
     }

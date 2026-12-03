@@ -33,8 +33,8 @@ curl http://localhost:8081/health                   # Healthy (API via proxy)
 
 - Porta do host: `FRONTEND_PORT` no `.env` (padrão `8081`). O link do convite usa
   `APP_FRONTEND_BASE_URL` (padrão `http://localhost:8081/convite/{token}`).
-- `VITE_API_URL` (vazio = mesma origem) e `VITE_GOOGLE_CLIENT_ID` vêm do `.env` da raiz como build
-  args e ficam embutidos no bundle: mudou, rode `docker compose up -d --build frontend`.
+- `VITE_API_URL` (vazio = mesma origem) e `VITE_GOOGLE_CLIENT_ID` (a partir de
+  `PONTUA_GOOGLE_CLIENT_ID`) vêm do `.env` da raiz como build args e ficam embutidos no bundle: mudou, rode `docker compose up -d --build frontend`.
 
 ## Roteiro de validação manual
 

@@ -109,8 +109,12 @@ export interface OfflinePunchBatch {
   items: OfflinePunchItem[];
 }
 
-/** `not_allowed` = o cargo vigente na data do `punchedAt` não registra ponto (feature 003). */
-export type OfflineSyncItemResultCode = "created" | "duplicate" | "future" | "too_old" | "not_allowed";
+/**
+ * `not_allowed` = o cargo vigente na data do `punchedAt` não registra ponto (feature 003).
+ * `company_blocked` = marcação feita a partir do bloqueio da empresa por falta de pagamento
+ * (feature 005, R-06); as anteriores ao bloqueio são aceitas normalmente.
+ */
+export type OfflineSyncItemResultCode = "created" | "duplicate" | "future" | "too_old" | "not_allowed" | "company_blocked";
 
 /** Resultado de um item do lote offline. */
 export interface OfflineSyncItemResult {
@@ -133,7 +137,7 @@ export interface OfflineSyncResult {
 export type QueueState = "waiting" | "sending" | "rejected";
 
 /** Motivo da recusa pelo servidor. */
-export type QueueRejectReason = "future" | "too_old";
+export type QueueRejectReason = "future" | "too_old" | "company_blocked";
 
 /** Marcação feita sem conexão, guardada até chegar ao servidor. */
 export interface QueuedPunch {

@@ -44,6 +44,9 @@ export const maxDiscountPercent = (plans: PlanCatalogItem[]): number =>
 /** Resumo do plano da empresa (dados offline anteriores à 004 podem não ter `plan`). */
 export const planOf = (company: CompanyInfo | null | undefined): CompanyPlanSummary | null => company?.plan ?? null;
 
+/** Empresa bloqueada por falta de pagamento (005; cache antigo sem o campo = não bloqueada). */
+export const isCompanyBlocked = (company: CompanyInfo | null | undefined): boolean => planOf(company)?.blocked === true;
+
 /** Vagas livres para convites: limite − membros − vagas reservadas (`null` = ilimitado). */
 export const freeSeats = (limit: number | null, usage: PlanUsageInfo): number | null =>
   limit === null ? null : Math.max(0, limit - usage.members - usage.reservedSeats);

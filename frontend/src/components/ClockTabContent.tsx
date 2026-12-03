@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
-import { CalendarX, Check, CircleCheck, CloudUpload, Hourglass } from "lucide-react";
+import { CalendarX, Check, CircleCheck, CircleX, CloudUpload, Hourglass } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePunch } from "../hooks/usePunch";
@@ -21,6 +21,7 @@ import { hhmmToMinutes } from "../utils/duration";
 import { notifyError, notifyOffline, notifySuccess, notifyWarning } from "../utils/notify";
 import { buildTimeline, periodState } from "../utils/timeline";
 import type { TimelineRow } from "../utils/timeline";
+import { isCompanyBlocked } from "../utils/plan";
 import { findBrazilTimeZone } from "../utils/timeZones";
 import { buttonClasses } from "./buttonStyles";
 import { ClockFace } from "./ClockFace";
@@ -80,6 +81,9 @@ export const ClockTabContent = () => {
   const companyId = activeCompany?.companyId ?? null;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  // Feature 005: empresa bloqueada (também com o cache da empresa, sem conexão) — o botão fica
+  // bloqueado com o motivo e nada vai para a fila offline
+  const companyBlocked = isCompanyBlocked(activeCompany);
 
   // Última marcação (servidor ou deste aparelho) para a espera de 1 minuto
   const lastServerPunch = useMemo(() => {
@@ -123,7 +127,7 @@ export const ClockTabContent = () => {
   // Atalho do PWA: `?acao=registrar` abre a confirmação direto
   useEffect(() => {
     if (searchParams.get(ACTION_PARAM) !== ACTION_REGISTER) return;
-    setConfirmOpen(true);
+    if (!companyBlocked) setConfirmOpen(true);
     setSearchParams(
       (previous) => {
         const params = new URLSearchParams(previous);
@@ -132,7 +136,7 @@ export const ClockTabContent = () => {
       },
       { replace: true },
     );
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, companyBlocked]);
 
   useEffect(() => {
     if (!highlightKey) return undefined;
@@ -145,6 +149,19 @@ export const ClockTabContent = () => {
       queue.items.filter(
         (item) =>
           item.state !== "rejected" &&
+          item.companyId === companyId &&
+          toYmdInZone(item.punchedAt, timeZone) === todayYmd,
+      ),
+    [queue.items, companyId, timeZone, todayYmd],
+  );
+  // Feature 005 (REVIEW T044, A-8): marcações do dia recusadas por empresa bloqueada continuam na
+  // lista com o selo "Não enviado" até o "Entendi"; não contam no progresso nem no próximo período
+  const blockedToday = useMemo(
+    () =>
+      queue.items.filter(
+        (item) =>
+          item.state === "rejected" &&
+          item.rejectReason === "company_blocked" &&
           item.companyId === companyId &&
           toYmdInZone(item.punchedAt, timeZone) === todayYmd,
       ),
@@ -183,11 +200,14 @@ export const ClockTabContent = () => {
     [companies, companyId],
   );
 
-  const openConfirm = () => setConfirmOpen(true);
+  const openConfirm = () => {
+    if (!companyBlocked) setConfirmOpen(true);
+  };
 
   // A confirmação é anunciada uma única vez, pelo toast (região `aria-live` do sonner,
   // components.md §8.3); o texto sob o botão mostra só o progresso do dia e não é "live".
   const handleConfirm = async () => {
+    if (companyBlocked) return;
     try {
       const outcome = await punch();
       if (outcome.kind === "online") {
@@ -355,12 +375,19 @@ export const ClockTabContent = () => {
               offline={offline}
               pulse={pulse}
               progress={total > 0 && !outsideWorkday ? { done: timeline.done, total } : null}
+              lockedReasonId={companyBlocked ? "ponto-bloqueado" : null}
             />
-            {/* A linha fica reservada enquanto carrega (CLS — I-05) */}
-            {!outsideWorkday && (
+            {companyBlocked ? (
+              <p id="ponto-bloqueado" className="max-w-[34ch] text-center text-body-sm text-text">
+                {t("ponto:button.blockedHint")}
+              </p>
+            ) : (
+              // A linha fica reservada enquanto carrega (CLS — I-05)
+              !outsideWorkday && (
               <p className="min-h-5 max-w-[34ch] text-center text-body-sm text-muted">
                 {total > 0 && t("ponto:progress", { done: timeline.done, total })}
               </p>
+              )
             )}
             <QueueIndicator
               waiting={queue.waitingFor(companyId ?? -1)}
@@ -391,7 +418,7 @@ export const ClockTabContent = () => {
               </div>
             ) : error && !today ? (
               <ErrorState message={error} onRetry={() => void loadToday()} retrying={loading} />
-            ) : timeline.rows.length === 0 ? (
+            ) : timeline.rows.length === 0 && blockedToday.length === 0 ? (
               <p className="px-4 py-6 text-center text-body-sm text-muted">{t("ponto:today.empty")}</p>
             ) : (
               <ol className="divide-y divide-separator">
@@ -449,6 +476,23 @@ export const ClockTabContent = () => {
                     </li>
                   );
                 })}
+                {blockedToday.map((item) => (
+                  <li key={`blocked:${item.clientId}`} className="flex min-h-14 items-center gap-3 px-4 py-2">
+                    <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-danger bg-danger" />
+                    <div className="min-w-0 flex-1">
+                      <span className="font-[650] text-text">{t("ponto:today.offlineRejected")}</span>
+                      <span className="mt-1 flex">
+                        <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-danger-soft px-2 text-caption font-semibold text-danger">
+                          <CircleX aria-hidden="true" className="size-3.5" />
+                          {t("ponto:today.notSentBlocked")}
+                        </span>
+                      </span>
+                    </div>
+                    <span className="text-right text-[1.0625rem] font-bold text-muted tabular-nums">
+                      {formatTimeInZone(item.punchedAt, timeZone)}
+                    </span>
+                  </li>
+                ))}
               </ol>
             )}
             {queuedToday.length > 0 && (

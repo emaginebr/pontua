@@ -10,6 +10,7 @@ import {
   myAccessInfo,
   seedSession,
 } from "./test/renderWithProviders";
+import { setMatchMedia } from "./test/matchMedia";
 import type { HoursSummary } from "./types/summary";
 
 const emptySummary: HoursSummary = {
@@ -40,6 +41,38 @@ describe("App (rotas e guards)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/entrar");
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("sem sessão, / mostra a landing pública no navegador", async () => {
+    const { container } = renderApp("/");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Registre o ponto em dois toques, até sem internet." }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    expect(screen.getAllByRole("link", { name: "Entrar" })[0]).toHaveAttribute("href", "/entrar");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("sem sessão no PWA instalado (standalone), / leva para /entrar", async () => {
+    setMatchMedia((query) => query === "(display-mode: standalone)");
+
+    renderApp("/");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/entrar");
+    expect(screen.queryByRole("heading", { name: /Registre o ponto/ })).not.toBeInTheDocument();
+  });
+
+  it("sem sessão no iOS instalado (navigator.standalone), / leva para /entrar", async () => {
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+    try {
+      renderApp("/");
+      expect(await screen.findByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/entrar");
+    } finally {
+      Reflect.deleteProperty(navigator, "standalone");
+    }
   });
 
   it("sem empresa, leva para /bem-vindo", async () => {
@@ -85,6 +118,8 @@ describe("App (rotas e guards)", () => {
 
     // Responsável que registra ponto: tela principal com abas, `h1` "Início" e destino "Início" (§12.1)
     expect(await screen.findByRole("heading", { level: 1, name: "Início" })).toBeInTheDocument();
+    // Com sessão, `/` continua sendo a home autenticada (nunca a landing)
+    expect(screen.queryByRole("heading", { name: /Registre o ponto/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Meu ponto" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByRole("link", { name: "Início" }).length).toBeGreaterThan(0);
     // Nome acessível = texto visível + complemento no fim, sem `aria-label` (WCAG 2.5.3, I-06)

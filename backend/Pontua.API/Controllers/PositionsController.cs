@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pontua.API.Extensions;
+using Pontua.API.Filters;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.DTO;
@@ -124,6 +125,7 @@ public class PositionsController : ControllerBase
     /// <response code="409">Cargo que já teve colaboradores: arquive-o.</response>
     /// <response code="422">Cargo com membros ativos.</response>
     [HttpDelete("{positionId:long}")]
+    [AllowWhenCompanyBlocked]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
@@ -147,6 +149,7 @@ public class PositionsController : ControllerBase
     /// <response code="204">Cargo arquivado (ou já estava).</response>
     /// <response code="422">Há membro no cargo hoje ou com vínculo agendado.</response>
     [HttpPost("{positionId:long}/archive")]
+    [AllowWhenCompanyBlocked]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]

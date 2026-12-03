@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Clock, CloudOff, Hourglass, LoaderCircle } from "lucide-react";
+import { Clock, CloudOff, Hourglass, LoaderCircle, Lock } from "lucide-react";
 import { cn } from "../utils/cn";
 
 export interface PunchButtonProps {
@@ -21,6 +21,11 @@ export interface PunchButtonProps {
   pulse?: boolean;
   /** Progresso do dia (anel decorativo) */
   progress?: { done: number; total: number } | null;
+  /**
+   * Empresa bloqueada por falta de pagamento (005, components.md §15.9): aparência "Aguarde" com
+   * `Lock`, `aria-disabled` e o motivo visível apontado por `aria-describedby`
+   */
+  lockedReasonId?: string | null;
 }
 
 const RING_RADIUS = 46;
@@ -38,12 +43,33 @@ export const PunchButton = ({
   offline = false,
   pulse = false,
   progress = null,
+  lockedReasonId = null,
 }: PunchButtonProps) => {
   const { t } = useTranslation();
-  const waiting = waitSeconds !== null && waitSeconds > 0;
-  const blocked = waiting || loading;
+  const locked = lockedReasonId !== null;
+  const waiting = !locked && waitSeconds !== null && waitSeconds > 0;
+  const blocked = locked || waiting || loading;
   const percent =
-    progress && progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
+    !locked && progress && progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
+
+  if (locked) {
+    return (
+      <div className="relative grid size-[calc(var(--pt-punch-size)+28px)] place-items-center">
+        <button
+          type="button"
+          aria-disabled="true"
+          aria-describedby={lockedReasonId}
+          className="relative flex size-punch cursor-not-allowed flex-col items-center justify-center gap-1.5 rounded-full bg-surface-2 p-4 text-center text-text shadow-[inset_0_0_0_1px_var(--pt-border)] focus-visible:outline-offset-[18px]"
+        >
+          <Lock aria-hidden="true" className="size-10" />
+          <span className="text-punch">{t("ponto:button.blocked")}</span>{" "}
+          <span className="max-w-[136px] text-[0.875rem] leading-[1.125rem] font-semibold text-balance text-muted">
+            {t("ponto:button.blockedLine")}
+          </span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="relative grid size-[calc(var(--pt-punch-size)+28px)] place-items-center">

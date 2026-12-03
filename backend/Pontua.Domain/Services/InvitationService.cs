@@ -53,6 +53,8 @@ public class InvitationService : IInvitationService
     private readonly AppSettings _appSettings;
     private readonly ILogger<InvitationService> _logger;
 
+    private readonly ISubscriptionService _subscriptionService;
+
     public InvitationService(
         IInvitationRepository<Invitation> invitationRepository,
         ICompanyRepository<Company> companyRepository,
@@ -67,8 +69,10 @@ public class InvitationService : IInvitationService
         IClock clock,
         IValidator<InvitationInsertInfo> insertValidator,
         IOptions<AppSettings> appSettings,
+        ISubscriptionService subscriptionService,
         ILogger<InvitationService> logger)
     {
+        _subscriptionService = subscriptionService;
         _invitationRepository = invitationRepository;
         _companyRepository = companyRepository;
         _positionRepository = positionRepository;
@@ -238,6 +242,10 @@ public class InvitationService : IInvitationService
         // sob a trava, para os aceites concorrentes.
         if (invitation.IsExhausted)
             throw new BusinessRuleException(PlanLimitGuard.INVITATION_USED_MESSAGE);
+
+        // 005 (R-06): o aceite é rota fora de companies/{id} (o filtro não pega): a empresa bloqueada recusa aqui.
+        if (await _subscriptionService.GetBlockedAtAsync(company.CompanyId) != null)
+            throw new CompanyBlockedException(isOwner: false);
 
         var today = _companyClock.TodayLocal(company.TimeZone);
         var reactivated = member != null;

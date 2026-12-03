@@ -1,6 +1,6 @@
 # Recursos do projeto no namespace pontua, aplicados pela pipeline Deploy Production com
 # `kubectl apply -k deploy/k8s/pontua`. Os Secrets (pontua-api-secrets e ghcr-pull) NÃO ficam
-# aqui: a pipeline os cria a partir dos secrets do GitHub.
+# aqui: a pipeline os cria a partir dos secrets do GitHub (inclusive as chaves do Asaas).
 # Projeto sem frontend (ou sem API): remova os arquivos correspondentes de `resources` e de `images`.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

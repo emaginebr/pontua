@@ -40,10 +40,13 @@ public class OfflineSyncItemResult
     /// <summary>O cargo do membro na data do <c>punchedAt</c> não registra ponto (R-03 da 003).</summary>
     public const string NOT_ALLOWED = "not_allowed";
 
+    /// <summary>Marcação feita depois do início do bloqueio da empresa por falta de pagamento (005, R-06).</summary>
+    public const string COMPANY_BLOCKED = "company_blocked";
+
     [JsonPropertyName("clientId")]
     public string ClientId { get; set; } = string.Empty;
 
-    /// <summary><c>created</c>, <c>duplicate</c>, <c>future</c>, <c>too_old</c> ou <c>not_allowed</c>.</summary>
+    /// <summary><c>created</c>, <c>duplicate</c>, <c>future</c>, <c>too_old</c>, <c>not_allowed</c> ou <c>company_blocked</c>.</summary>
     [JsonPropertyName("result")]
     public string Result { get; set; } = string.Empty;
 

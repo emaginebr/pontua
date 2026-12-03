@@ -5,6 +5,7 @@ using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.Domain.Models;
 using Pontua.Domain.Validators;
+using Pontua.DTO.Billing;
 using Pontua.DTO.Payments;
 using Pontua.DTO.Plans;
 using Pontua.Infra.Interfaces.AppServices;
@@ -16,8 +17,15 @@ namespace Pontua.Domain.Services;
 /// Assinatura da empresa (004): catálogo e uso (R-01/R-06), troca de plano pelo responsável (FR-014 a FR-019),
 /// virada de período preguiçosa sem job (R-03) e histórico (FR-004). Toda alteração roda numa transação com a linha de
 /// <c>company_subscriptions</c> travada (R-04); a cobrança passa por <see cref="IPaymentGatewayAppService"/> (R-08).
+/// <para>
+/// 005 (R-02/R-03): com o provedor real (Asaas), a troca imediata cria uma assinatura no provedor <b>fora</b> da
+/// transação, grava a cobrança <c>Pending</c> numa transação curta e o plano só muda na confirmação
+/// (<see cref="ActivateChangeAsync"/>, chamado também pelo <see cref="PaymentEventService"/>); falha ao gravar depois de
+/// criar no provedor cancela a assinatura criada (compensação). Com o simulado, o fluxo da 004 continua numa transação
+/// só (o simulado não faz rede e confirma ou recusa na hora).
+/// </para>
 /// </summary>
-public class SubscriptionService : ISubscriptionService
+public partial class SubscriptionService : ISubscriptionService
 {
     public const int HISTORY_LIMIT = 50;
 
@@ -26,6 +34,9 @@ public class SubscriptionService : ISubscriptionService
 
     public const string SAME_PLAN_MESSAGE = "Este já é o seu plano.";
     public const string PAYMENT_DECLINED_MESSAGE = "Pagamento não aprovado. Tente novamente.";
+    public const string PAYMENT_METHOD_REQUIRED_MESSAGE = "Informe o meio de pagamento: pix, boleto ou creditCard.";
+    public const string PLAN_CHANGED_MESSAGE = "O plano da empresa mudou enquanto a cobrança era criada. Tente de novo.";
+    public const string REPLACED_REASON = "Substituída por uma nova escolha de plano.";
 
     private readonly ISubscriptionRepository<CompanySubscription, PlanChange> _subscriptionRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
@@ -35,6 +46,7 @@ public class SubscriptionService : ISubscriptionService
     private readonly ICompanyClock _companyClock;
     private readonly IClock _clock;
     private readonly IPaymentGatewayAppService _paymentGateway;
+    private readonly IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent> _billingRepository;
     private readonly IValidator<PlanChangeInsertInfo> _changeValidator;
     private readonly ILogger<SubscriptionService> _logger;
 
@@ -47,6 +59,7 @@ public class SubscriptionService : ISubscriptionService
         ICompanyClock companyClock,
         IClock clock,
         IPaymentGatewayAppService paymentGateway,
+        IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent> billingRepository,
         IValidator<PlanChangeInsertInfo> changeValidator,
         ILogger<SubscriptionService> logger)
     {
@@ -58,6 +71,7 @@ public class SubscriptionService : ISubscriptionService
         _companyClock = companyClock;
         _clock = clock;
         _paymentGateway = paymentGateway;
+        _billingRepository = billingRepository;
         _changeValidator = changeValidator;
         _logger = logger;
     }
@@ -106,87 +120,84 @@ public class SubscriptionService : ISubscriptionService
 
     public async Task<bool> EnsureCurrentAsync(CompanySubscription subscription, DateTime utcNow)
     {
+        // Bloqueada: a vigência vencida fica parada até pagar a renovação ou ir para o Grátis (R-06).
         var steps = 0;
-        while (subscription.IsDue(utcNow) && steps++ < MAX_PERIOD_STEPS)
+        var changed = false;
+        while (subscription.IsDue(utcNow) && !subscription.IsBlocked && steps++ < MAX_PERIOD_STEPS)
         {
-            var periodEnd = subscription.CurrentPeriodEnd!.Value;
-            if (subscription.HasScheduledChange)
-                await ApplyScheduledChangeAsync(subscription, periodEnd);
-            else
-                await RenewAsync(subscription, periodEnd);
+            var advanced = IsSimulated
+                ? await TurnOverSimulatedAsync(subscription)
+                : await TurnOverWithProviderAsync(subscription, utcNow);
+            if (!advanced)
+                break;
+            changed = true;
         }
 
-        if (steps == 0)
+        if (!changed)
             return false;
 
         subscription.UpdatedAt = utcNow;
         await _subscriptionRepository.UpdateAsync(subscription);
-        _logger.LogInformation("Virada de período da empresa {CompanyId}: {Steps} passo(s); plano {Plan} até {PeriodEnd}.",
-            subscription.CompanyId, steps, subscription.Plan, subscription.CurrentPeriodEnd);
+        _logger.LogInformation("Virada de período da empresa {CompanyId}: plano {Plan} até {PeriodEnd}{Blocked}.",
+            subscription.CompanyId, subscription.Plan, subscription.CurrentPeriodEnd, subscription.IsBlocked ? " (bloqueada)" : "");
         return true;
     }
 
-    /// <summary>Aplica a troca agendada no fim do período (FR-019): Grátis sem cobrança; plano pago cobra o destino.</summary>
-    private async Task ApplyScheduledChangeAsync(CompanySubscription subscription, DateTime at)
+    /// <summary>
+    /// Virada com o simulado (004, R-08): Grátis agendado sem cobrança; senão cobra na hora o período seguinte (o plano
+    /// agendado, se pago). Recusado → a empresa fica bloqueada desde o fim da vigência (005, R-06: substitui o
+    /// <c>FallBackAfterDeclineAsync</c> da 004).
+    /// </summary>
+    private async Task<bool> TurnOverSimulatedAsync(CompanySubscription subscription)
     {
-        var target = subscription.ScheduledPlan!.Value;
-        var targetPeriod = target == PlanCode.Free ? null : subscription.ScheduledBillingPeriod ?? subscription.BillingPeriod;
-        var (fromPlan, fromPeriod) = (subscription.Plan, subscription.BillingPeriod);
-        subscription.ClearScheduledChange();
-
-        if (target == PlanCode.Free)
+        var end = subscription.CurrentPeriodEnd!.Value;
+        if (subscription.ScheduledPlan == PlanCode.Free)
         {
-            subscription.StartPeriod(PlanCode.Free, null, at);
-            await RecordAsync(subscription.CompanyId, PlanChangeKind.DowngradeApplied, fromPlan, fromPeriod,
-                PlanCode.Free, null, 0, PaymentResult.NotApplicable, null, null, at);
-            return;
+            await ApplyScheduledFreeAsync(subscription, end);
+            return true;
         }
 
-        var (payment, amount) = await ChargeAsync(subscription.CompanyId, target, targetPeriod!.Value);
-        await RecordAsync(subscription.CompanyId, PlanChangeKind.DowngradeApplied, fromPlan, fromPeriod,
-            target, targetPeriod, amount, payment.Approved ? PaymentResult.Approved : PaymentResult.Declined,
-            payment.Reference, null, at);
+        var payment = await ChargeSimulatedRenewalAsync(subscription, null, end);
+        if (payment.Status == PaymentStatus.Declined)
+        {
+            await RecordDeclinedRenewalAsync(subscription, payment, end);
+            await BlockAsync(subscription, payment.PaymentId, end);
+            return true;
+        }
 
-        if (payment.Approved)
-            subscription.StartPeriod(target, targetPeriod, at);
-        else
-            await FallBackAfterDeclineAsync(subscription, at, recordExtension: true);
-    }
-
-    /// <summary>Renova pela mesma periodicidade (FR-022) a partir do fim do período anterior.</summary>
-    private async Task RenewAsync(CompanySubscription subscription, DateTime at)
-    {
-        var (plan, period) = (subscription.Plan, subscription.BillingPeriod!.Value);
-        var (payment, amount) = await ChargeAsync(subscription.CompanyId, plan, period);
-        await RecordAsync(subscription.CompanyId, PlanChangeKind.Renewal, plan, period, plan, period, amount,
-            payment.Approved ? PaymentResult.Approved : PaymentResult.Declined, payment.Reference, null, at);
-
-        if (payment.Approved)
-            subscription.StartPeriod(plan, period, at);
-        else
-            await FallBackAfterDeclineAsync(subscription, at, recordExtension: false);
+        await ApplyRenewalAsync(subscription, payment, end);
+        return true;
     }
 
     /// <summary>
-    /// Cobrança recusada na virada (FR-019): vai para o Grátis se a empresa couber nele; senão segue no plano atual por
-    /// mais um período (nada é desativado automaticamente, FR-018).
+    /// Virada com o provedor real (R-03, R-06): não cobra — a renovação vem da assinatura recorrente. Renovação já paga
+    /// para esta vigência → aplica; Grátis agendado → aplica e cancela a assinatura e as renovações abertas no provedor
+    /// (depois do commit); senão, passado o fim do dia seguinte ao vencimento sem confirmação → bloqueia (preguiçoso,
+    /// cobre aviso perdido). Devolve se avançou.
     /// </summary>
-    private async Task FallBackAfterDeclineAsync(CompanySubscription subscription, DateTime at, bool recordExtension)
+    private async Task<bool> TurnOverWithProviderAsync(CompanySubscription subscription, DateTime utcNow)
     {
-        var (plan, period) = (subscription.Plan, subscription.BillingPeriod);
-        var usage = await GetUsageAsync(subscription.CompanyId);
-        if (PlanCatalog.Gap(PlanCatalog.Free, usage).Fits)
+        var end = subscription.CurrentPeriodEnd!.Value;
+        var prepaid = await _billingRepository.GetConfirmedRenewalStartingAtAsync(subscription.CompanyId, end);
+        if (prepaid != null)
         {
-            subscription.StartPeriod(PlanCode.Free, null, at);
-            await RecordAsync(subscription.CompanyId, PlanChangeKind.DowngradeApplied, plan, period,
-                PlanCode.Free, null, 0, PaymentResult.NotApplicable, null, null, at);
-            return;
+            await ApplyRenewalAsync(subscription, prepaid, end);
+            return true;
         }
 
-        subscription.StartPeriod(plan, period, at);
-        if (recordExtension)
-            await RecordAsync(subscription.CompanyId, PlanChangeKind.Renewal, plan, period, plan, period, 0,
-                PaymentResult.NotApplicable, null, null, at);
+        if (subscription.ScheduledPlan == PlanCode.Free)
+        {
+            await ApplyScheduledFreeAsync(subscription, end);
+            return true;
+        }
+
+        var company = await RequireCompanyAsync(subscription.CompanyId);
+        var deadline = BlockDeadline(end, company.TimeZone);
+        if (utcNow < deadline)
+            return false;
+
+        var open = await _billingRepository.GetOpenRenewalAsync(subscription.CompanyId);
+        return await BlockAsync(subscription, open?.PaymentId, deadline);
     }
 
     // ---------- Uso e limites ----------
@@ -219,6 +230,7 @@ public class SubscriptionService : ISubscriptionService
             Limits = ToLimitsInfo(limits),
             Usage = ToUsageInfo(usage),
             OverLimit = PlanCatalog.IsOverLimit(plan, usage),
+            Blocked = subscription.IsBlocked,
             ScheduledChange = ToScheduledInfo(subscription, company.TimeZone)
         };
     }
@@ -269,21 +281,43 @@ public class SubscriptionService : ISubscriptionService
 
         var target = PlanCatalog.ParsePlan(info.Plan)!.Value;
         var targetPeriod = target == PlanCode.Free ? null : PlanCatalog.ParseBillingPeriod(info.BillingPeriod);
+        var method = PaymentMapper.ParseMethod(info.PaymentMethod);
 
+        return IsSimulated
+            ? await ChangeInTransactionAsync(companyId, userId, target, targetPeriod, method ?? PaymentMethod.Pix)
+            : await ChangeWithProviderAsync(companyId, userId, target, targetPeriod, method);
+    }
+
+    /// <summary>
+    /// Fluxo da 004 numa transação só: agendamento (qualquer provedor) e troca imediata com o simulado (sem rede).
+    /// Com o provedor real, a troca imediata nunca chama o provedor com a trava retida: se a corrida tornou a troca
+    /// imediata, responde 409 para o app tentar de novo.
+    /// </summary>
+    private async Task<PlanChangeResult> ChangeInTransactionAsync(
+        long companyId, long userId, PlanCode target, BillingPeriod? targetPeriod, PaymentMethod method)
+    {
         string result;
-        PlanLimitException? declined = null;
+        Attempt? attempt = null;
+        var toCancel = new List<string>();
         await _unitOfWork.BeginTransactionAsync();
         try
         {
             var now = _clock.UtcNow;
             var subscription = await LockCurrentAsync(companyId);
-            if (subscription.Plan == target && subscription.BillingPeriod == targetPeriod)
-                throw new Exceptions.ValidationException("plan", SAME_PLAN_MESSAGE);
-
-            if (IsImmediate(subscription, target, targetPeriod))
+            if (subscription.IsBlocked)
             {
-                declined = await ApplyNowAsync(subscription, target, targetPeriod!.Value, userId, now);
-                result = PlanCodes.RESULT_APPLIED;
+                // R-06 / FR-013b: bloqueada só vai para o Grátis (imediato) ou paga a renovação (simulado: mesmo plano).
+                (result, attempt) = await ChangeWhileBlockedAsync(subscription, target, targetPeriod, userId, now);
+            }
+            else if (EnsureNotSamePlan(subscription, target, targetPeriod) && IsImmediate(subscription, target, targetPeriod))
+            {
+                if (!IsSimulated)
+                    throw new ConflictException(PLAN_CHANGED_MESSAGE);
+                var company = await RequireCompanyAsync(companyId);
+                var request = BuildSubscriptionRequest(companyId, null, target, targetPeriod!.Value, method, company.TimeZone);
+                var created = await GatewayErrors.CallAsync(() => _paymentGateway.CreateSubscriptionAsync(request));
+                attempt = await RecordAttemptAsync(subscription, target, targetPeriod.Value, method, created, userId, now, toCancel);
+                result = ResultOf(attempt.Payment);
             }
             else
             {
@@ -300,15 +334,330 @@ public class SubscriptionService : ISubscriptionService
             throw;
         }
 
-        if (declined != null)
-            throw declined;
-        return new PlanChangeResult { Result = result, Overview = await BuildOverviewAsync(companyId, canManage: true) };
+        await CancelAtProviderAsync(toCancel);
+        if (attempt?.Declined != null)
+            throw attempt.Declined;
+        return await BuildChangeResultAsync(companyId, result, attempt?.Payment);
     }
+
+    /// <summary>
+    /// Troca com o provedor real (plan.md › Fluxos-chave): (1) sem trava: mesmo plano, agendamento ou dados de cobrança
+    /// e cliente no provedor; (2) fora de transação: cria a assinatura no provedor (falha → 503, nada gravado);
+    /// (3) transação curta com trava: confere a troca, cancela a tentativa pendente anterior e grava a cobrança
+    /// (confirmada na hora → aplica); falha → cancela a assinatura criada (compensação); (4) depois do commit: cancela
+    /// no provedor as assinaturas substituídas.
+    /// </summary>
+    private async Task<PlanChangeResult> ChangeWithProviderAsync(
+        long companyId, long userId, PlanCode target, BillingPeriod? targetPeriod, PaymentMethod? method)
+    {
+        var current = await GetCurrentAsync(companyId);
+        var samePlan = current.Plan == target && current.BillingPeriod == targetPeriod;
+        if (current.IsBlocked)
+        {
+            // FR-013b: Grátis imediato (sem provedor antes da transação; os cancelamentos vão depois do commit).
+            if (target == PlanCode.Free)
+                return await ChangeInTransactionAsync(companyId, userId, target, targetPeriod, PaymentMethod.Pix);
+            // R-10: paga herdada do simulado, bloqueada → "Pagar" cria a assinatura no plano vigente.
+            if (samePlan && NeedsProviderSubscription(current))
+                return await PayRenewalWithProviderAsync(companyId, userId, method);
+            throw new CompanyBlockedException(isOwner: true);
+        }
+
+        if (samePlan)
+        {
+            if (NeedsProviderSubscription(current) && InRenewalWindow(current, _clock.UtcNow))
+                return await PayRenewalWithProviderAsync(companyId, userId, method);
+            throw new Exceptions.ValidationException("plan", SAME_PLAN_MESSAGE);
+        }
+
+        if (!IsImmediate(current, target, targetPeriod))
+            return await ScheduleWithProviderAsync(companyId, userId, current, target, targetPeriod);
+
+        if (method == null)
+            throw new Exceptions.ValidationException("paymentMethod", PAYMENT_METHOD_REQUIRED_MESSAGE);
+
+        var company = await RequireCompanyAsync(companyId);
+        var customerId = await EnsureCustomerAsync(companyId);
+        var request = BuildSubscriptionRequest(companyId, customerId, target, targetPeriod!.Value, method.Value, company.TimeZone);
+        var created = await GatewayErrors.CallAsync(() => _paymentGateway.CreateSubscriptionAsync(request));
+
+        Attempt attempt;
+        var toCancel = new List<string>();
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            var now = _clock.UtcNow;
+            var subscription = await LockCurrentAsync(companyId);
+            if (subscription.IsBlocked)
+                throw new CompanyBlockedException(isOwner: true);
+            if ((subscription.Plan == target && subscription.BillingPeriod == targetPeriod)
+                || !IsImmediate(subscription, target, targetPeriod))
+                throw new ConflictException(PLAN_CHANGED_MESSAGE);
+
+            attempt = await RecordAttemptAsync(subscription, target, targetPeriod.Value, method.Value, created, userId, now, toCancel);
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            await CompensateAsync(companyId, created.ProviderSubscriptionId);
+            throw;
+        }
+
+        await CancelAtProviderAsync(toCancel);
+        if (attempt.Declined != null)
+            throw attempt.Declined;
+        return await BuildChangeResultAsync(companyId, ResultOf(attempt.Payment), attempt.Payment);
+    }
+
+    /// <summary>
+    /// Grava a tentativa de troca (com a assinatura travada): cancela a tentativa pendente anterior (FR-007; só se a nova
+    /// não foi recusada), insere a cobrança e, se o provedor já confirmou (simulado/cartão síncrono), aplica como no
+    /// webhook. Recusada → histórico com <see cref="PaymentResult.Declined"/> e a exceção a lançar após o commit.
+    /// Assinaturas a cancelar no provedor depois do commit vão para <paramref name="toCancel"/>.
+    /// </summary>
+    private async Task<Attempt> RecordAttemptAsync(
+        CompanySubscription subscription, PlanCode target, BillingPeriod targetPeriod, PaymentMethod method,
+        GatewaySubscriptionResult created, long userId, DateTime now, List<string> toCancel)
+    {
+        var first = created.FirstPayment;
+        var status = PaymentMapper.ParseStatus(first.Status);
+        var amount = PlanCatalog.PriceCents(target, targetPeriod);
+        var declined = status is PaymentStatus.Declined or PaymentStatus.Canceled;
+
+        if (!declined)
+            toCancel.AddRange(await CancelPendingAttemptsAsync(subscription.CompanyId, REPLACED_REASON, now));
+
+        var payment = await _billingRepository.InsertPaymentAsync(new Payment
+        {
+            CompanyId = subscription.CompanyId,
+            Kind = subscription.Plan == PlanCode.Free ? PaymentKind.Contract : PaymentKind.Change,
+            Plan = target,
+            BillingPeriod = targetPeriod,
+            AmountCents = amount,
+            Method = method,
+            Status = declined ? PaymentStatus.Declined : PaymentStatus.Pending,
+            DueDate = first.DueDate ?? DateOnly.FromDateTime(now),
+            ProviderPaymentId = first.ProviderPaymentId,
+            ProviderSubscriptionId = created.ProviderSubscriptionId,
+            InvoiceUrl = first.InvoiceUrl,
+            BankSlipUrl = first.BankSlipUrl,
+            FailureReason = declined ? first.FailureReason ?? PAYMENT_DECLINED_MESSAGE : null,
+            LastSyncedAt = now,
+            CreatedByUserId = userId,
+            CanceledAt = declined ? now : null,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        if (declined)
+        {
+            var kind = target > subscription.Plan ? PlanChangeKind.Upgrade : PlanChangeKind.PeriodChange;
+            await RecordAsync(subscription.CompanyId, kind, subscription.Plan, subscription.BillingPeriod, target, targetPeriod,
+                amount, PaymentResult.Declined, first.ProviderPaymentId, userId, now, paymentId: payment.PaymentId);
+            toCancel.Add(created.ProviderSubscriptionId);
+            _logger.LogInformation("Pagamento recusado na troca da empresa {CompanyId} para {Plan}/{Period} pelo usuário {UserId} ({PaymentId}).",
+                subscription.CompanyId, target, targetPeriod, userId, payment.PaymentId);
+            return new Attempt(payment, new PlanLimitException(PlanLimitException.PAYMENT_DECLINED, PAYMENT_DECLINED_MESSAGE));
+        }
+
+        if (status == PaymentStatus.Confirmed)
+            await ActivateChangeAsync(subscription, payment, now);
+        else
+        {
+            _logger.LogInformation("Cobrança {PaymentId} ({Method}) aguardando pagamento: empresa {CompanyId} → {Plan}/{Period}, usuário {UserId}.",
+                payment.PaymentId, method, subscription.CompanyId, target, targetPeriod, userId);
+        }
+
+        return new Attempt(payment, null);
+    }
+
+    public async Task ActivateChangeAsync(CompanySubscription subscription, Payment payment, DateTime at)
+    {
+        var wasBlocked = subscription.IsBlocked;
+        var kind = payment.Plan == subscription.Plan ? PlanChangeKind.PeriodChange : PlanChangeKind.Upgrade;
+        var (fromPlan, fromPeriod) = (subscription.Plan, subscription.BillingPeriod);
+        var previous = subscription.ProviderSubscriptionId;
+
+        // Um upgrade cancela a troca agendada (FR-017a) e a vigência recomeça na confirmação (FR-016, US1 cenário 6).
+        subscription.ClearScheduledChange();
+        subscription.StartPeriod(payment.Plan, payment.BillingPeriod, at);
+        subscription.PaymentMethod = payment.Method;
+        subscription.ProviderSubscriptionId = payment.ProviderSubscriptionId;
+        subscription.UpdatedAt = at;
+        await _subscriptionRepository.UpdateAsync(subscription);
+
+        payment.Status = PaymentStatus.Confirmed;
+        payment.ConfirmedAt = at;
+        payment.PeriodStart = subscription.CurrentPeriodStart;
+        payment.PeriodEnd = subscription.CurrentPeriodEnd;
+        payment.FailureReason = null;
+        payment.UpdatedAt = at;
+        await _billingRepository.UpdatePaymentAsync(payment);
+
+        await RecordAsync(subscription.CompanyId, kind, fromPlan, fromPeriod, payment.Plan, payment.BillingPeriod,
+            payment.AmountCents, PaymentResult.Approved, payment.ProviderPaymentId, payment.CreatedByUserId, at,
+            paymentId: payment.PaymentId);
+        _logger.LogInformation("Empresa {CompanyId} passou de {FromPlan}/{FromPeriod} para {Plan}/{Period} ({Kind}) pela cobrança {PaymentId}.",
+            subscription.CompanyId, fromPlan, fromPeriod, payment.Plan, payment.BillingPeriod, kind, payment.PaymentId);
+
+        // Tentativa anterior ao bloqueio confirmada depois dele: a vigência nova encerra o bloqueio e as renovações
+        // abertas da assinatura antiga deixam de valer.
+        if (wasBlocked)
+        {
+            await CancelOpenRenewalsAsync(subscription.CompanyId, CHANGE_REPLACED_RENEWAL_REASON, at);
+            await UnblockAsync(subscription, at);
+        }
+
+        // Depois do commit: cancela a assinatura antiga e alinha o ciclo da nova ao fim da vigência (decisão 6).
+        if (previous != null && previous != payment.ProviderSubscriptionId)
+            _unitOfWork.AfterCommit(() => _paymentGateway.CancelSubscriptionAsync(previous));
+        await AlignNextDueDateAfterCommitAsync(subscription);
+    }
+
+    /// <summary>Marca como canceladas as tentativas de troca pendentes; devolve as assinaturas a cancelar no provedor.</summary>
+    private async Task<List<string>> CancelPendingAttemptsAsync(long companyId, string reason, DateTime now)
+    {
+        var toCancel = new List<string>();
+        foreach (var pending in await _billingRepository.ListPendingChangeAttemptsAsync(companyId))
+        {
+            pending.Status = PaymentStatus.Canceled;
+            pending.CanceledAt = now;
+            pending.FailureReason = reason;
+            pending.UpdatedAt = now;
+            await _billingRepository.UpdatePaymentAsync(pending);
+            if (!string.IsNullOrEmpty(pending.ProviderSubscriptionId))
+                toCancel.Add(pending.ProviderSubscriptionId);
+            _logger.LogInformation("Tentativa de troca {PaymentId} da empresa {CompanyId} cancelada: {Reason}",
+                pending.PaymentId, companyId, reason);
+        }
+
+        return toCancel;
+    }
+
+    /// <summary>
+    /// Cliente da empresa no provedor (FR-002): reaproveita o já criado; senão exige os dados de cobrança
+    /// (<c>billing_profile_required</c>), cria/reaproveita no provedor e grava o id. Chamado fora de transação.
+    /// </summary>
+    private async Task<string> EnsureCustomerAsync(long companyId)
+    {
+        var profile = await _billingRepository.GetProfileAsync(companyId) ?? throw new BillingProfileRequiredException();
+        if (!string.IsNullOrEmpty(profile.AsaasCustomerId))
+            return profile.AsaasCustomerId;
+
+        var customerId = await GatewayErrors.CallAsync(() => _paymentGateway.EnsureCustomerAsync(BillingService.ToCustomerRequest(profile)));
+        profile.AsaasCustomerId = customerId;
+        profile.UpdatedAt = _clock.UtcNow;
+        await _billingRepository.UpdateProfileAsync(profile);
+        _logger.LogInformation("Empresa {CompanyId} ligada ao cliente {CustomerId} no provedor de pagamento.", companyId, customerId);
+        return customerId;
+    }
+
+    private GatewaySubscriptionRequest BuildSubscriptionRequest(
+        long companyId, string? customerId, PlanCode plan, BillingPeriod period, PaymentMethod method, string timeZone)
+    {
+        var today = _companyClock.TodayLocal(timeZone);
+        return new GatewaySubscriptionRequest
+        {
+            CompanyId = companyId,
+            CustomerId = customerId,
+            Plan = PlanCatalog.CodeOf(plan),
+            BillingPeriod = PlanCatalog.CodeOf(period)!,
+            AmountCents = PlanCatalog.PriceCents(plan, period),
+            Method = PaymentMapper.CodeOf(method),
+            NextDueDate = PaymentMapper.FirstDueDate(method, today),
+            Description = $"Pontua — plano {PlanCatalog.Get(plan).Name} {(period == BillingPeriod.Yearly ? "anual" : "mensal")}"
+        };
+    }
+
+    /// <summary>Compensação: a assinatura criada no provedor não foi gravada no Pontua — cancela (melhor esforço).</summary>
+    private async Task CompensateAsync(long companyId, string providerSubscriptionId)
+    {
+        try
+        {
+            await _paymentGateway.CancelSubscriptionAsync(providerSubscriptionId);
+            _logger.LogWarning("Assinatura {SubscriptionId} da empresa {CompanyId} cancelada no provedor (compensação).",
+                providerSubscriptionId, companyId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Falha ao cancelar a assinatura órfã {SubscriptionId} da empresa {CompanyId} no provedor.",
+                providerSubscriptionId, companyId);
+        }
+    }
+
+    /// <summary>Cancela no provedor, depois do commit, as assinaturas substituídas (melhor esforço; FR-016 cobre o resto).</summary>
+    private async Task CancelAtProviderAsync(IEnumerable<string> providerSubscriptionIds)
+    {
+        foreach (var id in providerSubscriptionIds.Where(id => !string.IsNullOrEmpty(id)).Distinct())
+        {
+            try
+            {
+                await _paymentGateway.CancelSubscriptionAsync(id);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Falha ao cancelar a assinatura {SubscriptionId} no provedor de pagamento.", id);
+            }
+        }
+    }
+
+    private async Task<PlanChangeResult> BuildChangeResultAsync(long companyId, string result, Payment? payment)
+    {
+        var overview = await BuildOverviewAsync(companyId, canManage: true);
+        PaymentInfo? paymentInfo = null;
+        if (result == PlanCodes.RESULT_PENDING && payment != null)
+        {
+            var company = await RequireCompanyAsync(companyId);
+            paymentInfo = PaymentMapper.ToInfo(payment, _companyClock, company.TimeZone);
+        }
+
+        return new PlanChangeResult { Result = result, Payment = paymentInfo, Overview = overview };
+    }
+
+    private static string ResultOf(Payment payment) =>
+        payment.Status == PaymentStatus.Confirmed ? PlanCodes.RESULT_APPLIED : PlanCodes.RESULT_PENDING;
+
+    /// <summary>Mesmo plano e periodicidade → 400 no campo <c>plan</c>; senão devolve <c>true</c> (para encadear).</summary>
+    private static bool EnsureNotSamePlan(CompanySubscription subscription, PlanCode target, BillingPeriod? targetPeriod)
+    {
+        if (subscription.Plan == target && subscription.BillingPeriod == targetPeriod)
+            throw new Exceptions.ValidationException("plan", SAME_PLAN_MESSAGE);
+        return true;
+    }
+
+    private bool IsSimulated => _paymentGateway.Mode == GatewayCodes.MODE_SIMULATED;
+
+    private sealed record Attempt(Payment Payment, PlanLimitException? Declined);
 
     public async Task CancelScheduledAsync(long companyId, long userId)
     {
         await _accessPolicy.RequireOwnerAsync(companyId, userId);
 
+        // R-03: desfaz no provedor (valor/ciclo do plano atual, sem data final) antes de gravar; falha → 503.
+        var current = await GetCurrentAsync(companyId);
+        var providerSubscription = IsSimulated || !current.HasScheduledChange ? null : RealProviderSubscription(current);
+        if (providerSubscription != null)
+        {
+            var company = await RequireCompanyAsync(companyId);
+            await GatewayErrors.CallAsync(() => _paymentGateway.UpdateSubscriptionAsync(providerSubscription,
+                ProviderState(current.Plan, current.BillingPeriod, null, null, current.CurrentPeriodEnd, company.TimeZone)));
+        }
+
+        try
+        {
+            await CancelScheduledInTransactionAsync(companyId, userId);
+        }
+        catch
+        {
+            if (providerSubscription != null)
+                await RestoreProviderStateAsync(providerSubscription, current);
+            throw;
+        }
+    }
+
+    private async Task CancelScheduledInTransactionAsync(long companyId, long userId)
+    {
         await _unitOfWork.BeginTransactionAsync();
         try
         {
@@ -340,33 +689,6 @@ public class SubscriptionService : ISubscriptionService
         target > subscription.Plan ||
         (target == subscription.Plan && subscription.BillingPeriod == BillingPeriod.Monthly && targetPeriod == BillingPeriod.Yearly);
 
-    /// <summary>Cobra e aplica já; recusado não muda a assinatura e devolve a exceção a lançar após o commit.</summary>
-    private async Task<PlanLimitException?> ApplyNowAsync(
-        CompanySubscription subscription, PlanCode target, BillingPeriod targetPeriod, long userId, DateTime now)
-    {
-        var kind = target > subscription.Plan ? PlanChangeKind.Upgrade : PlanChangeKind.PeriodChange;
-        var (fromPlan, fromPeriod) = (subscription.Plan, subscription.BillingPeriod);
-        var (payment, amount) = await ChargeAsync(subscription.CompanyId, target, targetPeriod);
-        await RecordAsync(subscription.CompanyId, kind, fromPlan, fromPeriod, target, targetPeriod, amount,
-            payment.Approved ? PaymentResult.Approved : PaymentResult.Declined, payment.Reference, userId, now);
-
-        if (!payment.Approved)
-        {
-            _logger.LogInformation("Pagamento recusado na troca da empresa {CompanyId} para {Plan}/{Period} pelo usuário {UserId}.",
-                subscription.CompanyId, target, targetPeriod, userId);
-            return new PlanLimitException(PlanLimitException.PAYMENT_DECLINED, PAYMENT_DECLINED_MESSAGE);
-        }
-
-        // Um upgrade cancela a troca agendada (FR-017a) e a vigência recomeça agora (FR-016).
-        subscription.ClearScheduledChange();
-        subscription.StartPeriod(target, targetPeriod, now);
-        subscription.UpdatedAt = now;
-        await _subscriptionRepository.UpdateAsync(subscription);
-        _logger.LogInformation("Empresa {CompanyId} passou de {FromPlan}/{FromPeriod} para {Plan}/{Period} ({Kind}) pelo usuário {UserId}.",
-            subscription.CompanyId, fromPlan, fromPeriod, target, targetPeriod, kind, userId);
-        return null;
-    }
-
     /// <summary>Agenda a redução para o fim do período se a empresa cabe no destino (FR-017, FR-017b, FR-018).</summary>
     private async Task ScheduleAsync(
         CompanySubscription subscription, PlanCode target, BillingPeriod? targetPeriod, long userId, DateTime now)
@@ -384,6 +706,11 @@ public class SubscriptionService : ISubscriptionService
         await _subscriptionRepository.UpdateAsync(subscription);
         await RecordAsync(subscription.CompanyId, PlanChangeKind.DowngradeScheduled, subscription.Plan, subscription.BillingPeriod,
             target, targetPeriod, 0, PaymentResult.NotApplicable, null, userId, now, effectiveAt: subscription.CurrentPeriodEnd);
+
+        // R-03 / FR-009: Grátis agendado não paga mais nada — cancela a renovação já gerada para depois do fim.
+        if (target == PlanCode.Free && !IsSimulated && subscription.CurrentPeriodEnd != null)
+            await CancelOpenRenewalsAsync(subscription.CompanyId, SCHEDULED_FREE_RENEWAL_REASON, now,
+                startingFrom: subscription.CurrentPeriodEnd.Value);
         _logger.LogInformation("Troca para {Plan}/{Period} agendada para {EffectiveAt} na empresa {CompanyId} pelo usuário {UserId}.",
             target, targetPeriod, subscription.CurrentPeriodEnd, subscription.CompanyId, userId);
     }
@@ -425,7 +752,7 @@ public class SubscriptionService : ISubscriptionService
             return await LockCurrentAsync(companyId);
 
         var current = await _subscriptionRepository.GetAsync(companyId);
-        if (current != null && !current.IsDue(_clock.UtcNow))
+        if (current != null && !NeedsTurnover(current, _clock.UtcNow))
             return current;
 
         await _unitOfWork.BeginTransactionAsync();
@@ -449,6 +776,16 @@ public class SubscriptionService : ISubscriptionService
         var usage = await GetUsageAsync(companyId);
         var limits = EffectiveLimits(subscription);
 
+        // 005: cobrança aberta e dados de cobrança só para o responsável (FR-018).
+        PaymentInfo? pendingPayment = null;
+        var billingProfileComplete = false;
+        if (canManage)
+        {
+            var open = await _billingRepository.GetOpenPaymentAsync(companyId);
+            pendingPayment = open == null ? null : PaymentMapper.ToInfo(open, _companyClock, company.TimeZone);
+            billingProfileComplete = await _billingRepository.HasProfileAsync(companyId);
+        }
+
         return new PlanOverview
         {
             PaymentMode = _paymentGateway.Mode,
@@ -461,12 +798,23 @@ public class SubscriptionService : ISubscriptionService
                 CurrentPeriodEnd = subscription.CurrentPeriodEnd == null
                     ? null
                     : _companyClock.LocalDate(subscription.CurrentPeriodEnd.Value, company.TimeZone),
+                PaymentMethod = subscription.PaymentMethod == null ? null : PaymentMapper.CodeOf(subscription.PaymentMethod.Value),
+                RenewalPaymentRequired = NeedsProviderSubscription(subscription) && InRenewalWindow(subscription, _clock.UtcNow),
+                Blocked = subscription.BlockedAt == null
+                    ? null
+                    : new BlockedInfo
+                    {
+                        Since = _companyClock.LocalDate(subscription.BlockedAt.Value, company.TimeZone),
+                        PaymentId = subscription.BlockedPaymentId
+                    },
                 ScheduledChange = ToScheduledInfo(subscription, company.TimeZone)
             },
             Usage = ToUsageInfo(usage),
             Limits = ToLimitsInfo(limits),
             OverLimit = PlanCatalog.IsOverLimit(PlanCatalog.Get(subscription.Plan), usage),
-            CanManage = canManage
+            CanManage = canManage,
+            PendingPayment = pendingPayment,
+            BillingProfileComplete = billingProfileComplete
         };
     }
 
@@ -497,19 +845,6 @@ public class SubscriptionService : ISubscriptionService
         MaxPositions = limits.MaxPositions
     };
 
-    private async Task<(PaymentResponse Payment, int AmountCents)> ChargeAsync(long companyId, PlanCode plan, BillingPeriod period)
-    {
-        var amount = PlanCatalog.PriceCents(plan, period);
-        var payment = await _paymentGateway.ChargeAsync(new PaymentRequest
-        {
-            CompanyId = companyId,
-            Plan = PlanCatalog.CodeOf(plan),
-            BillingPeriod = PlanCatalog.CodeOf(period)!,
-            AmountCents = amount
-        });
-        return (payment, amount);
-    }
-
     private Task<PlanChange> RecordAsync(
         long companyId,
         PlanChangeKind kind,
@@ -522,7 +857,8 @@ public class SubscriptionService : ISubscriptionService
         string? paymentReference,
         long? changedByUserId,
         DateTime createdAt,
-        DateTime? effectiveAt = null) =>
+        DateTime? effectiveAt = null,
+        long? paymentId = null) =>
         _subscriptionRepository.InsertChangeAsync(new PlanChange
         {
             CompanyId = companyId,
@@ -536,7 +872,8 @@ public class SubscriptionService : ISubscriptionService
             PaymentReference = paymentReference,
             ChangedByUserId = changedByUserId,
             CreatedAt = createdAt,
-            EffectiveAt = effectiveAt
+            EffectiveAt = effectiveAt,
+            PaymentId = paymentId
         });
 
     private async Task<Company> RequireCompanyAsync(long companyId) =>

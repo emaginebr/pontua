@@ -11,6 +11,7 @@ const VARIANTS: ButtonVariant[] = [
   "reject",
   "google",
   "icon",
+  "light",
 ];
 
 /** Classes de cor de borda sem prefixo de estado (`border-border`, `border-transparent`…). */
@@ -36,6 +37,13 @@ describe("buttonClasses — bordas (revisão T070, I-16)", () => {
     const classes = buttonClasses({ variant });
     expect(borderColors(classes)).toEqual([expected]);
     expect(classes.split(/\s+/)).not.toContain("border-transparent");
+  });
+
+  it("outline-dark (landing, §14.7) tem só o contorno branco 70 %", () => {
+    const classes = buttonClasses({ variant: "outline-dark" }).split(/\s+/);
+    expect(classes).toContain("border-white/70");
+    expect(classes).not.toContain("border-transparent");
+    expect(classes).not.toContain("border-border");
   });
 
   it("variante icon desabilitada não ganha fundo (components.md §0, A-09)", () => {

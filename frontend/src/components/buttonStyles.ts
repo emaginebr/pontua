@@ -10,7 +10,9 @@ export type ButtonVariant =
   | "success"
   | "reject"
   | "google"
-  | "icon";
+  | "icon"
+  | "light"
+  | "outline-dark";
 
 /** `sm` 44 px (listas densas), `md` 48 px (padrão), `lg` 56 px (confirmar ponto). */
 export type ButtonSize = "sm" | "md" | "lg";
@@ -42,6 +44,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   /** Contorno vermelho (Rejeitar, Transferir — components.md §5.2) */
   reject: "border-danger bg-surface text-danger hover:bg-danger-soft",
   google: "border-border bg-surface text-text hover:bg-surface-2 active:bg-surface-3",
+  /** Sobre `brand-navy` (chamada final da landing, components.md §14.7): fundo claro, texto `primary` */
+  light: "border-transparent bg-surface text-primary hover:bg-primary-soft",
+  /** Sobre `brand-navy`: transparente, texto branco, borda branco 70 % (7,71:1) */
+  "outline-dark": "border-white/70 bg-transparent text-on-dark hover:bg-white/8",
   /** Desabilitado sem fundo — um círculo cinza parece "selecionado" (components.md §0, A-09) */
   icon:
     // Sem cor de texto própria: herda do contexto (preflight `color: inherit`), para um

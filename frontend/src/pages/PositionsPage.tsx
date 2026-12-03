@@ -27,7 +27,8 @@ import { isPlanLimitError, toErrorMessage } from "../Services/apiClient";
 import type { PositionInfo } from "../types/position";
 import { formatYmdNumeric } from "../utils/dateTime";
 import { notifySuccess } from "../utils/notify";
-import { hasPositionsLimitInfo, planOf, positionsLimitOf } from "../utils/plan";
+import { hasPositionsLimitInfo, isCompanyBlocked, planOf, positionsLimitOf } from "../utils/plan";
+import { BlockedReason } from "../components/BlockedReason";
 import { canDeletePosition } from "../utils/position";
 import { shapeFromInfo, summarizeSchedule } from "../utils/schedule";
 
@@ -84,8 +85,23 @@ const PositionsPage = () => {
     void reloadActiveCompany();
   };
 
+  // Feature 005: empresa bloqueada — "Novo cargo" visível, `aria-disabled`, com o motivo
+  const companyBlocked = isCompanyBlocked(activeCompany);
+
   // No limite, "Novo cargo" continua visível, `aria-disabled`, com o motivo e o upgrade logo abaixo
-  const newButton = atLimit ? (
+  const newButton = companyBlocked ? (
+    <div className="flex flex-col gap-1 lg:max-w-[320px] lg:items-end">
+      <Button
+        size="sm"
+        aria-disabled="true"
+        aria-describedby="cargos-bloqueio"
+        icon={<Plus aria-hidden="true" className="size-5" />}
+      >
+        {t("cargos:new")}
+      </Button>
+      <BlockedReason id="cargos-bloqueio" />
+    </div>
+  ) : atLimit ? (
     <div className="flex flex-col gap-1 lg:max-w-[320px] lg:items-end">
       <Button
         size="sm"

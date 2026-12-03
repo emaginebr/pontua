@@ -11,6 +11,8 @@ export interface BillingPeriodToggleProps {
   onChange: (value: BillingPeriod) => void;
   /** Maior desconto anual do catálogo (selo "economize até X%") */
   maxDiscountPercent: number;
+  /** Nome acessível do grupo (padrão "Periodicidade"; a landing usa "Periodicidade dos preços") */
+  label?: string;
   className?: string;
 }
 
@@ -21,7 +23,7 @@ const OPTIONS: BillingPeriod[] = ["monthly", "yearly"];
  * marcada recebe o Tab; setas movem **e** selecionam (circular); Espaço/Enter marcam a focada.
  * A marcada tem fundo, peso e o ícone `Check` (forma além da cor).
  */
-export const BillingPeriodToggle = ({ value, onChange, maxDiscountPercent, className }: BillingPeriodToggleProps) => {
+export const BillingPeriodToggle = ({ value, onChange, maxDiscountPercent, label, className }: BillingPeriodToggleProps) => {
   const { t } = useTranslation();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -45,7 +47,7 @@ export const BillingPeriodToggle = ({ value, onChange, maxDiscountPercent, class
   return (
     <div
       role="radiogroup"
-      aria-label={t("plano:toggle.label")}
+      aria-label={label ?? t("plano:toggle.label")}
       className={cn("flex min-h-[52px] w-full gap-1 rounded-control bg-surface-2 p-1 lg:w-[400px]", className)}
     >
       {OPTIONS.map((option, index) => {

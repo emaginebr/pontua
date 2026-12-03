@@ -93,6 +93,72 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("companies", (string)null);
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.CompanyBillingProfile", b =>
+                {
+                    b.Property<long>("CompanyBillingProfileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_billing_profile_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("CompanyBillingProfileId"));
+
+                    b.Property<string>("AsaasCustomerId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("asaas_customer_id");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CpfCnpj")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("cpf_cnpj");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("CompanyBillingProfileId")
+                        .HasName("company_billing_profiles_pkey");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_billing_profiles_company_id");
+
+                    b.HasIndex("UpdatedByUserId")
+                        .HasDatabaseName("ix_company_billing_profiles_updated_by_user_id")
+                        .HasFilter("updated_by_user_id IS NOT NULL");
+
+                    b.ToTable("company_billing_profiles", (string)null);
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.CompanySubscription", b =>
                 {
                     b.Property<long>("CompanySubscriptionId")
@@ -105,6 +171,14 @@ namespace Pontua.Infra.Migrations
                     b.Property<short?>("BillingPeriod")
                         .HasColumnType("smallint")
                         .HasColumnName("billing_period");
+
+                    b.Property<DateTime?>("BlockedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("blocked_at");
+
+                    b.Property<long?>("BlockedPaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("blocked_payment_id");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint")
@@ -124,9 +198,18 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("current_period_start");
 
+                    b.Property<short?>("PaymentMethod")
+                        .HasColumnType("smallint")
+                        .HasColumnName("payment_method");
+
                     b.Property<short>("Plan")
                         .HasColumnType("smallint")
                         .HasColumnName("plan");
+
+                    b.Property<string>("ProviderSubscriptionId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_subscription_id");
 
                     b.Property<DateTime?>("ScheduledAt")
                         .HasColumnType("timestamp without time zone")
@@ -152,6 +235,10 @@ namespace Pontua.Infra.Migrations
 
                     b.HasKey("CompanySubscriptionId")
                         .HasName("company_subscriptions_pkey");
+
+                    b.HasIndex("BlockedPaymentId")
+                        .HasDatabaseName("ix_company_subscriptions_blocked_payment_id")
+                        .HasFilter("blocked_payment_id IS NOT NULL");
 
                     b.HasIndex("CompanyId")
                         .IsUnique()
@@ -354,6 +441,189 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("member_positions", (string)null);
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.Payment", b =>
+                {
+                    b.Property<long>("PaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PaymentId"));
+
+                    b.Property<int>("AmountCents")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount_cents");
+
+                    b.Property<string>("BankSlipUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("bank_slip_url");
+
+                    b.Property<short>("BillingPeriod")
+                        .HasColumnType("smallint")
+                        .HasColumnName("billing_period");
+
+                    b.Property<DateTime?>("CanceledAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("canceled_at");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<long?>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<string>("InvoiceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("invoice_url");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime?>("LastSyncedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("last_synced_at");
+
+                    b.Property<short>("Method")
+                        .HasColumnType("smallint")
+                        .HasColumnName("method");
+
+                    b.Property<DateTime?>("PeriodEnd")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("period_end");
+
+                    b.Property<DateTime?>("PeriodStart")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("period_start");
+
+                    b.Property<short>("Plan")
+                        .HasColumnType("smallint")
+                        .HasColumnName("plan");
+
+                    b.Property<string>("ProviderPaymentId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_payment_id");
+
+                    b.Property<string>("ProviderSubscriptionId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_subscription_id");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("refunded_at");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.HasKey("PaymentId")
+                        .HasName("payments_pkey");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_company_pending_change")
+                        .HasFilter("kind IN (1, 2) AND status = 1");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_payments_created_by_user_id")
+                        .HasFilter("created_by_user_id IS NOT NULL");
+
+                    b.HasIndex("ProviderPaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_provider_payment_id")
+                        .HasFilter("provider_payment_id IS NOT NULL");
+
+                    b.HasIndex("ProviderSubscriptionId")
+                        .HasDatabaseName("ix_payments_provider_subscription_id")
+                        .HasFilter("provider_subscription_id IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_payments_company_created_at");
+
+                    b.ToTable("payments", (string)null);
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.PaymentWebhookEvent", b =>
+                {
+                    b.Property<long>("PaymentWebhookEventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_webhook_event_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PaymentWebhookEventId"));
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("event");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("ProviderEventId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("provider_event_id");
+
+                    b.Property<string>("ProviderPaymentId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_payment_id");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("received_at");
+
+                    b.HasKey("PaymentWebhookEventId")
+                        .HasName("payment_webhook_events_pkey");
+
+                    b.HasIndex("ProviderEventId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payment_webhook_events_provider_event_id");
+
+                    b.ToTable("payment_webhook_events", (string)null);
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.PlanChange", b =>
                 {
                     b.Property<long>("PlanChangeId")
@@ -397,6 +667,10 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("kind");
 
+                    b.Property<long?>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
                     b.Property<string>("PaymentReference")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -420,6 +694,10 @@ namespace Pontua.Infra.Migrations
                     b.HasIndex("ChangedByUserId")
                         .HasDatabaseName("ix_plan_changes_changed_by_user_id")
                         .HasFilter("changed_by_user_id IS NOT NULL");
+
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("ix_plan_changes_payment_id")
+                        .HasFilter("payment_id IS NOT NULL");
 
                     b.HasIndex("CompanyId", "CreatedAt")
                         .IsDescending(false, true)
@@ -1022,8 +1300,27 @@ namespace Pontua.Infra.Migrations
                         .HasConstraintName("fk_user_company");
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.CompanyBillingProfile", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .IsRequired()
+                        .HasConstraintName("fk_company_company_billing_profile");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("fk_user_company_billing_profile");
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.CompanySubscription", b =>
                 {
+                    b.HasOne("Pontua.Domain.Models.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedPaymentId")
+                        .HasConstraintName("fk_payment_company_subscription_blocked");
+
                     b.HasOne("Pontua.Domain.Models.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -1102,6 +1399,20 @@ namespace Pontua.Infra.Migrations
                     b.Navigation("Position");
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.Payment", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .IsRequired()
+                        .HasConstraintName("fk_company_payment");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .HasConstraintName("fk_user_payment");
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.PlanChange", b =>
                 {
                     b.HasOne("Pontua.Domain.Models.User", null)
@@ -1114,6 +1425,11 @@ namespace Pontua.Infra.Migrations
                         .HasForeignKey("CompanyId")
                         .IsRequired()
                         .HasConstraintName("fk_company_plan_change");
+
+                    b.HasOne("Pontua.Domain.Models.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .HasConstraintName("fk_payment_plan_change");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Position", b =>

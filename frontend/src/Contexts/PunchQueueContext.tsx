@@ -156,7 +156,9 @@ export const PunchQueueProvider = ({ children }: { children: ReactNode }) => {
             if (entry.result === "created" || entry.result === "duplicate") {
               await punchQueue.remove([entry.clientId]);
               sent += 1;
-            } else if (entry.result === "future" || entry.result === "too_old") {
+            } else if (entry.result === "future" || entry.result === "too_old" || entry.result === "company_blocked") {
+              // Recusa final (005: feita a partir do bloqueio da empresa) — fica como "Não enviado"
+              // até o usuário dispensar; nunca volta para a fila
               await punchQueue.markRejected(entry.clientId, entry.result);
               rejectedNow += 1;
             } else if (entry.result === "not_allowed") {

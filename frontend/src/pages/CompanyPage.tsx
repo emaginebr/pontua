@@ -1,14 +1,19 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BriefcaseBusiness, ChevronRight, CreditCard, Settings, UserPlus, Users, UsersRound } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, ChevronRight, CreditCard, Settings, UserPlus, Users, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { buttonClasses } from "../components/buttonStyles";
+import { Notice } from "../components/Notice";
 import { OverLimitBanner } from "../components/OverLimitBanner";
 import { PageHeader } from "../components/PageHeader";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { useCompany } from "../hooks/useCompany";
+import { useConnectivity } from "../hooks/useConnectivity";
+import { usePlan } from "../hooks/usePlan";
 import { useRole } from "../hooks/useRole";
-import { formatYmdNumeric } from "../utils/dateTime";
-import { PLAN_ROUTE, planOf } from "../utils/plan";
+import { formatYmdDayMonth, formatYmdNumeric } from "../utils/dateTime";
+import { PLAN_ROUTE, formatCents, isCompanyBlocked, planOf } from "../utils/plan";
 import { findBrazilTimeZone } from "../utils/timeZones";
 
 interface Shortcut {
@@ -39,17 +44,34 @@ const CompanyPage = () => {
   const { t } = useTranslation();
   const { activeCompany, me, stale, fetchedAt } = useCompany();
   const { isOwner, canSupervise, role } = useRole();
+  const { isOnline } = useConnectivity();
+  const { overview, loadOverview } = usePlan();
+  const plan = planOf(activeCompany);
+  // Feature 005 (US2): renovação a vencer — só o responsável de plano pago consulta o plano
+  const paidOwner = isOwner && Boolean(plan?.billingPeriod);
+
+  useEffect(() => {
+    if (paidOwner && isOnline) void loadOverview();
+  }, [paidOwner, isOnline, loadOverview]);
 
   if (!activeCompany) return null;
 
   const zone = findBrazilTimeZone(activeCompany.timeZone);
-  const plan = planOf(activeCompany);
+  const renewal = paidOwner && overview && overview.paymentMode !== "simulated" ? overview.pendingPayment : null;
+  const upcomingRenewal = renewal && renewal.kind === "renewal" && renewal.status === "pending" ? renewal : null;
   const shortcuts = SHORTCUTS.filter((item) =>
     item.role === "all" ? true : item.role === "owner" ? isOwner : canSupervise,
   );
 
   const planText = (): string => {
     if (!plan) return "";
+    if (isCompanyBlocked(activeCompany)) {
+      // "Equipe · mensal · pagamento vencido" (REVIEW T044, A-10)
+      const name = plan.billingPeriod
+        ? t("empresa:hub.shortcuts.plan.withPeriod", { plan: plan.name, period: t(`plano:periodsLower.${plan.billingPeriod}`) })
+        : plan.name;
+      return t("empresa:hub.shortcuts.plan.blocked", { plan: name });
+    }
     if (!plan.scheduledChange) {
       // "Equipe · anual"; Grátis ou cache antigo sem `billingPeriod`: só o nome
       return plan.billingPeriod
@@ -95,6 +117,27 @@ const CompanyPage = () => {
       <PageHeader title={t("empresa:title")} subtitle={activeCompany.name} />
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={activeCompany.timeZone} className="mb-4" />
       {isOwner && plan?.overLimit && <OverLimitBanner plan={plan} className="mb-4" />}
+      {upcomingRenewal && (
+        <Notice variant="info" icon={CalendarClock} role={null} className="mb-4 flex-wrap items-center">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="flex-1 tabular-nums">
+              {t(upcomingRenewal.method === "creditCard" ? "empresa:renewal.dueCard" : "empresa:renewal.due", {
+                value: formatCents(upcomingRenewal.amountCents),
+                date: formatYmdDayMonth(upcomingRenewal.dueDate),
+              })}
+            </span>
+            {upcomingRenewal.method !== "creditCard" && (
+              <Link
+                to={`${PLAN_ROUTE}?pagar=1`}
+                aria-label={t("empresa:renewal.payLabel", { value: formatCents(upcomingRenewal.amountCents) })}
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
+                {t("empresa:renewal.pay")}
+              </Link>
+            )}
+          </div>
+        </Notice>
+      )}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
         {shortcuts.length > 0 && (
           <section aria-labelledby="empresa-atalhos">

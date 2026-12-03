@@ -8,6 +8,7 @@ using Pontua.Domain.Services;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Payments;
 using Pontua.DTO.Plans;
+using Pontua.DTO.Billing;
 using Pontua.Infra.Interfaces.AppServices;
 using Pontua.Infra.Interfaces.Repository;
 
@@ -17,6 +18,11 @@ namespace Pontua.Tests.Domain.Support;
 /// Uma empresa com assinatura em memória para os testes do <see cref="SubscriptionService"/> e do
 /// <see cref="PlanLimitGuard"/>: repositório de assinatura com contagens configuráveis, transação simulada (a trava exige
 /// transação aberta), relógio ajustável e gateway de pagamento que aprova ou recusa.
+/// <para>
+/// 005: cobranças, dados de cobrança e avisos em memória (com o índice único da tentativa pendente e do id do evento) e a
+/// porta de pagamento configurável: <see cref="Mode"/> (<c>simulated</c> confirma/recusa na hora; <c>sandbox</c> deixa
+/// pendente), <see cref="CreateStatus"/>, <see cref="RemoteStatus"/> e falhas.
+/// </para>
 /// </summary>
 internal sealed class PlanFixture
 {
@@ -50,18 +56,27 @@ internal sealed class PlanFixture
             InTransaction = true;
             return Task.CompletedTask;
         });
-        UnitOfWork.Setup(u => u.CommitAsync()).Returns(() =>
+        UnitOfWork.Setup(u => u.CommitAsync()).Returns(async () =>
         {
             if (InTransaction) Commits++;
             InTransaction = false;
-            return Task.CompletedTask;
+            // 005: ações pós-commit (chamadas ao provedor), como o UnitOfWork real.
+            var actions = _afterCommit.ToList();
+            _afterCommit.Clear();
+            foreach (var action in actions)
+            {
+                try { await action(); }
+                catch (Exception) { AfterCommitFailures++; }
+            }
         });
         UnitOfWork.Setup(u => u.RollbackAsync()).Returns(() =>
         {
             if (InTransaction) Rollbacks++;
             InTransaction = false;
+            _afterCommit.Clear();
             return Task.CompletedTask;
         });
+        UnitOfWork.Setup(u => u.AfterCommit(It.IsAny<Func<Task>>())).Callback((Func<Task> action) => _afterCommit.Add(action));
 
         Repository.Setup(r => r.GetForUpdateAsync(COMPANY)).ReturnsAsync(() =>
         {
@@ -71,6 +86,8 @@ internal sealed class PlanFixture
             return Subscription;
         });
         Repository.Setup(r => r.GetAsync(COMPANY)).ReturnsAsync(() => Subscription);
+        Repository.Setup(r => r.GetByProviderSubscriptionIdAsync(It.IsAny<string>()))
+            .ReturnsAsync((string id) => Subscription.ProviderSubscriptionId == id ? Subscription : null);
         Repository.Setup(r => r.InsertAsync(It.IsAny<CompanySubscription>())).ReturnsAsync((CompanySubscription s) =>
         {
             Subscription = s;
@@ -96,12 +113,8 @@ internal sealed class PlanFixture
         InvitationRepository.Setup(r => r.GetAcceptedCountAsync(It.IsAny<long>()))
             .ReturnsAsync((long id) => Invitations.Single(i => i.InvitationId == id).AcceptedCount);
 
-        Gateway.SetupGet(g => g.Mode).Returns(PlanCodes.PAYMENT_MODE_SIMULATED);
-        Gateway.Setup(g => g.ChargeAsync(It.IsAny<PaymentRequest>())).ReturnsAsync((PaymentRequest request) =>
-        {
-            Charges.Add(request);
-            return new PaymentResponse { Approved = !Declines, Reference = $"sim-{Charges.Count}" };
-        });
+        SetupGateway();
+        SetupBilling();
 
         Companies.Setup(r => r.GetByIdAsync(COMPANY))
             .ReturnsAsync(new Company { CompanyId = COMPANY, Name = "Padaria Sol", OwnerUserId = OWNER_USER, TimeZone = TIME_ZONE });
@@ -125,11 +138,222 @@ internal sealed class PlanFixture
             new CompanyClock(Clock.Object),
             Clock.Object,
             Gateway.Object,
+            Billing.Object,
             new PlanChangeInsertInfoValidator(),
             NullLogger<SubscriptionService>.Instance);
 
         Guard = new PlanLimitGuard(Service, Repository.Object, InvitationRepository.Object, UnitOfWork.Object, Clock.Object);
+        Events = new PaymentEventService(Service, Repository.Object, Billing.Object, UnitOfWork.Object, Gateway.Object, Clock.Object,
+            NullLogger<PaymentEventService>.Instance);
+        BillingService = new BillingService(Billing.Object, Companies.Object, Access.Object, Service, Events, Gateway.Object,
+            UnitOfWork.Object, new CompanyClock(Clock.Object), Clock.Object, new BillingProfileInsertInfoValidator(),
+            NullLogger<BillingService>.Instance);
     }
+
+    private void SetupGateway()
+    {
+        Gateway.SetupGet(g => g.Mode).Returns(() => Mode);
+        Gateway.Setup(g => g.CreateSubscriptionAsync(It.IsAny<GatewaySubscriptionRequest>())).ReturnsAsync((GatewaySubscriptionRequest request) =>
+        {
+            if (CreateFails)
+                throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, "Asaas indisponível.");
+            Charges.Add(request);
+            var subscriptionId = $"sub_{Charges.Count}";
+            return new GatewaySubscriptionResult
+            {
+                ProviderSubscriptionId = subscriptionId,
+                FirstPayment = NewGatewayPayment(request, subscriptionId)
+            };
+        });
+        Gateway.Setup(g => g.ChargeRenewalAsync(It.IsAny<GatewaySubscriptionRequest>())).ReturnsAsync((GatewaySubscriptionRequest request) =>
+        {
+            Charges.Add(request);
+            return NewGatewayPayment(request, null);
+        });
+        Gateway.Setup(g => g.EnsureCustomerAsync(It.IsAny<GatewayCustomerRequest>())).ReturnsAsync((GatewayCustomerRequest request) =>
+        {
+            if (CustomerFailure != null)
+                throw CustomerFailure;
+            CustomerRequests.Add(request);
+            return request.ExistingCustomerId ?? $"cus_{CustomerRequests.Count}";
+        });
+        Gateway.Setup(g => g.CancelSubscriptionAsync(It.IsAny<string>())).Returns((string id) =>
+        {
+            CanceledSubscriptions.Add(id);
+            return Task.CompletedTask;
+        });
+        Gateway.Setup(g => g.UpdateSubscriptionAsync(It.IsAny<string>(), It.IsAny<GatewaySubscriptionUpdate>()))
+            .Returns((string id, GatewaySubscriptionUpdate update) =>
+            {
+                if (UpdateFails)
+                    throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, "Asaas indisponível.");
+                SubscriptionUpdates.Add((id, update));
+                return Task.CompletedTask;
+            });
+        Gateway.Setup(g => g.CancelPaymentAsync(It.IsAny<string>())).Returns((string id) =>
+        {
+            CanceledPayments.Add(id);
+            return Task.CompletedTask;
+        });
+        Gateway.Setup(g => g.ListSubscriptionPaymentsAsync(It.IsAny<string>())).ReturnsAsync((string _) =>
+        {
+            SubscriptionPaymentQueries++;
+            return SubscriptionPayments.ToList();
+        });
+        Gateway.Setup(g => g.RefundPaymentAsync(It.IsAny<string>())).Returns((string id) =>
+        {
+            Refunds.Add(id);
+            return Task.CompletedTask;
+        });
+        Gateway.Setup(g => g.GetPaymentAsync(It.IsAny<string>())).ReturnsAsync((string id) =>
+        {
+            RemoteQueries++;
+            if (RemoteFails)
+                throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, "Asaas indisponível.");
+            return RemoteStatus == null ? null : new GatewayPaymentInfo { ProviderPaymentId = id, Status = RemoteStatus };
+        });
+        Gateway.Setup(g => g.GetPaymentInstructionsAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync((string _, string method) => new GatewayPaymentInstructions
+            {
+                Pix = method == "pix" ? new GatewayPixInstructions { Payload = "00020126-pix", QrCodeImage = "data:image/png;base64,AAA" } : null,
+                Boleto = method == "boleto" ? new GatewayBoletoInstructions { IdentificationField = "23793.38128", BankSlipUrl = "https://boleto.pdf" } : null
+            });
+    }
+
+    private GatewayPaymentInfo NewGatewayPayment(GatewaySubscriptionRequest request, string? subscriptionId)
+    {
+        var simulated = Mode == GatewayCodes.MODE_SIMULATED;
+        var status = Declines
+            ? GatewayCodes.STATUS_DECLINED
+            : CreateStatus ?? (simulated ? GatewayCodes.STATUS_CONFIRMED : GatewayCodes.STATUS_PENDING);
+        return new GatewayPaymentInfo
+        {
+            ProviderPaymentId = simulated ? $"sim-{Charges.Count}" : $"pay_{Charges.Count}",
+            ProviderSubscriptionId = subscriptionId,
+            Status = status,
+            Method = request.Method,
+            AmountCents = request.AmountCents,
+            DueDate = request.NextDueDate,
+            InvoiceUrl = simulated ? null : $"https://sandbox.asaas.com/i/{Charges.Count}"
+        };
+    }
+
+    private void SetupBilling()
+    {
+        Billing.Setup(r => r.GetProfileAsync(COMPANY)).ReturnsAsync(() => Profile);
+        Billing.Setup(r => r.HasProfileAsync(COMPANY)).ReturnsAsync(() => Profile != null);
+        Billing.Setup(r => r.InsertProfileAsync(It.IsAny<CompanyBillingProfile>())).ReturnsAsync((CompanyBillingProfile p) =>
+        {
+            p.CompanyBillingProfileId = 1;
+            Profile = p;
+            return p;
+        });
+        Billing.Setup(r => r.UpdateProfileAsync(It.IsAny<CompanyBillingProfile>())).ReturnsAsync((CompanyBillingProfile p) =>
+        {
+            ProfileUpdates++;
+            return p;
+        });
+        Billing.Setup(r => r.GetPaymentAsync(It.IsAny<long>())).ReturnsAsync((long id) => Payments.FirstOrDefault(p => p.PaymentId == id));
+        Billing.Setup(r => r.GetPaymentByProviderIdAsync(It.IsAny<string>()))
+            .ReturnsAsync((string id) => Payments.FirstOrDefault(p => p.ProviderPaymentId == id));
+        Billing.Setup(r => r.ListPendingChangeAttemptsAsync(COMPANY)).ReturnsAsync(() =>
+            Payments.Where(p => p.IsChangeAttempt && p.Status == PaymentStatus.Pending).ToList());
+        Billing.Setup(r => r.ListOpenRenewalsAsync(COMPANY)).ReturnsAsync(() =>
+            Payments.Where(p => p.Kind == PaymentKind.Renewal && p.IsOpen).ToList());
+        Billing.Setup(r => r.GetOpenRenewalAsync(COMPANY)).ReturnsAsync(() =>
+            Payments.Where(p => p.Kind == PaymentKind.Renewal && p.IsOpen).OrderByDescending(p => p.PaymentId).FirstOrDefault());
+        Billing.Setup(r => r.GetConfirmedRenewalStartingAtAsync(COMPANY, It.IsAny<DateTime>())).ReturnsAsync((long _, DateTime start) =>
+            Payments.Where(p => p.Kind == PaymentKind.Renewal && p.Status == PaymentStatus.Confirmed && p.PeriodStart == start)
+                .OrderByDescending(p => p.PaymentId).FirstOrDefault());
+        Billing.Setup(r => r.ListPaymentsAsync(COMPANY, It.IsAny<int>())).ReturnsAsync((long _, int take) =>
+            Payments.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId).Take(take).ToList());
+        Billing.Setup(r => r.GetOpenPaymentAsync(COMPANY)).ReturnsAsync(() =>
+            Payments.Where(p => p.IsOpen).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId).FirstOrDefault());
+        Billing.Setup(r => r.ListOpenPaymentsAsync(COMPANY)).ReturnsAsync(() =>
+            Payments.Where(p => p.IsOpen && p.ProviderPaymentId != null).ToList());
+        Billing.Setup(r => r.InsertPaymentAsync(It.IsAny<Payment>())).ReturnsAsync((Payment p) =>
+        {
+            if (FailPaymentInsert)
+                throw new InvalidOperationException("Falha simulada ao gravar a cobrança.");
+            // Índice único parcial ix_payments_company_pending_change (FR-007).
+            if (p.IsChangeAttempt && p.Status == PaymentStatus.Pending
+                && Payments.Any(o => o.CompanyId == p.CompanyId && o.IsChangeAttempt && o.Status == PaymentStatus.Pending))
+                throw new UniqueConstraintViolationException("ix_payments_company_pending_change");
+            p.PaymentId = Payments.Count + 1;
+            Payments.Add(p);
+            return p;
+        });
+        Billing.Setup(r => r.UpdatePaymentAsync(It.IsAny<Payment>())).ReturnsAsync((Payment p) => p);
+        Billing.Setup(r => r.TryInsertEventAsync(It.IsAny<PaymentWebhookEvent>())).ReturnsAsync((PaymentWebhookEvent e) =>
+        {
+            if (WebhookEvents.Any(o => o.ProviderEventId == e.ProviderEventId))
+                return false;
+            e.PaymentWebhookEventId = WebhookEvents.Count + 1;
+            WebhookEvents.Add(e);
+            return true;
+        });
+        Billing.Setup(r => r.UpdateEventAsync(It.IsAny<PaymentWebhookEvent>())).Returns(Task.CompletedTask);
+    }
+
+    /// <summary>Adiciona uma cobrança à empresa (padrão: tentativa de contratação pendente do Equipe mensal no PIX).</summary>
+    public Payment AddPayment(
+        PaymentKind kind = PaymentKind.Contract,
+        PaymentStatus status = PaymentStatus.Pending,
+        PlanCode plan = PlanCode.Team,
+        BillingPeriod period = BillingPeriod.Monthly,
+        PaymentMethod method = PaymentMethod.Pix,
+        DateTime? lastSyncedAt = null)
+    {
+        var id = Payments.Count + 1;
+        var payment = new Payment
+        {
+            PaymentId = id,
+            CompanyId = COMPANY,
+            Kind = kind,
+            Plan = plan,
+            BillingPeriod = period,
+            AmountCents = PlanCatalog.PriceCents(plan, period),
+            Method = method,
+            Status = status,
+            DueDate = DateOnly.FromDateTime(Now),
+            ProviderPaymentId = $"pay_old{id}",
+            ProviderSubscriptionId = $"sub_old{id}",
+            InvoiceUrl = $"https://sandbox.asaas.com/i/old{id}",
+            LastSyncedAt = lastSyncedAt,
+            CreatedByUserId = OWNER_USER,
+            CreatedAt = Now,
+            UpdatedAt = Now
+        };
+        Payments.Add(payment);
+        return payment;
+    }
+
+    /// <summary>Dados de cobrança da empresa (CNPJ válido), opcionalmente já ligados a um cliente no provedor.</summary>
+    public CompanyBillingProfile WithProfile(string? customerId = null)
+    {
+        Profile = new CompanyBillingProfile
+        {
+            CompanyBillingProfileId = 1,
+            CompanyId = COMPANY,
+            Name = "Padaria Sol Ltda",
+            CpfCnpj = VALID_CNPJ,
+            Email = "financeiro@padaria.com",
+            AsaasCustomerId = customerId,
+            CreatedAt = Now,
+            UpdatedAt = Now
+        };
+        return Profile;
+    }
+
+    /// <summary>Usa o provedor real (porta mockada) em vez do simulado.</summary>
+    public PlanFixture WithProvider()
+    {
+        Mode = GatewayCodes.MODE_SANDBOX;
+        return this;
+    }
+
+    public const string VALID_CNPJ = "12345678000195";
+    public const string VALID_CPF = "52998224725";
 
     public Mock<ISubscriptionRepository<CompanySubscription, PlanChange>> Repository { get; } = new();
     public Mock<IInvitationRepository<Invitation>> InvitationRepository { get; } = new();
@@ -139,14 +363,50 @@ internal sealed class PlanFixture
     public Mock<ICompanyAccessPolicy> Access { get; } = new();
     public Mock<IClock> Clock { get; } = new();
     public Mock<IPaymentGatewayAppService> Gateway { get; } = new();
+    public Mock<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent>> Billing { get; } = new();
 
     public SubscriptionService Service { get; }
     public PlanLimitGuard Guard { get; }
+    public PaymentEventService Events { get; }
+    public BillingService BillingService { get; }
+
+    // ---------- 005: porta de pagamento e cobranças ----------
+
+    /// <summary><c>simulated</c> (padrão, fluxo da 004) ou <c>sandbox</c> (provedor real).</summary>
+    public string Mode { get; set; } = GatewayCodes.MODE_SIMULATED;
+
+    /// <summary>Situação da 1ª cobrança criada; nulo = confirmada no simulado, pendente no provedor real.</summary>
+    public string? CreateStatus { get; set; }
+
+    /// <summary>Situação devolvida por <c>GetPaymentAsync</c> no provedor; nulo = cobrança inexistente.</summary>
+    public string? RemoteStatus { get; set; } = GatewayCodes.STATUS_PENDING;
+
+    public bool CreateFails { get; set; }
+    public bool RemoteFails { get; set; }
+    public bool FailPaymentInsert { get; set; }
+    public PaymentGatewayFailureException? CustomerFailure { get; set; }
+    public int RemoteQueries { get; private set; }
+    public int ProfileUpdates { get; private set; }
+    public CompanyBillingProfile? Profile { get; set; }
+    public List<Payment> Payments { get; } = new();
+    public List<PaymentWebhookEvent> WebhookEvents { get; } = new();
+    public List<GatewayCustomerRequest> CustomerRequests { get; } = new();
+    public List<string> CanceledSubscriptions { get; } = new();
+    public List<string> Refunds { get; } = new();
+    public List<string> CanceledPayments { get; } = new();
+    public List<(string SubscriptionId, GatewaySubscriptionUpdate Update)> SubscriptionUpdates { get; } = new();
+
+    /// <summary>Cobranças da assinatura no provedor (sincronização de renovações sem webhook).</summary>
+    public List<GatewayPaymentInfo> SubscriptionPayments { get; } = new();
+    public int SubscriptionPaymentQueries { get; private set; }
+    public bool UpdateFails { get; set; }
+    public int AfterCommitFailures { get; private set; }
+    private readonly List<Func<Task>> _afterCommit = new();
 
     public DateTime Now { get; set; }
     public CompanySubscription Subscription { get; private set; }
     public List<PlanChange> Changes { get; } = new();
-    public List<PaymentRequest> Charges { get; } = new();
+    public List<GatewaySubscriptionRequest> Charges { get; } = new();
     public List<Invitation> Invitations { get; } = new();
     public int Members { get; set; } = 1;
     public int Teams { get; set; }

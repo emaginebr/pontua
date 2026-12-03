@@ -10,7 +10,12 @@ builder.Services.ConfigurePontua(builder.Configuration, builder.Environment);
 
 // Validação de entrada fica com o FluentValidation (mensagens em português, R-15): sem [Required] implícito
 // para propriedades string não anuláveis dos DTOs.
-builder.Services.AddControllers(options => options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+builder.Services.AddControllers(options =>
+    {
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+        // 005 (R-06): empresa bloqueada recusa ações mutáveis fora da lista de permitidas ([AllowWhenCompanyBlocked]).
+        options.Filters.Add<Pontua.API.Filters.CompanyBlockFilter>();
+    })
     .ConfigureApiBehaviorOptions(options =>
     {
         // Erros de model binding (JSON malformado, tipos inválidos) também usam o envelope { sucesso, mensagem, erros }.
@@ -57,6 +62,7 @@ var app = builder.Build();
 
 // Homologação (Docker) aplica as migrações no startup; Development e Production não (Database:MigrateOnStartup).
 await app.Services.MigratePontuaDatabaseIfEnabledAsync(app.Configuration);
+app.Services.LogPaymentProvider();
 
 // Swagger em Development e em homologação (Docker), que precisa ser testável sem o frontend.
 var isHomolog = app.Environment.IsEnvironment(DOCKER_ENVIRONMENT);

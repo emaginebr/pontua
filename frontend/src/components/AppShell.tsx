@@ -21,6 +21,8 @@ export interface AppShellProps {
   banners?: ReactNode;
   /** Conteúdo; sem ele renderiza a rota filha (`<Outlet />`) */
   children?: ReactNode;
+  /** Aviso no topo do conteúdo, antes do `PageHeader` (ex.: empresa bloqueada — 005) */
+  top?: ReactNode;
 }
 
 /**
@@ -28,7 +30,7 @@ export interface AppShellProps {
  * barra inferior abaixo de 1024 px; menu lateral fixo a partir de 1024 px. O aviso de nova
  * versão (`UpdatePrompt`) é global, em `App.tsx`.
  */
-export const AppShell = ({ pendingCount: pendingOverride, banners, children }: AppShellProps) => {
+export const AppShell = ({ pendingCount: pendingOverride, banners, children, top }: AppShellProps) => {
   const { t } = useTranslation();
   // Contador de pendências (US6, FR-023): só para quem pode aprovar
   const livePending = usePendingCount();
@@ -60,7 +62,10 @@ export const AppShell = ({ pendingCount: pendingOverride, banners, children }: A
           tabIndex={-1}
           className="flex-1 px-4 pt-4 pb-[calc(var(--pt-tabbar-h)+env(safe-area-inset-bottom)+24px)] lg:px-6 lg:pt-6 lg:pb-10"
         >
-          <div className="mx-auto w-full max-w-content">{children ?? <Outlet />}</div>
+          <div className="mx-auto w-full max-w-content">
+            {top}
+            {children ?? <Outlet />}
+          </div>
         </main>
         <BottomNav pendingCount={pendingCount} className="lg:hidden" />
       </div>

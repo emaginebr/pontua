@@ -451,38 +451,48 @@ public class SubscriptionServiceTests
         _plan.Changes.Should().ContainSingle(c => c.Kind == PlanChangeKind.DowngradeApplied && c.PaymentResult == PaymentResult.Approved);
     }
 
+    // 005 (R-06): a recusa na virada bloqueia a empresa em vez do fallback da 004 (Grátis se coubesse / mais um período).
+
     [Fact]
-    public async Task Turnover_ShouldGoToFree_WhenScheduledPaidPlanIsDeclinedAndCompanyFitsFree()
+    public async Task Turnover_ShouldBlock_WhenScheduledPaidPlanIsDeclined_EvenIfCompanyFitsFree()
     {
         _plan.OnPlan(PlanCode.Business, BillingPeriod.Monthly, START).Scheduled(PlanCode.Team, BillingPeriod.Monthly);
         _plan.Members = 5;
         _plan.Declines = true;
-        _plan.Now = START.AddMonths(1).AddHours(1);
+        var end = START.AddMonths(1);
+        _plan.Now = end.AddHours(1);
 
-        await Sut.GetSummaryAsync(COMPANY);
+        var summary = await Sut.GetSummaryAsync(COMPANY);
 
-        Subscription.Plan.Should().Be(PlanCode.Free);
+        Subscription.Plan.Should().Be(PlanCode.Business, "nada muda de plano automaticamente");
+        Subscription.CurrentPeriodEnd.Should().Be(end, "a vigência não avança sem pagamento");
+        Subscription.BlockedAt.Should().Be(end);
+        Subscription.ScheduledPlan.Should().Be(PlanCode.Team, "o agendamento segue valendo para quando pagar");
+        summary.Blocked.Should().BeTrue();
         _plan.Changes.Select(c => (c.Kind, c.ToPlan, c.PaymentResult)).Should().Equal(
             (PlanChangeKind.DowngradeApplied, PlanCode.Team, PaymentResult.Declined),
-            (PlanChangeKind.DowngradeApplied, PlanCode.Free, PaymentResult.NotApplicable));
+            (PlanChangeKind.Blocked, PlanCode.Business, PaymentResult.NotApplicable));
     }
 
     [Fact]
-    public async Task Turnover_ShouldKeepCurrentPlanOneMorePeriod_WhenDeclinedAndCompanyDoesNotFitFree()
+    public async Task Turnover_ShouldBlockInsteadOfExtending_WhenRenewalIsDeclined()
     {
-        _plan.OnPlan(PlanCode.Business, BillingPeriod.Monthly, START).Scheduled(PlanCode.Team, BillingPeriod.Monthly);
+        _plan.OnPlan(PlanCode.Business, BillingPeriod.Monthly, START);
         _plan.Teams = 3;
         _plan.Declines = true;
         var end = START.AddMonths(1);
         _plan.Now = end.AddHours(1);
 
         await Sut.GetSummaryAsync(COMPANY);
+        await Sut.GetSummaryAsync(COMPANY);
 
         Subscription.Plan.Should().Be(PlanCode.Business);
-        Subscription.CurrentPeriodStart.Should().Be(end);
-        Subscription.CurrentPeriodEnd.Should().Be(end.AddMonths(1));
-        Subscription.HasScheduledChange.Should().BeFalse();
-        _plan.Changes.Select(c => c.Kind).Should().Equal(PlanChangeKind.DowngradeApplied, PlanChangeKind.Renewal);
+        Subscription.CurrentPeriodEnd.Should().Be(end);
+        Subscription.IsBlocked.Should().BeTrue();
+        _plan.Charges.Should().ContainSingle("bloqueada, a leitura não cobra de novo");
+        _plan.Changes.Select(c => c.Kind).Should().Equal(PlanChangeKind.Renewal, PlanChangeKind.Blocked);
+        _plan.Changes[0].PaymentResult.Should().Be(PaymentResult.Declined);
+        _plan.Changes[1].PaymentId.Should().Be(_plan.Payments.Single().PaymentId);
     }
 
     [Fact]

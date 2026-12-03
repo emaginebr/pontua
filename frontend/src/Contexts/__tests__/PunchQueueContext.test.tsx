@@ -114,6 +114,26 @@ describe("PunchQueueContext", () => {
     expect((await punchQueue.listByUser(7)).map((item) => item.clientId)).toEqual(["antiga"]);
   });
 
+  it("company_blocked (005) vira recusada final, não fica presa em enviando nem é reenviada", async () => {
+    await punchQueue.enqueue({ userId: 7, companyId: 3, punchedAt: ISO, clientId: "bloqueada" });
+    const api = setup([
+      {
+        method: "POST",
+        url: "/api/companies/3/punches/offline",
+        response: syncHandler({ bloqueada: "company_blocked" }),
+      },
+    ]);
+
+    await waitFor(() => expect(screen.getByTestId("rejected")).toHaveTextContent("bloqueada:company_blocked"));
+    await waitFor(() => expect(screen.getByTestId("total")).toHaveTextContent("1"));
+    const [item] = await punchQueue.listByUser(7);
+    expect(item?.state).toBe("rejected");
+    expect(item?.sendingAt).toBeNull();
+    expect(screen.getByTestId("waiting")).toHaveTextContent("0");
+    // Recusa final: nenhuma nova tentativa de envio
+    expect(api.requestsTo("/api/companies/3/punches/offline", "POST")).toHaveLength(1);
+  });
+
   it("not_allowed (cargo sem ponto na data) sai da fila sem virar recusada e avisa com toast", async () => {
     await punchQueue.enqueue({ userId: 7, companyId: 3, punchedAt: ISO, clientId: "sem-ponto" });
     await punchQueue.enqueue({ userId: 7, companyId: 3, punchedAt: ISO, clientId: "ok" });

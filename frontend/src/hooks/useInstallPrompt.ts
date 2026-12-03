@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { isStandaloneDisplay } from "../utils/displayMode";
 
 /** Dias em que o convite de instalação fica oculto depois de "Agora não". */
 export const INSTALL_DISMISS_DAYS = 30;
@@ -6,16 +7,11 @@ export const INSTALL_DISMISS_DAYS = 30;
 export const INSTALL_DISMISSED_STORAGE_KEY = "pontua:install-dismissed";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const STANDALONE_QUERY = "(display-mode: standalone)";
 
 /** Evento `beforeinstallprompt` (Chromium; não está no lib.dom). */
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
-
-interface NavigatorWithStandalone extends Navigator {
-  standalone?: boolean;
 }
 
 export type InstallOutcome = "accepted" | "dismissed" | "unavailable";
@@ -35,9 +31,7 @@ const readDismissedAt = (): string | null => {
   }
 };
 
-const detectStandalone = (): boolean =>
-  (typeof window.matchMedia === "function" && window.matchMedia(STANDALONE_QUERY).matches) ||
-  (navigator as NavigatorWithStandalone).standalone === true;
+const detectStandalone = isStandaloneDisplay;
 
 let snapshot: InstallSnapshot = { deferred: null, installed: false, dismissedAt: null };
 const listeners = new Set<() => void>();

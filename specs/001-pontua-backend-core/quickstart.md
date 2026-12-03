@@ -34,7 +34,7 @@ Docker só existe dentro do WSL2 (Princípio II, skill `wsl-docker`). Na raiz do
 (PowerShell):
 
 ```powershell
-copy .env.example .env      # primeira vez: preencha JWT_SECRET (>= 32 bytes)
+copy .env.example .env      # primeira vez: preencha PONTUA_JWT_SECRET (>= 32 bytes)
 wsl --cd /mnt/c/repos/pontua -e docker compose up -d --build
 wsl --cd /mnt/c/repos/pontua -e docker compose ps                 # pontua-db, pontua-api e pontua-frontend "healthy"
 curl http://localhost:5080/health                                  # Healthy
@@ -51,11 +51,14 @@ No Git Bash, prefixe com `MSYS_NO_PATHCONV=1` (ex.:
 - `pontua_dev` e `pontua_test` são criados por `docker/postgres/init/01-databases.sql` apenas na
   primeira inicialização do volume. Recriar do zero: `docker compose down -v` (apaga os dados).
 - As variáveis da API no compose seguem o padrão `Secao__Chave` (`Jwt__Secret`,
-  `ConnectionStrings__PontuaContext`, `Cors__AllowedOrigins__0`...), alimentadas pelo `.env`.
+  `ConnectionStrings__PontuaContext`, `Cors__AllowedOrigins__0`...), alimentadas pelo `.env`. Os
+  segredos no `.env` têm os mesmos nomes dos secrets do GitHub usados em produção
+  (`PONTUA_JWT_SECRET`, `PONTUA_GOOGLE_CLIENT_ID`, `PONTUA_ASAAS_API_KEY`,
+  `PONTUA_ASAAS_WEBHOOK_TOKEN`; ver `.env.example`).
 - Em homologação o link do convite usa `APP_FRONTEND_BASE_URL` (padrão `http://localhost:8081`) e o
   CORS libera `CORS_ALLOWED_ORIGIN` (`http://localhost:8081`) e `CORS_ALLOWED_ORIGIN_DEV`
-  (`http://localhost:5173`, o Vite em dev). As `VITE_*` do `.env` (`VITE_API_URL` vazio = mesma
-  origem, `VITE_GOOGLE_CLIENT_ID` opcional) entram no bundle no build: ao mudá-las rode
+  (`http://localhost:5173`, o Vite em dev). Os build args do frontend (`VITE_API_URL` vazio = mesma
+  origem; `VITE_GOOGLE_CLIENT_ID`, opcional, vem de `PONTUA_GOOGLE_CLIENT_ID`) entram no bundle no build: ao mudá-las rode
   `docker compose up -d --build frontend`.
 
 ### Dev apontando para o banco do compose
