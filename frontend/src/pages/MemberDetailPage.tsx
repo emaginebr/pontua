@@ -29,6 +29,7 @@ import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHea
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
+import { PlanLimitError } from "../components/PlanLimitError";
 import { RoleBadges } from "../components/RoleBadge";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
@@ -42,7 +43,7 @@ import { useIsDesktop } from "../hooks/useMediaQuery";
 import { useMembers } from "../hooks/useMembers";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
-import { isApiError, toErrorMessage } from "../Services/apiClient";
+import { isApiError, isPlanLimitError, isPositionArchivedError, toErrorMessage } from "../Services/apiClient";
 import type { MemberInfo } from "../types/member";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, isValidYmd, toYmdInZone, todayInZone } from "../utils/dateTime";
@@ -82,7 +83,7 @@ const MemberDetailPage = () => {
   const validId = Number.isInteger(memberId) && memberId > 0;
   const filter = usePeriodFilter();
   const isDesktop = useIsDesktop();
-  const { activeCompany } = useCompany();
+  const { activeCompany, reloadActiveCompany } = useCompany();
   const { isOwner, managedTeams, canSupervise } = useRole();
   const { isOnline } = useConnectivity();
   const { selected, stale: memberStale, fetchedAt: memberFetchedAt, get, setSchedule, clearSchedule, deactivate, reactivate } =
@@ -97,6 +98,10 @@ const MemberDetailPage = () => {
   const [memberError, setMemberError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  /** Reativação recusada por limite do plano (422 `plan_limit_members`) */
+  const [reactivateLimit, setReactivateLimit] = useState<string | null>(null);
+  /** Reativação recusada porque o cargo do membro está arquivado (422 `position_archived`) */
+  const [reactivateRefusal, setReactivateRefusal] = useState<string | null>(null);
   // Trocar cargo
   const [positionTarget, setPositionTarget] = useState<ChangePositionTarget | null>(null);
   // Jornada própria
@@ -269,6 +274,8 @@ const MemberDetailPage = () => {
     try {
       await deactivate(member.memberId);
       notifySuccess(t("membros:deactivate.done", { name: member.name }));
+      // Libera uma vaga do plano: atualiza `company.plan`
+      void reloadActiveCompany();
     } catch (err) {
       failed(err);
       throw err;
@@ -276,10 +283,23 @@ const MemberDetailPage = () => {
   };
 
   const confirmReactivate = async () => {
+    setReactivateLimit(null);
+    setReactivateRefusal(null);
     try {
       await reactivate(member.memberId);
       notifySuccess(t("membros:reactivate.done", { name: member.name }));
+      void reloadActiveCompany();
     } catch (err) {
+      if (isPlanLimitError(err)) {
+        // Feature 004: a recusa por limite aparece em linha, logo abaixo de "Reativar" (o modal fecha)
+        setReactivateLimit(err.mensagem);
+        return;
+      }
+      if (isPositionArchivedError(err)) {
+        // Adendo de cargos: cargo arquivado (422 `position_archived`) — mensagem do servidor no mesmo lugar
+        setReactivateRefusal(err.mensagem);
+        return;
+      }
       failed(err);
       throw err;
     }
@@ -423,9 +443,17 @@ const MemberDetailPage = () => {
                     </Button>
                   </>
                 ) : (
-                  <Button variant="secondary" fullWidth disabled={offline} onClick={() => setDialog("reactivate")} icon={<UserCheck aria-hidden="true" className="size-5" />}>
-                    {t("membros:reactivate.button", { name: firstName })}
-                  </Button>
+                  <>
+                    <Button variant="secondary" fullWidth disabled={offline} onClick={() => setDialog("reactivate")} icon={<UserCheck aria-hidden="true" className="size-5" />}>
+                      {t("membros:reactivate.button", { name: firstName })}
+                    </Button>
+                    {reactivateLimit && <PlanLimitError message={reactivateLimit} canManage={isOwner} />}
+                    {reactivateRefusal && (
+                      <Notice variant="danger" role="alert">
+                        {reactivateRefusal}
+                      </Notice>
+                    )}
+                  </>
                 )}
               </div>
             </section>

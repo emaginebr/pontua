@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limites do plano · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Limites do plano (equipes, cargos, convites, membros, aceite, <code>/empresa</code>)</h1><p class="lead">Feature 004 · US1, US4 · FR-005 a FR-013, SC-002. Toda recusa por limite diz qual limite foi atingido e oferece o caminho na mesma tela: "Fazer upgrade" para o responsável, "Fale com o responsável…" para os demais, e nada de upgrade para o convidado. Ação bloqueada fica visível, com o motivo escrito. Especificação em <a href="../components.md#1310-telas-alteradas-limites">components.md §13.10</a>; cargos (adendo, variantes 12 a 20) em <a href="../components.md#1312-cargos--limite-arquivar-e-excluir-adendo">§13.12</a>.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="home.html">Tela principal</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="position-editor.html">Cargo e jornada</a><a href="settings.html">Configurações</a><a href="plan.html">Plano</a><a href="plan-limits.html" aria-current="page">Limites do plano</a><a href="states.html">Estados e PWA</a></nav>
+
+  <section class="variant" data-tpl="t-teams-free" data-sizes="360x780">
+    <h2>1. Equipes no Grátis — estado vazio + upgrade</h2>
+    <p>Sem "Nova equipe". O estado vazio explica o limite e oferece "Fazer upgrade" (responsável).</p>
+  </section>
+  <section class="variant" data-tpl="t-teams-full" data-sizes="360x860">
+    <h2>2. Equipes no limite — plano Equipe, 5 de 5</h2>
+    <p>"Nova equipe" continua visível, desabilitada com <code>aria-disabled</code> e o motivo ligado por <code>aria-describedby</code>; "Fazer upgrade" logo abaixo. Uso em texto + barra (cor de aviso + ícone + "limite atingido").</p>
+  </section>
+  <section class="variant" data-tpl="t-teams-race" data-sizes="360x780">
+    <h2>3. Nova equipe recusada pelo servidor (outro cadastro chegou antes)</h2>
+    <p><code>PlanLimitError</code> em linha, acima do rodapé do modal, com <code>role="alert"</code> — não só em toast.</p>
+  </section>
+  <section class="variant" data-tpl="t-inv-form" data-sizes="360x860">
+    <h2>4. Gerar convite — "Quantas pessoas podem usar este convite"</h2>
+    <p>Stepper com botões de 48 px; máximo = vagas livres (Grátis: 7 membros + 1 vaga reservada = 2 livres). "Aumentar" desabilitado no máximo. Ajuda ligada ao campo.</p>
+  </section>
+  <section class="variant" data-tpl="t-inv-full" data-sizes="360x1080">
+    <h2>5. Convites sem vagas — responsável; lista com "N de M usos" e "Esgotado"</h2>
+    <p>"Gerar convite" desabilitado com o motivo e "Fazer upgrade". Convite de várias pessoas mostra "2 de 3 usos"; convite totalmente usado tem o selo "Esgotado" (texto + ícone, sem ações).</p>
+  </section>
+  <section class="variant" data-tpl="t-inv-manager" data-sizes="360x780">
+    <h2>6. Convites sem vagas — gerente</h2>
+    <p>Mesmo bloqueio; no lugar do link, o texto "Fale com o responsável pela empresa para aumentar o limite."</p>
+  </section>
+  <section class="variant" data-tpl="t-inv-scheduled" data-sizes="360x860">
+    <h2>7. Gerar convite recusado por troca agendada</h2>
+    <p>Empresa no plano Empresa com mudança agendada para Equipe; outro convite foi gerado enquanto o formulário estava aberto. A mensagem da API cita o plano de destino: "A troca agendada para o plano Equipe permite até 30 colaboradores."</p>
+  </section>
+  <section class="variant" data-tpl="t-reactivate" data-sizes="360x860">
+    <h2>8. Reativar membro — recusado por limite</h2>
+    <p>Detalhe do membro inativo. "Reativar" fica habilitado (o servidor decide); a recusa aparece logo abaixo do botão.</p>
+  </section>
+  <section class="variant" data-tpl="t-accept-full" data-sizes="360x700">
+    <h2>9. Aceite de convite recusado — visão do convidado</h2>
+    <p>Mensagem da API, sem link de upgrade. O convite continua valendo.</p>
+  </section>
+  <section class="variant" data-tpl="t-accept-used" data-sizes="360x700">
+    <h2>10. Convite esgotado — visão do convidado</h2>
+    <p>Status <code>used</code>: "Este convite já foi usado por todas as pessoas previstas."</p>
+  </section>
+  <section class="variant" data-tpl="t-overlimit" data-sizes="360x1170,1280x780">
+    <h2>11. <code>OverLimitBanner</code> em <code>/empresa</code> + item "Plano" no hub</h2>
+    <p>Empresa migrada acima do Grátis (15 colaboradores, 2 equipes, 5 cargos). Uma linha por limite estourado, inclusive cargos (adendo). Aviso só para o responsável, com uso e "Fazer upgrade"; tudo continua funcionando.</p>
+  </section>
+
+  <section class="variant" id="cargos"><h2>Adendo 02/12/2026 — limite de cargos (variantes 12 a 20)</h2>
+    <p>Grátis 3 · Equipe 10 · Empresa 25 · Ilimitado sem limite (FR-006a, FR-006b, FR-006c, FR-007a). Cargo arquivado não conta no limite e some das escolhas de cargo (convite, troca de cargo); arquivar só sem membros (revoga convites ativos); excluir só cargo que nunca teve colaborador (remove convites); desarquivar volta a contar. Especificação em <a href="../components.md#1312-cargos--limite-arquivar-e-excluir-adendo">components.md §13.12</a>. Empresa de exemplo: Padaria Sol no Grátis com Responsável, Atendente e Caixa ativos; Padeiro e Estoquista arquivados.</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-full" data-sizes="360x860,1280x760">
+    <h2>12. Cargos no limite — Grátis, 3 de 3, aba "Ativos"</h2>
+    <p>"Novo cargo" continua visível com <code>aria-disabled</code> e o motivo "Seu plano permite até 3 cargos." ligado por <code>aria-describedby</code>; "Fazer upgrade" logo abaixo (no computador, à direita, colado ao botão). <code>PlanUsage</code> de cargos (só o responsável). Alternância <strong>Ativos | Arquivados</strong> com a contagem em cada opção. Foco de teclado demonstrado em "Ativos".</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-archived" data-sizes="360x1080,1280x820">
+    <h2>13. Aba "Arquivados" — selo "Arquivado", Desarquivar e Excluir</h2>
+    <p>Cada cargo arquivado em cartão: nome (link para o editor só leitura), selo [<code>Archive</code> Arquivado · neutro], data e situação do histórico. "Desarquivar" em todos; "Excluir" só no cargo que nunca teve colaborador — no outro, a legenda explica por quê. Aviso no topo: desarquivar volta a contar no limite.</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-unarch-full" data-sizes="360x980">
+    <h2>14. Desarquivar recusado no limite</h2>
+    <p>"Desarquivar" fica habilitado (o servidor decide, como "Reativar"); a recusa 422 <code>plan_limit_positions</code> aparece dentro do próprio cartão, com <code>role="alert"</code> e "Fazer upgrade".</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-ed-empty" data-sizes="360x1120,1280x860">
+    <h2>15. Editor de cargo sem membros — "Arquivar cargo" e "Excluir cargo"</h2>
+    <p>Cargo "Caixa", nenhum colaborador hoje. Bloco "Arquivar ou excluir" separado de "Salvar cargo", com uma linha explicando cada ação. Arquivar é <code>secondary</code> (reversível); excluir é <code>danger-ghost</code> (definitivo). Foco demonstrado em "Arquivar cargo".</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-ed-members" data-sizes="360x1040,1280x820">
+    <h2>16. Editor de cargo com membros — ações bloqueadas com motivo</h2>
+    <p>"Atendente", 6 colaboradores. "Arquivar cargo" e "Excluir cargo" visíveis com <code>aria-disabled</code> + motivo + atalho "Ver membros com este cargo". Editar nome e jornada continua permitido mesmo no limite (FR-007a, US1-9).</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-conf-arch" data-sizes="360x900,1280x800">
+    <h2>17. Confirmação — "Arquivar o cargo Caixa?"</h2>
+    <p>Diz o que acontece, item por item, com ícone: sai do limite (com o uso antes → depois), some das escolhas, convites ativos revogados, histórico mantido, pode desarquivar. Tom <code>primary</code> (reversível): foco inicial em "Arquivar cargo".</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-conf-del" data-sizes="360x860">
+    <h2>18. Confirmação — "Excluir o cargo Caixa?"</h2>
+    <p>Tom <code>danger</code>: botão vermelho "Excluir cargo" e foco inicial em <strong>Cancelar</strong>. Avisa que os convites do cargo são removidos e que não dá para desfazer.</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-409" data-sizes="360x900,1280x800">
+    <h2>19. Exclusão recusada (409) — sugestão de arquivar com o botão</h2>
+    <p>O modal de exclusão não fecha: a mensagem da API aparece com <code>role="alert"</code>, o título vira "Não dá para excluir o cargo Caixa" e o botão principal passa a ser "Arquivar cargo" (com o que arquivar faz logo acima). "Excluir cargo" sai do rodapé.</p>
+  </section>
+  <section class="variant" data-tpl="t-pos-ro" data-sizes="360x1260,1280x920">
+    <h2>20. Editor de cargo arquivado — só leitura</h2>
+    <p>Aviso "Este cargo está arquivado" com data e o que isso significa; dados em texto (não em campos desabilitados, que teriam contraste baixo); "Desarquivar" é a única ação principal. Sem "Salvar cargo". Selo "Arquivado" ao lado do título.</p>
+  </section>
+
+  <section class="variant"><h2>21. Peças isoladas</h2><p>Estados do <code>PlanUsage</code> (colaboradores e cargos), variantes do <code>UpgradeLink</code> e do <code>PlanLimitError</code>, faixa de pagamento simulado e seletor de periodicidade.</p>
+    <div class="parts">
+      <div class="card"><h3>PlanUsage</h3>
+        <div class="usage" role="group" aria-label="Colaboradores: 7 de 10 usados, 1 vaga reservada em convite"><p class="ut" aria-hidden="true">7 de 10 colaboradores <span class="muted">· 1 vaga em convite</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:70%"></span><span class="resv" style="width:10%"></span></div></div>
+        <div class="usage full" role="group" aria-label="Colaboradores: 8 de 10 usados, 2 vagas reservadas em convites. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>8 de 10 colaboradores <span class="muted">· 2 vagas em convites</span> <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:80%"></span><span class="resv" style="width:20%"></span></div></div>
+        <div class="usage over" role="group" aria-label="Colaboradores: 15 de 10. Acima do limite"><p class="ut" aria-hidden="true"><i data-i="circle-alert" class="state"></i>15 de 10 colaboradores <span class="state">· acima do limite</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+        <div class="usage full" role="group" aria-label="Cargos: 3 de 3 usados. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>3 de 3 cargos <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+        <div class="usage" role="group" aria-label="Cargos: 12, ilimitado"><p class="ut" aria-hidden="true"><i data-i="infinity" class="muted"></i>12 cargos <span class="muted">· ilimitado</span></p></div>
+        <div class="usage" role="group" aria-label="Colaboradores: 48, ilimitado"><p class="ut" aria-hidden="true"><i data-i="infinity" class="muted"></i>48 colaboradores <span class="muted">· ilimitado</span></p></div>
+      </div>
+      <div class="card"><h3>UpgradeLink</h3>
+        <p class="cap muted">Responsável · inline</p><a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+        <p class="cap muted">Responsável · botão</p><a class="btn btn-primary" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+        <p class="cap muted">Demais (texto, não link)</p><p class="upg-other"><i data-i="message-circle"></i>Fale com o responsável pela empresa para aumentar o limite.</p>
+        <p class="cap muted">Foco (anel 3 px laranja)</p><a class="upg demo-focus" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+      </div>
+      <div class="card"><h3>PlanLimitError</h3>
+        <div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>Seu plano permite até 10 colaboradores.</strong><a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div></div>
+        <div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>Seu plano permite até 3 cargos.</strong><a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div></div>
+        <div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>Seu plano não permite criar equipes.</strong><p class="upg-other"><i data-i="message-circle"></i>Fale com o responsável pela empresa para aumentar o limite.</p></div></div>
+      </div>
+      <div class="card"><h3>Pagamento simulado e periodicidade</h3>
+        <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+        <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade" style="width:auto"><label role="radio" aria-checked="false" tabindex="-1">Mensal</label><label class="on demo-focus" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label></div>
+        <p class="cap muted">Setas trocam e selecionam; foco demonstrado em "Anual".</p>
+        <div class="badges"><span class="badge bg-current"><i data-i="check"></i>Plano atual</span><span class="badge bg-scheduled"><i data-i="calendar-clock"></i>Muda em 02/12/2027</span><span class="badge bg-save"><i data-i="percent"></i>economize 20%</span><span class="badge bg-neutral"><i data-i="user-check"></i>Esgotado</span><span class="badge bg-neutral"><i data-i="archive"></i>Arquivado</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= 1. Equipes no Grátis ======================= -->
+<template id="t-teams-free" data-nav="equipes" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><div><h1>Equipes</h1><p class="sub">Plano Grátis · 7 colaboradores</p></div></div></div>
+  <section class="card">
+    <div class="empty"><span class="circ"><i data-i="layout-grid" class="s40"></i></span>
+      <h3>Seu plano não permite criar equipes</h3>
+      <p>No plano Grátis, todos os colaboradores formam uma equipe só. A partir do plano Equipe, você cria até 5 equipes e escolhe gerentes.</p>
+      <a class="btn btn-primary btn-block demo-focus" href="#/empresa/plano" style="margin-top:8px"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+    </div>
+  </section>
+</template>
+
+<!-- ======================= 2. Equipes no limite ======================= -->
+<template id="t-teams-full" data-nav="equipes" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><div><h1>Equipes</h1><p class="sub">5 equipes · 2 membros sem equipe</p></div></div></div>
+  <div class="usage full" role="group" aria-label="Equipes: 5 de 5 usadas. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>5 de 5 equipes <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+  <div class="blocked">
+    <button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why-t"><i data-i="plus"></i>Nova equipe</button>
+    <p class="why" id="why-t">Seu plano permite até 5 equipes.</p>
+    <a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+  </div>
+  <ul class="card list">
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Entregas</span><span class="sm muted">4 colaboradores · Gerente: Paulo Teixeira</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Loja Centro</span><span class="sm muted">12 colaboradores · Gerentes: Carla Mendes, Roberto Alves</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Loja Norte</span><span class="sm muted">7 colaboradores · Gerente: Roberto Alves</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+  </ul>
+</template>
+
+<!-- ======================= 3. Corrida ao criar equipe ======================= -->
+<template id="t-teams-race" data-nav="equipes" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-race">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Equipes</h1></div></div>
+</template>
+<template id="o-race">
+  <div class="sheet-h"><h2 id="{T}">Nova equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="rn">Nome da equipe</label><input class="input" id="rn" value="Eventos"></div>
+  <div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>Seu plano permite até 5 equipes.</strong><a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Criar equipe</button></div>
+</template>
+
+<!-- ======================= 4. Formulário de convite ======================= -->
+<template id="t-inv-form" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-inv-form">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Convites</h1></div></div>
+</template>
+<template id="o-inv-form">
+  <div class="sheet-h"><h2 id="{T}">Gerar convite</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="fc">Cargo</label><select class="input" id="fc"><option>Atendente</option><option>Caixa</option></select></div>
+  <div class="field"><label for="fv">Validade</label><select class="input" id="fv"><option>7 dias</option><option>15 dias</option><option>30 dias</option></select></div>
+  <div class="field"><label for="fq">Quantas pessoas podem usar este convite</label>
+    <div class="stepper"><button class="sbtn" type="button" aria-label="Diminuir" aria-controls="fq"><i data-i="minus"></i></button><input class="input" id="fq" inputmode="numeric" value="2" aria-describedby="fq-h"><button class="sbtn" type="button" aria-label="Aumentar" aria-controls="fq" disabled><i data-i="plus"></i></button></div>
+    <p class="help" id="fq-h">De 1 a 2. Cada pessoa ocupa uma vaga do plano até aceitar ou o convite vencer.</p></div>
+  <div class="usage" role="group" aria-label="Colaboradores: 7 de 10 usados, 1 vaga reservada em convite"><p class="ut" aria-hidden="true">7 de 10 colaboradores <span class="muted">· 1 vaga em convite</span></p></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="link"></i>Gerar link</button></div>
+</template>
+
+<!-- ======================= 5. Convites sem vagas (responsável) ======================= -->
+<template id="t-inv-full" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Convites</h1></div></div>
+  <div class="usage full" role="group" aria-label="Colaboradores: 8 de 10 usados, 2 vagas reservadas em convites. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>8 de 10 colaboradores <span class="muted">· 2 vagas em convites</span> <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:80%"></span><span class="resv" style="width:20%"></span></div></div>
+  <div class="blocked">
+    <button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why-i"><i data-i="user-plus"></i>Gerar convite</button>
+    <p class="why" id="why-i">Sem vagas: 8 colaboradores e 2 vagas em convites ocupam o limite de 10.</p>
+    <a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+  </div>
+  <ul class="stack">
+    <li class="card">
+      <div class="mhead" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Atendente</span><span class="badge bg-approved"><i data-i="circle-check"></i>Ativo</span></div><p class="sm muted tnum" style="margin-top:2px">Vale até 09/12 · 1 de 3 usos · criado em 02/12</p></div></div>
+      <div class="day-f"><button class="btn btn-tertiary btn-sm"><i data-i="share-2" class="s16"></i>Compartilhar</button><button class="btn btn-tertiary btn-sm"><i data-i="copy" class="s16"></i>Copiar link</button><button class="btn btn-danger-ghost btn-sm" style="margin-left:auto" aria-label="Revogar convite de Atendente">Revogar</button></div>
+    </li>
+    <li class="card">
+      <div class="mhead"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Caixa</span><span class="badge bg-neutral"><i data-i="user-check"></i>Esgotado</span></div><p class="sm muted tnum" style="margin-top:2px">2 de 2 usos · criado em 28/11</p></div></div>
+    </li>
+    <li class="card">
+      <div class="mhead"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Padeiro</span><span class="badge bg-neutral"><i data-i="clock"></i>Expirado</span></div><p class="sm muted tnum" style="margin-top:2px">Venceu em 25/11 · 0 de 1 uso</p></div></div>
+    </li>
+  </ul>
+</template>
+
+<!-- ======================= 6. Convites sem vagas (gerente) ======================= -->
+<template id="t-inv-manager" data-nav="empresa" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Convites</h1></div></div>
+  <div class="usage full" role="group" aria-label="Colaboradores: 28 de 30 usados, 2 vagas reservadas em convites. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>28 de 30 colaboradores <span class="muted">· 2 vagas em convites</span> <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:93.3%"></span><span class="resv" style="width:6.7%"></span></div></div>
+  <div class="blocked">
+    <button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why-g"><i data-i="user-plus"></i>Gerar convite</button>
+    <p class="why" id="why-g">Sem vagas: 28 colaboradores e 2 vagas em convites ocupam o limite de 30.</p>
+    <p class="upg-other"><i data-i="message-circle"></i>Fale com o responsável pela empresa para aumentar o limite.</p>
+  </div>
+  <ul class="stack">
+    <li class="card"><div class="mhead"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Atendente · Loja Centro</span><span class="badge bg-approved"><i data-i="circle-check"></i>Ativo</span></div><p class="sm muted tnum" style="margin-top:2px">Vale até 09/12 · 0 de 2 usos · gerado por você</p></div></div></li>
+  </ul>
+</template>
+
+<!-- ======================= 7. Convite recusado por troca agendada ======================= -->
+<template id="t-inv-scheduled" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-inv-sched">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Convites</h1></div></div>
+</template>
+<template id="o-inv-sched">
+  <div class="sheet-h"><h2 id="{T}">Gerar convite</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="sc">Cargo</label><select class="input" id="sc"><option>Atendente</option></select></div>
+  <div class="field"><label for="sq">Quantas pessoas podem usar este convite</label>
+    <div class="stepper"><button class="sbtn" type="button" aria-label="Diminuir" aria-controls="sq"><i data-i="minus"></i></button><input class="input" id="sq" inputmode="numeric" value="5" aria-describedby="sq-h"><button class="sbtn" type="button" aria-label="Aumentar" aria-controls="sq"><i data-i="plus"></i></button></div>
+    <p class="help" id="sq-h">De 1 a 5. Cada pessoa ocupa uma vaga do plano até aceitar ou o convite vencer.</p></div>
+  <div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>A troca agendada para o plano Equipe permite até 30 colaboradores.</strong><a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="link"></i>Gerar link</button></div>
+</template>
+
+<!-- ======================= 8. Reativar recusado ======================= -->
+<template id="t-reactivate" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa/membros"><i data-i="chevron-left"></i>Membros</a></div>
+  <section class="card">
+    <div class="mhead"><span class="avatar lg inactive" aria-hidden="true">JP</span><div class="grow"><p class="nm">João Pereira</p><p class="sm muted">Atendente</p><span class="badge bg-neutral" style="margin-top:4px"><i data-i="ban"></i>Inativo</span></div></div>
+    <div style="padding:0 16px 16px" class="stack">
+      <dl class="dl"><dt>Desativado em</dt><dd class="tnum">20/11/2026</dd><dt>Equipes</dt><dd class="muted">Sem equipe</dd></dl>
+      <button class="btn btn-secondary btn-block"><i data-i="user-check"></i>Reativar</button>
+      <div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>Seu plano permite até 10 colaboradores.</strong><a class="upg demo-focus" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div></div>
+    </div>
+  </section>
+</template>
+
+<!-- ======================= 9. Aceite recusado (convidado) ======================= -->
+<template id="t-accept-full" data-shell="public">
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo" src="../assets/logo.png" alt="Pontua" style="height:40px">
+    <div class="empty" style="padding-top:16px" role="alert"><span class="circ" style="background:var(--pt-warning-soft);color:var(--pt-warning)"><i data-i="users" class="s40"></i></span>
+      <h1 style="font-size:1.25rem;line-height:1.75rem">Não foi possível entrar na Padaria Sol</h1>
+      <p>Esta empresa atingiu o limite de colaboradores do plano. Fale com o responsável da empresa.</p>
+      <p class="cap muted">O convite continua valendo até 09/12/2026.</p></div>
+    <a class="btn btn-secondary btn-block" href="#/">Ir para o Pontua</a>
+  </div></main>
+</template>
+
+<!-- ======================= 10. Convite esgotado (convidado) ======================= -->
+<template id="t-accept-used" data-shell="public">
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo" src="../assets/logo.png" alt="Pontua" style="height:40px">
+    <div class="empty" style="padding-top:16px"><span class="circ" style="background:var(--pt-neutral-soft);color:var(--pt-neutral)"><i data-i="user-check" class="s40"></i></span>
+      <h1 style="font-size:1.25rem;line-height:1.75rem">Este convite já foi usado</h1>
+      <p>Este convite já foi usado por todas as pessoas previstas. Peça um novo link a quem convidou você.</p></div>
+    <a class="btn btn-secondary btn-block" href="#/">Ir para o Pontua</a>
+  </div></main>
+</template>
+
+<!-- ======================= 11. OverLimitBanner ======================= -->
+<template id="t-overlimit" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div class="page-head"><div><h1>Padaria Sol</h1><p class="sub">Você é a responsável · 15 membros</p></div></div>
+  <section class="notice n-warning" role="status" style="padding:14px 16px;border-radius:var(--pt-radius-lg)"><i data-i="triangle-alert"></i>
+    <div class="grow stack" style="gap:6px">
+      <p class="b" style="font-size:1rem">Sua empresa está acima do limite do plano Grátis.</p>
+      <p class="usage over"><span class="ut"><i data-i="circle-alert" class="state"></i>15 de 10 colaboradores <span class="state">· acima do limite</span></span></p>
+      <p class="usage over"><span class="ut"><i data-i="circle-alert" class="state"></i>2 equipes <span class="state">· o plano Grátis não permite equipes</span></span></p>
+      <p class="usage over"><span class="ut"><i data-i="circle-alert" class="state"></i>5 de 3 cargos <span class="state">· acima do limite</span></span></p>
+      <p class="muted">Tudo continua funcionando. Só novos cadastros ficam bloqueados até você fazer upgrade ou reduzir.</p>
+      <div><a class="btn btn-primary" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div>
+    </div>
+  </section>
+  <div class="l2">
+    <ul class="card list">
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="briefcase"></i></span><span class="grow"><span class="b" style="display:block">Cargos e jornadas</span><span class="sm muted">5 cargos ativos</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Membros</span><span class="sm muted">15 ativos · 2 inativos</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Equipes</span><span class="sm muted">2 equipes</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="user-plus"></i></span><span class="grow"><span class="b" style="display:block">Convites</span><span class="sm muted">Nenhum ativo</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="plan.html"><span class="avatar" style="border-radius:12px"><i data-i="credit-card"></i></span><span class="grow"><span class="b" style="display:block">Plano</span><span class="sm muted">Grátis</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="settings-2"></i></span><span class="grow"><span class="b" style="display:block">Configurações</span><span class="sm muted">Dados, fuso, limites e transferência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul>
+    <section class="card pad stack"><h2 class="t">Sobre a empresa</h2><dl class="dl"><dt>CNPJ</dt><dd class="tnum">12.345.678/0001-90</dd><dt>Fuso</dt><dd>Horário de Brasília</dd><dt>Plano</dt><dd>Grátis</dd></dl></section>
+  </div>
+</template>
+
+<!-- ======================= Adendo de cargos (T052) ======================= -->
+
+<!-- 12. Cargos no limite — Ativos -->
+<template id="t-pos-full" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a>
+    <div class="page-head"><div><h1>Cargos</h1><p class="sub">3 ativos · 2 arquivados</p></div>
+      <div class="head-act">
+        <button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why-p12"><i data-i="plus"></i>Novo cargo</button>
+        <p class="why" id="why-p12">Seu plano permite até 3 cargos.</p>
+        <a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+      </div></div></div>
+  <div class="usage full" role="group" aria-label="Cargos: 3 de 3 usados. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>3 de 3 cargos <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+  <div class="seg status" role="radiogroup" aria-label="Situação dos cargos"><label class="on demo-focus"><input type="radio" name="ps12" checked>Ativos (3)</label><label><input type="radio" name="ps12">Arquivados (2)</label></div>
+  <ul class="card list">
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Atendente</span><span class="sm muted">Seg–Sex · 4 marcações · 44 h/semana</span><span class="cap subtle" style="display:block">6 membros</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Caixa</span><span class="sm muted">Seg–Sáb · 4 marcações · 44 h/semana</span><span class="cap subtle" style="display:block">Nenhum membro hoje</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    <li><a class="lrow" href="#"><span class="grow"><span class="b" style="display:block">Responsável</span><span class="sm muted">Seg–Sex · 4 marcações · 44 h/semana</span><span class="cap subtle" style="display:block">1 membro</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+  </ul>
+</template>
+
+<!-- 13. Aba Arquivados -->
+<template id="t-pos-archived" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a>
+    <div class="page-head"><div><h1>Cargos</h1><p class="sub">3 ativos · 2 arquivados</p></div>
+      <div class="head-act">
+        <button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="why-p13"><i data-i="plus"></i>Novo cargo</button>
+        <p class="why" id="why-p13">Seu plano permite até 3 cargos.</p>
+        <a class="upg" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a>
+      </div></div></div>
+  <div class="usage full" role="group" aria-label="Cargos: 3 de 3 usados. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>3 de 3 cargos <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+  <div class="seg status" role="radiogroup" aria-label="Situação dos cargos"><label><input type="radio" name="ps13">Ativos (3)</label><label class="on"><input type="radio" name="ps13" checked>Arquivados (2)</label></div>
+  <div class="notice n-info"><i data-i="info"></i><span>Cargos arquivados não contam no limite e não aparecem na escolha de cargo. Desarquivar volta a contar: com 3 de 3 cargos, libere uma vaga ou faça upgrade antes.</span></div>
+  <ul class="stack">
+    <li class="card">
+      <a class="lrow" href="#/empresa/cargos/12"><span class="grow"><span class="row wrap" style="gap:8px"><span class="b">Padeiro</span><span class="badge bg-neutral"><i data-i="archive"></i>Arquivado</span></span><span class="arch-meta">Arquivado em 15/11/2026 · Seg–Sáb · 40&nbsp;h/semana</span><span class="arch-meta">Já teve colaboradores, por isso não pode ser excluído.</span></span><i data-i="chevron-right" class="chev"></i></a>
+      <div class="day-f"><button class="btn btn-secondary btn-sm" aria-label="Desarquivar o cargo Padeiro"><i data-i="archive-restore" class="s16"></i>Desarquivar</button></div>
+    </li>
+    <li class="card">
+      <a class="lrow" href="#/empresa/cargos/15"><span class="grow"><span class="row wrap" style="gap:8px"><span class="b">Estoquista</span><span class="badge bg-neutral"><i data-i="archive"></i>Arquivado</span></span><span class="arch-meta">Arquivado em 28/11/2026 · Seg–Sex · 44&nbsp;h/semana</span><span class="arch-meta">Nunca teve colaboradores.</span></span><i data-i="chevron-right" class="chev"></i></a>
+      <div class="day-f"><button class="btn btn-secondary btn-sm" aria-label="Desarquivar o cargo Estoquista"><i data-i="archive-restore" class="s16"></i>Desarquivar</button><button class="btn btn-danger-ghost btn-sm" style="margin-left:auto" aria-label="Excluir o cargo Estoquista"><i data-i="trash-2" class="s16"></i>Excluir</button></div>
+    </li>
+  </ul>
+</template>
+
+<!-- 14. Desarquivar recusado -->
+<template id="t-pos-unarch-full" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a>
+    <div class="page-head"><div><h1>Cargos</h1><p class="sub">3 ativos · 2 arquivados</p></div></div></div>
+  <div class="usage full" role="group" aria-label="Cargos: 3 de 3 usados. Limite atingido"><p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>3 de 3 cargos <span class="state">· limite atingido</span></p><div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div></div>
+  <div class="seg status" role="radiogroup" aria-label="Situação dos cargos"><label><input type="radio" name="ps14">Ativos (3)</label><label class="on"><input type="radio" name="ps14" checked>Arquivados (2)</label></div>
+  <ul class="stack">
+    <li class="card">
+      <a class="lrow" href="#/empresa/cargos/12"><span class="grow"><span class="row wrap" style="gap:8px"><span class="b">Padeiro</span><span class="badge bg-neutral"><i data-i="archive"></i>Arquivado</span></span><span class="arch-meta">Arquivado em 15/11/2026 · Seg–Sáb · 40&nbsp;h/semana</span><span class="arch-meta">Já teve colaboradores, por isso não pode ser excluído.</span></span><i data-i="chevron-right" class="chev"></i></a>
+      <div class="day-f"><button class="btn btn-secondary btn-sm" aria-label="Desarquivar o cargo Padeiro"><i data-i="archive-restore" class="s16"></i>Desarquivar</button></div>
+      <div style="padding:0 12px 12px"><div class="limerr" role="alert"><i data-i="circle-alert"></i><div><strong>Seu plano permite até 3 cargos.</strong><a class="upg demo-focus" href="#/empresa/plano"><i data-i="circle-arrow-up"></i>Fazer upgrade</a></div></div></div>
+    </li>
+    <li class="card">
+      <a class="lrow" href="#/empresa/cargos/15"><span class="grow"><span class="row wrap" style="gap:8px"><span class="b">Estoquista</span><span class="badge bg-neutral"><i data-i="archive"></i>Arquivado</span></span><span class="arch-meta">Arquivado em 28/11/2026 · Seg–Sex · 44&nbsp;h/semana</span><span class="arch-meta">Nunca teve colaboradores.</span></span><i data-i="chevron-right" class="chev"></i></a>
+      <div class="day-f"><button class="btn btn-secondary btn-sm" aria-label="Desarquivar o cargo Estoquista"><i data-i="archive-restore" class="s16"></i>Desarquivar</button><button class="btn btn-danger-ghost btn-sm" style="margin-left:auto" aria-label="Excluir o cargo Estoquista"><i data-i="trash-2" class="s16"></i>Excluir</button></div>
+    </li>
+  </ul>
+</template>
+
+<!-- 15. Editor sem membros -->
+<template id="t-pos-ed-empty" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa/cargos"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><div><h1>Caixa</h1><p class="sub">Nenhum membro com este cargo hoje</p></div></div></div>
+  <div class="l2r">
+    <form class="stack-lg" novalidate>
+      <section class="card pad stack">
+        <div class="field"><label for="cx-n">Nome do cargo</label><input class="input" id="cx-n" value="Caixa"></div>
+        <div class="swrow" style="padding:4px 0"><span class="grow"><label for="cx-np"><strong>Não registra ponto</strong></label><span class="help" id="cx-np-d" style="display:block">Para cargos como diretoria e sócios.</span></span><button type="button" class="switch" id="cx-np" role="switch" aria-checked="false" aria-describedby="cx-np-d"></button></div>
+      </section>
+      <section class="card pad stack"><h2 class="t">Jornada</h2><p class="summary"><i data-i="calendar"></i>Seg–Sáb · 4 marcações · 44 h/semana</p><p class="cap muted">Dias úteis, períodos, carga e vigência como em <a href="position-editor.html">Cargo e jornada</a>, variante 1.</p></section>
+      <div class="stack hide-d">
+        <button class="btn btn-primary btn-block">Salvar cargo</button>
+        <section class="card pad stack" aria-labelledby="ae15m"><h2 class="t" id="ae15m">Arquivar ou excluir</h2>
+          <div class="pos-acts">
+            <button type="button" class="btn btn-secondary btn-block demo-focus"><i data-i="archive"></i>Arquivar cargo</button>
+            <p class="why">Tira o cargo do limite do plano e da escolha de cargo. O histórico fica, e dá para desarquivar.</p>
+            <button type="button" class="btn btn-danger-ghost btn-block"><i data-i="trash-2"></i>Excluir cargo</button>
+            <p class="why">Apaga o cargo e os convites dele. Não dá para desfazer.</p>
+          </div></section>
+      </div>
+    </form>
+    <aside class="stack sticky-d hide-m">
+      <section class="card pad stack"><h2 class="t">Resumo</h2><p class="summary"><i data-i="calendar"></i>Seg–Sáb · 4 marcações · 44 h/semana</p><p class="sm muted">Nenhum membro com este cargo hoje.</p><button class="btn btn-primary btn-block">Salvar cargo</button></section>
+      <section class="card pad stack" aria-labelledby="ae15d"><h2 class="t" id="ae15d">Arquivar ou excluir</h2>
+        <div class="pos-acts">
+          <button type="button" class="btn btn-secondary btn-block demo-focus"><i data-i="archive"></i>Arquivar cargo</button>
+          <p class="why">Tira o cargo do limite do plano e da escolha de cargo. O histórico fica, e dá para desarquivar.</p>
+          <button type="button" class="btn btn-danger-ghost btn-block"><i data-i="trash-2"></i>Excluir cargo</button>
+          <p class="why">Apaga o cargo e os convites dele. Não dá para desfazer.</p>
+        </div></section>
+    </aside>
+  </div>
+</template>
+
+<!-- 16. Editor com membros -->
+<template id="t-pos-ed-members" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa/cargos"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><div><h1>Atendente</h1><p class="sub">6 membros com este cargo</p></div></div></div>
+  <div class="l2r">
+    <form class="stack-lg" novalidate>
+      <section class="card pad stack">
+        <div class="field"><label for="at-n">Nome do cargo</label><input class="input" id="at-n" value="Atendente"></div>
+        <div class="swrow" style="padding:4px 0"><span class="grow"><label for="at-np"><strong>Não registra ponto</strong></label><span class="help" id="at-np-d" style="display:block">Para cargos como diretoria e sócios.</span></span><button type="button" class="switch" id="at-np" role="switch" aria-checked="false" aria-describedby="at-np-d"></button></div>
+      </section>
+      <section class="card pad stack"><h2 class="t">Jornada</h2><p class="summary"><i data-i="calendar"></i>Seg–Sex · 4 marcações · 44 h/semana</p><p class="cap muted">Editar nome e jornada continua permitido com a empresa no limite de cargos.</p></section>
+      <div class="stack hide-d">
+        <button class="btn btn-primary btn-block">Salvar cargo</button>
+        <section class="card pad stack" aria-labelledby="ae16m"><h2 class="t" id="ae16m">Arquivar ou excluir</h2>
+          <div class="pos-acts">
+            <button type="button" class="btn btn-secondary btn-block" aria-disabled="true" aria-describedby="why-16m"><i data-i="archive"></i>Arquivar cargo</button>
+            <button type="button" class="btn btn-danger-ghost btn-block" aria-disabled="true" aria-describedby="why-16m"><i data-i="trash-2"></i>Excluir cargo</button>
+            <p class="why" id="why-16m">6 membros têm este cargo. Troque o cargo deles para poder arquivar ou excluir.</p>
+            <a class="upg" href="#/empresa/membros"><i data-i="users"></i>Ir para Membros</a>
+          </div></section>
+      </div>
+    </form>
+    <aside class="stack sticky-d hide-m">
+      <section class="card pad stack"><h2 class="t">Resumo</h2><p class="summary"><i data-i="calendar"></i>Seg–Sex · 4 marcações · 44 h/semana</p><p class="sm muted">6 membros com este cargo.</p><button class="btn btn-primary btn-block">Salvar cargo</button></section>
+      <section class="card pad stack" aria-labelledby="ae16d"><h2 class="t" id="ae16d">Arquivar ou excluir</h2>
+        <div class="pos-acts">
+          <button type="button" class="btn btn-secondary btn-block" aria-disabled="true" aria-describedby="why-16d"><i data-i="archive"></i>Arquivar cargo</button>
+          <button type="button" class="btn btn-danger-ghost btn-block" aria-disabled="true" aria-describedby="why-16d"><i data-i="trash-2"></i>Excluir cargo</button>
+          <p class="why" id="why-16d">6 membros têm este cargo. Troque o cargo deles para poder arquivar ou excluir.</p>
+          <a class="upg" href="#/empresa/membros"><i data-i="users"></i>Ir para Membros</a>
+        </div></section>
+    </aside>
+  </div>
+</template>
+
+<!-- 17. Confirmação de arquivar -->
+<template id="t-pos-conf-arch" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-pos-arch">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><h1>Caixa</h1></div></div>
+</template>
+<template id="o-pos-arch">
+  <div class="sheet-h"><h2 id="{T}">Arquivar o cargo Caixa?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <ul class="conf-list">
+    <li><i data-i="circle-arrow-down"></i><span>Deixa de contar no limite do plano: de <strong>3 de 3</strong> para <strong>2 de 3 cargos</strong>.</span></li>
+    <li><i data-i="eye-off"></i><span>Sai da lista de cargos ativos e da escolha de cargo em convites e trocas de cargo.</span></li>
+    <li><i data-i="ban"></i><span><strong>2 convites ativos</strong> deste cargo serão revogados.</span></li>
+    <li><i data-i="history"></i><span>O histórico fica: jornadas, marcações e ex-membros continuam com o nome "Caixa".</span></li>
+    <li><i data-i="archive-restore"></i><span>Você pode desarquivar depois, se houver vaga no plano.</span></li>
+  </ul>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block demo-focus"><i data-i="archive"></i>Arquivar cargo</button></div>
+</template>
+
+<!-- 18. Confirmação de excluir -->
+<template id="t-pos-conf-del" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-pos-del">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><h1>Caixa</h1></div></div>
+</template>
+<template id="o-pos-del">
+  <div class="sheet-h"><h2 id="{T}">Excluir o cargo Caixa?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <ul class="conf-list">
+    <li><i data-i="trash-2"></i><span>O cargo e a jornada dele são apagados.</span></li>
+    <li><i data-i="ban"></i><span><strong>Os 2 convites</strong> deste cargo serão revogados e removidos.</span></li>
+    <li><i data-i="triangle-alert"></i><span>Não dá para desfazer. Se quiser só tirar o cargo do limite, arquive.</span></li>
+  </ul>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block demo-focus">Cancelar</button><button class="btn btn-danger btn-block"><i data-i="trash-2"></i>Excluir cargo</button></div>
+</template>
+
+<!-- 19. 409 com sugestão de arquivar -->
+<template id="t-pos-409" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-pos-409">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><h1>Caixa</h1></div></div>
+</template>
+<template id="o-pos-409">
+  <div class="sheet-h"><h2 id="{T}">Não dá para excluir o cargo Caixa</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span>Este cargo já teve colaboradores e não pode ser excluído. Arquive-o para tirá-lo do limite.</span></div>
+  <p class="b">Ao arquivar:</p>
+  <ul class="conf-list">
+    <li><i data-i="circle-arrow-down"></i><span>Deixa de contar no limite: de <strong>3 de 3</strong> para <strong>2 de 3 cargos</strong>.</span></li>
+    <li><i data-i="ban"></i><span>Os convites ativos deste cargo são revogados.</span></li>
+    <li><i data-i="history"></i><span>O histórico dos ex-membros continua com o nome "Caixa".</span></li>
+  </ul>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block demo-focus"><i data-i="archive"></i>Arquivar cargo</button></div>
+</template>
+
+<!-- 20. Editor só leitura (arquivado) -->
+<template id="t-pos-ro" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa/cargos?situacao=arquivados"><i data-i="chevron-left"></i>Cargos</a><div class="page-head"><div class="row wrap" style="gap:10px;align-items:center"><h1>Padeiro</h1><span class="badge bg-neutral"><i data-i="archive"></i>Arquivado</span></div></div></div>
+  <div class="notice n-neutral"><i data-i="archive"></i><span><strong>Este cargo está arquivado</strong> desde 15/11/2026. Ele não conta no limite do plano e não aparece na escolha de cargo. Para mudar o nome ou a jornada, desarquive.</span></div>
+  <div class="l2r">
+    <div class="stack-lg">
+      <section class="card pad stack" aria-labelledby="ro-d"><h2 class="t" id="ro-d">Dados do cargo</h2>
+        <dl class="dl"><dt>Nome</dt><dd>Padeiro</dd><dt>Registra ponto</dt><dd>Sim</dd><dt>Jornada</dt><dd>Diferente por dia</dd><dt>Dias úteis</dt><dd>Seg–Sáb</dd><dt>Carga semanal</dt><dd class="tnum">40 h</dd><dt>Vale desde</dt><dd class="tnum">01/03/2026</dd></dl></section>
+      <section class="card pad stack" aria-labelledby="ro-p"><h2 class="t" id="ro-p">Períodos de segunda a sexta</h2>
+        <ol class="ro-periods"><li><span class="num" aria-hidden="true">1</span>Entrada<span class="t">05:00</span></li><li><span class="num" aria-hidden="true">2</span>Pausa<span class="t">09:00</span></li><li><span class="num" aria-hidden="true">3</span>Retorno<span class="t">09:20</span></li><li><span class="num" aria-hidden="true">4</span>Saída<span class="t">12:40</span></li></ol>
+        <p class="cap muted">Sábado: Entrada 05:00 · Saída 09:00 (2 marcações).</p></section>
+      <section class="card pad stack" aria-labelledby="ro-h"><h2 class="t" id="ro-h">Histórico</h2><p class="sm">3 pessoas já tiveram este cargo. As marcações e os vínculos passados continuam mostrando "Padeiro".</p></section>
+      <div class="stack hide-d">
+        <button class="btn btn-primary btn-block"><i data-i="archive-restore"></i>Desarquivar</button>
+        <p class="sm muted">Volta a contar no limite do plano (hoje 3 de 3 cargos). Já teve colaboradores, então não pode ser excluído.</p>
+      </div>
+    </div>
+    <aside class="stack sticky-d hide-m">
+      <section class="card pad stack"><h2 class="t">Resumo</h2><p class="summary"><i data-i="calendar"></i>Seg–Sáb · por dia · 40 h/semana</p><button class="btn btn-primary btn-block"><i data-i="archive-restore"></i>Desarquivar</button><p class="sm muted">Volta a contar no limite do plano (hoje 3 de 3 cargos). Já teve colaboradores, então não pode ser excluído.</p></section>
+    </aside>
+  </div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

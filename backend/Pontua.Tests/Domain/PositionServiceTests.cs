@@ -30,8 +30,10 @@ public class PositionServiceTests
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
+    private readonly Mock<IInvitationRepository<Invitation>> _invitations = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<ICompanyAccessPolicy> _access = new();
+    private readonly Mock<IPlanLimitGuard> _planLimitGuard = new();
     private readonly Mock<IClock> _clock = new();
     private readonly ScheduleInputValidator _scheduleValidator = new();
     private readonly PositionService _sut;
@@ -72,6 +74,7 @@ public class PositionServiceTests
             return s;
         });
         _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<Schedule>());
+        _positions.Setup(r => r.ListWithMemberHistoryAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new HashSet<long>());
 
         SetupMembers();
 
@@ -80,8 +83,10 @@ public class PositionServiceTests
             _schedules.Object,
             _members.Object,
             _companies.Object,
+            _invitations.Object,
             _unitOfWork.Object,
             _access.Object,
+            _planLimitGuard.Object,
             new CompanyClock(_clock.Object),
             _clock.Object,
             new PositionInsertInfoValidator(),
@@ -342,7 +347,8 @@ public class PositionServiceTests
     [Fact]
     public async Task CreateAsync_ShouldThrowConflict_WhenNameAlreadyExistsInCompany()
     {
-        _positions.Setup(r => r.ExistsNameAsync(COMPANY, "Atendente", null)).ReturnsAsync(true);
+        _positions.Setup(r => r.GetByNameAsync(COMPANY, "Atendente"))
+            .ReturnsAsync(new Position { PositionId = ATENDENTE, CompanyId = COMPANY, Name = "Atendente" });
 
         var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new PositionInsertInfo { Name = " Atendente ", Schedule = Weekly() });
 
@@ -460,26 +466,30 @@ public class PositionServiceTests
     }
 
     [Fact]
-    public async Task DeleteAsync_ShouldThrowConflict_WhenPositionHasHistoryButNoActiveMembers()
+    public async Task DeleteAsync_ShouldThrowConflictSuggestingArchive_WhenPositionHadMembersButHasNoActiveOnes()
     {
         _positions.Setup(r => r.GetByIdAsync(COMPANY, 60)).ReturnsAsync(new Position { PositionId = 60, CompanyId = COMPANY, Name = "Antigo" });
-        _positions.Setup(r => r.HasHistoryAsync(60)).ReturnsAsync(true);
+        _positions.Setup(r => r.HasMemberHistoryAsync(60)).ReturnsAsync(true);
 
         var act = () => _sut.DeleteAsync(COMPANY, OWNER_USER, 60);
 
-        await act.Should().ThrowAsync<ConflictException>();
+        (await act.Should().ThrowAsync<ConflictException>()).Which.Message
+            .Should().Be("Este cargo já teve colaboradores e não pode ser excluído. Arquive-o para tirá-lo do limite.");
         _positions.Verify(r => r.DeleteAsync(It.IsAny<long>()), Times.Never);
     }
 
     [Fact]
-    public async Task DeleteAsync_ShouldDeletePosition_WhenItWasNeverUsed()
+    public async Task DeleteAsync_ShouldDeletePositionInATransaction_WhenItNeverHadMembersEvenWithInvitations()
     {
+        // Convites (de qualquer status) não geram histórico de pessoa: o repositório os remove junto com as jornadas (R-12).
         _positions.Setup(r => r.GetByIdAsync(COMPANY, 60)).ReturnsAsync(new Position { PositionId = 60, CompanyId = COMPANY, Name = "Novo" });
-        _positions.Setup(r => r.HasHistoryAsync(60)).ReturnsAsync(false);
+        _positions.Setup(r => r.HasMemberHistoryAsync(60)).ReturnsAsync(false);
 
         await _sut.DeleteAsync(COMPANY, OWNER_USER, 60);
 
         _positions.Verify(r => r.DeleteAsync(60), Times.Once);
+        _unitOfWork.Verify(u => u.BeginTransactionAsync(), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
     }
 
     [Fact]
@@ -632,5 +642,361 @@ public class PositionServiceTests
         info.RecordsPunches.Should().BeFalse();
         info.CurrentSchedule!.ScheduleId.Should().Be(4);
         info.ScheduleHistory!.Select(s => s.RecordsPunches).Should().Equal(true, false, true);
+    }
+
+    // ---------------------------------------------------------------- Limite de cargos (004, adendo)
+
+    private static readonly DateTime ARCHIVED_UTC = new(2026, 11, 20, 2, 0, 0, DateTimeKind.Utc); // 19/11 23:00 em SP
+    private const long ANTIGO = 60;
+
+    private Position SetupArchived(long positionId = ANTIGO, string name = "Antigo")
+    {
+        var position = new Position
+        {
+            PositionId = positionId, CompanyId = COMPANY, Name = name, ArchivedAt = ARCHIVED_UTC, ArchivedByUserId = OWNER_USER
+        };
+        _positions.Setup(r => r.GetByIdAsync(COMPANY, positionId)).ReturnsAsync(position);
+        return position;
+    }
+
+    private Position SetupUnused(long positionId = ANTIGO, string name = "Antigo")
+    {
+        var position = new Position { PositionId = positionId, CompanyId = COMPANY, Name = name };
+        _positions.Setup(r => r.GetByIdAsync(COMPANY, positionId)).ReturnsAsync(position);
+        return position;
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldCheckThePlanLimitInsideTheTransaction_BeforeInserting()
+    {
+        var order = new List<string>();
+        _unitOfWork.Setup(u => u.BeginTransactionAsync()).Callback(() => order.Add("begin")).Returns(Task.CompletedTask);
+        _planLimitGuard.Setup(g => g.EnsureCanAddPositionAsync(COMPANY)).Callback(() => order.Add("guard")).Returns(Task.CompletedTask);
+        _positions.Setup(r => r.InsertAsync(It.IsAny<Position>())).Callback(() => order.Add("insert"))
+            .ReturnsAsync((Position p) => { p.PositionId = 50; return p; });
+
+        await _sut.CreateAsync(COMPANY, OWNER_USER, new PositionInsertInfo { Name = "Repositor", Schedule = Weekly() });
+
+        order.Should().Equal("begin", "guard", "insert");
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldRefuseWithPlanCode_WhenPositionLimitIsReached()
+    {
+        _planLimitGuard.Setup(g => g.EnsureCanAddPositionAsync(COMPANY)).ThrowsAsync(
+            new PlanLimitException(PlanLimitException.PLAN_LIMIT_POSITIONS, "Seu plano permite até 3 cargos."));
+
+        var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new PositionInsertInfo { Name = "Repositor", Schedule = Weekly() });
+
+        var error = (await act.Should().ThrowAsync<PlanLimitException>()).Which;
+        error.Code.Should().Be("plan_limit_positions");
+        error.Message.Should().Be("Seu plano permite até 3 cargos.");
+        _positions.Verify(r => r.InsertAsync(It.IsAny<Position>()), Times.Never);
+        _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldThrowConflictSuggestingUnarchive_WhenNameBelongsToAnArchivedPosition()
+    {
+        _positions.Setup(r => r.GetByNameAsync(COMPANY, "antigo")).ReturnsAsync(new Position
+        {
+            PositionId = ANTIGO, CompanyId = COMPANY, Name = "Antigo", ArchivedAt = ARCHIVED_UTC
+        });
+
+        var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new PositionInsertInfo { Name = "antigo", Schedule = Weekly() });
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.Message
+            .Should().Be(PositionService.DUPLICATE_ARCHIVED_NAME_MESSAGE);
+        _planLimitGuard.Verify(g => g.EnsureCanAddPositionAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateAndSaveSchedule_ShouldStillBeAllowed_WhenCompanyIsAtTheLimit()
+    {
+        // FR-007a: editar nome e jornada não passa pelo limite.
+        await _sut.UpdateAsync(COMPANY, OWNER_USER, ATENDENTE, new PositionUpdateInfo { Name = "Atendente de balcão" });
+        await _sut.SaveScheduleAsync(COMPANY, OWNER_USER, ATENDENTE, Weekly(TODAY.AddDays(2)));
+
+        _planLimitGuard.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ShouldThrowBusinessRule_WhenPositionHasActiveMembers_EvenWithoutCheckingHistory()
+    {
+        var act = () => _sut.DeleteAsync(COMPANY, OWNER_USER, ATENDENTE);
+
+        (await act.Should().ThrowAsync<BusinessRuleException>()).Which.Message.Should().Be(PositionService.HAS_ACTIVE_MEMBERS_MESSAGE);
+        _positions.Verify(r => r.HasMemberHistoryAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ShouldDeleteArchivedPosition_WhenItNeverHadMembers()
+    {
+        SetupArchived();
+        _positions.Setup(r => r.HasMemberHistoryAsync(ANTIGO)).ReturnsAsync(false);
+
+        await _sut.DeleteAsync(COMPANY, OWNER_USER, ANTIGO);
+
+        _positions.Verify(r => r.DeleteAsync(ANTIGO), Times.Once);
+    }
+
+    [Fact]
+    public async Task ArchiveAsync_ShouldThrowBusinessRule_WhenAMemberHasThePositionToday()
+    {
+        var act = () => _sut.ArchiveAsync(COMPANY, OWNER_USER, CAIXA);
+
+        (await act.Should().ThrowAsync<BusinessRuleException>()).Which.Message
+            .Should().Be("Este cargo tem colaboradores. Troque o cargo deles antes de arquivar.");
+        _positions.Verify(r => r.UpdateAsync(It.IsAny<Position>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ArchiveAsync_ShouldThrowBusinessRule_WhenAMemberIsScheduledToJoinThePosition()
+    {
+        // Membro 14 passa para "Futuro" amanhã: hoje ninguém está no cargo, mas o vínculo agendado bloqueia.
+        const long FUTURO = 42;
+        SetupUnused(FUTURO, "Futuro");
+        var history = new List<MemberPosition>
+        {
+            new() { MemberId = 12, PositionId = ATENDENTE, EffectiveFrom = TODAY.AddDays(-30) },
+            new() { MemberId = 14, PositionId = CAIXA, EffectiveFrom = TODAY.AddDays(-30) },
+            new() { MemberId = 14, PositionId = FUTURO, EffectiveFrom = TODAY.AddDays(5) }
+        };
+        _members.Setup(r => r.ListPositionHistoryAsync(It.IsAny<IEnumerable<long>>()))
+            .ReturnsAsync((IEnumerable<long> ids) => history.Where(mp => ids.Contains(mp.MemberId)).ToList());
+
+        var act = () => _sut.ArchiveAsync(COMPANY, OWNER_USER, FUTURO);
+
+        await act.Should().ThrowAsync<BusinessRuleException>();
+    }
+
+    [Fact]
+    public async Task ArchiveAsync_ShouldArchiveAndRevokeActiveInvitations_WhenOnlyFormerMembersHadThePosition()
+    {
+        // Membro 15 (desativado) esteve no cargo; ninguém ativo está nele hoje nem no futuro.
+        var position = SetupUnused();
+        var history = new List<MemberPosition>
+        {
+            new() { MemberId = 12, PositionId = ANTIGO, EffectiveFrom = TODAY.AddDays(-60) },
+            new() { MemberId = 12, PositionId = ATENDENTE, EffectiveFrom = TODAY.AddDays(-30) },
+            new() { MemberId = 15, PositionId = ANTIGO, EffectiveFrom = TODAY.AddDays(-30) }
+        };
+        _members.Setup(r => r.ListPositionHistoryAsync(It.IsAny<IEnumerable<long>>()))
+            .ReturnsAsync((IEnumerable<long> ids) => history.Where(mp => ids.Contains(mp.MemberId)).ToList());
+        _invitations.Setup(r => r.RevokeActiveByPositionAsync(ANTIGO, NOW)).ReturnsAsync(2);
+
+        await _sut.ArchiveAsync(COMPANY, OWNER_USER, ANTIGO);
+
+        position.ArchivedAt.Should().Be(NOW);
+        position.ArchivedByUserId.Should().Be(OWNER_USER);
+        _positions.Verify(r => r.UpdateAsync(position), Times.Once);
+        _invitations.Verify(r => r.RevokeActiveByPositionAsync(ANTIGO, NOW), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task ArchiveAsync_ShouldDoNothing_WhenPositionIsAlreadyArchived()
+    {
+        var position = SetupArchived();
+
+        await _sut.ArchiveAsync(COMPANY, OWNER_USER, ANTIGO);
+
+        position.ArchivedAt.Should().Be(ARCHIVED_UTC);
+        _positions.Verify(r => r.UpdateAsync(It.IsAny<Position>()), Times.Never);
+        _invitations.Verify(r => r.RevokeActiveByPositionAsync(It.IsAny<long>(), It.IsAny<DateTime>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ArchiveAndUnarchive_ShouldThrowForbidden_WhenUserIsNotOwner()
+    {
+        var archive = () => _sut.ArchiveAsync(COMPANY, EMPLOYEE_USER, ATENDENTE);
+        var unarchive = () => _sut.UnarchiveAsync(COMPANY, EMPLOYEE_USER, ATENDENTE);
+
+        await archive.Should().ThrowAsync<ForbiddenException>();
+        await unarchive.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task UnarchiveAsync_ShouldClearArchiveThroughTheGuard()
+    {
+        var position = SetupArchived();
+
+        await _sut.UnarchiveAsync(COMPANY, OWNER_USER, ANTIGO);
+
+        position.ArchivedAt.Should().BeNull();
+        position.ArchivedByUserId.Should().BeNull();
+        _planLimitGuard.Verify(g => g.EnsureCanAddPositionAsync(COMPANY), Times.Once);
+        _positions.Verify(r => r.UpdateAsync(position), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task UnarchiveAsync_ShouldRefuseWithPlanCode_WhenThereIsNoRoomInTheLimit()
+    {
+        var position = SetupArchived();
+        _planLimitGuard.Setup(g => g.EnsureCanAddPositionAsync(COMPANY)).ThrowsAsync(
+            new PlanLimitException(PlanLimitException.PLAN_LIMIT_POSITIONS, "Seu plano permite até 3 cargos."));
+
+        var act = () => _sut.UnarchiveAsync(COMPANY, OWNER_USER, ANTIGO);
+
+        (await act.Should().ThrowAsync<PlanLimitException>()).Which.Code.Should().Be("plan_limit_positions");
+        position.ArchivedAt.Should().Be(ARCHIVED_UTC);
+        _positions.Verify(r => r.UpdateAsync(It.IsAny<Position>()), Times.Never);
+        _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task UnarchiveAsync_ShouldDoNothing_WhenPositionIsActive()
+    {
+        await _sut.UnarchiveAsync(COMPANY, OWNER_USER, ATENDENTE);
+
+        _planLimitGuard.VerifyNoOtherCalls();
+        _positions.Verify(r => r.UpdateAsync(It.IsAny<Position>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ShouldRefuse_WhenPositionIsArchived()
+    {
+        SetupArchived();
+
+        var act = () => _sut.UpdateAsync(COMPANY, OWNER_USER, ANTIGO, new PositionUpdateInfo { Name = "Outro" });
+
+        var error = (await act.Should().ThrowAsync<PositionArchivedException>()).Which;
+        error.Message.Should().Be("Este cargo está arquivado.");
+        error.Code.Should().Be("position_archived");
+        error.Should().NotBeOfType<PlanLimitException>();
+        _positions.Verify(r => r.UpdateAsync(It.IsAny<Position>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SaveScheduleAsync_ShouldRefuse_WhenPositionIsArchived()
+    {
+        SetupArchived();
+
+        var act = () => _sut.SaveScheduleAsync(COMPANY, OWNER_USER, ANTIGO, Weekly(TODAY.AddDays(1)));
+
+        var error = (await act.Should().ThrowAsync<PositionArchivedException>()).Which;
+        error.Message.Should().Be("Este cargo está arquivado.");
+        error.Code.Should().Be("position_archived");
+        _schedules.Verify(r => r.InsertAsync(It.IsAny<Schedule>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null, new long[] { ATENDENTE, CAIXA })]
+    [InlineData("", new long[] { ATENDENTE, CAIXA })]
+    [InlineData("active", new long[] { ATENDENTE, CAIXA })]
+    [InlineData("ARCHIVED", new long[] { ANTIGO })]
+    [InlineData("all", new long[] { ATENDENTE, ANTIGO, CAIXA })]
+    public async Task ListAsync_ShouldFilterByStatus_DefaultingToActive(string? status, long[] expected)
+    {
+        _positions.Setup(r => r.ListByCompanyAsync(COMPANY)).ReturnsAsync(new List<Position>
+        {
+            new() { PositionId = ATENDENTE, CompanyId = COMPANY, Name = "Atendente" },
+            new() { PositionId = ANTIGO, CompanyId = COMPANY, Name = "Antigo", ArchivedAt = ARCHIVED_UTC },
+            new() { PositionId = CAIXA, CompanyId = COMPANY, Name = "Caixa" }
+        });
+
+        var list = await _sut.ListAsync(COMPANY, EMPLOYEE_USER, status);
+
+        list.Select(p => p.PositionId).Should().BeEquivalentTo(expected);
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldExposeArchivedAtAsLocalDate_AndNullForActive()
+    {
+        _positions.Setup(r => r.ListByCompanyAsync(COMPANY)).ReturnsAsync(new List<Position>
+        {
+            new() { PositionId = ATENDENTE, CompanyId = COMPANY, Name = "Atendente" },
+            new() { PositionId = ANTIGO, CompanyId = COMPANY, Name = "Antigo", ArchivedAt = ARCHIVED_UTC }
+        });
+
+        var list = await _sut.ListAsync(COMPANY, OWNER_USER, "all");
+
+        list.Single(p => p.PositionId == ANTIGO).ArchivedAt.Should().Be(new DateOnly(2026, 11, 19), "02:00 UTC = 23:00 do dia anterior em São Paulo");
+        list.Single(p => p.PositionId == ATENDENTE).ArchivedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldThrowValidation_WhenStatusIsUnknown()
+    {
+        var act = () => _sut.ListAsync(COMPANY, OWNER_USER, "deleted");
+
+        (await act.Should().ThrowAsync<ValidationException>()).Which.Errors.Should().Contain(e => e.Field == "status");
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldStillReadArchivedPositionWithHistory()
+    {
+        SetupArchived();
+        _schedules.Setup(r => r.ListByPositionsAsync(It.IsAny<IEnumerable<long>>()))
+            .ReturnsAsync(new List<Schedule> { Version(1, ANTIGO, TODAY.AddDays(-90)) });
+
+        var info = await _sut.GetAsync(COMPANY, EMPLOYEE_USER, ANTIGO);
+
+        info.Name.Should().Be("Antigo");
+        info.ArchivedAt.Should().Be(new DateOnly(2026, 11, 19));
+        info.ScheduleHistory.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void PositionInfo_ShouldAlwaysSerializeArchivedAt()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            new[] { new PositionInfo { PositionId = 1, Name = "A" }, new PositionInfo { PositionId = 2, Name = "B", ArchivedAt = new DateOnly(2026, 11, 19) } },
+            new System.Text.Json.JsonSerializerOptions().ConfigurePontuaJson());
+
+        json.Should().Contain("\"archivedAt\":null").And.Contain("\"archivedAt\":\"2026-11-19\"");
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldExposeHasMemberHistory_WithASingleBatchQuery()
+    {
+        _positions.Setup(r => r.ListByCompanyAsync(COMPANY)).ReturnsAsync(new List<Position>
+        {
+            new() { PositionId = ATENDENTE, CompanyId = COMPANY, Name = "Atendente" },
+            new() { PositionId = ANTIGO, CompanyId = COMPANY, Name = "Antigo", ArchivedAt = ARCHIVED_UTC },
+            new() { PositionId = CAIXA, CompanyId = COMPANY, Name = "Caixa" }
+        });
+        _positions.Setup(r => r.ListWithMemberHistoryAsync(It.IsAny<IEnumerable<long>>()))
+            .ReturnsAsync(new HashSet<long> { ATENDENTE, ANTIGO });
+
+        var list = await _sut.ListAsync(COMPANY, OWNER_USER, "all");
+
+        list.Single(p => p.PositionId == ATENDENTE).HasMemberHistory.Should().BeTrue();
+        list.Single(p => p.PositionId == ANTIGO).HasMemberHistory.Should().BeTrue();
+        list.Single(p => p.PositionId == CAIXA).HasMemberHistory.Should().BeFalse();
+        _positions.Verify(r => r.ListWithMemberHistoryAsync(It.IsAny<IEnumerable<long>>()), Times.Once);
+        _positions.Verify(r => r.HasMemberHistoryAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetAsync_ShouldExposeHasMemberHistory(bool hasHistory)
+    {
+        SetupArchived();
+        _positions.Setup(r => r.HasMemberHistoryAsync(ANTIGO)).ReturnsAsync(hasHistory);
+
+        var info = await _sut.GetAsync(COMPANY, EMPLOYEE_USER, ANTIGO);
+
+        info.HasMemberHistory.Should().Be(hasHistory);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldReturnHasMemberHistoryFalse()
+    {
+        var info = await _sut.CreateAsync(COMPANY, OWNER_USER, new PositionInsertInfo { Name = "Repositor", Schedule = Weekly() });
+
+        info.HasMemberHistory.Should().BeFalse();
+        info.ArchivedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public void PositionInfo_ShouldAlwaysSerializeHasMemberHistory()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new PositionInfo { PositionId = 1, Name = "A" },
+            new System.Text.Json.JsonSerializerOptions().ConfigurePontuaJson());
+
+        json.Should().Contain("\"hasMemberHistory\":false");
     }
 }

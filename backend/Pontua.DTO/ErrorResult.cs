@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Pontua.DTO.Plans;
 
 namespace Pontua.DTO;
 
@@ -13,6 +14,19 @@ public class ErrorResult
 
     [JsonPropertyName("erros")]
     public List<ErrorItem> Erros { get; set; } = new();
+
+    /// <summary>
+    /// Código legível pelo app (004, R-07): <c>plan_limit_teams</c>, <c>plan_limit_members</c>,
+    /// <c>plan_downgrade_blocked</c> ou <c>payment_declined</c>. Omitido quando nulo.
+    /// </summary>
+    [JsonPropertyName("codigo")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Codigo { get; set; }
+
+    /// <summary>Diferença para caber no plano de destino (só em <c>plan_downgrade_blocked</c>). Omitido quando nulo.</summary>
+    [JsonPropertyName("gap")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DowngradeGapInfo? Gap { get; set; }
 }
 
 public class ErrorItem

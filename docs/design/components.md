@@ -886,3 +886,399 @@ na empresa e na equipe Loja Norte." (ou "…e fica sem equipe.") + "Remover da e
 | `InvitationRow` / convite público | mostra "Equipe: Loja Centro" quando houver; formulário do responsável ganha `Select` opcional "Equipe (opcional)" |
 | `DayCard` no Histórico próprio | variante "Não registra ponto" (§12.12) e "Incluir marcação" oculto nesses dias |
 | Conteúdo da aba "Meu ponto" | **Atenção ao nome**: `ui-routes.md` chama de `ClockPanel` o conteúdo extraído da `ClockPage`, mas §2.1 já usa `ClockPanel` para o cartão navy do relógio. Sugestão: o extraído se chama `ClockTabContent` (ou `PunchArea`) e contém `ClockPanel` + `PunchButton` + `TodayTimeline`. Sem mudança visual; dentro da aba, o `h1` da página é "Início" (oculto) e as seções mantêm seus `h2` |
+
+---
+
+## 13. Planos — feature 004
+
+Tarefa T001 da feature [`004-planos-assinatura`](../../specs/004-planos-assinatura/spec.md) ·
+contratos [`ui-routes.md`](../../specs/004-planos-assinatura/contracts/ui-routes.md) e
+[`api.md`](../../specs/004-planos-assinatura/contracts/api.md) · mockups
+[`plan.html`](./screens/plan.html) (`/empresa/plano`) e
+[`plan-limits.html`](./screens/plan-limits.html) (estados de limite em equipes, convites,
+membros, aceite e `/empresa`).
+
+A direção continua **Expediente**. **Nenhum token novo**: a feature só recombina cores já
+validadas (contraste em [`REVIEW.md`](./REVIEW.md#feature-004--revisão-de-contraste-e-foco-t004)).
+As regras da §0 (hover, foco, pressionado, desabilitado, carregando, erro) valem para tudo; as
+tabelas só listam o que é específico. Textos no namespace i18n `plano` (e ajustes em `equipes`,
+`membros`, `convites`, `empresa`).
+
+### 13.0 Decisões visuais
+
+| Decisão | Motivo |
+|---|---|
+| Plano **atual** = borda 2 px `primary` no cartão + selo **sólido** [`Check` Plano atual · `bg-primary text-on-primary`] | três pistas (borda, texto, ícone); é o único selo cheio da página, então se destaca sem cor nova |
+| "economize X%" = selo [`Percent` · `primary-soft`/`primary`] | verde fica reservado para "deu certo" (DIRECTION §2); desconto é informação, não resultado |
+| Troca agendada = `warning` (selo [`CalendarClock` Muda em 02/12/2027]) | mesma semântica de "Pendente": algo que ainda vai acontecer |
+| Pagamento simulado = aviso `primary-soft` com `FlaskConical` | informativo e permanente; não é erro nem alerta, mas precisa ser lido (FR-023) |
+| Uso no limite = `warning` + texto "limite atingido"; acima = `danger` + "acima do limite" | a barra é **opcional e redundante**; o texto sempre diz o estado |
+| Vagas reservadas em convites = segmento **hachurado** da barra (listras `primary` sobre `surface-2`) | distingue "ocupado por membro" de "reservado por convite" pela forma |
+| Upgrade = `CircleArrowUp`; mudar para menor = `CircleArrowDown` | direção da troca legível sem cor |
+| Grátis não tem periodicidade | o cartão mostra "R$ 0 · sem cobrança" nos dois modos do seletor |
+
+Formatação: valores com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`
+(o "R$ " sai com espaço inseparável e nunca quebra). Equivalente mensal do anual =
+`Math.round(yearlyCents / 12)` → Equipe R$ 33,25 · Empresa R$ 79,92 · Ilimitado R$ 187,42.
+Desconto: `Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })` → "16,7", "20", "25".
+Datas `DD/MM/AAAA` a partir de `YYYY-MM-DD` **sem** conversão de fuso (já vêm no fuso da
+empresa; não usar `new Date("2027-12-02")`, que vira UTC). Números com `tabular-nums`.
+
+### 13.1 SimulatedPaymentNotice (faixa "Pagamento simulado")
+
+| Parte | Especificação |
+|---|---|
+| Onde | primeiro bloco de `/empresa/plano` (acima de "Seu plano") e repetido no `PlanChangeModal` (acima do rodapé), sempre que `overview.paymentMode === "simulated"`, em todos os ambientes |
+| Visual | `Notice` (§7.3) `info`: `rounded-md bg-primary-soft`, padding 12/14, ícone `FlaskConical` 20 px `text-primary`, texto `body-sm text-text`: "**Pagamento simulado:** nenhuma cobrança é feita." |
+| Comportamento | não dispensável (sem `X`); não gruda no topo (a `OfflineBanner` já usa essa posição); `role="note"` (não interrompe o leitor de tela) |
+| Offline | não aparece no estado offline (sem `overview` não há `paymentMode`) |
+
+### 13.2 PlanUsage
+
+Props: `kind: "members" | "teams" | "positions"`, `used: number`, `limit: number | null` (`null` =
+ilimitado), `reserved?: number` (só `members`; vagas em convites pendentes), `showBar?: boolean`
+(padrão `true` nas páginas de gestão e em "Seu plano"; `false` no `OverLimitBanner`).
+
+| Parte | Especificação |
+|---|---|
+| Texto (sempre) | `body-sm` 600 `text-text`, `tabular-nums`: "8 de 10 colaboradores" + "· 2 vagas em convites" (`text-muted`, só com `reserved > 0`; singular "1 vaga em convite") · "3 de 5 equipes" · "3 de 3 cargos" (adendo; cargos não têm reserva) |
+| Ilimitado | ícone `Infinity` 16 px + "8 colaboradores · ilimitado" / "3 equipes · ilimitado" / "12 cargos · ilimitado"; **sem barra** |
+| Grátis + equipes (`limit = 0`) | não renderiza; `/empresa/equipes` mostra o estado vazio da §13.10 |
+| Barra (opcional) | trilho 8 px (`h-2`) `rounded-full bg-surface-2`; preenchimento `bg-primary` = `used/limit`; segmento hachurado `reserved/limit` logo depois: `repeating-linear-gradient(135deg, var(--pt-primary) 0 3px, var(--pt-surface-2) 3px 6px)`; `aria-hidden="true"` |
+| No limite (`used + reserved ≥ limit`, `used ≤ limit`) | preenchimento `bg-warning`; ícone `TriangleAlert` 16 px `text-warning` antes do texto + sufixo "· limite atingido" (`text-warning` 650) |
+| Acima do limite (`used > limit`) | barra cheia `bg-danger`; ícone `CircleAlert` 16 px + sufixo "· acima do limite" (`text-danger` 650) |
+| Acessibilidade | contêiner com `role="group"` + `aria-label` completo ("Colaboradores: 8 de 10 usados, 2 vagas reservadas em convites"); texto visível com `aria-hidden` para não ler duas vezes. Alternativa aceitável: deixar o texto visível legível e omitir o `aria-label` — nunca os dois |
+| Carregando | skeleton 16 × 160 px + trilho skeleton |
+
+Quem vê: 👑 em `/empresa/membros`, `/empresa/equipes` e `/empresa/cargos` (logo abaixo do `PageHeader`); 🧭 em
+`/empresa/convites`; todos em "Seu plano" de `/empresa/plano`.
+
+### 13.3 UpgradeLink
+
+Props: `canManage: boolean` (é o responsável), `variant?: "inline" | "button"` (padrão `inline`).
+
+| Variante | Visual | Uso |
+|---|---|---|
+| Responsável · `inline` | link do React Router `text-primary` 650, sublinhado, ícone `CircleArrowUp` 16 px à esquerda, "Fazer upgrade" → `/empresa/plano`; `inline-flex min-h-touch items-center` (alvo 44 px) | dentro de `PlanLimitError` e ao lado de um motivo de bloqueio |
+| Responsável · `button` | link com aparência de `Button` `primary` 48 px (`w-full` < 1024) + `CircleArrowUp` "Fazer upgrade" | estado vazio de equipes no Grátis, `OverLimitBanner` |
+| Demais (`canManage = false`) | **texto, não link**: `body-sm text-muted` com `MessageCircle` 16 px: "Fale com o responsável pela empresa para aumentar o limite." | toda recusa por limite vista por gerente ou membro |
+
+Sempre `<a>` (navega), nunca `button`. Offline: continua visível (a página de plano explica a
+falta de conexão). Do link até o upgrade concluído: cartão → "Confirmar" = 3 toques (SC-003).
+
+### 13.4 PlanLimitError
+
+Props: `message: string` (a `mensagem` da API, sem reescrever), `code: "plan_limit_teams" |
+"plan_limit_members" | "plan_limit_positions"`, `canManage: boolean`.
+
+| Parte | Especificação |
+|---|---|
+| Contêiner | `div role="alert"` **em linha**, logo abaixo/acima da ação tentada (rodapé do modal, botão da página) — nunca só toast (SC-002) |
+| Visual | `Notice` `danger`: `rounded-md bg-danger-soft`, `CircleAlert` 20 px `text-danger`, mensagem `body-sm` 600 `text-text` |
+| Ação | segunda linha: `UpgradeLink inline` (👑) ou o texto "Fale com o responsável…" (demais) |
+| Foco | não move o foco (o `role="alert"` anuncia); o botão que falhou volta ao estado padrão |
+| Some quando | o usuário altera o formulário, tenta de novo ou fecha o modal |
+| Mensagens | "Seu plano não permite criar equipes." · "Seu plano permite até 5 equipes." · "Seu plano permite até 10 colaboradores." · "A troca agendada para o plano Equipe permite até 30 colaboradores." · "Seu plano permite até 3 cargos." (criar e desarquivar cargo) |
+
+Onde: `TeamFormModal` (criar equipe), `InvitationFormModal` (gerar convite), detalhe do membro
+inativo (reativar), `/empresa/cargos` e editor de cargo (criar e desarquivar — §13.12). **Não** no `MemberPickerModal` (FR-011). O helper `isPlanLimitError(err)`
+escolhe entre este componente e o tratamento de erro genérico.
+
+### 13.5 OverLimitBanner (👑, `/empresa`)
+
+Quando `company.plan.overLimit === true` e o usuário é o responsável; logo abaixo do `PageHeader`
+de `/empresa`, antes do hub.
+
+| Parte | Especificação |
+|---|---|
+| Visual | `Notice` `warning` (`bg-warning-soft`, `TriangleAlert` 20 px `text-warning`), padding 14/16, `rounded-card` |
+| Título | `body` 700: "Sua empresa está acima do limite do plano Grátis." |
+| Uso | uma linha por limite estourado, `PlanUsage showBar={false}`, na ordem colaboradores → equipes → cargos: "15 de 10 colaboradores · acima do limite"; equipes no Grátis: "2 equipes · o plano Grátis não permite equipes"; cargos: "5 de 3 cargos · acima do limite" |
+| Explicação | `body-sm text-muted`: "Tudo continua funcionando. Só novos cadastros ficam bloqueados até você fazer upgrade ou reduzir." |
+| Ação | `UpgradeLink variant="button"` (`w-full` < 1024; largura automática ≥ 1024) |
+| A11y | `role="status"`; não dispensável |
+
+### 13.6 BillingPeriodToggle
+
+Props: `value: "monthly" | "yearly"`, `onChange`, `maxDiscountPercent: number` (25).
+
+| Parte | Especificação |
+|---|---|
+| Estrutura | `SegmentedControl` (§4.3) `role="radiogroup" aria-label="Periodicidade"`; duas opções `role="radio"` + `aria-checked` |
+| Opções | "Mensal" · "Anual" + selo `caption` 700 "economize até 25%" (`primary-soft`/`primary`, `Percent` 14 px) dentro da opção. O desconto exato de cada plano fica no cartão |
+| Tamanho | contêiner 52 px (opções 44 px), largura total < 1024; 400 px ≥ 1024 |
+| Selecionada | fundo `surface` + `shadow-sm` + peso 700 + ícone `Check` 16 px antes do rótulo (forma além do fundo) |
+| Teclado | roving tabindex (só a marcada tem `tabIndex=0`); `←`/`→`/`↑`/`↓` movem **e** selecionam (circular); `Space` marca a focada |
+| Valor inicial | periodicidade da assinatura atual (Grátis → "Mensal"); `?periodo=anual` na URL com `replace` |
+| Desabilitado | não existe (só muda a exibição) |
+
+### 13.7 PlanCard
+
+Props: `plan: PlanCatalogItem`, `period: BillingPeriod`, `subscription`, `canManage`,
+`onSelect(plan, period)`.
+
+`article` `rounded-card bg-surface border border-separator shadow-sm p-4 flex flex-col gap-3`,
+`aria-labelledby` → nome:
+
+1. **Cabeçalho**: `h3` nome (`title-sm` 700) + selo à direita: "Plano atual" (sólido) **ou**
+   [`CalendarClock` Muda em 02/12/2027 · `warning`] no destino da troca agendada.
+2. **Preço**: valor `text-title-lg` 750 `tabular-nums` + sufixo `body-sm text-muted` "/mês" ou
+   "/ano". Anual: "equivale a R$ 33,25/mês" (`body-sm text-muted`) + selo [`Percent` economize
+   16,7% · `primary-soft`]. Grátis: "R$ 0" + "sem cobrança". Texto oculto para leitor de tela:
+   "R$ 399,00 por ano, equivale a R$ 33,25 por mês, economia de 16,7%".
+3. **Limites** (`ul`, ícone 16 px `text-muted` + `body-sm`): `Users` "Até 30 colaboradores" ·
+   `LayoutGrid` "Até 5 equipes" · `Briefcase` "Até 10 cargos" (Grátis 3 · Equipe 10 · Empresa 25).
+   Grátis: `Ban` "Sem equipes". Ilimitado: `Infinity` "Colaboradores ilimitados" · `Infinity`
+   "Equipes ilimitadas" · `Infinity` "Cargos ilimitados". Ordem fixa: colaboradores, equipes, cargos.
+4. **Ação** (`mt-auto`, botão `w-full` 48 px):
+
+| Situação (👑) | Ação |
+|---|---|
+| mesmo plano e mesma periodicidade do seletor | sem botão; `caption text-muted` "Seu plano hoje" |
+| mesmo plano; seletor **anual**, assinatura mensal | `secondary` `CircleArrowUp` "Mudar para anual" |
+| mesmo plano; seletor **mensal**, assinatura anual | `secondary` `CircleArrowDown` "Mudar para mensal" |
+| plano maior | `primary` `CircleArrowUp` "Fazer upgrade" |
+| plano menor | `secondary` `CircleArrowDown` "Mudar para Equipe" (nome do plano; cabe numa linha na grade de 4 colunas — revisão T050, A-5) |
+| destino da troca agendada (mesma periodicidade) | sem botão; `caption` "Mudança já agendada" |
+| não responsável | nenhum botão (a explicação aparece uma vez, acima da grade) |
+
+- `aria-label` do botão inclui plano e período: "Fazer upgrade para o plano Empresa, mensal".
+- Plano atual: `border-2 border-primary` (padding 15 px para não pular).
+- Grade: 1 coluna < 1024 (ordem do catálogo: Grátis → Ilimitado); ≥ 1024 `grid-cols-4`
+  (`minmax(0,1fr)`), cartões com altura igual e ações alinhadas embaixo.
+
+### 13.8 PlanPage (`/empresa/plano`)
+
+Ordem: `PageHeader` ("Voltar · Empresa", `h1` "Plano") → `SimulatedPaymentNotice` → cartão
+**Seu plano** → `h2` "Escolha o plano" + `BillingPeriodToggle` → aviso do não responsável →
+grade de `PlanCard` → **Histórico de trocas** (👑).
+
+**Seu plano** (`section`, cartão `p-4`; ≥ 1024 duas colunas: identificação | uso):
+- Rótulo `section-t` "Seu plano" + nome `text-title` 700 "Equipe" + `body-sm text-muted`
+  "Anual · R$ 399,00/ano" (Grátis: "Sem cobrança").
+- Vigência: `Calendar` 16 + "Renova em 02/12/2027" (pagos) · "Vigente até 02/12/2027" (pagos
+  com troca agendada — não renova) · "Sem vencimento" (Grátis). Para quem não é responsável o
+  rótulo é "Plano da empresa".
+- Uso: `PlanUsage` com barra para colaboradores (com `reserved`), equipes (exceto no Grátis, onde
+  aparece `Ban` "Sem equipes neste plano") e **cargos** (`usage.positions` × `limits.maxPositions`;
+  "3 de 3 cargos · limite atingido" no estado cheio). Mesma ordem dos cartões.
+- **Troca agendada** (`scheduledChange`): `Notice` `warning` dentro do cartão com
+  `CalendarClock`: "**Muda para Grátis em 02/12/2027.** Até lá, vale o plano Equipe; novos
+  cadastros já seguem os limites do Grátis." + 👑 `secondary sm` "Cancelar mudança" (`Undo2`).
+  Carregando: "Cancelando…". Sucesso: toast "Mudança cancelada.", o aviso some e o foco vai para
+  o título "Seu plano" (`tabIndex=-1`).
+
+**Não responsável**: `Notice` `info` (`Info`) acima da grade: "Só o responsável pela empresa pode
+trocar o plano." Cartões sem ações; histórico oculto.
+
+**Histórico de trocas** (👑): botão de divulgação de largura total, 56 px (`History` + "Histórico
+de trocas" + `ChevronDown`, que gira 180° aberto — sem rotação animada com reduced-motion),
+`aria-expanded` + `aria-controls`. Fechado por padrão; ao abrir faz `GET plan/history`
+(skeleton de 3 linhas; erro → `ErrorState` compacto com "Tentar de novo"). Linhas (≥ 64 px):
+- Título `body` 650 por `kind`: `initial` "Início no plano Grátis" · `upgrade` "Upgrade de
+  Grátis para Equipe anual" · `periodChange` "Equipe: de mensal para anual" ·
+  `downgradeScheduled` "Mudança para Grátis agendada" · `downgradeCanceled` "Mudança para
+  Grátis cancelada" · `downgradeApplied` "Mudou para Grátis" · `renewal` "Renovação do plano
+  Equipe anual".
+- Legenda `caption text-muted`: "02/12/2026 · Ana Silva" (automáticas: "02/12/2026 · automática").
+- À direita: valor `tabular-nums` (omitido quando 0) + selo de pagamento [`CircleCheck` Aprovado
+  · `success`] · [`CircleX` Recusado · `danger`] · [`Minus` Sem cobrança · `neutral`].
+
+| Estado | Visual |
+|---|---|
+| Carregando | skeleton: aviso 48 px + cartão 160 px + 4 cartões 280 px; `aria-busy`, "Carregando plano…" oculto |
+| Erro | `ErrorState` (§10.3) com "Tentar de novo" |
+| **Offline** (sem cache) | `EmptyState` com `CloudOff` em círculo `offline-soft`/`offline`: "Conecte-se para ver e trocar o plano" · "Os planos e o uso da empresa precisam de conexão." · secundário "Tentar de novo" (`RefreshCw`). A `OfflineBanner` global continua no topo |
+| Perdeu a conexão com a página aberta | conteúdo fica; botões de troca e "Cancelar mudança" `aria-disabled` + `caption` "Disponível com conexão" (§9.2) |
+
+Toasts (`react-alert`): "Plano alterado para Empresa." · "Mudança agendada para 02/12/2027." ·
+"Mudança cancelada." · erro "Pagamento não aprovado. Tente novamente.". Depois de qualquer troca:
+recarregar o `PlanOverview` **e** a empresa ativa (`company.plan`).
+
+### 13.9 PlanChangeModal
+
+Modal/Sheet (§8.1, Radix Dialog via `react-modal`), 480 px ≥ 1024. Props: `target: { plan,
+billingPeriod }`, `overview`, `onDone`. Classificação no cliente pelo par (ordem, periodicidade),
+igual à tabela de `api.md`; o servidor decide no fim.
+
+**A. Upgrade / mensal → anual** (cobra agora)
+- Título: "Fazer upgrade para o plano Empresa" (periodicidade: "Mudar o plano Equipe para anual").
+- Resumo `dl` (`dt text-muted`, `dd` 650): **Plano** Empresa · **Periodicidade** Mensal ·
+  **Valor** "R$ 99,90 por mês" (anual: "R$ 959,00 por ano" + `caption` "equivale a R$ 79,92/mês")
+  · **Quando vale** "Agora — vigência até 02/01/2027" (hoje + 1 ou 12 meses).
+- Ganho: `CircleArrowUp` `text-primary` + "Até 15 equipes, 100 colaboradores e 25 cargos"
+  (Ilimitado: "Equipes, colaboradores e cargos ilimitados").
+- Com troca agendada: `Notice info` "A mudança agendada para Grátis será cancelada."
+- `SimulatedPaymentNotice`.
+- Rodapé: `tertiary` "Cancelar" · `primary` "Confirmar" (foco inicial em **Confirmar**).
+- Carregando: "Confirmando…" + spinner, `aria-busy`; "Cancelar", `X` e `Esc` desabilitados.
+- Recusado (`payment_declined`): modal **fica aberto**; `Notice danger role="alert"` acima do
+  rodapé "Pagamento não aprovado. Tente novamente."; botão volta a "Confirmar". O toast do
+  contrato também dispara.
+- Aprovado: fecha, toast "Plano alterado para Empresa.", foco no título "Seu plano".
+
+**B. Downgrade / anual → mensal** (agendado, dentro dos limites)
+- Título: "Mudar para o plano Equipe" (ou "Mudar o plano Empresa para mensal").
+- Resumo: Plano · Periodicidade · Valor ("R$ 39,90 por mês"; Grátis: "Sem cobrança") ·
+  **Quando vale** "Em 02/12/2027, no fim do período já pago".
+- `Notice info` com `CalendarClock`: "Até lá, sua empresa continua no plano Empresa. Novos
+  cadastros já ficam limitados a 5 equipes, 30 colaboradores e 10 cargos."
+- Já existe agendamento: linha extra "Substitui a mudança agendada para Grátis."
+- `SimulatedPaymentNotice`; destino pago acrescenta "No dia da mudança, o pagamento simulado do
+  novo plano é feito."
+- Rodapé: "Cancelar" · `primary` "Confirmar". Sucesso: toast "Mudança agendada para 02/12/2027."
+
+**C. Downgrade bloqueado** (422 `plan_downgrade_blocked`; recomendado pré-calcular no cliente a
+partir de `usage` × limites do destino para abrir direto neste estado, sem um toque inútil)
+- Título: "Ainda não dá para mudar para o plano Equipe".
+- `Notice danger role="alert"` com a `mensagem` da API ("Exclua 2 equipes e desative 10
+  colaboradores para mudar para o plano Equipe.").
+- Passos (`ol`, número em círculo 24 px `surface-2`, item ≥ 56 px), só os que se aplicam:
+  1. "**Excluir 2 equipes**" + `caption` "Hoje são 7; o plano Equipe permite 5." + link
+     `ArrowRight` "Ir para Equipes" → `/empresa/equipes`.
+  2. "**Desativar 10 colaboradores**" + `caption` "Hoje são 37 e 3 vagas em convites; o plano
+     permite 30." + links "Ir para Membros" → `/empresa/membros` e, se `seatsInInvitations > 0`,
+     "Revogar convites" → `/empresa/convites` com `caption` "Revogar convites também libera vagas."
+  3. (adendo, `gap.positionsToRemove > 0`) "**Excluir ou arquivar 3 cargos**" (singular "1 cargo")
+     + `caption` "Hoje são 6 cargos ativos; o plano Grátis permite 3. Cargos arquivados não contam.
+     Só cargos sem membros podem ser arquivados." + link "Ir para Cargos" → `/empresa/cargos`.
+     Ordem dos passos quando há vários: equipes → cargos → colaboradores. Mockup: `plan.html` var. 8.
+- `caption text-muted`: "Nada foi alterado. O Pontua não desativa nada sozinho." (só cargos:
+  "Nada foi alterado. O Pontua não arquiva nem exclui nada sozinho.")
+- Rodapé: só `secondary` "Fechar" (foco inicial). Os links fecham o modal ao navegar.
+
+**Comuns**: `X` 44 px "Fechar"; foco volta ao botão do cartão de origem; offline → "Confirmar"
+`aria-disabled` + "Disponível com conexão".
+
+### 13.10 Telas alteradas (limites)
+
+| Tela | Especificação |
+|---|---|
+| `/empresa` (`CompanyPage`) | `OverLimitBanner` (👑) abaixo do `PageHeader` (com a linha de cargos — §13.5); legenda do item "Cargos e jornadas" conta só os ativos ("5 cargos ativos"); item novo do hub **"Plano"** (`CreditCard`) com legenda "Grátis" / "Equipe · anual" / "Equipe · muda para Grátis em 02/12/2027", para todos, entre "Convites" e "Configurações" |
+| `/empresa/equipes` — Grátis | sem "Nova equipe"; `EmptyState` com `LayoutGrid` em círculo `primary-soft`: "Seu plano não permite criar equipes" · "No plano Grátis, todos os colaboradores formam uma equipe só. A partir do plano Equipe, você cria até 5 equipes e escolhe gerentes." · `UpgradeLink variant="button"` |
+| `/empresa/equipes` — no limite | `PlanUsage` "5 de 5 equipes · limite atingido"; "Nova equipe" **visível** com `aria-disabled="true"` + `aria-describedby` → motivo `caption text-muted` "Seu plano permite até 5 equipes." e `UpgradeLink inline` logo abaixo |
+| `TeamFormModal` | 422 `plan_limit_teams` (corrida) → `PlanLimitError` acima do rodapé |
+| `TeamsView` (003) no Grátis | o "Criar equipe" do estado vazio vira `UpgradeLink` (👑) com "Seu plano não permite criar equipes." acima |
+| `/empresa/membros` | `PlanUsage` de colaboradores (👑). Detalhe do membro **inativo**: "Reativar" (`secondary`, `UserCheck`) — fica **habilitado** mesmo no limite (o servidor decide; vagas podem ter sido liberadas); 422 → `PlanLimitError` logo abaixo do botão |
+| `/empresa/convites` | `PlanUsage` (🧭). Sem vagas (`used + reserved ≥ limit`): "Gerar convite" `aria-disabled` + motivo "Sem vagas: 8 colaboradores e 2 vagas em convites ocupam o limite de 10." + `UpgradeLink inline` (👑) ou texto do responsável (gerente) |
+| `InvitationFormModal` | campo novo **"Quantas pessoas podem usar este convite"** abaixo de Validade: `NumberStepper` — botões `Minus`/`Plus` 48 × 48 (`secondary`, `aria-label` "Diminuir"/"Aumentar", desabilitados nos extremos) + `input inputmode="numeric"` central 72 px, texto centralizado `title-sm` 700. Mín. 1, máx. `min(500, vagas livres)`, padrão 1. Ajuda `caption` (`aria-describedby`): "De 1 a 2. Cada pessoa ocupa uma vaga do plano até aceitar ou o convite vencer." Ilimitado: "De 1 a 500." Fora do intervalo: erro no campo "Escolha de 1 a 2 pessoas." (400 da API: mesma posição) |
+| `InvitationRow` | aceites viram "1 de 3 usos" (`tabular-nums`); status novo [`UserCheck` Esgotado · `neutral`] para `used` — sem Compartilhar/Copiar/Revogar; filtro de situação ganha "Esgotados" |
+| Aceite (`InvitationPage`, convidado) | recusa por limite: estado como "Este convite expirou" (invite.html), círculo `warning-soft`/`warning` com `Users`: "Não foi possível entrar na Padaria Sol" · `mensagem` da API ("Esta empresa atingiu o limite de colaboradores do plano. Fale com o responsável da empresa.") · `caption` "O convite continua valendo até 09/12/2026." · **sem** link de upgrade · secundário "Ir para o Pontua". Esgotado (`used`): círculo `neutral-soft`/`neutral` com `UserCheck`: "Este convite já foi usado" · "Este convite já foi usado por todas as pessoas previstas. Peça um novo link a quem convidou você." |
+
+### 13.11 Acessibilidade (Princípio IX)
+
+- Alvos ≥ 44 px: botões 48 px; opções do seletor 44 px; stepper 48 × 48; `UpgradeLink inline`
+  com `min-h-touch`; divulgação do histórico 56 px; links dos passos do bloqueio 44 px; cargos:
+  opções Ativos/Arquivados 44 px, link do cartão arquivado 64 px, "Desarquivar"/"Excluir" `sm` 44 px.
+- Nada só por cor: plano atual (borda + selo escrito + `Check`), troca agendada (data escrita +
+  `CalendarClock`), uso (texto "limite atingido"/"acima do limite" + ícone), reserva (hachura +
+  texto "· 2 vagas em convites"), pagamento (texto + ícone), direção da troca (rótulo +
+  `CircleArrowUp`/`CircleArrowDown`), cargo arquivado (selo escrito "Arquivado" + `Archive` + aviso
+  em texto), ação bloqueada (motivo escrito, não só o cinza do botão).
+- `role="alert"` só em respostas a uma ação (`PlanLimitError`, pagamento recusado, downgrade
+  bloqueado); `role="status"` no `OverLimitBanner`; `role="note"` na faixa simulada.
+- Foco 3 px `focus` + 2 px em tudo; sobre `primary-soft` 4,40:1, `warning-soft` 4,64:1,
+  `danger-soft` 4,53:1 (≥ 3:1).
+
+### 13.12 Cargos — limite, arquivar e excluir (adendo)
+
+Tarefa T052 · adendo de 02/12/2026 ([`ui-routes.md`](../../specs/004-planos-assinatura/contracts/ui-routes.md)
+› "Adendo 2026-12-02 — limite de cargos"; [`api.md`](../../specs/004-planos-assinatura/contracts/api.md)
+› "Positions") · mockups [`plan-limits.html`](./screens/plan-limits.html) var. 12–21 e
+[`plan.html`](./screens/plan.html) var. 1–3, 4, 6 e 8. Limites: Grátis 3 · Equipe 10 · Empresa 25
+· Ilimitado sem limite. **Nenhum token novo.** Ícones novos do lucide: `Archive`, `ArchiveRestore`,
+`EyeOff`. Textos nos namespaces `cargos` e `plano`.
+
+**Decisões visuais**
+
+| Decisão | Motivo |
+|---|---|
+| Selo "Arquivado" = [`Archive` Arquivado · `neutral-soft`/`neutral`] | mesma família de "Inativo" e "Esgotado": fora de uso, não é erro nem pendência |
+| Aviso do cargo arquivado = `Notice` **neutro** (`bg-neutral-soft`, ícone `Archive` `text-neutral`) — variante nova `neutral` do `Notice` (§7.3), sem token novo | informa um estado, não pede ação urgente; `info` (azul) já é usado para dicas |
+| Arquivar = `secondary` com `Archive`; Excluir = `danger-ghost` com `Trash2` (no modal, `danger` cheio) | arquivar é reversível; excluir é definitivo — o peso visual segue o risco |
+| Dados do cargo arquivado em **texto** (`dl`, lista de períodos), não em campos desabilitados | campo desabilitado tem contraste isento e baixo (2,64:1); texto lido fica AA e é mais honesto |
+| "Desarquivar" fica **habilitado** mesmo no limite; a recusa aparece em linha | igual a "Reativar" (§13.10): o servidor decide e vagas podem ter sido liberadas por outra aba |
+| "Novo cargo" no limite fica visível com `aria-disabled` + motivo + `UpgradeLink` | mesmo padrão de "Nova equipe" (§13.10) |
+
+**`/empresa/cargos` (`PositionsPage`)** — ordem: `PageHeader` (h1 "Cargos", legenda "3 ativos · 2
+arquivados", ação "Novo cargo") → `PlanUsage kind="positions"` (👑) → alternância → lista.
+
+| Parte | Especificação |
+|---|---|
+| "Novo cargo" livre | como hoje (`primary`, `Plus`) |
+| "Novo cargo" no limite (`usage.positions ≥ limits.maxPositions`) | `aria-disabled="true"` + `aria-describedby` → motivo `caption text-muted` "Seu plano permite até 3 cargos." + `UpgradeLink inline` (👑). < 1024: botão `w-full` com motivo e link embaixo; ≥ 1024: coluna `flex-col items-end max-w-[320px] text-right` à direita do título (mesma regra A-4 da revisão T050). Com troca agendada, o motivo usa o limite efetivo |
+| Corrida (422 `plan_limit_positions` ao criar) | `PlanLimitError` acima do rodapé do editor de cargo novo, com a `mensagem` da API |
+| Alternância | `SegmentedControl` (§4.3) `role="radiogroup" aria-label="Situação dos cargos"`: "Ativos (3)" · "Arquivados (2)"; 44 px; largura total < 1024, 400 px ≥ 1024. Estado na URL: `?situacao=arquivados` com `replace`. Carrega `GET positions?status=active` / `status=archived` |
+| Linha ativa | como hoje (link de 64 px com resumo da jornada e "6 membros"; 0 → "Nenhum membro hoje") |
+| Aba "Arquivados" — aviso | `Notice info` acima da lista: "Cargos arquivados não contam no limite e não aparecem na escolha de cargo. Desarquivar volta a contar." + no limite: ": com 3 de 3 cargos, libere uma vaga ou faça upgrade antes." |
+| Cartão arquivado | `li.card`: link de largura total (64 px) para `/empresa/cargos/:id` com nome (`body` 650) + selo "Arquivado", legenda `caption text-muted` "Arquivado em 15/11/2026 · Seg–Sáb · 40 h/semana" e segunda legenda "Já teve colaboradores, por isso não pode ser excluído." **ou** "Nunca teve colaboradores."; rodapé de ações (`border-t`, padding 6/8): `secondary sm` `ArchiveRestore` "Desarquivar" (`aria-label` "Desarquivar o cargo Padeiro") e, só se puder excluir, `danger-ghost sm` `Trash2` "Excluir" à direita |
+| Desarquivar | sem confirmação (reversível e não destrói nada). Carregando: "Desarquivando…". Sucesso: toast "Cargo Padeiro desarquivado.", o cartão sai da aba e o uso sobe. 422 `plan_limit_positions` → `PlanLimitError` **dentro do cartão**, abaixo do rodapé (`role="alert"`) |
+| Vazio (Arquivados) | `EmptyState` `Archive`: "Nenhum cargo arquivado" · "Arquive cargos sem membros para tirá-los do limite do plano." |
+| Gerente/membro | a rota continua só do responsável (sem mudança) |
+
+**Editor de cargo ativo (`PositionEditorPage`)** — novo bloco "Arquivar ou excluir" (cartão
+próprio, `h2` "Arquivar ou excluir"), separado de "Salvar cargo": < 1024 depois do botão salvar;
+≥ 1024 segundo cartão do `aside`, abaixo de "Resumo". Substitui o antigo "Excluir cargo" solto.
+
+| Situação | Conteúdo do bloco |
+|---|---|
+| `activeMembers === 0` e pode excluir | `secondary` `Archive` "Arquivar cargo" + `caption` "Tira o cargo do limite do plano e da escolha de cargo. O histórico fica, e dá para desarquivar." · `danger-ghost` `Trash2` "Excluir cargo" + `caption` "Apaga o cargo e os convites dele. Não dá para desfazer." |
+| `activeMembers === 0` e já teve colaborador | só "Arquivar cargo" + `caption` "Já teve colaboradores: não pode ser excluído, só arquivado." |
+| `activeMembers > 0` (inclui o cargo do responsável) | os dois botões com `aria-disabled` + `aria-describedby` → "6 membros têm este cargo. Troque o cargo deles para poder arquivar ou excluir." + link `Users` "Ir para Membros" → `/empresa/membros` |
+| 422 do arquivar (membro com o cargo agendado para o futuro) | no modal de arquivar: `Notice danger role="alert"` com a `mensagem` ("Este cargo tem colaboradores. Troque o cargo deles antes de arquivar.") + link "Ir para Membros" |
+| No limite de cargos | nada muda: editar nome, jornada e "Não registra ponto" continua permitido (FR-007a) |
+
+**Confirmações** (`react-modal`, `ConfirmModal` §8.2):
+
+- **Arquivar** — título "Arquivar o cargo {nome}?", `tone="primary"`, foco inicial em
+  "Arquivar cargo". Corpo: lista com ícone 20 px `text-muted` por item (`ul`, 10 px entre itens):
+  `CircleArrowDown` "Deixa de contar no limite do plano: de **3 de 3** para **2 de 3 cargos**."
+  (Ilimitado: omitir) · `EyeOff` "Sai da lista de cargos ativos e da escolha de cargo em convites e
+  trocas de cargo." · `Ban` "**2 convites ativos** deste cargo serão revogados." (sem contagem
+  disponível: "Os convites ativos deste cargo serão revogados."; com 0, omitir) · `History` "O
+  histórico fica: jornadas, marcações e ex-membros continuam com o nome "{nome}"." ·
+  `ArchiveRestore` "Você pode desarquivar depois, se houver vaga no plano." Rodapé: "Cancelar" ·
+  `primary` `Archive` "Arquivar cargo" ("Arquivando…"). Sucesso: toast "Cargo {nome} arquivado.",
+  volta para `/empresa/cargos` (aba Ativos), foco no `h1`.
+- **Excluir** — título "Excluir o cargo {nome}?", `tone="danger"`, foco inicial em **Cancelar**.
+  Corpo: `Trash2` "O cargo e a jornada dele são apagados." · `Ban` "**Os 2 convites** deste cargo
+  serão revogados e removidos." (sem convites: omitir) · `TriangleAlert` "Não dá para desfazer. Se
+  quiser só tirar o cargo do limite, arquive." Rodapé: "Cancelar" · `danger` `Trash2` "Excluir
+  cargo" ("Excluindo…"). Sucesso: toast "Cargo {nome} excluído.", volta para a lista.
+- **Excluir recusado (409)** — o modal **não fecha** e muda de estado: título "Não dá para excluir o
+  cargo {nome}"; `Notice danger role="alert"` com a `mensagem` da API ("Este cargo já teve
+  colaboradores e não pode ser excluído. Arquive-o para tirá-lo do limite."); `p` 650 "Ao arquivar:"
+  + a lista curta (limite, convites, histórico); rodapé "Cancelar" · `primary` `Archive` "Arquivar
+  cargo", que arquiva direto (um toque; a lista já explicou). O foco vai para "Arquivar cargo"
+  (o botão "Excluir cargo" deixou de existir). Se o cargo já estiver arquivado (excluir pela aba
+  Arquivados), usar o texto do cliente "Este cargo já teve colaboradores e não pode ser excluído.
+  Ele continua arquivado e fora do limite." com só "Fechar".
+
+**Editor de cargo arquivado (só leitura)** — `archivedAt !== null`:
+
+- Cabeçalho: voltar "Cargos" → `/empresa/cargos?situacao=arquivados`; `h1` nome + selo "Arquivado".
+- `Notice neutral` (sem `role`; é conteúdo da página): "**Este cargo está arquivado** desde
+  15/11/2026. Ele não conta no limite do plano e não aparece na escolha de cargo. Para mudar o
+  nome ou a jornada, desarquive."
+- Cartões em texto: "Dados do cargo" (`dl`: Nome, Registra ponto, Jornada, Dias úteis, Carga
+  semanal, Vale desde) · "Períodos" (lista numerada, linhas de 44 px, horário `tabular-nums` à
+  direita; modo diário mostra um bloco por grupo de dias) · "Histórico" ("3 pessoas já tiveram este
+  cargo. As marcações e os vínculos passados continuam mostrando "{nome}"." — omitir se nunca teve).
+- Ação: `primary` `ArchiveRestore` "Desarquivar" (< 1024 no fim da página, largura total; ≥ 1024
+  no cartão "Resumo" do `aside`) + `body-sm text-muted` "Volta a contar no limite do plano (hoje 3
+  de 3 cargos)." e, se não puder excluir, "Já teve colaboradores, então não pode ser excluído.";
+  se puder, `danger-ghost` "Excluir cargo" abaixo. Sem "Salvar cargo", sem interruptor, sem campos.
+- Desarquivar com sucesso: o editor volta ao modo normal na mesma rota, toast "Cargo {nome}
+  desarquivado.", foco no `h1`. 422 → `PlanLimitError` logo abaixo do botão.
+- Se o servidor responder 422 "Este cargo está arquivado." em qualquer gravação (outra aba),
+  recarregar o cargo e mostrar este modo.
+
+**Escolha de cargo** (`NewInvitationModal`, troca de cargo no `MemberDetailPage`): lista só
+`status=active`. Sem mudança visual; se a lista vier vazia, a ajuda do campo diz "Nenhum cargo
+ativo. Desarquive ou crie um cargo em Cargos." com link. Histórico e detalhe do membro continuam
+exibindo o nome de cargos arquivados, sem selo.
+
+**Dado necessário da API**: para mostrar "Excluir" só em cargo que nunca teve colaborador (como
+pede o contrato da tela) o `PositionInfo` precisa de um booleano — sugestão `hasMemberHistory`
+(existe algum `member_positions` do cargo). Sem esse campo, a alternativa é mostrar "Excluir" sempre
+que `activeMembers === 0` e depender do estado 409 acima.

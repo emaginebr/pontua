@@ -41,6 +41,11 @@ export interface CompanyContextType {
   /** Dispensa o aviso de migração gestor → equipes (só o responsável) */
   dismissTeamsMigrationNotice: () => Promise<void>;
   refresh:() => Promise<void>;
+  /**
+   * Recarrega só os dados da empresa ativa (ex.: `plan` depois de trocar o plano, gerar convite
+   * ou reativar membro). Falhas são ignoradas: os dados anteriores continuam valendo.
+   */
+  reloadActiveCompany: () => Promise<void>;
   clearError: () => void;
 }
 
@@ -296,6 +301,20 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
   const refresh = useCallback(() => loadAll(activeCompany?.companyId), [loadAll, activeCompany]);
 
+  const activeCompanyId = activeCompany?.companyId ?? null;
+  const reloadActiveCompany = useCallback(async (): Promise<void> => {
+    if (activeCompanyId === null) return;
+    const ticket = requestId.current;
+    try {
+      const info = await companyService.get(activeCompanyId);
+      // Troca de empresa/usuário durante a chamada: descarta
+      if (ticket !== requestId.current || info.stale) return;
+      setActiveCompany((prev) => (prev?.companyId === info.data.companyId ? info.data : prev));
+    } catch {
+      // Mantém os dados atuais
+    }
+  }, [activeCompanyId]);
+
   const clearError = useCallback(() => setError(null), []);
 
   const activeSummary = useMemo<CompanySummary | null>(() => {
@@ -322,6 +341,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
       transferOwnership,
       dismissTeamsMigrationNotice,
       refresh,
+      reloadActiveCompany,
       clearError,
     }),
     [
@@ -340,6 +360,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
       transferOwnership,
       dismissTeamsMigrationNotice,
       refresh,
+      reloadActiveCompany,
       clearError,
     ],
   );

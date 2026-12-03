@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Ellipsis, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
+import { ChevronRight, Ellipsis, LayoutGrid, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { Button } from "../components/Button";
 import { DeleteTeamModal } from "../components/DeleteTeamModal";
 import { EmptyState } from "../components/EmptyState";
@@ -9,8 +9,10 @@ import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
+import { PlanUsage } from "../components/PlanUsage";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { TeamFormModal } from "../components/TeamFormModal";
+import { UpgradeLink } from "../components/UpgradeLink";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useRole } from "../hooks/useRole";
@@ -18,6 +20,7 @@ import { useTeam } from "../hooks/useTeam";
 import { toErrorMessage } from "../Services/apiClient";
 import type { TeamInfo } from "../types/team";
 import { notifyError, notifySuccess } from "../utils/notify";
+import { planOf } from "../utils/plan";
 import { joinNames } from "../utils/search";
 
 type FormState = { mode: "create" } | { mode: "rename"; team: TeamInfo };
@@ -29,7 +32,7 @@ type FormState = { mode: "create" } | { mode: "rename"; team: TeamInfo };
  */
 const TeamsPage = () => {
   const { t } = useTranslation();
-  const { activeCompany } = useCompany();
+  const { activeCompany, reloadActiveCompany } = useCompany();
   const { isOnline } = useConnectivity();
   const { isOwner } = useRole();
   const { teams, loading, error, stale, fetchedAt, load, create, rename, remove } = useTeam();
@@ -38,6 +41,12 @@ const TeamsPage = () => {
   const [actionsFor, setActionsFor] = useState<TeamInfo | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TeamInfo | null>(null);
   const offline = !isOnline;
+  // Feature 004: limite de equipes do plano (sem resumo = sem bloqueio no cliente; o servidor decide)
+  const plan = planOf(activeCompany);
+  const maxTeams = plan ? plan.limits.maxTeams : null;
+  const teamsLoaded = !(loading && teams.length === 0);
+  const teamsNotAllowed = isOwner && maxTeams === 0;
+  const atTeamLimit = isOwner && maxTeams !== null && maxTeams > 0 && teamsLoaded && teams.length >= maxTeams;
 
   useEffect(() => {
     void load();
@@ -54,6 +63,7 @@ const TeamsPage = () => {
     if (form.mode === "create") {
       await create({ name });
       notifySuccess(t("equipes:created", { name }));
+      void reloadActiveCompany();
     } else {
       await rename(form.team.teamId, { name });
       notifySuccess(t("equipes:renamed", { name }));
@@ -65,30 +75,46 @@ const TeamsPage = () => {
     try {
       await remove(deleteTarget.teamId);
       notifySuccess(t("equipes:deleted", { name: deleteTarget.name }));
+      void reloadActiveCompany();
     } catch (err) {
       notifyError(toErrorMessage(err));
       throw err;
     }
   };
 
-  const newButton = isOwner ? (
-    <div className="flex flex-col gap-1 lg:items-end">
-      <Button
-        size="sm"
-        disabled={offline}
-        aria-describedby={offline ? "equipes-offline" : undefined}
-        onClick={() => openForm({ mode: "create" })}
-        icon={<Plus aria-hidden="true" className="size-5" />}
-      >
-        {t("equipes:new")}
-      </Button>
-      {offline && (
-        <p id="equipes-offline" className="text-caption text-muted">
-          {t("comum:availableOnline")}
-        </p>
-      )}
-    </div>
-  ) : undefined;
+  // No Grátis não há "Nova equipe"; no limite o botão continua visível, `aria-disabled`, com o
+  // motivo e o caminho de upgrade logo abaixo (components.md §13.10)
+  const newButton =
+    isOwner && !teamsNotAllowed ? (
+      <div className="flex flex-col gap-1 lg:items-end">
+        <Button
+          size="sm"
+          disabled={offline}
+          aria-disabled={atTeamLimit || undefined}
+          aria-describedby={atTeamLimit ? "equipes-limite" : offline ? "equipes-offline" : undefined}
+          onClick={() => {
+            if (!atTeamLimit) openForm({ mode: "create" });
+          }}
+          icon={<Plus aria-hidden="true" className="size-5" />}
+        >
+          {t("equipes:new")}
+        </Button>
+        {atTeamLimit && maxTeams !== null ? (
+          <div className="flex flex-col lg:items-end">
+            <p id="equipes-limite" className="text-caption text-muted lg:max-w-[320px] lg:text-right">
+              {t("plano:limit.teamsMax", { count: maxTeams })}
+            </p>
+            <UpgradeLink canManage align="end" />
+          </div>
+        ) : (
+          offline && (
+            <p id="equipes-offline" className="text-caption text-muted">
+              {t("comum:availableOnline")}
+            </p>
+          )
+        )}
+      </div>
+    ) : undefined;
 
   const subtitle = teams.length > 0 ? t("equipes:count", { count: teams.length }) : undefined;
 
@@ -101,11 +127,28 @@ const TeamsPage = () => {
     <>
       <PageHeader title={t("equipes:title")} subtitle={subtitle} backTo="/empresa" actions={newButton} />
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={activeCompany?.timeZone} className="mb-4" />
+      {isOwner && plan && !teamsNotAllowed && teamsLoaded && !(error && teams.length === 0) && (
+        <PlanUsage kind="teams" used={teams.length} limit={maxTeams} className="mb-4" />
+      )}
+      {teamsNotAllowed && teams.length > 0 && (
+        <div className="mb-4 flex flex-col">
+          <p className="text-body-sm text-muted">{t("plano:limit.noTeams")}</p>
+          <UpgradeLink canManage />
+        </div>
+      )}
 
       {loading && teams.length === 0 ? (
         <LoadingState lines={5} label={t("equipes:loading")} />
       ) : error && teams.length === 0 ? (
         <ErrorState message={error} onRetry={() => void load()} retrying={loading} />
+      ) : teams.length === 0 && teamsNotAllowed ? (
+        <EmptyState
+          icon={LayoutGrid}
+          title={t("plano:limit.noTeamsTitle")}
+          description={t("plano:limit.noTeamsText")}
+          action={<UpgradeLink canManage variant="button" />}
+          actionClassName="self-stretch lg:self-center"
+        />
       ) : teams.length === 0 ? (
         <EmptyState
           icon={Users}

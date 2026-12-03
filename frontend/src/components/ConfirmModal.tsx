@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./Button";
@@ -35,6 +35,18 @@ export interface ConfirmModalProps {
   requireText?: string;
   /** Rótulo do campo de `requireText` ("Digite Carla Mendes para confirmar") */
   requireTextLabel?: ReactNode;
+  /**
+   * Botão que recebe o foco ao abrir (padrão: Cancelar em `danger`, Confirmar em `primary`) e
+   * quando `focusKey` muda com o modal aberto
+   */
+  focusTarget?: "confirm" | "cancel";
+  /**
+   * Muda quando o modal troca de estado sem fechar (ex.: exclusão recusada que vira "Arquivar
+   * cargo" — components.md §13.12): o foco vai de novo para `focusTarget`
+   */
+  focusKey?: string;
+  /** Sem botão de confirmar: só `cancelLabel` ("Fechar") */
+  hideConfirm?: boolean;
 }
 
 const normalize = (value: string): string => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
@@ -59,6 +71,9 @@ export const ConfirmModal = ({
   children,
   requireText,
   requireTextLabel,
+  focusTarget,
+  focusKey,
+  hideConfirm = false,
 }: ConfirmModalProps) => {
   const { t } = useTranslation();
   const [running, setRunning] = useState(false);
@@ -66,14 +81,25 @@ export const ConfirmModal = ({
   const [trackedOpen, setTrackedOpen] = useState(open);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const lastFocusKey = useRef(focusKey);
   const busy = running || loading;
   const textMatches = requireText === undefined || normalize(typed) === normalize(requireText);
+  const initialFocus = hideConfirm ? "cancel" : (focusTarget ?? (variant === "danger" ? "cancel" : "confirm"));
 
   // Cada abertura começa com o campo de confirmação vazio
   if (trackedOpen !== open) {
     setTrackedOpen(open);
     if (open) setTyped("");
   }
+
+  // Troca de estado com o modal aberto: o foco vai para o botão indicado (o anterior pode ter sumido)
+  useEffect(() => {
+    if (lastFocusKey.current === focusKey) return;
+    lastFocusKey.current = focusKey;
+    if (!open) return;
+    const frame = requestAnimationFrame(() => (initialFocus === "cancel" ? cancelRef : confirmRef).current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusKey, open, initialFocus]);
 
   const handleConfirm = async () => {
     if (busy || !textMatches) return;
@@ -95,7 +121,7 @@ export const ConfirmModal = ({
         {...(description ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          (variant === "danger" ? cancelRef : confirmRef).current?.focus();
+          (initialFocus === "cancel" ? cancelRef : confirmRef).current?.focus();
         }}
       >
         <ModalHeader>
@@ -122,18 +148,20 @@ export const ConfirmModal = ({
               {cancelLabel ?? t("comum:cancel")}
             </Button>
           </ModalClose>
-          <Button
-            ref={confirmRef}
-            variant={variant === "danger" ? "danger" : "primary"}
-            size={largeConfirm ? "lg" : "md"}
-            loading={busy}
-            loadingText={confirmLoadingLabel}
-            disabled={!textMatches}
-            icon={confirmIcon}
-            onClick={() => void handleConfirm()}
-          >
-            {confirmLabel ?? t("comum:confirm")}
-          </Button>
+          {!hideConfirm && (
+            <Button
+              ref={confirmRef}
+              variant={variant === "danger" ? "danger" : "primary"}
+              size={largeConfirm ? "lg" : "md"}
+              loading={busy}
+              loadingText={confirmLoadingLabel}
+              disabled={!textMatches}
+              icon={confirmIcon}
+              onClick={() => void handleConfirm()}
+            >
+              {confirmLabel ?? t("comum:confirm")}
+            </Button>
+          )}
         </ModalFooter>
       </ModalContent>
     </Modal>

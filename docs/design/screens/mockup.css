@@ -516,3 +516,137 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* Aprovar/Rejeitar dentro do DayCard (pontos do colaborador): empilhado; ≥ 1024 botões à direita */
 .day-b .ap-item { display: block; }
 @container app (min-width: 1024px) { .day-b .ap-acts { display: flex; justify-content: flex-end; margin-top: 10px; } .day-b .ap-acts .btn { min-width: 132px; } }
+
+/* =============================================================================
+   Feature 004 — planos de assinatura (T001–T003)
+   Especificação: components.md §13. Classes só para os mockups; nenhum token novo.
+   ============================================================================= */
+
+/* SimulatedPaymentNotice */
+.simnote { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-primary-soft); color: var(--pt-text); font-size: .875rem; line-height: 1.25rem; }
+.simnote .ic { color: var(--pt-primary); }
+
+/* Selos novos */
+.bg-current { background: var(--pt-primary); color: #fff; }
+.bg-save { background: var(--pt-primary-soft); color: var(--pt-primary); }
+.bg-scheduled { background: var(--pt-warning-soft); color: var(--pt-warning); }
+
+/* PlanUsage */
+.usage { display: flex; flex-direction: column; gap: 6px; }
+.usage .ut { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: .875rem; font-weight: 600; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.usage .ut .muted { font-weight: 550; }
+.usage .ut .ic { width: 16px; height: 16px; }
+.usage .bar { display: flex; height: 8px; border-radius: 999px; background: var(--pt-surface-2); overflow: hidden; }
+.usage .fill { height: 100%; background: var(--pt-primary); }
+.usage .resv { height: 100%; background: repeating-linear-gradient(135deg, var(--pt-primary) 0 3px, var(--pt-surface-2) 3px 6px); }
+.usage.full .fill { background: var(--pt-warning); }
+.usage.full .resv { background: repeating-linear-gradient(135deg, var(--pt-warning) 0 3px, var(--pt-surface-2) 3px 6px); }
+.usage.full .state { color: var(--pt-warning); font-weight: 650; }
+.usage.over .fill { background: var(--pt-danger); }
+.usage.over .state { color: var(--pt-danger); font-weight: 650; }
+
+/* UpgradeLink */
+.upg { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 650; color: var(--pt-primary); text-decoration: underline; text-underline-offset: 3px; }
+.upg .ic { width: 16px; height: 16px; }
+.upg-other { display: flex; gap: 6px; align-items: flex-start; font-size: .875rem; color: var(--pt-text-muted); line-height: 1.25rem; padding: 4px 0; }
+.upg-other .ic { width: 16px; height: 16px; margin-top: 2px; }
+
+/* PlanLimitError (role=alert) */
+.limerr { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px 2px; border-radius: var(--pt-radius-md); background: var(--pt-danger-soft); color: var(--pt-text); font-size: .875rem; line-height: 1.25rem; }
+.limerr > .ic { color: var(--pt-danger); }
+.limerr strong { display: block; font-weight: 600; }
+.limerr .upg-other { padding-bottom: 10px; }
+
+/* Ação bloqueada com motivo */
+.blocked { display: flex; flex-direction: column; }
+.blocked .why { font-size: .8125rem; color: var(--pt-text-muted); line-height: 1.125rem; margin-top: 6px; }
+
+/* BillingPeriodToggle (sobre .seg) */
+.bptoggle label { gap: 6px; display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; padding: 4px 8px; }
+.bptoggle label .ic { width: 16px; height: 16px; }
+.bptoggle .badge { min-height: 20px; padding: 0 6px; font-size: .75rem; font-weight: 700; }
+@container app (min-width: 1024px) { .bptoggle { width: 400px; } }
+
+/* PlanCard */
+.pgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container app (min-width: 1024px) { .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: stretch; } }
+.plan { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.plan.current { border: 2px solid var(--pt-primary); padding: 15px; }
+.plan .ph { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.plan .ph h3 { font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; }
+.plan .price { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.plan .price .v { font-size: var(--pt-text-title-lg); line-height: 2rem; font-weight: 750; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan .price .per { font-size: .875rem; color: var(--pt-text-muted); font-weight: 550; }
+.plan .eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .875rem; color: var(--pt-text-muted); font-variant-numeric: tabular-nums; margin-top: -6px; }
+.plan .lims { display: flex; flex-direction: column; gap: 6px; font-size: .875rem; }
+.plan .lims li { display: flex; align-items: center; gap: 8px; }
+.plan .lims .ic { width: 16px; height: 16px; color: var(--pt-text-muted); }
+.plan .act { margin-top: auto; padding-top: 4px; }
+.plan .act .cap { display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--pt-text-muted); }
+
+/* Seu plano */
+.myplan { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.myplan .nm { font-size: var(--pt-text-title); line-height: 1.75rem; font-weight: 700; }
+.myplan .cols { display: flex; flex-direction: column; gap: 14px; }
+@container app (min-width: 1024px) { .myplan .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; } }
+
+/* Resumo do modal */
+.sumdl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: .9375rem; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-surface-2); }
+.sumdl dt { color: var(--pt-text-muted); font-weight: 600; }
+.sumdl dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.sumdl dd .cap { display: block; font-weight: 550; color: var(--pt-text-muted); }
+
+/* Passos do downgrade bloqueado */
+.gap-steps > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0 4px; min-height: 56px; }
+.gap-steps > li + li { border-top: 1px solid var(--pt-separator); }
+.gap-steps .n { width: 24px; height: 24px; border-radius: 99px; background: var(--pt-surface-2); display: grid; place-items: center; font-size: .75rem; font-weight: 800; }
+.gap-steps .links { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 16px; }
+.gap-steps .links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 650; }
+.gap-steps .links a .ic { width: 16px; height: 16px; }
+
+/* Histórico recolhível */
+.disc { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; background: none; text-align: left; font-weight: 650; font-size: 1rem; border-radius: var(--pt-radius-lg); }
+.disc:hover { background: var(--pt-surface-2); }
+.disc .chev { margin-left: auto; color: var(--pt-text-muted); }
+.disc[aria-expanded="true"] { border-radius: var(--pt-radius-lg) var(--pt-radius-lg) 0 0; border-bottom: 1px solid var(--pt-separator); }
+.disc[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.hist > li { display: flex; align-items: flex-start; gap: 12px; min-height: 64px; padding: 12px 16px; }
+.hist > li + li { border-top: 1px solid var(--pt-separator); }
+.hist .what { display: block; font-weight: 650; line-height: 1.375rem; }
+.hist .meta { display: block; font-size: .8125rem; color: var(--pt-text-muted); }
+.hist .amt { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; flex: none; }
+
+/* NumberStepper */
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper .sbtn { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 1px solid var(--pt-border); border-radius: var(--pt-radius-md); background: var(--pt-surface); color: var(--pt-primary); }
+.stepper .sbtn[disabled] { background: var(--pt-surface-2); color: var(--pt-text-disabled); border-color: transparent; cursor: not-allowed; }
+.stepper .input { width: 72px; text-align: center; font-size: var(--pt-text-title-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Doc-only: catálogo de peças fora das molduras */
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.parts > .card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.parts > .card > .upg, .parts > .card > .btn { align-self: flex-start; }
+.parts > .card > h3 { font-size: .8125rem; font-weight: 700; letter-spacing: var(--pt-tracking-caps); text-transform: uppercase; color: var(--pt-text-muted); }
+
+/* Feature 004 · adendo de cargos (T052) */
+.n-neutral { background: var(--pt-neutral-soft); color: var(--pt-text); } .n-neutral .ic { color: var(--pt-neutral); }
+.head-act { flex: 1 1 100%; display: flex; flex-direction: column; }
+.head-act .why { font-size: .8125rem; color: var(--pt-text-muted); line-height: 1.125rem; margin-top: 6px; }
+@container app (min-width: 1024px) {
+  .head-act { flex: 0 0 auto; align-items: flex-end; max-width: 320px; text-align: right; }
+  .head-act .btn { width: auto; }
+  .seg.status { width: 400px; }
+}
+.seg.status label .n { font-variant-numeric: tabular-nums; margin-left: 4px; }
+.arch-meta { display: block; font-size: .8125rem; color: var(--pt-text-muted); line-height: 1.125rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.pos-acts { display: flex; flex-direction: column; gap: 8px; }
+.pos-acts .why { font-size: .8125rem; color: var(--pt-text-muted); line-height: 1.125rem; }
+.ro-periods { display: flex; flex-direction: column; }
+.ro-periods li { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--pt-separator); font-size: .9375rem; }
+.ro-periods li:first-child { border-top: 0; }
+.ro-periods .num { width: 24px; height: 24px; border-radius: 99px; background: var(--pt-surface-2); display: grid; place-items: center; font-size: .75rem; font-weight: 800; flex: none; }
+.ro-periods .t { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--pt-text-muted); font-weight: 600; }
+.conf-list { display: flex; flex-direction: column; gap: 10px; font-size: .9375rem; line-height: 1.375rem; }
+.conf-list li { display: flex; gap: 10px; align-items: flex-start; }
+.conf-list li > .ic { width: 20px; height: 20px; flex: none; margin-top: 1px; color: var(--pt-text-muted); }
+@container app (min-width: 1024px) { .page-head:has(.head-act) { align-items: flex-start; } }

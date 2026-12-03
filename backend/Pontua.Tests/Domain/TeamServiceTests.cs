@@ -49,6 +49,7 @@ public class TeamServiceTests
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IUserRepository<User>> _users = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<IPlanLimitGuard> _planLimitGuard = new();
     private readonly Mock<IClock> _clock = new();
 
     private readonly List<Member> _memberStore = new();
@@ -108,6 +109,7 @@ public class TeamServiceTests
             _users.Object,
             _unitOfWork.Object,
             accessPolicy,
+            _planLimitGuard.Object,
             companyClock,
             _clock.Object,
             new TeamInsertInfoValidator(),
@@ -492,5 +494,48 @@ public class TeamServiceTests
             l.RemovedAt == NOW && l.RemovedByUserId == ANA_USER);
         var act = () => _sut.ListAsync(COMPANY, LIA_USER);
         await act.Should().ThrowAsync<ForbiddenException>("deixou de gerenciar equipes");
+    }
+
+    // ---------- Limites do plano (004) ----------
+
+    [Fact]
+    public async Task CreateAsync_ShouldCheckThePlanInsideATransaction()
+    {
+        await _sut.CreateAsync(COMPANY, ANA_USER, new TeamInsertInfo { Name = "Financeiro" });
+
+        _planLimitGuard.Verify(g => g.EnsureCanAddTeamAsync(COMPANY), Times.Once);
+        _unitOfWork.Verify(u => u.BeginTransactionAsync(), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldNotCreateAndRollback_WhenPlanLimitIsReached()
+    {
+        _planLimitGuard.Setup(g => g.EnsureCanAddTeamAsync(COMPANY))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_TEAMS, PlanLimitGuard.TEAMS_NOT_ALLOWED_MESSAGE));
+        var before = _teams.Teams.Count;
+
+        var act = () => _sut.CreateAsync(COMPANY, ANA_USER, new TeamInsertInfo { Name = "Financeiro" });
+
+        (await act.Should().ThrowAsync<PlanLimitException>()).Which.Code.Should().Be("plan_limit_teams");
+        _teams.Teams.Should().HaveCount(before);
+        _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ActionsThatDoNotIncreaseUsage_ShouldNotCheckThePlan()
+    {
+        // FR-011: acima do limite, incluir quem já é membro, remover, gerentes e excluir equipe continuam valendo.
+        _planLimitGuard.Setup(g => g.EnsureCanAddTeamAsync(It.IsAny<long>()))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_TEAMS, PlanLimitGuard.TEAMS_NOT_ALLOWED_MESSAGE));
+        _planLimitGuard.Setup(g => g.EnsureCanAddMembersAsync(It.IsAny<long>(), It.IsAny<int>()))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_MEMBERS, "Seu plano permite até 10 colaboradores."));
+
+        await _sut.AddMembersAsync(COMPANY, ANA_USER, SUPORTE, new TeamMembersAddInfo { MemberIds = new() { BETO } });
+        await _sut.RemoveMemberAsync(COMPANY, ANA_USER, SUPORTE, BETO);
+        await _sut.DeleteAsync(COMPANY, ANA_USER, VENDAS);
+
+        _planLimitGuard.VerifyNoOtherCalls();
     }
 }

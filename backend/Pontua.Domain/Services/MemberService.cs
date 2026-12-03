@@ -21,6 +21,8 @@ namespace Pontua.Domain.Services;
 public class MemberService : IMemberService
 {
     public const string MEMBER_NOT_FOUND_MESSAGE = "Membro não encontrado.";
+    public const string REACTIVATE_ARCHIVED_POSITION_MESSAGE =
+        "O cargo deste membro está arquivado. Desarquive o cargo ou escolha outro cargo antes de reativar.";
     public const string PAST_EFFECTIVE_FROM_MESSAGE = "A vigência não pode ser uma data passada.";
     public const string DEACTIVATE_OWNER_MESSAGE =
         "O responsável pela empresa não pode ser desativado. Transfira a responsabilidade antes.";
@@ -38,6 +40,7 @@ public class MemberService : IMemberService
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyAccessPolicy _accessPolicy;
+    private readonly IPlanLimitGuard _planLimitGuard;
     private readonly IScheduleResolver _scheduleResolver;
     private readonly ICompanyClock _companyClock;
     private readonly IClock _clock;
@@ -53,6 +56,7 @@ public class MemberService : IMemberService
         ICompanyRepository<Company> companyRepository,
         IUnitOfWork unitOfWork,
         ICompanyAccessPolicy accessPolicy,
+        IPlanLimitGuard planLimitGuard,
         IScheduleResolver scheduleResolver,
         ICompanyClock companyClock,
         IClock clock,
@@ -67,6 +71,7 @@ public class MemberService : IMemberService
         _companyRepository = companyRepository;
         _unitOfWork = unitOfWork;
         _accessPolicy = accessPolicy;
+        _planLimitGuard = planLimitGuard;
         _scheduleResolver = scheduleResolver;
         _companyClock = companyClock;
         _clock = clock;
@@ -160,6 +165,8 @@ public class MemberService : IMemberService
         var member = await RequireTargetAsync(companyId, memberId);
         var position = await _positionRepository.GetByIdAsync(companyId, info.PositionId!.Value)
             ?? throw new NotFoundException(PositionService.POSITION_NOT_FOUND_MESSAGE);
+        // Cargo arquivado não recebe membros (004 › R-11).
+        PositionService.EnsureNotArchived(position);
         var effectiveFrom = RequireNotPast(info.EffectiveFrom, today);
 
         // Nova vigência: dias anteriores continuam avaliados pelo cargo da época (FR-012). Mesma data → substitui.
@@ -303,12 +310,32 @@ public class MemberService : IMemberService
         if (member.IsActive)
             return;
 
+        // Cargo arquivado não tem membros ativos (004 › R-11): o cargo vigente na data da reativação precisa estar ativo.
+        var today = _companyClock.TodayLocal(company.TimeZone);
+        var positionId = await _memberRepository.GetPositionIdOnAsync(member.MemberId, today);
+        if (positionId != null && (await _positionRepository.GetByIdAsync(companyId, positionId.Value))?.IsArchived == true)
+            throw new PositionArchivedException(REACTIVATE_ARCHIVED_POSITION_MESSAGE);
+
         var now = _clock.UtcNow;
-        member.Status = MemberStatus.Active;
-        member.DeactivatedAt = null;
-        member.ActiveSince = _companyClock.TodayLocal(company.TimeZone);
-        member.UpdatedAt = now;
-        await _memberRepository.UpdateAsync(member);
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            // Reativar ocupa uma vaga do plano (FR-008); a trava da assinatura serializa com aceites e convites.
+            await _planLimitGuard.EnsureCanAddMembersAsync(companyId, 1);
+
+            member.Status = MemberStatus.Active;
+            member.DeactivatedAt = null;
+            member.ActiveSince = _companyClock.TodayLocal(company.TimeZone);
+            member.UpdatedAt = now;
+            await _memberRepository.UpdateAsync(member);
+
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
 
         _logger.LogInformation("Membro {MemberId} reativado na empresa {CompanyId} pelo usuário {UserId} (ativo desde {ActiveSince}).",
             member.MemberId, companyId, userId, member.ActiveSince);

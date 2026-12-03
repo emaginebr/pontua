@@ -11,6 +11,7 @@ import { ConnectivityProvider } from "../Contexts/ConnectivityContext";
 import { HistoryProvider } from "../Contexts/HistoryContext";
 import { InvitationProvider } from "../Contexts/InvitationContext";
 import { MemberProvider } from "../Contexts/MemberContext";
+import { PlanProvider } from "../Contexts/PlanContext";
 import { PositionProvider } from "../Contexts/PositionContext";
 import { PunchProvider } from "../Contexts/PunchContext";
 import { PunchQueueProvider } from "../Contexts/PunchQueueContext";
@@ -22,6 +23,7 @@ import { AUTH_STORAGE_KEY } from "../Services/authSession";
 import type { AuthSession, UserInfo } from "../types/auth";
 import type { CompanyInfo, CompanySummary, MyAccessInfo } from "../types/company";
 import type { MemberInfo } from "../types/member";
+import type { CompanyPlanSummary } from "../types/plan";
 
 type AxeResults = Awaited<ReturnType<typeof axe>>;
 
@@ -66,6 +68,20 @@ export const myAccessInfo = (overrides: Partial<MyAccessInfo> = {}): MyAccessInf
   ...overrides,
 });
 
+/**
+ * Resumo do plano (feature 004). Padrão: Ilimitado, para que as telas das features anteriores
+ * não tenham bloqueio de limite nos testes.
+ */
+export const planSummary = (overrides: Partial<CompanyPlanSummary> = {}): CompanyPlanSummary => ({
+  code: "unlimited",
+  name: "Ilimitado",
+  limits: { maxTeams: null, maxMembers: null },
+  usage: { members: 2, reservedSeats: 0, teams: 0 },
+  overLimit: false,
+  scheduledChange: null,
+  ...overrides,
+});
+
 export const companyInfo = (overrides: Partial<CompanyInfo> = {}): CompanyInfo => ({
   companyId: 3,
   name: "Padaria Sol",
@@ -74,6 +90,7 @@ export const companyInfo = (overrides: Partial<CompanyInfo> = {}): CompanyInfo =
   manualRetroDays: 30,
   owner: { memberId: 12, userId: 7, name: "Ana Silva" },
   myAccess: myAccessInfo(),
+  plan: planSummary(),
   createdAt: "2026-11-01T12:00:00Z",
   ...overrides,
 });
@@ -120,8 +137,10 @@ export const AppProviders = ({ children }: { children: ReactNode }) => (
                   <ApprovalProvider>
                     <MemberProvider>
                       <TeamProvider>
-                        {children}
-                        <ReadyProbe />
+                        <PlanProvider>
+                          {children}
+                          <ReadyProbe />
+                        </PlanProvider>
                       </TeamProvider>
                     </MemberProvider>
                   </ApprovalProvider>

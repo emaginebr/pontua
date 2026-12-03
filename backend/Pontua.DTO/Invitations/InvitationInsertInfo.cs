@@ -11,6 +11,9 @@ public class InvitationInsertInfo
     public const int DEFAULT_EXPIRES_IN_DAYS = 7;
     public const int MIN_EXPIRES_IN_DAYS = 1;
     public const int MAX_EXPIRES_IN_DAYS = 30;
+    public const int DEFAULT_MAX_USES = 1;
+    public const int MIN_MAX_USES = 1;
+    public const int MAX_MAX_USES = 500;
 
     [JsonPropertyName("positionId")]
     public long? PositionId { get; set; }
@@ -22,4 +25,8 @@ public class InvitationInsertInfo
     /// <summary>Validade em dias (1–30, padrão 7).</summary>
     [JsonPropertyName("expiresInDays")]
     public int? ExpiresInDays { get; set; }
+
+    /// <summary>Quantas pessoas podem usar o convite (1–500, padrão 1). As vagas não usadas contam no limite do plano.</summary>
+    [JsonPropertyName("maxUses")]
+    public int? MaxUses { get; set; }
 }

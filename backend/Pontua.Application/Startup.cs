@@ -41,6 +41,7 @@ public static class Startup
         services.Configure<AppSettings>(configuration.GetSection("App"));
         services.Configure<CorsSettings>(configuration.GetSection("Cors"));
         services.Configure<DatabaseSettings>(configuration.GetSection(DATABASE_SECTION));
+        services.Configure<PaymentSettings>(configuration.GetSection(PaymentSettings.SECTION));
 
         // DbContext e transação
         var connectionString = configuration.GetConnectionString(CONNECTION_STRING_NAME) ?? string.Empty;
@@ -57,9 +58,12 @@ public static class Startup
         services.AddScoped<IScheduleRepository<Schedule>, ScheduleRepository>();
         services.AddScoped<IInvitationRepository<Invitation>, InvitationRepository>();
         services.AddScoped<IPunchRepository<Punch, PunchStatusChange>, PunchRepository>();
+        services.AddScoped<ISubscriptionRepository<CompanySubscription, PlanChange>, SubscriptionRepository>();
 
         // AppServices
         services.AddScoped<IGoogleTokenAppService, GoogleTokenAppService>();
+        // 004: pagamento simulado (R-08); a feature de pagamento real troca só este registro.
+        services.AddScoped<IPaymentGatewayAppService, SimulatedPaymentGatewayAppService>();
 
         // Validators (FluentValidation) do Domain
         services.AddValidatorsFromAssembly(typeof(DateRangeResolver).Assembly, ServiceLifetime.Scoped);
@@ -84,6 +88,8 @@ public static class Startup
         services.AddScoped<IApprovalService, ApprovalService>();    // US6
         services.AddScoped<ITeamService, TeamService>();            // 003: US2 e US3 (equipes, colaboradores, gerentes)
         services.AddScoped<ITeamOverviewService, TeamOverviewService>(); // 003: US4 (visão de equipes)
+        services.AddScoped<ISubscriptionService, SubscriptionService>(); // 004: planos de assinatura
+        services.AddScoped<IPlanLimitGuard, PlanLimitGuard>();          // 004: limites do plano
 
         // JSON da API: camelCase, enums como string camelCase, horários HH:mm.
         services.Configure<JsonOptions>(options => options.JsonSerializerOptions.ConfigurePontuaJson());

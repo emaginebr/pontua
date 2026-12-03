@@ -12,19 +12,23 @@ import { NewInvitationModal } from "../components/NewInvitationModal";
 import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
 import { Select } from "../components/Select";
+import { PlanUsage } from "../components/PlanUsage";
 import { StaleDataNotice } from "../components/StaleDataNotice";
+import { UpgradeLink } from "../components/UpgradeLink";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useInvitations } from "../hooks/useInvitations";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
+import { useRole } from "../hooks/useRole";
 import { useTeamOptions } from "../hooks/useTeamOptions";
 import { toErrorMessage } from "../Services/apiClient";
 import type { InvitationInfo, InvitationStatus } from "../types/invitation";
 import { DEFAULT_TIME_ZONE } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
+import { freeSeats, planOf } from "../utils/plan";
 
 const STATUS_PARAM = "situacao";
-const STATUSES: InvitationStatus[] = ["active", "expired", "revoked"];
+const STATUSES: InvitationStatus[] = ["active", "used", "expired", "revoked"];
 
 const isStatus = (value: string | null): value is InvitationStatus =>
   value !== null && (STATUSES as string[]).includes(value);
@@ -39,7 +43,8 @@ const InvitationsPage = () => {
   const { t } = useTranslation();
   const filter = usePeriodFilter();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { activeCompany } = useCompany();
+  const { activeCompany, reloadActiveCompany } = useCompany();
+  const { isOwner } = useRole();
   const { isOnline } = useConnectivity();
   const { invitations, loading, error, stale, fetchedAt, load, revoke } = useInvitations();
   const teamOptions = useTeamOptions();
@@ -72,6 +77,8 @@ const InvitationsPage = () => {
     try {
       await revoke(revokeTarget.invitationId);
       notifySuccess(t("convites:revoked"));
+      // Revogar libera as vagas reservadas: atualiza `company.plan`
+      void reloadActiveCompany();
     } catch (err) {
       notifyError(toErrorMessage(err));
       throw err;
@@ -79,26 +86,65 @@ const InvitationsPage = () => {
   };
 
   const offline = !isOnline;
+  // Feature 004: vagas do plano (membros + vagas reservadas em convites ≥ limite = sem vagas)
+  const plan = planOf(activeCompany);
+  const seats = plan ? freeSeats(plan.limits.maxMembers, plan.usage) : null;
+  const noSeats = seats !== null && seats <= 0;
+  const openNew = () => {
+    if (!noSeats) setNewOpen(true);
+  };
 
+  // Sem vagas: o motivo e o caminho de upgrade ficam na mesma coluna do botão bloqueado, colados a
+  // ele nas duas larguras (components.md §13.10, REVIEW T050, A-4 — igual ao TeamsPage)
   const newButton = (
-    <Button
-      size="sm"
-      onClick={() => setNewOpen(true)}
-      disabled={offline}
-      aria-describedby={offline ? "convites-offline" : undefined}
-      icon={<UserPlus aria-hidden="true" className="size-5" />}
-    >
-      {t("convites:new")}
-    </Button>
+    <div className="flex flex-col gap-1 lg:items-end">
+      <Button
+        size="sm"
+        onClick={openNew}
+        disabled={offline}
+        aria-disabled={noSeats || undefined}
+        aria-describedby={noSeats ? "convites-sem-vagas" : offline ? "convites-offline" : undefined}
+        icon={<UserPlus aria-hidden="true" className="size-5" />}
+      >
+        {t("convites:new")}
+      </Button>
+      {plan && noSeats ? (
+        <div className="flex flex-col lg:items-end">
+          <p id="convites-sem-vagas" className="text-caption text-muted lg:max-w-[320px] lg:text-right">
+            {plan.usage.reservedSeats > 0
+              ? t("plano:limit.noSeats", {
+                  members: plan.usage.members,
+                  reserved: plan.usage.reservedSeats,
+                  limit: plan.limits.maxMembers ?? 0,
+                })
+              : t("plano:limit.noSeatsNoReserved", {
+                  members: plan.usage.members,
+                  limit: plan.limits.maxMembers ?? 0,
+                })}
+          </p>
+          <UpgradeLink canManage={isOwner} align="end" />
+        </div>
+      ) : (
+        offline && (
+          <p id="convites-offline" className="text-caption text-muted">
+            {t("comum:availableOnline")}
+          </p>
+        )
+      )}
+    </div>
   );
 
   return (
     <>
       <PageHeader title={t("convites:title")} backTo="/empresa" actions={newButton} />
-      {offline && (
-        <p id="convites-offline" className="-mt-4 mb-4 text-caption text-muted">
-          {t("comum:availableOnline")}
-        </p>
+      {plan && (
+        <PlanUsage
+          kind="members"
+          used={plan.usage.members}
+          reserved={plan.usage.reservedSeats}
+          limit={plan.limits.maxMembers}
+          className="mb-4"
+        />
       )}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end">
@@ -115,7 +161,7 @@ const InvitationsPage = () => {
           <option value="">{t("convites:status.all")}</option>
           {STATUSES.map((item) => (
             <option key={item} value={item}>
-              {t(`convites:status.${item}`)}
+              {t(`convites:statusOptions.${item}`)}
             </option>
           ))}
         </Select>
@@ -133,9 +179,11 @@ const InvitationsPage = () => {
           title={t("convites:empty")}
           description={t("convites:emptyText")}
           action={
-            <Button variant="secondary" onClick={() => setNewOpen(true)} disabled={offline}>
-              {t("convites:new")}
-            </Button>
+            noSeats ? undefined : (
+              <Button variant="secondary" onClick={openNew} disabled={offline}>
+                {t("convites:new")}
+              </Button>
+            )
           }
         />
       ) : (

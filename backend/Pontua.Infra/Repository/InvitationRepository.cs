@@ -46,8 +46,19 @@ public class InvitationRepository : IInvitationRepository<Invitation>
             .Where(i => i.InvitationId == invitationId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(i => i.AcceptedCount, i => i.AcceptedCount + 1));
 
+    public Task<int> GetAcceptedCountAsync(long invitationId) =>
+        _context.Invitations.AsNoTracking()
+            .Where(i => i.InvitationId == invitationId)
+            .Select(i => i.AcceptedCount)
+            .FirstOrDefaultAsync();
+
     public Task<int> RevokeActiveByTeamAsync(long teamId, DateTime utcNow) =>
         _context.Invitations
             .Where(i => i.TeamId == teamId && i.RevokedAt == null && i.ExpiresAt > utcNow)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(i => i.RevokedAt, utcNow));
+
+    public Task<int> RevokeActiveByPositionAsync(long positionId, DateTime utcNow) =>
+        _context.Invitations
+            .Where(i => i.PositionId == positionId && i.RevokedAt == null && i.ExpiresAt > utcNow && i.AcceptedCount < i.MaxUses)
             .ExecuteUpdateAsync(setters => setters.SetProperty(i => i.RevokedAt, utcNow));
 }

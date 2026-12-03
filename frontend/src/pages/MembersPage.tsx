@@ -8,6 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
 import { PageHeader } from "../components/PageHeader";
+import { PlanUsage } from "../components/PlanUsage";
 import { RoleBadges } from "../components/RoleBadge";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { Select } from "../components/Select";
@@ -21,6 +22,7 @@ import { useTeamOptions } from "../hooks/useTeamOptions";
 import type { MemberInfo, MemberStatus } from "../types/member";
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
+import { planOf } from "../utils/plan";
 import { joinNames } from "../utils/search";
 
 const STATUS_PARAM = "situacao";
@@ -40,9 +42,12 @@ const MembersPage = () => {
   const { isOwner, managedTeams } = useRole();
   const { members, loading, error, stale, fetchedAt, load } = useMembers();
   const isDesktop = useIsDesktop();
-  const { positions, load: loadPositions } = usePositions();
+  // Filtro por cargo: inclui arquivados (ex-membros e histórico — adendo de cargos da 004)
+  const { allPositions: positions, load: loadPositions } = usePositions();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const myMemberId = activeCompany?.myAccess.memberId ?? null;
+  // Feature 004: uso de colaboradores do plano (só o responsável)
+  const plan = planOf(activeCompany);
   const status: MemberStatus = searchParams.get(STATUS_PARAM) === INACTIVE_VALUE ? "inactive" : "active";
   const rawPosition = Number(searchParams.get(POSITION_PARAM));
   const positionId = Number.isInteger(rawPosition) && rawPosition > 0 ? rawPosition : null;
@@ -55,7 +60,7 @@ const MembersPage = () => {
   }, [load, positionId, teamId]);
 
   useEffect(() => {
-    void loadPositions();
+    void loadPositions("all");
   }, [loadPositions]);
 
   const activeCount = members.filter((member) => member.status === "active").length;
@@ -104,6 +109,15 @@ const MembersPage = () => {
   return (
     <>
       <PageHeader title={t("membros:title")} subtitle={managerSubtitle} backTo="/empresa" actions={inviteLink} />
+      {isOwner && plan && (
+        <PlanUsage
+          kind="members"
+          used={plan.usage.members}
+          reserved={plan.usage.reservedSeats}
+          limit={plan.limits.maxMembers}
+          className="mb-4"
+        />
+      )}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end">
         <SegmentedControl

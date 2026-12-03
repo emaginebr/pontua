@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Ban, CircleCheck, Clock, Copy, Share2 } from "lucide-react";
+import { Ban, CircleCheck, Clock, Copy, Share2, UserCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
 import { useInviteSharing } from "../hooks/useInviteSharing";
@@ -10,6 +10,8 @@ import { Button } from "./Button";
 
 const STATUS_STYLE: Record<InvitationStatus, { icon: LucideIcon; className: string }> = {
   active: { icon: CircleCheck, className: "bg-success-soft text-success" },
+  // Feature 004: todas as vagas aceitas
+  used: { icon: UserCheck, className: "bg-neutral-soft text-neutral" },
   expired: { icon: Clock, className: "bg-neutral-soft text-neutral" },
   revoked: { icon: Ban, className: "bg-danger-soft text-danger" },
 };
@@ -60,13 +62,20 @@ export const InvitationRow = ({
   const describe = (): string => {
     const expires = formatDateTimeShortInZone(invitation.expiresAt, timeZone).date;
     const createdOn = formatDateTimeShortInZone(invitation.createdAt, timeZone).date;
-    const accepted = t("convites:accepted", { count: invitation.acceptedCount });
+    // Feature 004: "1 de 3 usos" (convites antigos sem `maxUses` mantêm "N pessoas aceitaram")
+    const accepted =
+      typeof invitation.maxUses === "number"
+        ? t("convites:uses", { used: invitation.acceptedCount, count: invitation.maxUses })
+        : t("convites:accepted", { count: invitation.acceptedCount });
     const parts =
       invitation.status === "active"
         ? [t("convites:validUntil", { date: expires }), accepted, t("convites:createdOn", { date: createdOn })]
         : invitation.status === "expired"
           ? [t("convites:expiredOn", { date: expires }), accepted]
-          : [t("convites:createdOn", { date: createdOn }), accepted];
+          : invitation.status === "used"
+            ? // Esgotado: os usos vêm primeiro, como nos ativos (mockup plan-limits var. 5, REVIEW T050, A-10)
+              [accepted, t("convites:createdOn", { date: createdOn })]
+            : [t("convites:createdOn", { date: createdOn }), accepted];
     return parts.join(" · ");
   };
 

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import TeamsPage from "../TeamsPage";
-import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import { codedErrorResponse, emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import {
   axeInAct,
@@ -9,10 +9,12 @@ import {
   companySummary,
   memberInfo,
   myAccessInfo,
+  planSummary,
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
 import type { MyAccessInfo } from "../../types/company";
+import type { CompanyPlanSummary } from "../../types/plan";
 import type { TeamInfo } from "../../types/team";
 
 const team = (overrides: Partial<TeamInfo> = {}): TeamInfo => ({
@@ -29,13 +31,18 @@ const team = (overrides: Partial<TeamInfo> = {}): TeamInfo => ({
 
 const TEAMS: TeamInfo[] = [team(), team({ teamId: 8, name: "Eventos", collaborators: 0, managers: [] })];
 
-const setup = async (routes: MockRoute[] = [], access: Partial<MyAccessInfo> = {}, list: TeamInfo[] = TEAMS) => {
+const setup = async (
+  routes: MockRoute[] = [],
+  access: Partial<MyAccessInfo> = {},
+  list: TeamInfo[] = TEAMS,
+  plan: CompanyPlanSummary = planSummary(),
+) => {
   seedSession();
   const isOwner = access.isOwner ?? true;
   const api = mockFetch([
     ...routes,
     { method: "GET", url: "/api/companies", response: jsonResponse([companySummary({ isOwner, managesTeams: !isOwner })]) },
-    { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess: myAccessInfo(access) })) },
+    { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess: myAccessInfo(access), plan })) },
     { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ isOwner })) },
     { method: "GET", url: "/api/companies/3/teams", response: jsonResponse(list) },
   ]);
@@ -127,6 +134,68 @@ describe("TeamsPage", () => {
     expect(await screen.findByText("Equipe Loja Centro excluída")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("link", { name: /^Loja Centro/ })).not.toBeInTheDocument());
     expect(screen.getByRole("link", { name: /^Eventos/ })).toBeInTheDocument();
+  });
+
+  it("no Grátis, sem 'Nova equipe': estado vazio do plano com o link de upgrade, sem violações", async () => {
+    const free = planSummary({
+      code: "free",
+      name: "Grátis",
+      limits: { maxTeams: 0, maxMembers: 10 },
+      usage: { members: 4, reservedSeats: 0, teams: 0 },
+    });
+    const { view } = await setup([], {}, [], free);
+
+    expect(await screen.findByRole("heading", { name: "Seu plano não permite criar equipes" })).toBeInTheDocument();
+    expect(screen.getByText(/No plano Grátis, todos os colaboradores formam uma equipe só/)).toBeInTheDocument();
+    const upgrade = screen.getByRole("link", { name: "Fazer upgrade" });
+    expect(upgrade).toHaveAttribute("href", "/empresa/plano");
+    // De ponta a ponta < 1024 px (o invólucro estica no estado vazio) e automático ≥ 1024 (REVIEW T050, A-1)
+    expect(upgrade).toHaveClass("w-full", "lg:w-auto");
+    expect(upgrade.parentElement).toHaveClass("self-stretch", "lg:self-center");
+    expect(screen.queryByRole("button", { name: "Nova equipe" })).not.toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("no limite: 'Nova equipe' visível mas indisponível, com o motivo e o upgrade", async () => {
+    const limited = planSummary({
+      code: "team",
+      name: "Equipe",
+      limits: { maxTeams: 2, maxMembers: 30 },
+      usage: { members: 12, reservedSeats: 0, teams: 2 },
+    });
+    const { api, user } = await setup([], {}, TEAMS, limited);
+    await screen.findByRole("list", { name: "Equipes da empresa" });
+
+    expect(screen.getByRole("group", { name: "Equipes: 2 de 2 usadas, limite atingido" })).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Nova equipe" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription("Seu plano permite até 2 equipes.");
+    // Upgrade alinhado ao botão e ao motivo no desktop (A-4)
+    expect(screen.getByRole("link", { name: "Fazer upgrade" })).toHaveClass("lg:self-end");
+
+    await user.click(button);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/teams", "POST")).toHaveLength(0);
+  });
+
+  it("recusa por limite (422 plan_limit_teams) aparece em linha no modal", async () => {
+    const { user } = await setup([
+      {
+        method: "POST",
+        url: "/api/companies/3/teams",
+        response: codedErrorResponse(422, "Seu plano permite até 5 equipes.", "plan_limit_teams"),
+      },
+    ]);
+    await screen.findByRole("list", { name: "Equipes da empresa" });
+
+    await user.click(screen.getByRole("button", { name: "Nova equipe" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nova equipe" });
+    await user.type(within(dialog).getByLabelText("Nome da equipe"), "Produção");
+    await user.click(within(dialog).getByRole("button", { name: "Criar equipe" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Seu plano permite até 5 equipes.");
+    expect(within(dialog).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(await axeInAct(dialog)).toHaveNoViolations();
   });
 
   it("gerente vê só as suas equipes, sem criar, renomear nem excluir", async () => {

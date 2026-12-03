@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MemberDetailPage from "../MemberDetailPage";
-import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import { codedErrorResponse, emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { TODAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
 import {
@@ -217,5 +217,50 @@ describe("MemberDetailPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Desativar" }));
     expect(await screen.findByText("João Lima foi desativado")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Reativar João" })).toBeInTheDocument());
+  });
+
+  it("reativação recusada por limite do plano mostra o motivo em linha com o upgrade (botão segue habilitado)", async () => {
+    const { api, user, view } = await setup(joao({ status: "inactive" }), [
+      {
+        method: "POST",
+        url: "/api/companies/3/members/15/reactivate",
+        response: codedErrorResponse(422, "Seu plano permite até 10 colaboradores.", "plan_limit_members"),
+      },
+    ]);
+
+    const button = screen.getByRole("button", { name: "Reativar João" });
+    expect(button).toBeEnabled();
+    await user.click(button);
+    const dialog = await screen.findByRole("dialog", { name: "Reativar João Lima?" });
+    await user.click(within(dialog).getByRole("button", { name: "Reativar" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Seu plano permite até 10 colaboradores.");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Reativar João" })).toBeEnabled();
+    expect(api.requestsTo("/api/companies/3/members/15/reactivate", "POST")).toHaveLength(1);
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("reativação recusada por cargo arquivado (422 position_archived) mostra a mensagem do servidor em linha, sem upgrade", async () => {
+    const message = "Este cargo está arquivado.";
+    const { user } = await setup(joao({ status: "inactive" }), [
+      {
+        method: "POST",
+        url: "/api/companies/3/members/15/reactivate",
+        response: codedErrorResponse(422, message, "position_archived"),
+      },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Reativar João" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reativar João Lima?" });
+    await user.click(within(dialog).getByRole("button", { name: "Reativar" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(within(alert).queryByRole("link", { name: "Fazer upgrade" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Reativar João" })).toBeEnabled();
   });
 });

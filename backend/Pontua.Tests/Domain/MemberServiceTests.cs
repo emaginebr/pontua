@@ -49,6 +49,7 @@ public class MemberServiceTests
     private readonly Mock<ICompanyRepository<Company>> _companies = new();
     private readonly Mock<IUserRepository<User>> _users = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<IPlanLimitGuard> _planLimitGuard = new();
     private readonly Mock<IClock> _clock = new();
 
     private readonly Company _company = new()
@@ -138,6 +139,7 @@ public class MemberServiceTests
             _companies.Object,
             _unitOfWork.Object,
             _accessPolicy,
+            _planLimitGuard.Object,
             new ScheduleResolver(),
             _companyClock,
             _clock.Object,
@@ -190,6 +192,7 @@ public class MemberServiceTests
         _users.Object,
         _unitOfWork.Object,
         _accessPolicy,
+        new Mock<ISubscriptionService>().Object,
         _companyClock,
         _clock.Object,
         new CompanyInsertInfoValidator(),
@@ -213,6 +216,36 @@ public class MemberServiceTests
         Resolve(JOAO, TODAY)!.PositionId.Should().Be(ATENDENTE);
         Resolve(JOAO, TODAY.AddDays(-7))!.PositionId.Should().Be(ATENDENTE, "dias passados preservam o cargo da época");
         Resolve(JOAO, effectiveFrom)!.PositionId.Should().Be(CAIXA);
+    }
+
+    [Fact]
+    public async Task ChangePositionAsync_ShouldRefuse_WhenPositionIsArchived()
+    {
+        _positionStore[DIRETORIA].ArchivedAt = NOW.AddDays(-3);
+
+        var act = () => _sut.ChangePositionAsync(COMPANY, ANA_USER, JOAO, new MemberPositionUpdateInfo { PositionId = DIRETORIA });
+
+        var error = (await act.Should().ThrowAsync<PositionArchivedException>()).Which;
+        error.Message.Should().Be("Este cargo está arquivado.");
+        error.Code.Should().Be("position_archived");
+        error.Should().NotBeOfType<PlanLimitException>();
+        _members.Verify(r => r.UpsertPositionAsync(It.IsAny<MemberPosition>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldStillShowTheArchivedPositionNameInTheHistory()
+    {
+        // Maria esteve em "Diretoria" antes de virar atendente; o cargo foi arquivado depois.
+        _positionStore[DIRETORIA].ArchivedAt = NOW.AddDays(-3);
+        _positionHistory.Add(new MemberPosition
+        {
+            MemberId = MARIA, PositionId = DIRETORIA, EffectiveFrom = SINCE.AddDays(-60), Position = _positionStore[DIRETORIA]
+        });
+
+        var info = await _sut.GetAsync(COMPANY, ANA_USER, MARIA);
+
+        info.PositionHistory!.Select(p => (p.PositionId, p.Name)).Should().Contain((DIRETORIA, "Diretoria"));
+        info.Position!.Name.Should().Be("Atendente");
     }
 
     [Fact]
@@ -374,6 +407,43 @@ public class MemberServiceTests
         var act = () => _accessPolicy.RequireMemberAsync(COMPANY, MARIA_USER);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task ReactivateAsync_ShouldRefuse_WhenTheCurrentPositionIsArchived()
+    {
+        // Maria (atendente) foi desativada e depois o cargo Atendente foi arquivado.
+        var maria = Member(MARIA);
+        maria.Status = MemberStatus.Inactive;
+        maria.DeactivatedAt = NOW.AddDays(-10);
+        _positionStore[ATENDENTE].ArchivedAt = NOW.AddDays(-3);
+
+        var act = () => _sut.ReactivateAsync(COMPANY, ANA_USER, MARIA);
+
+        var error = (await act.Should().ThrowAsync<PositionArchivedException>()).Which;
+        error.Message.Should().Be("O cargo deste membro está arquivado. Desarquive o cargo ou escolha outro cargo antes de reativar.");
+        error.Code.Should().Be("position_archived");
+        error.Should().NotBeOfType<PlanLimitException>();
+        maria.Status.Should().Be(MemberStatus.Inactive);
+        _members.Verify(r => r.UpdateAsync(It.IsAny<Member>()), Times.Never);
+        _planLimitGuard.Verify(g => g.EnsureCanAddMembersAsync(It.IsAny<long>(), It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReactivateAsync_ShouldAllow_WhenAnArchivedPositionIsOnlyInThePastHistory()
+    {
+        // Maria esteve em "Diretoria" (hoje arquivado) antes; o cargo vigente hoje é Atendente (ativo).
+        var maria = Member(MARIA);
+        maria.Status = MemberStatus.Inactive;
+        _positionStore[DIRETORIA].ArchivedAt = NOW.AddDays(-3);
+        _positionHistory.Add(new MemberPosition
+        {
+            MemberId = MARIA, PositionId = DIRETORIA, EffectiveFrom = SINCE.AddDays(-60), Position = _positionStore[DIRETORIA]
+        });
+
+        await _sut.ReactivateAsync(COMPANY, ANA_USER, MARIA);
+
+        maria.Status.Should().Be(MemberStatus.Active);
     }
 
     [Fact]
@@ -666,5 +736,47 @@ public class MemberServiceTests
         await schedule.Should().ThrowAsync<ForbiddenException>();
         await transfer.Should().ThrowAsync<ForbiddenException>();
         Member(MARIA).IsActive.Should().BeTrue();
+    }
+
+    // ---------- Limites do plano (004) ----------
+
+    [Fact]
+    public async Task ReactivateAsync_ShouldReserveOneSeatOfThePlanInsideATransaction()
+    {
+        var maria = Member(MARIA);
+        maria.Status = MemberStatus.Inactive;
+
+        await _sut.ReactivateAsync(COMPANY, ANA_USER, MARIA);
+
+        _planLimitGuard.Verify(g => g.EnsureCanAddMembersAsync(COMPANY, 1), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task ReactivateAsync_ShouldKeepMemberInactive_WhenPlanLimitIsReached()
+    {
+        var maria = Member(MARIA);
+        maria.Status = MemberStatus.Inactive;
+        _planLimitGuard.Setup(g => g.EnsureCanAddMembersAsync(COMPANY, 1))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_MEMBERS, "Seu plano permite até 10 colaboradores."));
+
+        var act = () => _sut.ReactivateAsync(COMPANY, ANA_USER, MARIA);
+
+        var error = (await act.Should().ThrowAsync<PlanLimitException>()).Which;
+        error.Code.Should().Be("plan_limit_members");
+        error.Message.Should().Be("Seu plano permite até 10 colaboradores.");
+        maria.Status.Should().Be(MemberStatus.Inactive);
+        _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeactivateAsync_ShouldNotCheckThePlan()
+    {
+        _planLimitGuard.Setup(g => g.EnsureCanAddMembersAsync(It.IsAny<long>(), It.IsAny<int>()))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_MEMBERS, "Seu plano permite até 10 colaboradores."));
+
+        await _sut.DeactivateAsync(COMPANY, ANA_USER, JOAO);
+
+        _planLimitGuard.VerifyNoOtherCalls();
     }
 }

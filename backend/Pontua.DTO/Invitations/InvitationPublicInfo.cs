@@ -15,7 +15,7 @@ public class InvitationPublicInfo
     [JsonPropertyName("teamName")]
     public string? TeamName { get; set; }
 
-    /// <summary><c>active</c>, <c>expired</c> ou <c>revoked</c>.</summary>
+    /// <summary><c>active</c>, <c>used</c> (esgotado), <c>expired</c> ou <c>revoked</c>.</summary>
     [JsonPropertyName("status")]
     public string Status { get; set; } = string.Empty;
 

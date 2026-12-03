@@ -10,7 +10,7 @@ public interface ICompanyService
 
     /// <summary>
     /// Cria a empresa com o usuário como responsável e membro ativo, já com o cargo inicial "Responsável" e a
-    /// jornada semanal padrão (R-16a), numa única transação.
+    /// jornada semanal padrão (R-16a), numa única transação, e a assinatura Grátis (004, FR-003).
     /// </summary>
     Task<CompanyInfo> CreateAsync(long userId, CompanyInsertInfo info);
 

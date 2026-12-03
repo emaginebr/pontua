@@ -281,6 +281,15 @@ Authorization: Bearer {{anaToken}}
 ### 6b. Equipes e gerentes (feature 003 — specs/003-equipes-gerentes/quickstart.md §2–§5)
 ###############################################################################
 
+# Feature 004: no Grátis criar equipe dá 422 plan_limit_teams. Ana faz upgrade para o Equipe anual
+# (pagamento simulado) antes de criar as equipes.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan/change
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "plan": "team", "billingPeriod": "yearly" }
+
+###
 # Ana (responsável) cria a equipe "Suporte" → 201 TeamInfo.
 # @name createSuporte
 POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/teams
@@ -658,3 +667,107 @@ Content-Type: application/json
 # 8. Imutabilidade (FR-022a): no banco, os dois comandos devem falhar pelo trigger punches_immutable.
 #   UPDATE punches SET punched_at = now();
 #   DELETE FROM punches;
+
+###############################################################################
+### 9. Planos de assinatura (feature 004 - specs/004-planos-assinatura/contracts/api.md)
+###############################################################################
+# Pagamento simulado: Payment__SimulatedResult = approve (padrao) | decline.
+
+# Catalogo, assinatura, uso, limites efetivos, overLimit e canManage (qualquer membro ativo).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan
+Authorization: Bearer {{joaoToken}}
+
+###
+# CompanyInfo ganha "plan" (resumo para todos os membros).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}
+Authorization: Bearer {{joaoToken}}
+
+###
+# Upgrade (ou mensal -> anual no mesmo plano): vale ja -> 200 { result: "applied", overview }.
+# Pagamento recusado -> 422 { codigo: "payment_declined" }; mesmo plano -> 400 (campo plan).
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan/change
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "plan": "business", "billingPeriod": "monthly" }
+
+###
+# Downgrade (ou anual -> mensal): agendado para o fim do periodo -> 200 { result: "scheduled", overview }.
+# Fora dos limites do destino -> 422 { codigo: "plan_downgrade_blocked", gap: { teamsToRemove, membersToDeactivate, seatsInInvitations, positionsToRemove } }.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan/change
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "plan": "free" }
+
+###
+# Cancela a troca agendada -> 204 (idempotente; so o responsavel).
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan/scheduled-change/cancel
+Authorization: Bearer {{joaoToken}}
+
+###
+# Historico (so o responsavel), mais recentes primeiro, maximo 50.
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan/history
+Authorization: Bearer {{joaoToken}}
+
+###
+# Convite com vagas: maxUses 1-500 (padrao 1); 400 fora do intervalo; 422 plan_limit_members sem vagas.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/invitations
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "positionId": {{atendenteId}}, "maxUses": 3 }
+
+###
+# Ana (agora membro comum) nao pode trocar o plano -> 403.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/plan/change
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{ "plan": "unlimited", "billingPeriod": "yearly" }
+
+###############################################################################
+### 10. Limite de cargos (adendo da feature 004 - contracts/api.md > Positions)
+###############################################################################
+# Limites: Gratis 3, Equipe 10, Empresa 25, Ilimitado sem limite. Cargo arquivado nao conta.
+
+# Cargos ativos (padrao status=active); archived = so arquivados; all = todos. PositionInfo.archivedAt (YYYY-MM-DD | null).
+GET {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions?status=all
+Authorization: Bearer {{joaoToken}}
+
+###
+# Criar cargo acima do limite -> 422 { codigo: "plan_limit_positions", mensagem: "Seu plano permite ate N cargos." }.
+# Nome de cargo arquivado -> 409 (orienta a desarquivar).
+# @name createTemporario
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "name": "Temporario", "schedule": { "recordsPunches": false } }
+
+###
+@temporarioId = {{createTemporario.response.body.$.positionId}}
+
+# Arquivar -> 204 (idempotente; revoga os convites ativos do cargo).
+# Membro no cargo hoje ou com vinculo agendado -> 422 "Este cargo tem colaboradores. Troque o cargo deles antes de arquivar."
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions/{{temporarioId}}/archive
+Authorization: Bearer {{joaoToken}}
+
+###
+# Cargo arquivado e somente leitura: renomear, jornada, convite e troca de cargo -> 422 "Este cargo está arquivado."
+PUT {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions/{{temporarioId}}
+Authorization: Bearer {{joaoToken}}
+Content-Type: application/json
+
+{ "name": "Temporario 2" }
+
+###
+# Desarquivar -> 204 (idempotente); sem vaga no limite -> 422 plan_limit_positions.
+POST {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions/{{temporarioId}}/unarchive
+Authorization: Bearer {{joaoToken}}
+
+###
+# Excluir: 204 se o cargo nunca teve colaborador (remove convites e jornadas dele); membros ativos -> 422;
+# ja teve colaborador -> 409 "Este cargo já teve colaboradores e não pode ser excluído. Arquive-o para tirá-lo do limite."
+DELETE {{Pontua.API_HostAddress}}/api/companies/{{companyId}}/positions/{{temporarioId}}
+Authorization: Bearer {{joaoToken}}

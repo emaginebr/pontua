@@ -1,0 +1,451 @@
+import { useEffect, useId, useRef, useState } from "react";
+import type { RefObject } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import {
+  Ban,
+  Calendar,
+  CalendarClock,
+  ChevronDown,
+  CircleCheck,
+  CircleX,
+  CloudOff,
+  History,
+  Info,
+  Minus,
+  RefreshCw,
+  Undo2,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { BillingPeriodToggle } from "../components/BillingPeriodToggle";
+import { Button } from "../components/Button";
+import { ErrorState } from "../components/ErrorState";
+import { LoadingState } from "../components/LoadingState";
+import { Notice } from "../components/Notice";
+import { PageHeader } from "../components/PageHeader";
+import { PlanCard } from "../components/PlanCard";
+import { PlanChangeModal } from "../components/PlanChangeModal";
+import type { PlanChangeTarget } from "../components/PlanChangeModal";
+import { PlanUsage } from "../components/PlanUsage";
+import { SimulatedPaymentNotice } from "../components/SimulatedPaymentNotice";
+import { useCompany } from "../hooks/useCompany";
+import { useConnectivity } from "../hooks/useConnectivity";
+import { usePlan } from "../hooks/usePlan";
+import { toErrorMessage } from "../Services/apiClient";
+import type { BillingPeriod, PaymentResult, PlanCatalogItem, PlanChangeInfo, PlanCode, PlanOverview } from "../types/plan";
+import { cn } from "../utils/cn";
+import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
+import { notifyError, notifySuccess } from "../utils/notify";
+import { formatCents, maxDiscountPercent } from "../utils/plan";
+
+const PERIOD_PARAM = "periodo";
+const PERIOD_VALUES: Record<BillingPeriod, string> = { monthly: "mensal", yearly: "anual" };
+const SECTION = "rounded-card border border-separator bg-surface p-4 shadow-sm";
+
+const PAYMENT_BADGE: Record<PaymentResult, { icon: LucideIcon; className: string }> = {
+  approved: { icon: CircleCheck, className: "bg-success-soft text-success" },
+  declined: { icon: CircleX, className: "bg-danger-soft text-danger" },
+  notApplicable: { icon: Minus, className: "bg-neutral-soft text-neutral" },
+};
+
+/**
+ * Plano da empresa (`/empresa/plano`, components.md §13.8, mockup plan.html; US2/US3, FR-023):
+ * aviso de pagamento simulado, "Seu plano" (vigência, uso e troca agendada), seletor de
+ * periodicidade, os quatro cartões e o histórico de trocas (responsável). Só o responsável troca
+ * o plano; os demais veem tudo sem ações. Sem conexão: aviso, sem cache.
+ */
+const PlanPage = () => {
+  const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { activeCompany } = useCompany();
+  const { isOnline } = useConnectivity();
+  const { overview, loading, error, offline: loadOffline, loadOverview, cancelScheduled } = usePlan();
+  const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
+  const offline = !isOnline;
+  const myPlanRef = useRef<HTMLHeadingElement>(null);
+  const [target, setTarget] = useState<PlanChangeTarget | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const rawPeriod = searchParams.get(PERIOD_PARAM);
+  const period: BillingPeriod =
+    rawPeriod === PERIOD_VALUES.yearly
+      ? "yearly"
+      : rawPeriod === PERIOD_VALUES.monthly
+        ? "monthly"
+        : (overview?.subscription.billingPeriod ?? "monthly");
+
+  const setPeriod = (value: BillingPeriod) => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        params.set(PERIOD_PARAM, PERIOD_VALUES[value]);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  const focusMyPlan = () => requestAnimationFrame(() => myPlanRef.current?.focus());
+
+  const handleCancelScheduled = async () => {
+    if (offline || canceling) return;
+    setCanceling(true);
+    try {
+      await cancelScheduled();
+      notifySuccess(t("plano:toasts.canceled"));
+      focusMyPlan();
+    } catch (err) {
+      notifyError(toErrorMessage(err));
+    } finally {
+      setCanceling(false);
+    }
+  };
+
+  const openChange = (plan: PlanCatalogItem, billingPeriod: BillingPeriod | null) => {
+    setTarget({ plan, billingPeriod });
+    setModalOpen(true);
+  };
+
+  const header = <PageHeader title={t("plano:title")} backTo="/empresa" backLabel={t("empresa:title")} />;
+
+  if (!overview) {
+    return (
+      <>
+        {header}
+        {loading || (!error && !offline) ? (
+          <LoadingState lines={8} label={t("plano:loading")} />
+        ) : loadOffline || offline ? (
+          <OfflinePlan onRetry={() => void loadOverview()} retrying={loading} />
+        ) : (
+          <ErrorState message={error} onRetry={() => void loadOverview()} retrying={loading} />
+        )}
+      </>
+    );
+  }
+
+  const canManage = overview.canManage;
+
+  return (
+    <>
+      {header}
+      <div className="flex flex-col gap-5">
+        {overview.paymentMode === "simulated" && <SimulatedPaymentNotice />}
+
+        <MyPlan
+          overview={overview}
+          headingRef={myPlanRef}
+          offline={offline}
+          canceling={canceling}
+          onCancelScheduled={() => void handleCancelScheduled()}
+        />
+
+        <section aria-labelledby="plano-escolha" className="flex flex-col gap-3">
+          <h2 id="plano-escolha" className="text-title text-text">
+            {canManage ? t("plano:page.choose") : t("plano:page.plans")}
+          </h2>
+          <BillingPeriodToggle value={period} onChange={setPeriod} maxDiscountPercent={maxDiscountPercent(overview.plans)} />
+          {!canManage && (
+            <Notice variant="info" icon={Info}>
+              {t("plano:page.ownerOnly")}
+            </Notice>
+          )}
+          <ul
+            aria-label={t("plano:page.gridLabel")}
+            className="grid grid-cols-1 gap-3 lg:grid-cols-4"
+          >
+            {[...overview.plans]
+              .sort((a, b) => a.order - b.order)
+              .map((plan) => (
+                <li key={plan.code}>
+                  <PlanCard
+                    plan={plan}
+                    period={period}
+                    subscription={overview.subscription}
+                    catalog={overview.plans}
+                    canManage={canManage}
+                    offline={offline}
+                    onSelect={openChange}
+                  />
+                </li>
+              ))}
+          </ul>
+        </section>
+
+        {canManage && <PlanHistory overview={overview} timeZone={timeZone} />}
+      </div>
+
+      <PlanChangeModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        target={target}
+        overview={overview}
+        timeZone={timeZone}
+        onDone={focusMyPlan}
+      />
+    </>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+// Seu plano
+// ---------------------------------------------------------------------------------------------
+
+interface MyPlanProps {
+  overview: PlanOverview;
+  headingRef: RefObject<HTMLHeadingElement>;
+  offline: boolean;
+  canceling: boolean;
+  onCancelScheduled: () => void;
+}
+
+const planNameOf = (overview: PlanOverview, code: PlanCode, fallback: string): string =>
+  overview.plans.find((plan) => plan.code === code)?.name ?? fallback;
+
+const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled }: MyPlanProps) => {
+  const { t } = useTranslation();
+  const { subscription, usage, limits, canManage } = overview;
+  const current = overview.plans.find((plan) => plan.code === subscription.plan) ?? null;
+  const currentName = current?.name ?? t(`plano:names.${subscription.plan}`);
+  const scheduled = subscription.scheduledChange;
+  const period = subscription.billingPeriod;
+  const end = subscription.currentPeriodEnd;
+
+  const billing =
+    !period || !current
+      ? t("plano:page.noCharge")
+      : period === "yearly"
+        ? t("plano:page.billingYearly", { price: formatCents(current.yearlyCents) })
+        : t("plano:page.billingMonthly", { price: formatCents(current.monthlyCents) });
+  const validity = !end
+    ? t("plano:page.noExpiry")
+    : scheduled
+      ? t("plano:page.validUntil", { date: formatYmdNumeric(end) })
+      : t("plano:page.renewsOn", { date: formatYmdNumeric(end) });
+
+  const scheduledSamePlan = scheduled?.plan === subscription.plan;
+  const scheduledLabel = scheduled
+    ? scheduledSamePlan && scheduled.billingPeriod
+      ? t("plano:planWithPeriod", {
+          plan: currentName,
+          period: t(`plano:periodsLower.${scheduled.billingPeriod}`),
+        })
+      : planNameOf(overview, scheduled.plan, t(`plano:names.${scheduled.plan}`))
+    : "";
+
+  return (
+    <section aria-labelledby="plano-atual" className={SECTION}>
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="flex flex-col gap-1.5">
+          <h2
+            ref={headingRef}
+            id="plano-atual"
+            tabIndex={-1}
+            className="text-caption font-bold tracking-wide text-muted uppercase"
+          >
+            {canManage ? t("plano:page.myPlan") : t("plano:page.companyPlan")}
+          </h2>
+          <p className="text-title text-text">{currentName}</p>
+          <p className="text-body-sm text-muted tabular-nums">{billing}</p>
+          <p className="flex items-center gap-1.5 text-body-sm text-text tabular-nums">
+            <Calendar aria-hidden="true" className="size-4 shrink-0 text-muted" />
+            {validity}
+          </p>
+        </div>
+        <div className="flex flex-col gap-3.5">
+          <PlanUsage kind="members" used={usage.members} reserved={usage.reservedSeats} limit={limits.maxMembers} />
+          {limits.maxTeams === 0 ? (
+            <p className="flex items-center gap-1.5 text-body-sm text-text">
+              <Ban aria-hidden="true" className="size-4 shrink-0 text-muted" />
+              {t("plano:page.noTeamsInPlan")}
+            </p>
+          ) : (
+            <PlanUsage kind="teams" used={usage.teams} limit={limits.maxTeams} />
+          )}
+          {/* Adendo de cargos: mesma ordem dos cartões (colaboradores, equipes, cargos) */}
+          {limits.maxPositions !== undefined && (
+            <PlanUsage kind="positions" used={usage.positions ?? 0} limit={limits.maxPositions} />
+          )}
+        </div>
+      </div>
+
+      {scheduled && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-control bg-warning-soft px-3.5 py-3 text-body-sm text-text">
+          <CalendarClock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <p>
+              <strong className="font-bold">
+                {t("plano:page.scheduledTitle", { plan: scheduledLabel, date: formatYmdNumeric(scheduled.effectiveAt) })}
+              </strong>{" "}
+              {scheduledSamePlan
+                ? t("plano:page.scheduledPeriodText", { current: currentName })
+                : t("plano:page.scheduledText", { current: currentName, plan: scheduledLabel })}
+            </p>
+            {canManage && (
+              <div className="flex flex-col items-start gap-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={canceling}
+                  loadingText={t("plano:page.canceling")}
+                  aria-disabled={offline || undefined}
+                  aria-describedby={offline ? "plano-cancelar-offline" : undefined}
+                  onClick={onCancelScheduled}
+                  icon={<Undo2 aria-hidden="true" className="size-4" />}
+                >
+                  {t("plano:page.cancelScheduled")}
+                </Button>
+                {offline && (
+                  <p id="plano-cancelar-offline" className="text-caption text-muted">
+                    {t("comum:availableOnline")}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+// Histórico
+// ---------------------------------------------------------------------------------------------
+
+const PlanHistory = ({ overview, timeZone }: { overview: PlanOverview; timeZone: string }) => {
+  const { t } = useTranslation();
+  const { history, historyLoading, historyError, loadHistory } = usePlan();
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+
+  // Aberto sem dados (primeira abertura ou depois de uma troca): carrega
+  useEffect(() => {
+    if (open && history === null && !historyLoading && !historyError) void loadHistory();
+  }, [open, history, historyLoading, historyError, loadHistory]);
+
+  const nameOf = (code: PlanCode): string => planNameOf(overview, code, t(`plano:names.${code}`));
+  const withPeriod = (code: PlanCode, period: BillingPeriod | null): string =>
+    period ? t("plano:planWithPeriod", { plan: nameOf(code), period: t(`plano:periodsLower.${period}`) }) : nameOf(code);
+
+  const titleOf = (item: PlanChangeInfo): string => {
+    const to = withPeriod(item.toPlan, item.toBillingPeriod);
+    const from = item.fromPlan ? withPeriod(item.fromPlan, item.fromBillingPeriod) : "";
+    switch (item.kind) {
+      case "initial":
+        return t("plano:history.kinds.initial", { to });
+      case "upgrade":
+        return t("plano:history.kinds.upgrade", { from: item.fromPlan ? nameOf(item.fromPlan) : from, to });
+      case "periodChange":
+        return t("plano:history.kinds.periodChange", {
+          plan: nameOf(item.toPlan),
+          fromPeriod: item.fromBillingPeriod ? t(`plano:periodsLower.${item.fromBillingPeriod}`) : "",
+          toPeriod: item.toBillingPeriod ? t(`plano:periodsLower.${item.toBillingPeriod}`) : "",
+        });
+      case "downgradeScheduled":
+        return t("plano:history.kinds.downgradeScheduled", { to });
+      case "downgradeCanceled":
+        return t("plano:history.kinds.downgradeCanceled", { to });
+      case "downgradeApplied":
+        return t("plano:history.kinds.downgradeApplied", { to });
+      default:
+        return t("plano:history.kinds.renewal", { to });
+    }
+  };
+
+  return (
+    <section className="rounded-card border border-separator bg-surface shadow-sm">
+      <h2 className="m-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((value) => !value)}
+          className="flex min-h-14 w-full items-center gap-3 rounded-card px-4 text-left text-title-sm text-text hover:bg-surface-2"
+        >
+          <History aria-hidden="true" className="size-5 shrink-0 text-muted" />
+          <span className="flex-1">{t("plano:history.title")}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn("size-5 shrink-0 text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")}
+          />
+        </button>
+      </h2>
+      <div id={listId} hidden={!open} className="border-t border-separator px-4 pb-2">
+        {open &&
+          (historyLoading && history === null ? (
+            <LoadingState lines={3} label={t("plano:history.loading")} />
+          ) : historyError && history === null ? (
+            <ErrorState message={historyError} onRetry={() => void loadHistory()} retrying={historyLoading} className="py-4" />
+          ) : history && history.length === 0 ? (
+            <p className="py-4 text-body-sm text-muted">{t("plano:history.empty")}</p>
+          ) : (
+            <ul aria-label={t("plano:history.listLabel")} className="divide-y divide-separator">
+              {(history ?? []).map((item, index) => {
+                const badge = PAYMENT_BADGE[item.paymentResult];
+                const BadgeIcon = badge.icon;
+                return (
+                  <li key={`${item.createdAt}-${index}`} className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-body font-[650] break-words text-text">{titleOf(item)}</span>
+                      <span className="text-caption text-muted">
+                        {t(
+                          item.kind === "downgradeScheduled" && item.effectiveAt
+                            ? "plano:history.metaEffective"
+                            : "plano:history.meta",
+                          {
+                            date: formatYmdNumeric(toYmdInZone(item.createdAt, timeZone)),
+                            who: item.changedBy ?? t("plano:history.automatic"),
+                            effective: item.effectiveAt ? formatYmdNumeric(item.effectiveAt) : "",
+                          },
+                        )}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2 text-body-sm text-text tabular-nums">
+                      {item.amountCents > 0 && <span>{formatCents(item.amountCents)}</span>}
+                      <span className={cn("inline-flex h-6 items-center gap-1 rounded-sm px-2 text-caption font-semibold", badge.className)}>
+                        <BadgeIcon aria-hidden="true" className="size-3.5" />
+                        {t(`plano:history.payment.${item.paymentResult}`)}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+      </div>
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+// Offline
+// ---------------------------------------------------------------------------------------------
+
+const OfflinePlan = ({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+      <span className="grid size-[72px] place-items-center rounded-full bg-offline-soft text-offline">
+        <CloudOff aria-hidden="true" className="size-10" strokeWidth={1.75} />
+      </span>
+      <h2 className="text-title-sm text-text">{t("plano:page.offlineTitle")}</h2>
+      <p className="max-w-prose text-body-sm text-muted">{t("plano:page.offlineText")}</p>
+      <Button
+        variant="secondary"
+        className="mt-1"
+        loading={retrying}
+        onClick={onRetry}
+        icon={<RefreshCw aria-hidden="true" className="size-5" />}
+      >
+        {t("comum:retry")}
+      </Button>
+    </div>
+  );
+};
+
+export default PlanPage;

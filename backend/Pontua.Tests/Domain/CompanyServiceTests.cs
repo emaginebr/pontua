@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -8,6 +9,7 @@ using Pontua.Domain.Models;
 using Pontua.Domain.Services;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Companies;
+using Pontua.DTO.Plans;
 using Pontua.Infra.Interfaces.Repository;
 using Pontua.Tests.Domain.Support;
 
@@ -28,6 +30,7 @@ public class CompanyServiceTests
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
     private readonly Mock<IUserRepository<User>> _users = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<ISubscriptionService> _subscriptions = new();
     private readonly Mock<IClock> _clock = new();
 
     private readonly List<Company> _companyStore = new();
@@ -117,6 +120,7 @@ public class CompanyServiceTests
             _users.Object,
             _unitOfWork.Object,
             accessPolicy,
+            _subscriptions.Object,
             companyClock,
             _clock.Object,
             new CompanyInsertInfoValidator(),
@@ -410,5 +414,79 @@ public class CompanyServiceTests
 
         var ex = await act.Should().ThrowAsync<ValidationException>();
         ex.Which.Errors.Should().Contain(e => e.Field == "manualRetroDays");
+    }
+
+    // ---------- Plano (004) ----------
+
+    [Fact]
+    public async Task CreateAsync_ShouldCreateFreeSubscriptionInsideTheCompanyTransaction()
+    {
+        var inTransaction = false;
+        var createdInsideTransaction = false;
+        _unitOfWork.Setup(u => u.BeginTransactionAsync()).Callback(() => inTransaction = true).Returns(Task.CompletedTask);
+        _unitOfWork.Setup(u => u.CommitAsync()).Callback(() => inTransaction = false).Returns(Task.CompletedTask);
+        _subscriptions.Setup(s => s.CreateFreeAsync(It.IsAny<long>(), It.IsAny<DateTime>(), It.IsAny<long?>()))
+            .Callback(() => createdInsideTransaction = inTransaction)
+            .ReturnsAsync(new CompanySubscription { Plan = PlanCode.Free });
+        _subscriptions.Setup(s => s.GetSummaryAsync(It.IsAny<long>()))
+            .ReturnsAsync(new CompanyPlanSummary { Code = "free", Name = "Grátis" });
+
+        var info = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Lua" });
+
+        createdInsideTransaction.Should().BeTrue();
+        _subscriptions.Verify(s => s.CreateFreeAsync(info.CompanyId, NOW, ANA), Times.Once);
+        info.Plan!.Code.Should().Be("free");
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldIncludeThePlanSummary_ForEveryMember()
+    {
+        var summary = new CompanyPlanSummary
+        {
+            Code = "free", Name = "Grátis",
+            Limits = new PlanLimitsInfo { MaxTeams = 0, MaxMembers = 10 },
+            Usage = new PlanUsageInfo { Members = 15, ReservedSeats = 0, Teams = 2 },
+            OverLimit = true
+        };
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId)).ReturnsAsync(summary);
+
+        var info = await _sut.GetAsync(created.CompanyId, ANA);
+
+        info.Plan.Should().BeSameAs(summary);
+        info.Plan!.OverLimit.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldExposePositionsInPlanLimitsAndUsage()
+    {
+        // Adendo de cargos: CompanyInfo.plan.limits.maxPositions e plan.usage.positions.
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId)).ReturnsAsync(new CompanyPlanSummary
+        {
+            Code = "free", Name = "Grátis",
+            Limits = new PlanLimitsInfo { MaxTeams = 0, MaxMembers = 10, MaxPositions = 3 },
+            Usage = new PlanUsageInfo { Members = 2, ReservedSeats = 0, Teams = 0, Positions = 1 }
+        });
+
+        var info = await _sut.GetAsync(created.CompanyId, ANA);
+
+        var json = JsonSerializer.Serialize(info);
+        json.Should().Contain("\"maxPositions\":3").And.Contain("\"positions\":1");
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldExposeThePlanBillingPeriod_AlwaysSerialized()
+    {
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId))
+            .ReturnsAsync(new CompanyPlanSummary { Code = "team", Name = "Equipe", BillingPeriod = "yearly" });
+
+        var info = await _sut.GetAsync(created.CompanyId, ANA);
+
+        info.Plan!.BillingPeriod.Should().Be("yearly");
+        JsonSerializer.Serialize(info).Should().Contain("\"billingPeriod\":\"yearly\"");
+        JsonSerializer.Serialize(new CompanyPlanSummary { Code = "free", Name = "Grátis" })
+            .Should().Contain("\"billingPeriod\":null");
     }
 }

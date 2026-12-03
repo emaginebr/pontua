@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Pontua.DTO.Plans;
 
 namespace Pontua.DTO.Companies;
 
@@ -28,6 +29,10 @@ public class CompanyInfo
 
     [JsonPropertyName("createdAt")]
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Resumo do plano: limites efetivos, uso, limite excedido e troca agendada (004, R-10).</summary>
+    [JsonPropertyName("plan")]
+    public CompanyPlanSummary? Plan { get; set; }
 }
 
 /// <summary>Responsável pela empresa.</summary>

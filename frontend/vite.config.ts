@@ -42,13 +42,24 @@ export default defineConfig(({ mode }) => {
             "logo.png",
             "logo-symbol.png",
             // Ícones que o navegador/SO baixa sozinho na instalação (com rede); o app não os exibe
+            // em nenhuma tela (nenhum `src/` os importa). Os 192 px, o ícone do atalho e o
+            // favicon.svg saíram na feature 004 para manter o precache abaixo do teto de 900 KiB
+            // (check:pwa): o SO guarda os ícones ao instalar e a aba sem rede só perde o favicon.
             "icon-any-512.png",
             "icon-maskable-512.png",
+            "icon-any-192.png",
+            "icon-maskable-192.png",
+            "shortcut-punch-96.png",
             "apple-touch-icon.png",
             "favicon.ico",
             "favicon-32.png",
+            "favicon.svg",
             // Subconjunto vietnamita da fonte: nenhum texto do app usa (pt-BR cabe em latin/latin-ext)
             "assets/*-vietnamese-*.woff2",
+            // Subconjunto latin-ext: o pt-BR (á, ç, ã, õ, ê…) está todo no subconjunto latin; só nomes
+            // com letras de outras línguas (ex.: "Ł", "ő") usariam este arquivo, baixado com rede e
+            // guardado pelo cache HTTP. Saiu no adendo de cargos da 004 para manter o teto de 900 KiB.
+            "assets/*-latin-ext-*.woff2",
           ],
           navigateFallback: "/index.html",
           // Rotas do backend na mesma origem nunca são servidas pelo SW

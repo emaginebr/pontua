@@ -32,9 +32,28 @@ public class PositionRepository : IPositionRepository<Position>
             && (exceptPositionId == null || p.PositionId != exceptPositionId));
     }
 
-    public async Task<bool> HasHistoryAsync(long positionId) =>
-        await _context.MemberPositions.AnyAsync(mp => mp.PositionId == positionId)
-        || await _context.Invitations.AnyAsync(i => i.PositionId == positionId);
+    public Task<Position?> GetByNameAsync(long companyId, string name)
+    {
+        var normalized = name.Trim().ToLower();
+        return _context.Positions.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.CompanyId == companyId && p.Name.ToLower() == normalized);
+    }
+
+    public Task<bool> HasMemberHistoryAsync(long positionId) =>
+        _context.MemberPositions.AnyAsync(mp => mp.PositionId == positionId);
+
+    public async Task<HashSet<long>> ListWithMemberHistoryAsync(IEnumerable<long> positionIds)
+    {
+        var ids = positionIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new HashSet<long>();
+        var withHistory = await _context.MemberPositions.AsNoTracking()
+            .Where(mp => ids.Contains(mp.PositionId))
+            .Select(mp => mp.PositionId)
+            .Distinct()
+            .ToListAsync();
+        return withHistory.ToHashSet();
+    }
 
     public async Task<Position> InsertAsync(Position position)
     {
@@ -51,9 +70,12 @@ public class PositionRepository : IPositionRepository<Position>
         return position;
     }
 
-    /// <summary>Remove o cargo e as versões de jornada dele (FKs sem cascata: filhos primeiro).</summary>
+    /// <summary>Remove os convites, as versões de jornada e o cargo (FKs sem cascata: filhos primeiro).</summary>
     public async Task DeleteAsync(long positionId)
     {
+        var invitations = await _context.Invitations.Where(i => i.PositionId == positionId).ToListAsync();
+        _context.Invitations.RemoveRange(invitations);
+
         var schedules = await _context.Schedules
             .Include(s => s.Days)
             .Include(s => s.Periods)

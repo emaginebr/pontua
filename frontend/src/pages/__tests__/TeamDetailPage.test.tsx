@@ -59,6 +59,7 @@ const INVITATION: InvitationInfo = {
   status: "active",
   expiresAt: "2026-12-09T15:00:00Z",
   acceptedCount: 0,
+  maxUses: 1,
   createdBy: "Carla Mendes",
   createdAt: "2026-12-02T15:00:00Z",
 };
@@ -323,6 +324,7 @@ describe("TeamDetailPage", () => {
       positionId: 6,
       teamId: 3,
       expiresInDays: 7,
+      maxUses: 1,
     });
   });
 });
