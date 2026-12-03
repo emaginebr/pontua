@@ -3,8 +3,10 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Save } from "lucide-react";
 import { useConnectivity } from "../hooks/useConnectivity";
-import { isApiError, toErrorMessage } from "../Services/apiClient";
+import { useRole } from "../hooks/useRole";
+import { isApiError, isPlanLimitError, toErrorMessage } from "../Services/apiClient";
 import { Button } from "./Button";
+import { PlanLimitError } from "./PlanLimitError";
 import { Modal, ModalBody, ModalClose, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 import { Notice } from "./Notice";
 import { TextField } from "./TextField";
@@ -33,7 +35,10 @@ export const TeamFormModal = ({ open, onOpenChange, mode, initialName = "", onSu
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  /** Recusa por limite do plano (422 `plan_limit_teams`) */
+  const [limitError, setLimitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { isOwner } = useRole();
   const [trackedOpen, setTrackedOpen] = useState(open);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -44,6 +49,7 @@ export const TeamFormModal = ({ open, onOpenChange, mode, initialName = "", onSu
       setName(initialName);
       setError(null);
       setFormError(null);
+      setLimitError(null);
     }
   }
 
@@ -58,6 +64,7 @@ export const TeamFormModal = ({ open, onOpenChange, mode, initialName = "", onSu
     event.preventDefault();
     if (saving) return;
     setFormError(null);
+    setLimitError(null);
     const nextError = validate(name);
     setError(nextError);
     if (nextError) {
@@ -69,7 +76,10 @@ export const TeamFormModal = ({ open, onOpenChange, mode, initialName = "", onSu
       await onSubmit(name.trim());
       onOpenChange(false);
     } catch (err) {
-      if (isApiError(err) && err.status === 409) {
+      if (isPlanLimitError(err)) {
+        // Corrida com outro cadastro: a recusa aparece em linha, acima do rodapé (components.md §13.10)
+        setLimitError(err.mensagem);
+      } else if (isApiError(err) && err.status === 409) {
         setError(t("equipes:form.errors.duplicate"));
         inputRef.current?.focus();
       } else if (isApiError(err) && err.erros.length > 0) {
@@ -115,6 +125,7 @@ export const TeamFormModal = ({ open, onOpenChange, mode, initialName = "", onSu
               maxLength={TEAM_NAME_MAX_LENGTH + 20}
               onChange={(event) => {
                 setName(event.target.value);
+                setLimitError(null);
                 if (error) setError(validate(event.target.value));
               }}
               error={error}
@@ -127,6 +138,7 @@ export const TeamFormModal = ({ open, onOpenChange, mode, initialName = "", onSu
               }
             />
             {offline && <p className="text-caption text-muted">{t("comum:availableOnline")}</p>}
+            {limitError && <PlanLimitError message={limitError} canManage={isOwner} />}
           </ModalBody>
           <ModalFooter>
             <ModalClose asChild>

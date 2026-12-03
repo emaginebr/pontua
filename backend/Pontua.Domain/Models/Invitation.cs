@@ -1,6 +1,6 @@
 namespace Pontua.Domain.Models;
 
-/// <summary>Convite reutilizável por link (R-13).</summary>
+/// <summary>Convite reutilizável por link (R-13) até <see cref="MaxUses"/> aceites (R-05 da 004).</summary>
 public class Invitation
 {
     public long InvitationId { get; set; }
@@ -16,6 +16,16 @@ public class Invitation
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
     public int AcceptedCount { get; set; }
+
+    /// <summary>Número de pessoas que podem usar o convite (1–500, padrão 1; R-05 da 004).</summary>
+    public int MaxUses { get; set; } = 1;
+
+    /// <summary>Vagas ainda não usadas (reservadas enquanto o convite estiver ativo).</summary>
+    public int RemainingUses => Math.Max(0, MaxUses - AcceptedCount);
+
+    /// <summary>Todas as vagas foram usadas (status <c>used</c>).</summary>
+    public bool IsExhausted => AcceptedCount >= MaxUses;
+
     public long CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }
 }

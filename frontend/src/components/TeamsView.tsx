@@ -13,6 +13,7 @@ import type { CollaboratorStatus } from "../types/team";
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdShort, todayInZone } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
+import { planOf } from "../utils/plan";
 import { matchesSearch } from "../utils/search";
 import { Button } from "./Button";
 import { buttonClasses } from "./buttonStyles";
@@ -24,6 +25,7 @@ import { Notice } from "./Notice";
 import { SearchField } from "./SearchField";
 import { StaleDataNotice } from "./StaleDataNotice";
 import { TeamCard } from "./TeamCard";
+import { UpgradeLink } from "./UpgradeLink";
 
 /** Parâmetros de URL da aba "Equipes" (components.md §12.3). */
 export const TEAM_PARAM = "equipe";
@@ -142,6 +144,8 @@ export const TeamsView = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { activeCompany, dismissTeamsMigrationNotice } = useCompany();
+  // Feature 004: no Grátis (`maxTeams === 0`) "Criar equipes" vira o caminho de upgrade
+  const teamsNotAllowed = planOf(activeCompany)?.limits.maxTeams === 0;
   const { isOnline } = useConnectivity();
   const { isOwner, managedTeams } = useRole();
   const { overview, collaborators, collaboratorsTeamId, error, stale, fetchedAt, loadOverview, loadCollaborators } =
@@ -429,10 +433,17 @@ export const TeamsView = () => {
                     description={isOwner ? t("equipes:emptyText") : undefined}
                     action={
                       isOwner ? (
-                        <Link to="/empresa/equipes" className={buttonClasses({ variant: "secondary", size: "sm" })}>
-                          <Plus aria-hidden="true" className="size-4" />
-                          {t("equipes:form.create")}
-                        </Link>
+                        teamsNotAllowed ? (
+                          <span className="flex flex-col items-center gap-1">
+                            <span className="text-body-sm text-muted">{t("plano:limit.noTeams")}</span>
+                            <UpgradeLink canManage />
+                          </span>
+                        ) : (
+                          <Link to="/empresa/equipes" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+                            <Plus aria-hidden="true" className="size-4" />
+                            {t("equipes:form.create")}
+                          </Link>
+                        )
                       ) : undefined
                     }
                   />
@@ -514,9 +525,17 @@ export const TeamsView = () => {
           {subtitle && <p className="text-body-sm text-muted">{subtitle}</p>}
         </div>
         {allCollaborators
-          ? // Atalho discreto para criar a primeira equipe (o aviso de migração já traz o mesmo link)
+          ? // Atalho discreto para criar a primeira equipe (o aviso de migração já traz o mesmo link);
+            // no Grátis vira o caminho de upgrade (feature 004)
             !migrationNotice &&
-            manageLink("/empresa/equipes", t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
+            (teamsNotAllowed ? (
+              <span className="flex flex-col items-start gap-0.5">
+                <span className="text-caption text-muted">{t("plano:limit.noTeams")}</span>
+                <UpgradeLink canManage />
+              </span>
+            ) : (
+              manageLink("/empresa/equipes", t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
+            ))
           : !isUnassigned &&
             manageLink(`/empresa/equipes/${String(openTeam)}`, t("equipes:view.manage"), "equipe-gerenciar-offline")}
       </div>

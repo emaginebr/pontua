@@ -18,8 +18,20 @@ public interface IInvitationRepository<TModel> where TModel : class
     Task IncrementAcceptedCountAsync(long invitationId);
 
     /// <summary>
+    /// <c>accepted_count</c> atual lido do banco (sem cache do contexto). Usado no aceite depois da trava da assinatura
+    /// (004, R-04) para ver os aceites já confirmados por transações concorrentes.
+    /// </summary>
+    Task<int> GetAcceptedCountAsync(long invitationId);
+
+    /// <summary>
     /// Revoga (<c>revoked_at = agora</c>) os convites ativos (não revogados e não expirados) da equipe, em um único
     /// <c>UPDATE</c> que participa da transação corrente (exclusão de equipe, FR-009). Devolve quantos foram revogados.
     /// </summary>
     Task<int> RevokeActiveByTeamAsync(long teamId, DateTime utcNow);
+
+    /// <summary>
+    /// Revoga os convites ativos (não revogados, não expirados e não esgotados) do cargo em um único <c>UPDATE</c> na
+    /// transação corrente (arquivar cargo, 004 › R-11). Devolve quantos foram revogados.
+    /// </summary>
+    Task<int> RevokeActiveByPositionAsync(long positionId, DateTime utcNow);
 }

@@ -1,19 +1,22 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BriefcaseBusiness, ChevronRight, Settings, UserPlus, Users, UsersRound } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, CreditCard, Settings, UserPlus, Users, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { OverLimitBanner } from "../components/OverLimitBanner";
 import { PageHeader } from "../components/PageHeader";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
+import { formatYmdNumeric } from "../utils/dateTime";
+import { PLAN_ROUTE, planOf } from "../utils/plan";
 import { findBrazilTimeZone } from "../utils/timeZones";
 
 interface Shortcut {
-  key: "positions" | "invitations" | "members" | "teams" | "settings";
+  key: "positions" | "invitations" | "members" | "teams" | "plan" | "settings";
   to: string;
   icon: LucideIcon;
-  /** `owner` = só responsável; `supervisor` = responsável ou gerente de equipe */
-  role: "owner" | "supervisor";
+  /** `owner` = só responsável; `supervisor` = responsável ou gerente de equipe; `all` = todo membro */
+  role: "owner" | "supervisor" | "all";
 }
 
 const SHORTCUTS: Shortcut[] = [
@@ -21,13 +24,16 @@ const SHORTCUTS: Shortcut[] = [
   { key: "invitations", to: "/empresa/convites", icon: UserPlus, role: "owner" },
   { key: "members", to: "/empresa/membros", icon: Users, role: "supervisor" },
   { key: "teams", to: "/empresa/equipes", icon: UsersRound, role: "supervisor" },
+  // Feature 004: entre "Convites" (ou "Equipes") e "Configurações", para todos
+  { key: "plan", to: PLAN_ROUTE, icon: CreditCard, role: "all" },
   { key: "settings", to: "/empresa/configuracoes", icon: Settings, role: "owner" },
 ];
 
 /**
  * Hub "Empresa" (`/empresa`; US3, FR-011): informações para todos e atalhos de configuração só
  * para quem pode usá-los (cargos, convites e configurações: responsável; membros e equipes: também
- * gerente de equipe — feature 003).
+ * gerente de equipe — feature 003). Feature 004: item "Plano" para todos e, para o responsável,
+ * o aviso de limite excedido (`OverLimitBanner`).
  */
 const CompanyPage = () => {
   const { t } = useTranslation();
@@ -37,7 +43,31 @@ const CompanyPage = () => {
   if (!activeCompany) return null;
 
   const zone = findBrazilTimeZone(activeCompany.timeZone);
-  const shortcuts = SHORTCUTS.filter((item) => (item.role === "owner" ? isOwner : canSupervise));
+  const plan = planOf(activeCompany);
+  const shortcuts = SHORTCUTS.filter((item) =>
+    item.role === "all" ? true : item.role === "owner" ? isOwner : canSupervise,
+  );
+
+  const planText = (): string => {
+    if (!plan) return "";
+    if (!plan.scheduledChange) {
+      // "Equipe · anual"; Grátis ou cache antigo sem `billingPeriod`: só o nome
+      return plan.billingPeriod
+        ? t("empresa:hub.shortcuts.plan.withPeriod", {
+            plan: plan.name,
+            period: t(`plano:periodsLower.${plan.billingPeriod}`),
+          })
+        : plan.name;
+    }
+    return t("empresa:hub.shortcuts.plan.scheduled", {
+      plan: plan.name,
+      target: t(`plano:names.${plan.scheduledChange.plan}`),
+      date: formatYmdNumeric(plan.scheduledChange.effectiveAt),
+    });
+  };
+
+  const shortcutText = (key: Shortcut["key"]): string =>
+    key === "plan" ? planText() : t(`empresa:hub.shortcuts.${key}.text`);
 
   const info: Array<{ key: string; label: string; value: string }> = [
     { key: "owner", label: t("empresa:hub.owner"), value: activeCompany.owner.name },
@@ -64,6 +94,7 @@ const CompanyPage = () => {
     <>
       <PageHeader title={t("empresa:title")} subtitle={activeCompany.name} />
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={activeCompany.timeZone} className="mb-4" />
+      {isOwner && plan?.overLimit && <OverLimitBanner plan={plan} className="mb-4" />}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
         {shortcuts.length > 0 && (
           <section aria-labelledby="empresa-atalhos">
@@ -79,7 +110,7 @@ const CompanyPage = () => {
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-title-sm">{t(`empresa:hub.shortcuts.${key}.title`)}</span>
-                      <span className="text-body-sm text-muted">{t(`empresa:hub.shortcuts.${key}.text`)}</span>
+                      <span className="text-body-sm text-muted">{shortcutText(key)}</span>
                     </span>
                     <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted" />
                   </Link>

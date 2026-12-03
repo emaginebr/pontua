@@ -17,6 +17,9 @@ public class PontuaContext : DbContext
     public const string USERS_EMAIL_INDEX = "ix_users_email";
     public const string USERS_GOOGLE_SUBJECT_INDEX = "ix_users_google_subject";
     public const string POSITIONS_COMPANY_NAME_INDEX = "ix_positions_company_name";
+
+    /// <summary>Índice parcial <c>(company_id) WHERE archived_at IS NULL</c> para a contagem do limite de cargos (004).</summary>
+    public const string POSITIONS_COMPANY_ACTIVE_INDEX = "ix_positions_company_active";
     public const string MEMBERS_COMPANY_USER_INDEX = "ix_members_company_user";
     public const string MEMBER_POSITIONS_MEMBER_DATE_INDEX = "ix_member_positions_member_effective_from";
     public const string SCHEDULES_POSITION_DATE_INDEX = "ix_schedules_position_effective_from";
@@ -35,6 +38,8 @@ public class PontuaContext : DbContext
     public const string INVITATIONS_TOKEN_INDEX = "ix_invitations_token";
     public const string PUNCHES_COMPANY_NSR_INDEX = "ix_punches_company_nsr";
     public const string PUNCHES_MEMBER_CLIENT_INDEX = "ix_punches_member_client";
+    public const string INVITATIONS_MAX_USES_CHECK = "invitations_max_uses_ck";
+    public const string COMPANY_SUBSCRIPTIONS_COMPANY_INDEX = "ix_company_subscriptions_company_id";
 
     public PontuaContext(DbContextOptions<PontuaContext> options) : base(options)
     {
@@ -54,6 +59,8 @@ public class PontuaContext : DbContext
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Punch> Punches => Set<Punch>();
     public DbSet<PunchStatusChange> PunchStatusChanges => Set<PunchStatusChange>();
+    public DbSet<CompanySubscription> CompanySubscriptions => Set<CompanySubscription>();
+    public DbSet<PlanChange> PlanChanges => Set<PlanChange>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -79,6 +86,7 @@ public class PontuaContext : DbContext
         ConfigureInvitations(modelBuilder);
         ConfigurePunches(modelBuilder);
         ConfigurePunchStatusChanges(modelBuilder);
+        ConfigureSubscriptions(modelBuilder);
     }
 
     private static void ConfigureUsers(ModelBuilder modelBuilder)
@@ -139,10 +147,19 @@ public class PontuaContext : DbContext
             entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(80).IsRequired();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.ArchivedAt).HasColumnName("archived_at");
+            entity.Property(e => e.ArchivedByUserId).HasColumnName("archived_by_user_id");
+            entity.Ignore(e => e.IsArchived);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
                 .HasConstraintName("fk_company_position").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ArchivedByUserId)
+                .HasConstraintName("fk_user_position_archived").OnDelete(DeleteBehavior.ClientSetNull);
+            // A unicidade do nome vale também para cargos arquivados (data-model › Adendo de cargos).
             entity.HasIndex(e => new { e.CompanyId, e.Name }).IsUnique().HasDatabaseName(POSITIONS_COMPANY_NAME_INDEX);
+            entity.HasIndex(e => e.CompanyId).HasFilter("archived_at IS NULL").HasDatabaseName(POSITIONS_COMPANY_ACTIVE_INDEX);
+            entity.HasIndex(e => e.ArchivedByUserId).HasFilter("archived_by_user_id IS NOT NULL")
+                .HasDatabaseName("ix_positions_archived_by_user_id");
         });
     }
 
@@ -371,7 +388,8 @@ public class PontuaContext : DbContext
     {
         modelBuilder.Entity<Invitation>(entity =>
         {
-            entity.ToTable("invitations");
+            entity.ToTable("invitations", table =>
+                table.HasCheckConstraint(INVITATIONS_MAX_USES_CHECK, "max_uses BETWEEN 1 AND 500"));
             entity.HasKey(e => e.InvitationId).HasName("invitations_pkey");
             entity.Property(e => e.InvitationId).HasColumnName("invitation_id").UseIdentityByDefaultColumn();
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
@@ -381,6 +399,9 @@ public class PontuaContext : DbContext
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.RevokedAt).HasColumnName("revoked_at");
             entity.Property(e => e.AcceptedCount).HasColumnName("accepted_count").HasDefaultValue(0);
+            entity.Property(e => e.MaxUses).HasColumnName("max_uses").HasDefaultValue(1);
+            entity.Ignore(e => e.RemainingUses);
+            entity.Ignore(e => e.IsExhausted);
             entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
 
@@ -467,6 +488,73 @@ public class PontuaContext : DbContext
 
             entity.HasIndex(e => e.PunchId).HasDatabaseName("ix_punch_status_changes_punch_id");
             entity.HasIndex(e => e.ChangedByUserId).HasDatabaseName("ix_punch_status_changes_changed_by_user_id");
+        });
+    }
+
+    /// <summary>
+    /// Assinatura 1:1 da empresa e histórico de trocas de plano (004, data-model.md). Enums do plano como
+    /// <c>smallint</c>; valores em centavos (<c>int</c>).
+    /// </summary>
+    private static void ConfigureSubscriptions(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CompanySubscription>(entity =>
+        {
+            entity.ToTable("company_subscriptions");
+            entity.HasKey(e => e.CompanySubscriptionId).HasName("company_subscriptions_pkey");
+            entity.Property(e => e.CompanySubscriptionId).HasColumnName("company_subscription_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Plan).HasColumnName("plan").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.BillingPeriod).HasColumnName("billing_period").HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.CurrentPeriodStart).HasColumnName("current_period_start");
+            entity.Property(e => e.CurrentPeriodEnd).HasColumnName("current_period_end");
+            entity.Property(e => e.ScheduledPlan).HasColumnName("scheduled_plan").HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.ScheduledBillingPeriod).HasColumnName("scheduled_billing_period")
+                .HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.ScheduledByUserId).HasColumnName("scheduled_by_user_id");
+            entity.Property(e => e.ScheduledAt).HasColumnName("scheduled_at");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Ignore(e => e.HasScheduledChange);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_company_subscription").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ScheduledByUserId)
+                .HasConstraintName("fk_user_company_subscription_scheduled").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => e.CompanyId).IsUnique().HasDatabaseName(COMPANY_SUBSCRIPTIONS_COMPANY_INDEX);
+            entity.HasIndex(e => e.ScheduledByUserId).HasFilter("scheduled_by_user_id IS NOT NULL")
+                .HasDatabaseName("ix_company_subscriptions_scheduled_by_user_id");
+        });
+
+        modelBuilder.Entity<PlanChange>(entity =>
+        {
+            entity.ToTable("plan_changes");
+            entity.HasKey(e => e.PlanChangeId).HasName("plan_changes_pkey");
+            entity.Property(e => e.PlanChangeId).HasColumnName("plan_change_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Kind).HasColumnName("kind").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.FromPlan).HasColumnName("from_plan").HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.FromBillingPeriod).HasColumnName("from_billing_period")
+                .HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.ToPlan).HasColumnName("to_plan").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.ToBillingPeriod).HasColumnName("to_billing_period")
+                .HasConversion<short?>().HasColumnType("smallint");
+            entity.Property(e => e.AmountCents).HasColumnName("amount_cents");
+            entity.Property(e => e.PaymentResult).HasColumnName("payment_result").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.PaymentReference).HasColumnName("payment_reference").HasMaxLength(100);
+            entity.Property(e => e.ChangedByUserId).HasColumnName("changed_by_user_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.EffectiveAt).HasColumnName("effective_at");
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_plan_change").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ChangedByUserId)
+                .HasConstraintName("fk_user_plan_change").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.CompanyId, e.CreatedAt }).IsDescending(false, true)
+                .HasDatabaseName("ix_plan_changes_company_created_at");
+            entity.HasIndex(e => e.ChangedByUserId).HasFilter("changed_by_user_id IS NOT NULL")
+                .HasDatabaseName("ix_plan_changes_changed_by_user_id");
         });
     }
 

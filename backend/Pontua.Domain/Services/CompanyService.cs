@@ -28,6 +28,7 @@ public class CompanyService : ICompanyService
     private readonly IUserRepository<User> _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyAccessPolicy _accessPolicy;
+    private readonly ISubscriptionService _subscriptionService;
     private readonly ICompanyClock _companyClock;
     private readonly IClock _clock;
     private readonly IValidator<CompanyInsertInfo> _insertValidator;
@@ -44,6 +45,7 @@ public class CompanyService : ICompanyService
         IUserRepository<User> userRepository,
         IUnitOfWork unitOfWork,
         ICompanyAccessPolicy accessPolicy,
+        ISubscriptionService subscriptionService,
         ICompanyClock companyClock,
         IClock clock,
         IValidator<CompanyInsertInfo> insertValidator,
@@ -59,6 +61,7 @@ public class CompanyService : ICompanyService
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _accessPolicy = accessPolicy;
+        _subscriptionService = subscriptionService;
         _companyClock = companyClock;
         _clock = clock;
         _insertValidator = insertValidator;
@@ -133,6 +136,9 @@ public class CompanyService : ICompanyService
                 UpdatedAt = now
             });
 
+            // Toda empresa nova começa no Grátis (FR-003), na mesma transação.
+            await _subscriptionService.CreateFreeAsync(company.CompanyId, now, userId);
+
             owner = await _memberRepository.InsertAsync(new Member
             {
                 CompanyId = company.CompanyId,
@@ -189,7 +195,9 @@ public class CompanyService : ICompanyService
             IsActive = true,
             IsOwner = true
         };
-        return ToInfo(company, owner.MemberId, user, access, new List<TeamRef>());
+        var created = ToInfo(company, owner.MemberId, user, access, new List<TeamRef>());
+        created.Plan = await _subscriptionService.GetSummaryAsync(company.CompanyId);
+        return created;
     }
 
     public async Task<CompanyInfo> GetAsync(long companyId, long userId)
@@ -286,7 +294,10 @@ public class CompanyService : ICompanyService
                 .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(t => t.TeamId)
                 .ToList();
-        return ToInfo(company, owner?.MemberId ?? 0, ownerUser, access, managedTeams);
+        var info = ToInfo(company, owner?.MemberId ?? 0, ownerUser, access, managedTeams);
+        // Resumo do plano para todos os membros (R-10); aplica a virada de período pendente (R-03).
+        info.Plan = await _subscriptionService.GetSummaryAsync(companyId);
+        return info;
     }
 
     private static CompanyInfo ToInfo(

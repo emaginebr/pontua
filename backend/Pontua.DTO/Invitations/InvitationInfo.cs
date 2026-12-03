@@ -24,7 +24,7 @@ public class InvitationInfo
     [JsonPropertyName("url")]
     public string Url { get; set; } = string.Empty;
 
-    /// <summary><c>active</c>, <c>expired</c> ou <c>revoked</c>.</summary>
+    /// <summary><c>active</c>, <c>used</c> (esgotado), <c>expired</c> ou <c>revoked</c>.</summary>
     [JsonPropertyName("status")]
     public string Status { get; set; } = string.Empty;
 
@@ -33,6 +33,10 @@ public class InvitationInfo
 
     [JsonPropertyName("acceptedCount")]
     public int AcceptedCount { get; set; }
+
+    /// <summary>Número de pessoas que podem usar o convite (1–500).</summary>
+    [JsonPropertyName("maxUses")]
+    public int MaxUses { get; set; }
 
     /// <summary>Nome de quem gerou o convite.</summary>
     [JsonPropertyName("createdBy")]

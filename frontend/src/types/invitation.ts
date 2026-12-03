@@ -2,7 +2,8 @@
 import type { PositionRef } from "./position";
 import type { TeamRef } from "./team";
 
-export type InvitationStatus = "active" | "expired" | "revoked";
+/** `used` = esgotado (todas as vagas aceitas — feature 004). */
+export type InvitationStatus = "active" | "used" | "expired" | "revoked";
 
 /** Convite na visão do responsável ou do gerente da equipe. */
 export interface InvitationInfo {
@@ -16,6 +17,8 @@ export interface InvitationInfo {
   status: InvitationStatus;
   expiresAt: string;
   acceptedCount: number;
+  /** Quantas pessoas podem usar o convite (1–500; feature 004) */
+  maxUses: number;
   /** Nome de quem gerou */
   createdBy: string;
   createdAt: string;
@@ -38,4 +41,6 @@ export interface InvitationInput {
   teamId?: number;
   /** 1–30, padrão 7 */
   expiresInDays?: number;
+  /** Vagas do convite: 1–500, padrão 1 (feature 004) */
+  maxUses?: number;
 }

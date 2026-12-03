@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
-import { Save, TimerOff, Trash2 } from "lucide-react";
+import { Archive, Save, TimerOff, Trash2, Users } from "lucide-react";
+import { ArchivedBadge } from "../components/ArchivedBadge";
+import { ArchivedPositionView } from "../components/ArchivedPositionView";
 import { Button } from "../components/Button";
-import { ConfirmModal } from "../components/ConfirmModal";
 import { DaySituationBadge } from "../components/DaySituationBadge";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
+import { PlanLimitError } from "../components/PlanLimitError";
+import { ArchivePositionModal, DeletePositionModal } from "../components/PositionArchiveModals";
 import { RecordsPunchesSwitch } from "../components/RecordsPunchesSwitch";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
@@ -18,11 +21,14 @@ import { TextField } from "../components/TextField";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePositions } from "../hooks/usePositions";
-import { isApiError, toErrorMessage } from "../Services/apiClient";
+import { useRole } from "../hooks/useRole";
+import { isApiError, isPlanLimitError, isPositionArchivedError, toErrorMessage } from "../Services/apiClient";
 import type { PositionInfo } from "../types/position";
 import type { NoPunchScheduleInput, ScheduleInfo } from "../types/schedule";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, isValidYmd, todayInZone } from "../utils/dateTime";
 import { notifySuccess } from "../utils/notify";
+import { planOf, positionsLimitOf } from "../utils/plan";
+import { canDeletePosition, isArchivedPosition } from "../utils/position";
 import {
   POSITION_NAME_MAX_LENGTH,
   defaultScheduleDraft,
@@ -42,9 +48,6 @@ const NAME_FIELD_ID = "cargo-nome";
 const NO_PUNCH_SWITCH_ID = "cargo-sem-ponto";
 const NO_PUNCH_FROM_ID = "cargo-sem-ponto-vigencia";
 
-/** Status da API ao excluir cargo: 422 com membros ativos, 409 com histórico. */
-const DELETE_BLOCKED_STATUSES = [409, 422];
-
 /** Versão que registra ponto (versões antigas sem o campo contam como "registra"). */
 const recordsPunches = (version: ScheduleInfo | null | undefined): boolean => version?.recordsPunches !== false;
 
@@ -53,7 +56,10 @@ const recordsPunches = (version: ScheduleInfo | null | undefined): boolean => ve
  * position-editor.html; US3, FR-018): nome, jornada semanal/diária, vigência, histórico de
  * versões e exclusão com explicação de 422/409. Feature 003 (FR-001/FR-004): interruptor
  * "Não registra ponto" — ligado, a jornada sai do DOM e só a data de vigência é enviada
- * (`{ recordsPunches: false, effectiveFrom }`).
+ * (`{ recordsPunches: false, effectiveFrom }`). Adendo de cargos da 004 (components.md §13.12):
+ * bloco "Arquivar ou excluir" com confirmações, recusa 409 da exclusão virando "Arquivar cargo",
+ * criação recusada por limite (`PlanLimitError`) e cargo arquivado em modo só leitura com
+ * "Desarquivar".
  */
 const PositionEditorPage = () => {
   const { t } = useTranslation();
@@ -62,9 +68,10 @@ const PositionEditorPage = () => {
   const positionId = rawId !== undefined ? Number(rawId) : null;
   const isNew = positionId === null;
   const invalidId = positionId !== null && (!Number.isInteger(positionId) || positionId <= 0);
-  const { activeCompany } = useCompany();
+  const { activeCompany, reloadActiveCompany } = useCompany();
   const { isOnline } = useConnectivity();
-  const { get, create, rename, saveSchedule, remove, stale, fetchedAt } = usePositions();
+  const { isOwner } = useRole();
+  const { get, create, rename, saveSchedule, unarchive, stale, fetchedAt } = usePositions();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = todayInZone(timeZone);
 
@@ -85,10 +92,14 @@ const PositionEditorPage = () => {
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** Criação recusada por limite do plano (422 `plan_limit_positions`) */
+  const [limitError, setLimitError] = useState<string | null>(null);
+  const [unarchiving, setUnarchiving] = useState(false);
+  const [unarchiveLimit, setUnarchiveLimit] = useState<string | null>(null);
+  const [unarchiveError, setUnarchiveError] = useState<string | null>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
-  const deleteErrorRef = useRef<HTMLDivElement>(null);
 
   const companyId = activeCompany?.companyId ?? null;
 
@@ -134,10 +145,6 @@ const PositionEditorPage = () => {
   useEffect(() => {
     if (formError) formErrorRef.current?.focus();
   }, [formError]);
-
-  useEffect(() => {
-    if (deleteError) deleteErrorRef.current?.focus();
-  }, [deleteError]);
 
   const validateName = (value: string): string | null => {
     const trimmed = value.trim();
@@ -209,8 +216,11 @@ const PositionEditorPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // No limite (aviso já na tela): "Salvar cargo" está `aria-disabled` e não envia
+    if (createAtLimit) return;
     setSubmitted(true);
     setFormError(null);
+    setLimitError(null);
     const { scheduleErrors, nextNameError, nextNoPunchError } = runValidation(draft, name);
     if (nextNameError || nextNoPunchError || Object.keys(scheduleErrors).length > 0) {
       focusFirstError(scheduleErrors, Boolean(nextNameError), Boolean(nextNoPunchError));
@@ -221,6 +231,7 @@ const PositionEditorPage = () => {
       if (isNew) {
         await create({ name: name.trim(), schedule: noPunch ? noPunchInput() : toScheduleInput(draft, false) });
         notifySuccess(t("cargos:created", { name: name.trim() }));
+        void reloadActiveCompany();
       } else if (positionId !== null && position) {
         if (name.trim() !== position.name) await rename(positionId, name.trim());
         if (noPunch && noPunchChanged) await saveSchedule(positionId, noPunchInput());
@@ -229,6 +240,16 @@ const PositionEditorPage = () => {
       }
       navigate("/empresa/cargos");
     } catch (err) {
+      // Adendo de cargos: sem vaga no plano (corrida com outra aba) → recusa em linha com upgrade
+      if (isPlanLimitError(err)) {
+        setLimitError(err.mensagem);
+        return;
+      }
+      // Arquivado por outra aba: recarrega e mostra o modo só leitura
+      if (!isNew && isPositionArchivedError(err)) {
+        void load();
+        return;
+      }
       const mapped: MappedApiErrors = isApiError(err)
         ? mapApiScheduleErrors(err.erros, draft)
         : { fields: {}, name: null, general: [] };
@@ -262,20 +283,29 @@ const PositionEditorPage = () => {
     }
   };
 
-  const handleDelete = async () => {
-    if (positionId === null) return;
+  /** Arquivado ou excluído: volta para a lista (aba Ativos; o `h1` dela recebe o foco). */
+  const leaveToList = (archivedTab = false) => {
+    void reloadActiveCompany();
+    navigate(archivedTab ? "/empresa/cargos?situacao=arquivados" : "/empresa/cargos");
+  };
+
+  const handleUnarchive = async () => {
+    if (positionId === null || unarchiving || !isOnline) return;
+    setUnarchiving(true);
+    setUnarchiveLimit(null);
+    setUnarchiveError(null);
     try {
-      await remove(positionId);
-      notifySuccess(t("cargos:deleted", { name: position?.name ?? "" }));
-      setDeleteOpen(false);
-      navigate("/empresa/cargos");
+      await unarchive(positionId);
+      notifySuccess(t("cargos:unarchive.done", { name: position?.name ?? "" }));
+      void reloadActiveCompany();
+      await load();
+      // Mesma rota, modo normal: o foco vai para o título
+      requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus());
     } catch (err) {
-      setDeleteOpen(false);
-      if (isApiError(err) && DELETE_BLOCKED_STATUSES.includes(err.status)) {
-        setDeleteError(`${err.mensagem} ${t("cargos:delete.renameHint")}`);
-      } else {
-        setDeleteError(toErrorMessage(err));
-      }
+      if (isPlanLimitError(err)) setUnarchiveLimit(err.mensagem);
+      else setUnarchiveError(toErrorMessage(err));
+    } finally {
+      setUnarchiving(false);
     }
   };
 
@@ -283,11 +313,52 @@ const PositionEditorPage = () => {
   const shape = useMemo(() => shapeFromDraft(draft), [draft]);
   const title = isNew ? t("cargos:newTitle") : (position?.name ?? t("cargos:editorTitle"));
   const offline = !isOnline;
+  // Adendo de cargos: uso de cargos ativos do plano ("de 3 de 3 para 2 de 3 cargos")
+  const plan = planOf(activeCompany);
+  const maxPositions = plan ? positionsLimitOf(plan.limits) : null;
+  const limitUsage =
+    plan && maxPositions !== null && plan.usage.positions !== undefined
+      ? { used: plan.usage.positions, limit: maxPositions }
+      : null;
+  /**
+   * Revisão T069 A-1: cargo novo aberto já no limite (favorito, outra aba) — aviso logo abaixo do
+   * cabeçalho e "Salvar cargo" `aria-disabled`. O 422 `plan_limit_positions` continua para a corrida.
+   */
+  const createAtLimit =
+    isNew &&
+    isOwner &&
+    maxPositions !== null &&
+    plan !== null &&
+    plan.usage.positions !== undefined &&
+    plan.usage.positions >= maxPositions;
+  const actionTarget = position
+    ? { positionId: position.positionId, name: position.name, archived: isArchivedPosition(position) }
+    : null;
+
+  const modals = (
+    <>
+      <ArchivePositionModal
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        target={actionTarget}
+        usage={limitUsage}
+        onArchived={() => leaveToList()}
+      />
+      <DeletePositionModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        target={actionTarget}
+        usage={limitUsage}
+        onDeleted={() => leaveToList(actionTarget?.archived ?? false)}
+        onArchived={() => leaveToList()}
+      />
+    </>
+  );
 
   if (invalidId) {
     return (
       <>
-        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" />
+        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
         <ErrorState title={t("cargos:notFound")} message={t("cargos:notFoundText")} />
       </>
     );
@@ -296,7 +367,7 @@ const PositionEditorPage = () => {
   if (!isNew && loadingPosition && !position) {
     return (
       <>
-        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" />
+        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
         <LoadingState lines={8} />
       </>
     );
@@ -305,14 +376,43 @@ const PositionEditorPage = () => {
   if (!isNew && loadError && !position) {
     return (
       <>
-        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" />
+        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
         <ErrorState message={loadError} onRetry={() => void load()} retrying={loadingPosition} />
+      </>
+    );
+  }
+
+  // --- Cargo arquivado: só leitura (components.md §13.12) -------------------------------------
+  if (!isNew && position && isArchivedPosition(position)) {
+    return (
+      <>
+        <PageHeader
+          title={position.name}
+          subtitle={<ArchivedBadge />}
+          backTo="/empresa/cargos?situacao=arquivados"
+          backLabel={t("cargos:title")}
+        />
+        <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} className="mb-4" />
+        <ArchivedPositionView
+          position={position}
+          usage={limitUsage}
+          canManage={isOwner}
+          offline={offline}
+          unarchiving={unarchiving}
+          limitError={unarchiveLimit}
+          error={unarchiveError}
+          onUnarchive={() => void handleUnarchive()}
+          onDelete={() => setDeleteOpen(true)}
+        />
+        {modals}
       </>
     );
   }
 
   const history = position?.scheduleHistory ?? [];
   const membersCount = position?.activeMembers ?? 0;
+  const deletable = position ? canDeletePosition(position) : false;
+  const hasMembers = membersCount > 0;
   /** Data mostrada no resumo e no aviso aos membros. */
   const changeDate = noPunch ? (isNew ? today : noPunchFrom) : draft.effectiveFrom;
   const changeDateText = isValidYmd(changeDate) ? formatYmdNumeric(changeDate) : null;
@@ -337,8 +437,16 @@ const PositionEditorPage = () => {
 
   return (
     <>
-      <PageHeader title={title} backTo="/empresa/cargos" />
+      <PageHeader title={title} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
       {!isNew && <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} className="mb-4" />}
+      {createAtLimit && maxPositions !== null && (
+        <PlanLimitError
+          id="cargo-limite"
+          message={t("plano:limit.positionsMax", { count: maxPositions })}
+          canManage={isOwner}
+          className="mb-4"
+        />
+      )}
 
       <form noValidate onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-4">
         {formError && (
@@ -349,12 +457,6 @@ const PositionEditorPage = () => {
         {!formError && submitted && errorCount > 1 && (
           <Notice variant="danger">{t("comum:formErrorsSummary", { count: errorCount })}</Notice>
         )}
-        {deleteError && (
-          <Notice ref={deleteErrorRef} variant="danger" role="alert" tabIndex={-1}>
-            {deleteError}
-          </Notice>
-        )}
-
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
           <div className="flex flex-col gap-4">
             <section className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm">
@@ -455,7 +557,8 @@ const PositionEditorPage = () => {
             )}
           </div>
 
-          <aside className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm lg:sticky lg:top-6">
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-6">
+          <section className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm">
             <h2 className="text-title-sm text-text">{t("cargos:summary.title")}</h2>
             {noPunch ? (
               <>
@@ -479,7 +582,8 @@ const PositionEditorPage = () => {
               loading={saving}
               loadingText={t("comum:saving")}
               disabled={offline}
-              aria-describedby={offline ? "cargo-offline" : undefined}
+              aria-disabled={createAtLimit || undefined}
+              aria-describedby={offline ? "cargo-offline" : createAtLimit ? "cargo-limite" : undefined}
               icon={<Save aria-hidden="true" className="size-5" />}
             >
               {t("cargos:save")}
@@ -489,34 +593,92 @@ const PositionEditorPage = () => {
                 {t("comum:availableOnline")}
               </p>
             )}
-            {!isNew && (
-              <Button
-                variant="danger-ghost"
-                fullWidth
-                disabled={offline || saving}
-                onClick={() => {
-                  setDeleteError(null);
-                  setDeleteOpen(true);
-                }}
-                icon={<Trash2 aria-hidden="true" className="size-5" />}
-              >
-                {t("cargos:delete.button")}
-              </Button>
-            )}
+            {/* Adendo de cargos: corrida com o limite ao criar (components.md §13.12) */}
+            {limitError && <PlanLimitError message={limitError} canManage={isOwner} />}
+          </section>
+
+          {/* Bloco "Arquivar ou excluir" (substitui o antigo "Excluir cargo" solto) */}
+          {!isNew && position && (
+            <section
+              aria-labelledby="cargo-arquivar-excluir"
+              className="flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm"
+            >
+              <h2 id="cargo-arquivar-excluir" className="text-title-sm text-text">
+                {t("cargos:manage.title")}
+              </h2>
+              {hasMembers ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    aria-disabled="true"
+                    aria-describedby="cargo-acoes-motivo"
+                    icon={<Archive aria-hidden="true" className="size-5" />}
+                  >
+                    {t("cargos:archive.button")}
+                  </Button>
+                  <Button
+                    variant="danger-ghost"
+                    fullWidth
+                    aria-disabled="true"
+                    aria-describedby="cargo-acoes-motivo"
+                    icon={<Trash2 aria-hidden="true" className="size-5" />}
+                  >
+                    {t("cargos:delete.button")}
+                  </Button>
+                  <p id="cargo-acoes-motivo" className="text-caption text-muted">
+                    {t("cargos:manage.hasMembers", { count: membersCount })}
+                  </p>
+                  <Link
+                    to="/empresa/membros"
+                    className="inline-flex min-h-touch items-center gap-1.5 self-start text-body-sm font-[650] text-primary underline underline-offset-2"
+                  >
+                    <Users aria-hidden="true" className="size-4 shrink-0" />
+                    {t("cargos:archive.goMembers")}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    disabled={offline || saving}
+                    aria-describedby="cargo-arquivar-ajuda"
+                    onClick={() => setArchiveOpen(true)}
+                    icon={<Archive aria-hidden="true" className="size-5" />}
+                  >
+                    {t("cargos:archive.button")}
+                  </Button>
+                  <p id="cargo-arquivar-ajuda" className="text-caption text-muted">
+                    {deletable ? t("cargos:manage.archiveHelp") : t("cargos:manage.archiveOnlyHelp")}
+                  </p>
+                  {deletable && (
+                    <>
+                      <Button
+                        variant="danger-ghost"
+                        fullWidth
+                        disabled={offline || saving}
+                        aria-describedby="cargo-excluir-ajuda"
+                        onClick={() => setDeleteOpen(true)}
+                        icon={<Trash2 aria-hidden="true" className="size-5" />}
+                      >
+                        {t("cargos:delete.button")}
+                      </Button>
+                      <p id="cargo-excluir-ajuda" className="text-caption text-muted">
+                        {t("cargos:manage.deleteHelp")}
+                      </p>
+                    </>
+                  )}
+                  {offline && <p className="text-caption text-muted">{t("comum:availableOnline")}</p>}
+                </>
+              )}
+            </section>
+          )}
           </aside>
         </div>
       </form>
 
-      <ConfirmModal
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        onConfirm={handleDelete}
-        title={t("cargos:delete.title", { name: position?.name ?? "" })}
-        description={t("cargos:delete.description")}
-        confirmLabel={t("cargos:delete.confirm")}
-        confirmLoadingLabel={t("cargos:delete.deleting")}
-        variant="danger"
-      />
+      {modals}
     </>
   );
 };

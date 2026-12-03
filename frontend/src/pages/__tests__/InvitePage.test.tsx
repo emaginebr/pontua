@@ -4,7 +4,7 @@ import { axe } from "vitest-axe";
 import InvitePage from "../InvitePage";
 import RegisterPage from "../RegisterPage";
 import { PENDING_INVITE_STORAGE_KEY } from "../../Services/authSession";
-import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import { codedErrorResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import {
   TEST_USER,
@@ -186,5 +186,37 @@ describe("InvitePage", () => {
     api.use({ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ status: "expired" })) });
     await userEvent.setup().click(button);
     expect(await screen.findByRole("heading", { level: 1, name: "Este convite expirou" })).toBeInTheDocument();
+  });
+
+  it("convite esgotado (used) explica que já foi usado por todos, sem violações", async () => {
+    sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, TOKEN);
+    mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ status: "used" })) }]);
+    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Este convite já foi usado" })).toBeInTheDocument();
+    expect(screen.getByText(/já foi usado por todas as pessoas previstas\. Peça um novo link/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aceitar convite" })).not.toBeInTheDocument();
+    await waitFor(() => expect(sessionStorage.getItem(PENDING_INVITE_STORAGE_KEY)).toBeNull());
+    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("aceite recusado por limite do plano mostra a mensagem do convidado, sem link de upgrade", async () => {
+    seedSession();
+    const message = "Esta empresa atingiu o limite de colaboradores do plano. Fale com o responsável da empresa.";
+    mockFetch([
+      { method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ expiresAt: "2026-12-09T15:00:00Z" })) },
+      { method: "POST", url: `/api/invitations/${TOKEN}/accept`, response: codedErrorResponse(422, message, "plan_limit_members") },
+      ...companyRoutes(() => []),
+    ]);
+    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Aceitar convite" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Não foi possível entrar na Padaria Sol" })).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByText("O convite continua valendo até 09/12/2026.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Fazer upgrade" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir para o Pontua" })).toBeInTheDocument();
+    expect(await axe(view.container)).toHaveNoViolations();
   });
 });

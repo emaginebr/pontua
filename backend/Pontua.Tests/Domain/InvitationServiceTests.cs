@@ -37,6 +37,7 @@ public class InvitationServiceTests
     private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IUserRepository<User>> _users = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<IPlanLimitGuard> _planLimitGuard = new();
     private readonly Mock<ICompanyAccessPolicy> _access = new();
     private readonly Mock<IClock> _clock = new();
 
@@ -140,6 +141,7 @@ public class InvitationServiceTests
             _users.Object,
             _unitOfWork.Object,
             _access.Object,
+            _planLimitGuard.Object,
             new CompanyClock(_clock.Object),
             _clock.Object,
             new InvitationInsertInfoValidator(),
@@ -147,7 +149,7 @@ public class InvitationServiceTests
             NullLogger<InvitationService>.Instance);
     }
 
-    private Invitation AddInvitation(DateTime? expiresAt = null, DateTime? revokedAt = null, long? teamId = null)
+    private Invitation AddInvitation(DateTime? expiresAt = null, DateTime? revokedAt = null, long? teamId = null, int maxUses = 1)
     {
         var invitation = new Invitation
         {
@@ -158,6 +160,7 @@ public class InvitationServiceTests
             Token = InvitationService.GenerateToken(),
             ExpiresAt = expiresAt ?? NOW.AddDays(7),
             RevokedAt = revokedAt,
+            MaxUses = maxUses,
             CreatedByUserId = OWNER_USER,
             CreatedAt = NOW.AddDays(-1)
         };
@@ -212,6 +215,24 @@ public class InvitationServiceTests
         var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = 999 });
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldRefuse_WhenPositionIsArchived()
+    {
+        _positions.Setup(r => r.GetByIdAsync(COMPANY, 45)).ReturnsAsync(new Position
+        {
+            PositionId = 45, CompanyId = COMPANY, Name = "Antigo", ArchivedAt = NOW.AddDays(-2)
+        });
+
+        var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = 45 });
+
+        var error = (await act.Should().ThrowAsync<PositionArchivedException>()).Which;
+        error.Message.Should().Be("Este cargo está arquivado.");
+        error.Code.Should().Be("position_archived");
+        error.Should().NotBeOfType<PlanLimitException>();
+        _invitations.Verify(r => r.InsertAsync(It.IsAny<Invitation>()), Times.Never);
+        _planLimitGuard.Verify(g => g.EnsureCanAddMembersAsync(It.IsAny<long>(), It.IsAny<int>()), Times.Never);
     }
 
     [Fact]
@@ -280,7 +301,7 @@ public class InvitationServiceTests
     [Fact]
     public async Task AcceptAsync_ShouldCountEveryAcceptance_WhenSeveralUsersAcceptTheSameInvitation()
     {
-        var invitation = AddInvitation();
+        var invitation = AddInvitation(maxUses: 3);
         var nextId = 200L;
         _members.Setup(r => r.InsertAsync(It.IsAny<Member>())).ReturnsAsync((Member m) =>
         {
@@ -588,5 +609,133 @@ public class InvitationServiceTests
         await _sut.AcceptAsync(invitation.Token, NEW_USER);
 
         _teams.Collaborators.Should().BeEmpty();
+    }
+
+    // ---------- Convite com vagas e limites do plano (004) ----------
+
+    [Fact]
+    public async Task CreateAsync_ShouldDefaultMaxUsesTo1_AndReserveItInThePlan()
+    {
+        var info = await _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE });
+
+        info.MaxUses.Should().Be(1);
+        info.Status.Should().Be("active");
+        _invitationStore.Single().MaxUses.Should().Be(1);
+        _planLimitGuard.Verify(g => g.EnsureCanAddMembersAsync(COMPANY, 1), Times.Once);
+        _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldReserveAllSeats_WhenMaxUsesIsInformed()
+    {
+        var info = await _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, MaxUses = 5 });
+
+        info.MaxUses.Should().Be(5);
+        _planLimitGuard.Verify(g => g.EnsureCanAddMembersAsync(COMPANY, 5), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    public async Task CreateAsync_ShouldThrowValidation_WhenMaxUsesIsOutOfRange(int maxUses)
+    {
+        var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, MaxUses = maxUses });
+
+        (await act.Should().ThrowAsync<ValidationException>())
+            .Which.Errors.Should().ContainSingle(e => e.Field == "maxUses" && e.Message == "O convite pode ser usado por 1 a 500 pessoas.");
+        _planLimitGuard.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldNotInsert_WhenPlanLimitIsReached()
+    {
+        _planLimitGuard.Setup(g => g.EnsureCanAddMembersAsync(COMPANY, 3))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_MEMBERS, "Seu plano permite até 10 colaboradores."));
+
+        var act = () => _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE, MaxUses = 3 });
+
+        (await act.Should().ThrowAsync<PlanLimitException>()).Which.Code.Should().Be("plan_limit_members");
+        _invitationStore.Should().BeEmpty();
+        _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldRefuseAndShowUsedStatus_WhenAllSeatsWereUsed()
+    {
+        var invitation = AddInvitation(maxUses: 2);
+        invitation.AcceptedCount = 2;
+
+        var act = () => _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        (await act.Should().ThrowAsync<BusinessRuleException>())
+            .WithMessage("Este convite já foi usado por todas as pessoas previstas.");
+        (await _sut.GetPublicAsync(invitation.Token)).Status.Should().Be("used");
+        _members.Verify(r => r.InsertAsync(It.IsAny<Member>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldCheckThePlanRightAfterOpeningTheTransaction()
+    {
+        var invitation = AddInvitation();
+
+        await _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        _planLimitGuard.Verify(g => g.EnsureCanAcceptAsync(COMPANY, invitation), Times.Once);
+        invitation.AcceptedCount.Should().Be(1);
+        InvitationService.StatusOf(invitation, NOW).Should().Be("used");
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldNotCreateMember_WhenPlanLimitIsReached()
+    {
+        var invitation = AddInvitation();
+        _planLimitGuard.Setup(g => g.EnsureCanAcceptAsync(COMPANY, It.IsAny<Invitation>()))
+            .ThrowsAsync(new PlanLimitException(PlanLimitException.PLAN_LIMIT_MEMBERS, PlanLimitGuard.ACCEPT_LIMIT_MESSAGE));
+
+        var act = () => _sut.AcceptAsync(invitation.Token, NEW_USER);
+
+        var error = (await act.Should().ThrowAsync<PlanLimitException>()).Which;
+        error.Code.Should().Be("plan_limit_members");
+        error.Message.Should().Be(PlanLimitGuard.ACCEPT_LIMIT_MESSAGE);
+        _members.Verify(r => r.InsertAsync(It.IsAny<Member>()), Times.Never);
+        _invitations.Verify(r => r.IncrementAcceptedCountAsync(It.IsAny<long>()), Times.Never);
+        _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task StatusOf_ShouldPrioritizeRevokedThenExpiredThenUsed()
+    {
+        var revoked = AddInvitation(revokedAt: NOW.AddDays(-1), expiresAt: NOW.AddDays(-1));
+        revoked.AcceptedCount = 1;
+        var expired = AddInvitation(expiresAt: NOW.AddDays(-1));
+        expired.AcceptedCount = 1;
+        var used = AddInvitation();
+        used.AcceptedCount = 1;
+
+        InvitationService.StatusOf(revoked, NOW).Should().Be("revoked");
+        InvitationService.StatusOf(expired, NOW).Should().Be("expired");
+        InvitationService.StatusOf(used, NOW).Should().Be("used");
+        (await _sut.ListAsync(COMPANY, OWNER_USER, null, "used")).Select(i => i.InvitationId).Should().Equal(used.InvitationId);
+    }
+
+    [Fact]
+    public async Task RevokeAsync_ShouldNotCheckThePlan()
+    {
+        var invitation = AddInvitation();
+
+        await _sut.RevokeAsync(COMPANY, OWNER_USER, invitation.InvitationId);
+
+        _planLimitGuard.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ShouldStillReturnConflict_WhenActiveMemberReacceptsAnExhaustedInvitation()
+    {
+        var invitation = AddInvitation();
+        invitation.AcceptedCount = 1;
+
+        var act = () => _sut.AcceptAsync(invitation.Token, EMPLOYEE_USER);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage(InvitationService.ALREADY_MEMBER_MESSAGE);
     }
 }

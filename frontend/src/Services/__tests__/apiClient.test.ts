@@ -7,13 +7,68 @@ import {
   apiRequest,
   buildPath,
   fieldErrorsOf,
+  isPlanLimitError,
+  isPositionArchivedError,
   setUnauthorizedHandler,
 } from "../apiClient";
 import { offlineCache } from "../offlineCache";
-import { errorResponse, jsonResponse, mockFetch, networkError } from "../../test/fetchMock";
+import { codedErrorResponse, errorResponse, jsonResponse, mockFetch, networkError } from "../../test/fetchMock";
 import { seedSession } from "../../test/renderWithProviders";
 
 describe("apiClient", () => {
+  it("expõe `codigo` e `gap` do envelope (feature 004) e identifica a recusa por limite", async () => {
+    seedSession();
+    const api = mockFetch([
+      {
+        method: "POST",
+        url: "/api/companies/3/teams",
+        response: codedErrorResponse(422, "Seu plano permite até 5 equipes.", "plan_limit_teams"),
+      },
+      {
+        method: "POST",
+        url: "/api/companies/3/plan/change",
+        response: codedErrorResponse(422, "Exclua 2 equipes para mudar para o plano Equipe.", "plan_downgrade_blocked", {
+          teamsToRemove: 2,
+          membersToDeactivate: 0,
+          seatsInInvitations: 1,
+        }),
+      },
+      { method: "POST", url: "/api/companies/3/positions", response: errorResponse(409, "Já existe.") },
+    ]);
+
+    const limit = await apiFetch("/api/companies/3/teams", { method: "POST", body: {} }).catch((err: unknown) => err);
+    expect(isPlanLimitError(limit)).toBe(true);
+    expect((limit as ApiError).codigo).toBe("plan_limit_teams");
+    expect((limit as ApiError).gap).toBeUndefined();
+
+    const blocked = await apiFetch("/api/companies/3/plan/change", { method: "POST", body: {} }).catch((err: unknown) => err);
+    expect(isPlanLimitError(blocked)).toBe(false);
+    expect((blocked as ApiError).codigo).toBe("plan_downgrade_blocked");
+    // `positionsToRemove` ausente no corpo vira 0 (adendo de cargos)
+    expect((blocked as ApiError).gap).toEqual({
+      teamsToRemove: 2,
+      membersToDeactivate: 0,
+      seatsInInvitations: 1,
+      positionsToRemove: 0,
+    });
+
+    // Adendo de cargos: recusa por cargo arquivado vem com `codigo` próprio
+    api.use({
+      method: "PUT",
+      url: "/api/companies/3/positions/4",
+      response: codedErrorResponse(422, "Este cargo está arquivado.", "position_archived"),
+    });
+    const archived = await apiFetch("/api/companies/3/positions/4", { method: "PUT", body: {} }).catch((err: unknown) => err);
+    expect(isPositionArchivedError(archived)).toBe(true);
+    expect(isPlanLimitError(archived)).toBe(false);
+    expect(isPositionArchivedError(limit)).toBe(false);
+
+    // Erros sem código continuam como antes
+    const plain = await apiFetch("/api/companies/3/positions", { method: "POST", body: {} }).catch((err: unknown) => err);
+    expect((plain as ApiError).codigo).toBeUndefined();
+    expect(isPlanLimitError(plain)).toBe(false);
+  });
+
   it("converte o envelope de erro em ApiError com os erros por campo", async () => {
     mockFetch([
       {

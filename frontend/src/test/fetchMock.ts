@@ -78,6 +78,14 @@ export const errorResponse = (
   return jsonResponse(body, { ...options, status });
 };
 
+/** Erro com `codigo` (e `gap`, opcional) no envelope — recusas de plano da feature 004. */
+export const codedErrorResponse = (
+  status: number,
+  mensagem: string,
+  codigo: string,
+  gap?: { teamsToRemove: number; membersToDeactivate: number; seatsInInvitations: number; positionsToRemove?: number },
+): Response => jsonResponse({ sucesso: false, mensagem, erros: [], codigo, ...(gap ? { gap } : {}) }, { status });
+
 /** Falha de rede como o `fetch` real lança (offline, DNS, CORS). Use como `response`. */
 export const networkError: MockHandler = () => {
   throw new TypeError("Failed to fetch");

@@ -15,6 +15,19 @@ public class PositionInfo
     [JsonPropertyName("activeMembers")]
     public int ActiveMembers { get; set; }
 
+    /// <summary>
+    /// Data em que o cargo foi arquivado (<c>YYYY-MM-DD</c> no fuso da empresa); <c>null</c> = ativo. Sempre serializado.
+    /// </summary>
+    [JsonPropertyName("archivedAt")]
+    public DateOnly? ArchivedAt { get; set; }
+
+    /// <summary>
+    /// Algum membro já esteve no cargo em qualquer data (<c>member_positions</c>): o cargo não pode ser excluído (409),
+    /// só arquivado. O app mostra "Excluir" só quando <c>false</c>.
+    /// </summary>
+    [JsonPropertyName("hasMemberHistory")]
+    public bool HasMemberHistory { get; set; }
+
     /// <summary>A versão de jornada vigente hoje registra ponto (<c>true</c> se não houver versão vigente).</summary>
     [JsonPropertyName("recordsPunches")]
     public bool RecordsPunches { get; set; } = true;

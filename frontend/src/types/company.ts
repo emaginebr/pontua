@@ -1,4 +1,5 @@
 /** Tipos de empresa (API › Companies). */
+import type { CompanyPlanSummary } from "./plan";
 import type { TeamRef } from "./team";
 
 /** Empresa na lista do usuário e resultado do aceite de convite. */
@@ -46,6 +47,11 @@ export interface CompanyInfo {
   manualRetroDays: number;
   owner: CompanyOwnerInfo;
   myAccess: MyAccessInfo;
+  /**
+   * Resumo do plano (feature 004; sempre presente na API). Dados guardados offline antes da 004
+   * podem não ter o campo: leia com `planOf(company)`.
+   */
+  plan: CompanyPlanSummary;
   createdAt: string;
 }
 

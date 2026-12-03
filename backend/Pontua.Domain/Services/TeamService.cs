@@ -31,6 +31,7 @@ public class TeamService : ITeamService
     private readonly IUserRepository<User> _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyAccessPolicy _accessPolicy;
+    private readonly IPlanLimitGuard _planLimitGuard;
     private readonly ICompanyClock _companyClock;
     private readonly IClock _clock;
     private readonly IValidator<TeamInsertInfo> _insertValidator;
@@ -47,6 +48,7 @@ public class TeamService : ITeamService
         IUserRepository<User> userRepository,
         IUnitOfWork unitOfWork,
         ICompanyAccessPolicy accessPolicy,
+        IPlanLimitGuard planLimitGuard,
         ICompanyClock companyClock,
         IClock clock,
         IValidator<TeamInsertInfo> insertValidator,
@@ -62,6 +64,7 @@ public class TeamService : ITeamService
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _accessPolicy = accessPolicy;
+        _planLimitGuard = planLimitGuard;
         _companyClock = companyClock;
         _clock = clock;
         _insertValidator = insertValidator;
@@ -136,8 +139,12 @@ public class TeamService : ITeamService
 
         var now = _clock.UtcNow;
         Team team;
+        await _unitOfWork.BeginTransactionAsync();
         try
         {
+            // Limite de equipes do plano (FR-007), com a assinatura travada (R-04 da 004).
+            await _planLimitGuard.EnsureCanAddTeamAsync(companyId);
+
             team = await _teamRepository.InsertAsync(new Team
             {
                 CompanyId = companyId,
@@ -146,11 +153,19 @@ public class TeamService : ITeamService
                 CreatedAt = now,
                 UpdatedAt = now
             });
+
+            await _unitOfWork.CommitAsync();
         }
         catch (UniqueConstraintViolationException)
         {
             // Criação simultânea com o mesmo nome: o índice único parcial ix_teams_company_name recusou.
+            await _unitOfWork.RollbackAsync();
             throw new ConflictException(DUPLICATE_NAME_MESSAGE);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
         }
 
         _logger.LogInformation("Equipe {TeamId} criada na empresa {CompanyId} pelo usuário {UserId}.", team.TeamId, companyId, userId);

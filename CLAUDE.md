@@ -35,6 +35,11 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
 - Sem dependências novas; PostgreSQL ganha `teams`, `team_members`, `team_managers` (vínculos
   com remoção lógica) e `schedules.records_punches`; gestor por cargo (`manager_positions`)
   removido (003-equipes-gerentes)
+- Sem dependências novas; PostgreSQL ganha `company_subscriptions` (1:1 com a empresa, travada
+  com `FOR UPDATE` nas checagens de limite), `plan_changes`, `invitations.max_uses` e `positions.archived_at` (cargo arquivado não conta no
+  limite); catálogo de
+  planos fixo no código; pagamento simulado atrás de `IPaymentGatewayAppService`
+  (`Payment__SimulatedResult`) (004-planos-assinatura)
 
 ## Commits e versionamento
 

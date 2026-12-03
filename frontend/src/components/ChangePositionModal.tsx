@@ -10,6 +10,7 @@ import { DEFAULT_TIME_ZONE, isValidYmd, todayInZone } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
 import { Button } from "./Button";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
+import { NoActivePositionsHelp } from "./NoActivePositionsHelp";
 import { Notice } from "./Notice";
 import { Select } from "./Select";
 import { TextField } from "./TextField";
@@ -44,7 +45,8 @@ export const ChangePositionModal = ({ target, onClose, onChanged }: ChangePositi
   const { t } = useTranslation();
   const { activeCompany } = useCompany();
   const { changePosition } = useMembers();
-  const { positions, load: loadPositions, loading: positionsLoading } = usePositions();
+  // Só cargos ativos (padrão `status=active`): arquivados não podem ser escolhidos
+  const { positions, loaded, load: loadPositions, loading: positionsLoading } = usePositions();
   const today = todayInZone(activeCompany?.timeZone ?? DEFAULT_TIME_ZONE);
   const [positionValue, setPositionValue] = useState("");
   const [positionFrom, setPositionFrom] = useState(today);
@@ -116,7 +118,13 @@ export const ChangePositionModal = ({ target, onClose, onChanged }: ChangePositi
               value={positionValue}
               onChange={(event) => setPositionValue(event.target.value)}
               error={errors.positionId}
-              help={positionsLoading && positions.length === 0 ? t("comum:loading") : undefined}
+              help={
+                positionsLoading && positions.length === 0 ? (
+                  t("comum:loading")
+                ) : loaded.active && positions.length === 0 ? (
+                  <NoActivePositionsHelp />
+                ) : undefined
+              }
             >
               <option value="">{t("convites:fields.positionPlaceholder")}</option>
               {positions.map((position) => (

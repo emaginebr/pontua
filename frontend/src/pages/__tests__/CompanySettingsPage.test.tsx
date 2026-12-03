@@ -130,8 +130,11 @@ describe("CompanySettingsPage", () => {
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa$/));
     expect(api.requestsTo("/api/companies/3/transfer-ownership", "POST")[0]?.body).toEqual({ memberId: 20 });
     expect(await screen.findByText("Responsabilidade transferida para Carla Mendes")).toBeInTheDocument();
-    // Depois do refresh, o antigo responsável não vê mais os atalhos de configuração
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Configurar" })).not.toBeInTheDocument());
+    // Depois do refresh, o antigo responsável não vê mais os atalhos de configuração (só "Plano",
+    // que é de todos os membros — feature 004)
+    await waitFor(() => expect(screen.queryByRole("link", { name: /^Configurações/ })).not.toBeInTheDocument());
+    expect(screen.queryByRole("link", { name: /^Cargos/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Plano/ })).toHaveAttribute("href", "/empresa/plano");
     await waitFor(() => expect(screen.getByText("Membro")).toBeInTheDocument());
     expect(api.requestsTo("/api/companies", "GET").length).toBeGreaterThan(1);
   });

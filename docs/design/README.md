@@ -30,6 +30,22 @@ Ponto de consumo único para o `react-developer`. Direção visual: **Expediente
 | [`screens/index.html`](./screens/index.html), [`REVIEW.md`](./REVIEW.md#feature-003--revisão-de-contraste-t006) | Links das telas novas; revisão de contraste das cores novas | T006 | ux-designer |
 | `screens/mockup.js` | Novas opções `data-home`, `data-teamsnav`, `data-me`, `data-nav="equipes"`; papel `manager` = "Gerente" | T002–T005 | ux-designer |
 
+## Feature `004-planos-assinatura` (Fase 1, T001–T004)
+
+| Artefato | Finalidade | Tarefa | Origem |
+|---|---|---|---|
+| [`components.md` §13](./components.md#13-planos--feature-004) | SimulatedPaymentNotice, PlanUsage, UpgradeLink, PlanLimitError, OverLimitBanner, BillingPeriodToggle, PlanCard, PlanPage, PlanChangeModal (upgrade, agendado, bloqueado) e telas alteradas por limite | T001 | ux-designer (`ui-styling`) |
+| [`screens/plan.html`](./screens/plan.html) | `/empresa/plano` em 360 e 1280 px: Grátis, Equipe anual com troca agendada e histórico, não responsável, modais, offline, carregando | T002 | ux-designer |
+| [`screens/plan-limits.html`](./screens/plan-limits.html) | Estados de limite em 360 px (equipes, convites, reativar, aceite, `OverLimitBanner`) + peças isoladas | T003 | ux-designer |
+| [`screens/index.html`](./screens/index.html), [`REVIEW.md`](./REVIEW.md#feature-004--revisão-de-contraste-e-foco-t004) | Links das telas novas; revisão de contraste e foco | T004 | ux-designer (`ui-ux-pro-max`) |
+| `screens/mockup.css`, `screens/mockup.js` | Classes da 004 (só mockup) e ícones novos do sprite (`flask-conical`, `calendar-clock`, `circle-arrow-up/down`, `infinity`, `percent`, `credit-card`, `layout-grid`, `message-circle`, `user-check`, `arrow-right`, `minus`) | T002–T003 | ux-designer |
+| [`components.md` §13.12](./components.md#1312-cargos--limite-arquivar-e-excluir-adendo) | Adendo de cargos: `/empresa/cargos` no limite, Ativos/Arquivados, arquivar/excluir/desarquivar, confirmações, 409, editor só leitura; linhas de cargos em §13.2, §13.4, §13.5, §13.7–§13.9 | T052 | ux-designer (`ui-styling`) |
+| [`screens/plan-limits.html`](./screens/plan-limits.html#cargos) var. 12–20, [`screens/plan.html`](./screens/plan.html) var. 1–4, 6 e 8 | Telas de cargos em 360 e 1280 px; cargos nos cartões, em "Seu plano" e no downgrade bloqueado | T052 | ux-designer |
+| [`REVIEW.md`](./REVIEW.md#feature-004--adendo-de-cargos-revisão-de-contraste-e-foco-t052) | Contraste e foco do adendo de cargos | T052 | ux-designer (`ui-ux-pro-max`) |
+| `screens/mockup.css`, `screens/mockup.js` | `Notice neutral`, classes dos cargos (só mockup) e ícones `archive`, `archive-restore`, `eye-off` | T052 | ux-designer |
+
+Nenhum token novo nesta feature (`tokens.css` e `tailwind-theme.css` sem mudança).
+
 Como abrir os mockups: duplo clique em `screens/index.html` (funciona via `file://`; a fonte vem do
 Google Fonts, com fallback do sistema sem internet).
 

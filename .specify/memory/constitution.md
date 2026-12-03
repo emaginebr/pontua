@@ -1,6 +1,13 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 1.2.0 → 1.2.1
+Bump rationale: PATCH — a tabela de variáveis de ambiente do backend ganha
+`Payment__SimulatedResult` (opcional), introduzida pela feature 004-planos-assinatura
+(pagamento simulado). Nenhum princípio muda.
+Templates e artefatos: ✅ .env.example e docker-compose.yml atualizados; templates sem impacto.
+
+Histórico anterior:
 Version change: 1.1.0 → 1.2.0
 Bump rationale: MINOR — o Princípio II deixa de proibir Docker localmente: Docker passa a ser
 permitido exclusivamente via WSL2 (skill `wsl-docker`) para o ambiente de homologação local.
@@ -263,6 +270,7 @@ corrigir depois.
 | `ASPNETCORE_ENVIRONMENT` | Sim | Development, Docker (homologação), Production |
 | `Jwt__Secret` | Sim | Chave HMAC do JWT, com pelo menos 32 bytes |
 | `Google__ClientId` | Para login Google | OAuth Client ID usado para validar o ID token |
+| `Payment__SimulatedResult` | Não | Resultado do pagamento simulado: `approve` (padrão) ou `decline` |
 
 **Frontend**
 
@@ -317,4 +325,4 @@ Antes de submeter qualquer código, verifique:
   justificativa explícita na seção "Complexity Tracking".
 - Revisões de código **DEVEM** verificar o checklist de contribuição acima.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-11-25
+**Version**: 1.2.1 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-02

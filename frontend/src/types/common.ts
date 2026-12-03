@@ -1,4 +1,5 @@
 /** Tipos comuns da API do Pontua (specs/001-pontua-backend-core/contracts/api.md). */
+import type { DowngradeGap } from "./plan";
 
 /**
  * Filtro de datas (`DateRange` do backend): `?month=yyyy-MM` **ou** `?start=yyyy-MM-dd&end=yyyy-MM-dd`
@@ -25,6 +26,10 @@ export interface ApiErrorBody {
   sucesso: false;
   mensagem: string;
   erros: ApiFieldError[];
+  /** Código de negócio (feature 004: `plan_limit_*`, `plan_downgrade_blocked`, `payment_declined`); omitido quando nulo */
+  codigo?: string;
+  /** Diferença do downgrade bloqueado; omitido quando nulo */
+  gap?: DowngradeGap;
 }
 
 /** Procedência de um dado lido com cache network-first (research R-07). */

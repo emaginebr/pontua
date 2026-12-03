@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Plano (<code>/empresa/plano</code>)</h1><p class="lead">Feature 004 · US2, US3 · FR-012 a FR-019, FR-023. Os quatro planos com limites, preço mensal e anual e desconto; o plano atual destacado por borda, selo escrito e ícone. Só o responsável troca; upgrade vale na hora, downgrade fica agendado para o fim do período pago e é recusado, com o que falta reduzir, quando a empresa não cabe no destino. Pagamento simulado avisado no topo e na confirmação. Especificação em <a href="../components.md#13-planos--feature-004">components.md §13</a>.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="home.html">Tela principal</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="settings.html">Configurações</a><a href="plan.html" aria-current="page">Plano</a><a href="plan-limits.html">Limites do plano</a><a href="states.html">Estados e PWA</a></nav>
+
+  <section class="variant" data-tpl="t-free" data-sizes="360x2050,1280x1000">
+    <h2>1. Responsável no Grátis — seletor em "Mensal", histórico recolhido</h2>
+    <p>Faixa "Pagamento simulado" no topo. "Seu plano" com uso (7 de 10 colaboradores, 1 vaga reservada em convite = segmento hachurado; 3 de 3 cargos, limite atingido) e "Sem vencimento". Cada cartão lista colaboradores, equipes e cargos (adendo: 3 · 10 · 25 · ilimitados). Cartões na ordem do catálogo; o atual tem borda de 2 px, selo sólido "Plano atual" e nenhuma ação; os maiores mostram "Fazer upgrade". Foco de teclado demonstrado no botão do plano Equipe. O histórico começa fechado.</p>
+  </section>
+  <section class="variant" data-tpl="t-scheduled" data-sizes="360x2740,1280x1500">
+    <h2>2. Responsável no Equipe anual com troca agendada — seletor em "Anual", histórico aberto</h2>
+    <p>Aviso "Muda para Grátis em 02/12/2027" dentro de "Seu plano", com "Cancelar mudança". No cartão Grátis, o selo "Muda em 02/12/2027" e "Mudança já agendada" no lugar do botão. Preço anual com "equivale a R$ X/mês" e "economize X%". Equipe mensal no seletor "Mensal" mostraria "Mudar para mensal" (agendado). Histórico aberto com resultados de pagamento por texto + ícone.</p>
+  </section>
+  <section class="variant" data-tpl="t-member" data-sizes="360x1760,1280x880">
+    <h2>3. Não responsável (gerente ou membro) — sem ações</h2>
+    <p>Mesmo conteúdo, sem nenhum botão de troca e sem histórico; uma única explicação acima da grade: "Só o responsável pela empresa pode trocar o plano."</p>
+  </section>
+  <section class="variant" data-tpl="t-up" data-sizes="360x860,1280x860">
+    <h2>4. Modal de upgrade — Grátis para Equipe anual</h2>
+    <p>Resumo (plano, periodicidade, valor, quando vale), o que ganha, e o aviso de pagamento simulado acima do rodapé. Foco inicial em "Confirmar".</p>
+  </section>
+  <section class="variant" data-tpl="t-up-declined" data-sizes="360x900">
+    <h2>5. Upgrade — pagamento recusado</h2>
+    <p>O modal continua aberto com o aviso <code>role="alert"</code> "Pagamento não aprovado. Tente novamente." e o botão volta a "Confirmar". O plano não muda.</p>
+  </section>
+  <section class="variant" data-tpl="t-down" data-sizes="360x860">
+    <h2>6. Modal de downgrade agendado — Empresa para Equipe</h2>
+    <p>"Quando vale" é o fim do período pago; o aviso explica que os cadastros já ficam limitados ao destino até lá.</p>
+  </section>
+  <section class="variant" data-tpl="t-blocked" data-sizes="360x900,1280x860">
+    <h2>7. Modal de downgrade bloqueado — Empresa para Equipe</h2>
+    <p>Mensagem da API (<code>plan_downgrade_blocked</code>) em <code>role="alert"</code>; passos numerados com o que falta e atalhos para Equipes, Membros e Convites (há vagas em convites). Só "Fechar" no rodapé; nada é desativado automaticamente.</p>
+  </section>
+  <section class="variant" data-tpl="t-blocked-pos" data-sizes="360x820,1280x760">
+    <h2>8. Downgrade bloqueado por cargos — Equipe para Grátis (adendo)</h2>
+    <p>Empresa no Equipe com 0 equipes, 8 colaboradores e 6 cargos (US3-9). Passo "Excluir ou arquivar 3 cargos" com o uso atual, a lembrança de que arquivados não contam e o atalho "Ir para Cargos". Quando faltam várias coisas, a ordem dos passos é equipes → cargos → colaboradores, como na mensagem da API.</p>
+  </section>
+  <section class="variant" data-tpl="t-offline" data-sizes="360x700">
+    <h2>9. Sem conexão</h2>
+    <p>A página não tem cache: "Conecte-se para ver e trocar o plano" com "Tentar de novo".</p>
+  </section>
+  <section class="variant" data-tpl="t-loading" data-sizes="360x780">
+    <h2>10. Carregando</h2>
+    <p>Skeleton com a forma da página; aparece após 300 ms; <code>aria-busy</code> + "Carregando plano…" oculto.</p>
+  </section>
+</div>
+
+<!-- ======================= 1. Grátis ======================= -->
+<template id="t-free" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+
+  <section class="card myplan" aria-labelledby="mp1">
+    <div class="cols">
+      <div class="stack" style="gap:6px">
+        <h2 class="section-t" id="mp1" tabindex="-1">Seu plano</h2>
+        <p class="nm">Grátis</p>
+        <p class="sm muted">Sem cobrança</p>
+        <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Sem vencimento</p>
+      </div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 7 de 10 usados, 1 vaga reservada em convite">
+          <p class="ut" aria-hidden="true">7 de 10 colaboradores <span class="muted">· 1 vaga em convite</span></p>
+          <div class="bar" aria-hidden="true"><span class="fill" style="width:70%"></span><span class="resv" style="width:10%"></span></div>
+        </div>
+        <div class="usage full" role="group" aria-label="Cargos: 3 de 3 usados. Limite atingido">
+          <p class="ut" aria-hidden="true"><i data-i="triangle-alert" class="state"></i>3 de 3 cargos <span class="state">· limite atingido</span></p>
+          <div class="bar" aria-hidden="true"><span class="fill" style="width:100%"></span></div>
+        </div>
+        <p class="row sm"><i data-i="ban" class="s16 muted"></i>Sem equipes neste plano</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="stack">
+    <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Escolha o plano</h2>
+    <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade">
+      <label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Mensal</label>
+      <label role="radio" aria-checked="false" tabindex="-1">Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label>
+    </div>
+  </div>
+
+  <div class="pgrid">
+    <article class="card plan current" aria-labelledby="f-g">
+      <div class="ph"><h3 id="f-g">Grátis</h3><span class="badge bg-current"><i data-i="check"></i>Plano atual</span></div>
+      <p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p>
+      <ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul>
+      <div class="act"><p class="cap">Seu plano hoje</p></div>
+    </article>
+    <article class="card plan" aria-labelledby="f-e">
+      <div class="ph"><h3 id="f-e">Equipe</h3></div>
+      <p class="price"><span class="v">R$&nbsp;39,90</span><span class="per">/mês</span></p>
+      <ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul>
+      <div class="act"><button class="btn btn-primary btn-block demo-focus" aria-label="Fazer upgrade para o plano Equipe, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div>
+    </article>
+    <article class="card plan" aria-labelledby="f-m">
+      <div class="ph"><h3 id="f-m">Empresa</h3></div>
+      <p class="price"><span class="v">R$&nbsp;99,90</span><span class="per">/mês</span></p>
+      <ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul>
+      <div class="act"><button class="btn btn-primary btn-block" aria-label="Fazer upgrade para o plano Empresa, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div>
+    </article>
+    <article class="card plan" aria-labelledby="f-i">
+      <div class="ph"><h3 id="f-i">Ilimitado</h3></div>
+      <p class="price"><span class="v">R$&nbsp;249,90</span><span class="per">/mês</span></p>
+      <ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul>
+      <div class="act"><button class="btn btn-primary btn-block" aria-label="Fazer upgrade para o plano Ilimitado, mensal"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div>
+    </article>
+  </div>
+
+  <section class="card"><button class="disc" aria-expanded="false" aria-controls="hist1"><i data-i="history"></i>Histórico de trocas<i data-i="chevron-down" class="chev"></i></button></section>
+</template>
+
+<!-- ======================= 2. Equipe anual com troca agendada ======================= -->
+<template id="t-scheduled" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+
+  <section class="card myplan" aria-labelledby="mp2">
+    <div class="cols">
+      <div class="stack" style="gap:6px">
+        <h2 class="section-t" id="mp2" tabindex="-1">Seu plano</h2>
+        <p class="nm">Equipe</p>
+        <p class="sm muted">Anual · R$&nbsp;399,00/ano</p>
+        <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Vigente até 02/12/2027</p>
+      </div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 8 de 30 usados, 2 vagas reservadas em convites">
+          <p class="ut" aria-hidden="true">8 de 30 colaboradores <span class="muted">· 2 vagas em convites</span></p>
+          <div class="bar" aria-hidden="true"><span class="fill" style="width:26.7%"></span><span class="resv" style="width:6.7%"></span></div>
+        </div>
+        <div class="usage" role="group" aria-label="Equipes: 0 de 5 usadas">
+          <p class="ut" aria-hidden="true">0 de 5 equipes</p>
+          <div class="bar" aria-hidden="true"><span class="fill" style="width:0"></span></div>
+        </div>
+        <div class="usage" role="group" aria-label="Cargos: 3 de 10 usados">
+          <p class="ut" aria-hidden="true">3 de 10 cargos</p>
+          <div class="bar" aria-hidden="true"><span class="fill" style="width:30%"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notice n-warning" style="flex-wrap:wrap"><i data-i="calendar-clock"></i><div class="grow"><strong>Muda para Grátis em 02/12/2027.</strong> Até lá, vale o plano Equipe; novos cadastros já seguem os limites do Grátis.
+      <div class="acts"><button class="btn btn-secondary btn-sm"><i data-i="undo-2" class="s16"></i>Cancelar mudança</button></div></div></div>
+  </section>
+
+  <div class="stack">
+    <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Escolha o plano</h2>
+    <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade">
+      <label role="radio" aria-checked="false" tabindex="-1">Mensal</label>
+      <label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label>
+    </div>
+  </div>
+
+  <div class="pgrid">
+    <article class="card plan" aria-labelledby="s-g">
+      <div class="ph"><h3 id="s-g">Grátis</h3><span class="badge bg-scheduled"><i data-i="calendar-clock"></i>Muda em 02/12/2027</span></div>
+      <p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p>
+      <ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul>
+      <div class="act"><p class="cap">Mudança já agendada</p></div>
+    </article>
+    <article class="card plan current" aria-labelledby="s-e">
+      <div class="ph"><h3 id="s-e">Equipe</h3><span class="badge bg-current"><i data-i="check"></i>Plano atual</span></div>
+      <p class="price"><span class="v">R$&nbsp;399,00</span><span class="per">/ano</span></p>
+      <p class="eq"><span>equivale a R$&nbsp;33,25/mês</span><span class="badge bg-save"><i data-i="percent"></i>economize 16,7%</span></p>
+      <ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul>
+      <div class="act"><p class="cap">Seu plano hoje</p></div>
+    </article>
+    <article class="card plan" aria-labelledby="s-m">
+      <div class="ph"><h3 id="s-m">Empresa</h3></div>
+      <p class="price"><span class="v">R$&nbsp;959,00</span><span class="per">/ano</span></p>
+      <p class="eq"><span>equivale a R$&nbsp;79,92/mês</span><span class="badge bg-save"><i data-i="percent"></i>economize 20%</span></p>
+      <ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul>
+      <div class="act"><button class="btn btn-primary btn-block" aria-label="Fazer upgrade para o plano Empresa, anual"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div>
+    </article>
+    <article class="card plan" aria-labelledby="s-i">
+      <div class="ph"><h3 id="s-i">Ilimitado</h3></div>
+      <p class="price"><span class="v">R$&nbsp;2.249,00</span><span class="per">/ano</span></p>
+      <p class="eq"><span>equivale a R$&nbsp;187,42/mês</span><span class="badge bg-save"><i data-i="percent"></i>economize 25%</span></p>
+      <ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul>
+      <div class="act"><button class="btn btn-primary btn-block" aria-label="Fazer upgrade para o plano Ilimitado, anual"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div>
+    </article>
+  </div>
+  <p class="cap muted">No seletor "Mensal", o cartão Equipe mostra "Mudar para mensal" (<i data-i="circle-arrow-down" class="s14"></i> agendado para 02/12/2027) e os planos pagos mostram o preço por mês.</p>
+
+  <section class="card">
+    <button class="disc" aria-expanded="true" aria-controls="hist2"><i data-i="history"></i>Histórico de trocas<i data-i="chevron-down" class="chev"></i></button>
+    <ul class="hist" id="hist2">
+      <li><span class="grow"><span class="what">Mudança para Grátis agendada</span><span class="meta">10/12/2026 · Mariana Costa · vale em 02/12/2027</span></span><span class="amt"><span class="badge bg-neutral"><i data-i="minus"></i>Sem cobrança</span></span></li>
+      <li><span class="grow"><span class="what">Upgrade de Grátis para Equipe anual</span><span class="meta">02/12/2026 · Mariana Costa</span></span><span class="amt">R$&nbsp;399,00<span class="badge bg-approved"><i data-i="circle-check"></i>Aprovado</span></span></li>
+      <li><span class="grow"><span class="what">Upgrade de Grátis para Equipe anual</span><span class="meta">02/12/2026 · Mariana Costa</span></span><span class="amt">R$&nbsp;399,00<span class="badge bg-rejected"><i data-i="circle-x"></i>Recusado</span></span></li>
+      <li><span class="grow"><span class="what">Início no plano Grátis</span><span class="meta">01/12/2026 · automática</span></span><span class="amt"><span class="badge bg-neutral"><i data-i="minus"></i>Sem cobrança</span></span></li>
+    </ul>
+  </section>
+</template>
+
+<!-- ======================= 3. Não responsável ======================= -->
+<template id="t-member" data-nav="empresa" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+  <section class="card myplan" aria-labelledby="mp3">
+    <div class="cols">
+      <div class="stack" style="gap:6px"><h2 class="section-t" id="mp3">Plano da empresa</h2><p class="nm">Equipe</p><p class="sm muted">Mensal · R$&nbsp;39,90/mês</p><p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 02/01/2027</p></div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 12 de 30 usados"><p class="ut" aria-hidden="true">12 de 30 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:40%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 3 de 5 usadas"><p class="ut" aria-hidden="true">3 de 5 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:60%"></span></div></div>
+        <div class="usage" role="group" aria-label="Cargos: 6 de 10 usados"><p class="ut" aria-hidden="true">6 de 10 cargos</p><div class="bar" aria-hidden="true"><span class="fill" style="width:60%"></span></div></div>
+      </div>
+    </div>
+  </section>
+  <div class="stack">
+    <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Planos</h2>
+    <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade"><label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Mensal</label><label role="radio" aria-checked="false" tabindex="-1">Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label></div>
+  </div>
+  <div class="notice n-info"><i data-i="info"></i><span>Só o responsável pela empresa pode trocar o plano.</span></div>
+  <div class="pgrid">
+    <article class="card plan" aria-labelledby="m-g"><div class="ph"><h3 id="m-g">Grátis</h3></div><p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p><ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul></article>
+    <article class="card plan current" aria-labelledby="m-e"><div class="ph"><h3 id="m-e">Equipe</h3><span class="badge bg-current"><i data-i="check"></i>Plano atual</span></div><p class="price"><span class="v">R$&nbsp;39,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul></article>
+    <article class="card plan" aria-labelledby="m-m"><div class="ph"><h3 id="m-m">Empresa</h3></div><p class="price"><span class="v">R$&nbsp;99,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul></article>
+    <article class="card plan" aria-labelledby="m-i"><div class="ph"><h3 id="m-i">Ilimitado</h3></div><p class="price"><span class="v">R$&nbsp;249,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul></article>
+  </div>
+</template>
+
+<!-- ======================= 4. Modal de upgrade ======================= -->
+<template id="t-up" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-up">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-up">
+  <div class="sheet-h"><h2 id="{T}">Fazer upgrade para o plano Equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="sumdl"><dt>Plano</dt><dd>Equipe</dd><dt>Periodicidade</dt><dd>Anual</dd><dt>Valor</dt><dd>R$&nbsp;399,00 por ano<span class="cap">equivale a R$&nbsp;33,25/mês</span></dd><dt>Quando vale</dt><dd>Agora — vigência até 02/12/2027</dd></dl>
+  <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 5 equipes, 30 colaboradores e 10 cargos</p>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block demo-focus">Confirmar</button></div>
+</template>
+
+<!-- ======================= 5. Pagamento recusado ======================= -->
+<template id="t-up-declined" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-declined" data-toast="danger|Pagamento não aprovado. Tente novamente.">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-declined">
+  <div class="sheet-h"><h2 id="{T}">Fazer upgrade para o plano Equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="sumdl"><dt>Plano</dt><dd>Equipe</dd><dt>Periodicidade</dt><dd>Anual</dd><dt>Valor</dt><dd>R$&nbsp;399,00 por ano<span class="cap">equivale a R$&nbsp;33,25/mês</span></dd><dt>Quando vale</dt><dd>Agora — vigência até 02/12/2027</dd></dl>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita.</span></p>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Pagamento não aprovado. Tente novamente.</strong> Seu plano continua Grátis.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Confirmar</button></div>
+</template>
+
+<!-- ======================= 6. Downgrade agendado ======================= -->
+<template id="t-down" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-down">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-down">
+  <div class="sheet-h"><h2 id="{T}">Mudar para o plano Equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="sumdl"><dt>Plano</dt><dd>Equipe</dd><dt>Periodicidade</dt><dd>Mensal</dd><dt>Valor</dt><dd>R$&nbsp;39,90 por mês</dd><dt>Quando vale</dt><dd>Em 02/12/2027, no fim do período já pago</dd></dl>
+  <div class="notice n-info"><i data-i="calendar-clock"></i><span>Até lá, sua empresa continua no plano Empresa. Novos cadastros já ficam limitados a <strong>5 equipes, 30 colaboradores e 10 cargos</strong>.</span></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Pagamento simulado:</strong> nenhuma cobrança é feita. No dia da mudança, o pagamento simulado do novo plano é feito.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Confirmar</button></div>
+</template>
+
+<!-- ======================= 7. Downgrade bloqueado ======================= -->
+<template id="t-blocked" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-blocked">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-blocked">
+  <div class="sheet-h"><h2 id="{T}">Ainda não dá para mudar para o plano Equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span>Exclua 2 equipes e desative 10 colaboradores para mudar para o plano Equipe.</span></div>
+  <ol class="gap-steps">
+    <li><span class="n" aria-hidden="true">1</span><span><strong>Excluir 2 equipes</strong><span class="cap muted" style="display:block">Hoje são 7; o plano Equipe permite 5.</span></span>
+      <span class="links"><a href="#/empresa/equipes">Ir para Equipes<i data-i="arrow-right"></i></a></span></li>
+    <li><span class="n" aria-hidden="true">2</span><span><strong>Desativar 10 colaboradores</strong><span class="cap muted" style="display:block">Hoje são 37 e 3 vagas em convites; o plano permite 30. Revogar convites também libera vagas.</span></span>
+      <span class="links"><a href="#/empresa/membros">Ir para Membros<i data-i="arrow-right"></i></a><a href="#/empresa/convites">Revogar convites<i data-i="arrow-right"></i></a></span></li>
+  </ol>
+  <p class="cap muted">Nada foi alterado. O Pontua não desativa nada sozinho.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Fechar</button></div>
+</template>
+
+<!-- ======================= 8. Downgrade bloqueado por cargos (adendo) ======================= -->
+<template id="t-blocked-pos" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-blocked-pos">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-blocked-pos">
+  <div class="sheet-h"><h2 id="{T}">Ainda não dá para mudar para o plano Grátis</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span>Exclua ou arquive 3 cargos para mudar para o plano Grátis.</span></div>
+  <ol class="gap-steps">
+    <li><span class="n" aria-hidden="true">1</span><span><strong>Excluir ou arquivar 3 cargos</strong><span class="cap muted" style="display:block">Hoje são 6 cargos ativos; o plano Grátis permite 3. Cargos arquivados não contam. Só cargos sem membros podem ser arquivados.</span></span>
+      <span class="links"><a href="#/empresa/cargos">Ir para Cargos<i data-i="arrow-right"></i></a></span></li>
+  </ol>
+  <p class="cap muted">Nada foi alterado. O Pontua não arquiva nem exclui nada sozinho.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Fechar</button></div>
+</template>
+
+<!-- ======================= 9. Offline ======================= -->
+<template id="t-offline" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-offline="1">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <div class="empty" role="status"><span class="circ" style="background:var(--pt-offline-soft);color:var(--pt-offline)"><i data-i="cloud-off" class="s40"></i></span><h3>Conecte-se para ver e trocar o plano</h3><p>Os planos e o uso da empresa precisam de conexão.</p><button class="btn btn-secondary btn-sm"><i data-i="refresh-cw" class="s16"></i>Tentar de novo</button></div>
+</template>
+
+<!-- ======================= 10. Carregando ======================= -->
+<template id="t-loading" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <div aria-busy="true" class="stack"><span class="sr">Carregando plano…</span>
+    <div class="sk" style="height:48px;border-radius:12px"></div>
+    <div class="card pad stack"><div class="sk" style="width:40%"></div><div class="sk" style="width:60%;height:24px"></div><div class="sk" style="width:80%"></div><div class="sk" style="height:8px"></div></div>
+    <div class="sk" style="height:52px;border-radius:12px"></div>
+    <div class="card pad stack"><div class="sk" style="width:30%"></div><div class="sk" style="width:50%;height:28px"></div><div class="sk" style="width:70%"></div><div class="sk" style="height:48px;border-radius:12px"></div></div>
+  </div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

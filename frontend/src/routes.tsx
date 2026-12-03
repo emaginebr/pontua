@@ -3,11 +3,11 @@ import type { ComponentType, LazyExoticComponent } from "react";
 import type { RouteObject } from "react-router-dom";
 import { LoadingState } from "./components/LoadingState";
 import { AccountLayout, NoCompanyLayout, RequireAuth, RequireCompany, RequireRole } from "./components/RouteGuards";
-// Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e telas de entrada
+// Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e login.
+// Cadastro e boas-vindas (uso único) são sob demanda para o chunk inicial ficar abaixo de
+// 500 kB (feature 004); todos os chunks continuam no precache, então abrem offline.
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
-import WelcomePage from "./pages/WelcomePage";
 
 /** Marca da sessão para recarregar só uma vez quando um chunk sumir (deploy novo). */
 const CHUNK_RELOAD_KEY = "pontua:chunk-reload";
@@ -47,8 +47,11 @@ const MembersPage = lazyPage(() => import("./pages/MembersPage"));
 const NewCompanyPage = lazyPage(() => import("./pages/NewCompanyPage"));
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"));
 const PositionEditorPage = lazyPage(() => import("./pages/PositionEditorPage"));
+const PlanPage = lazyPage(() => import("./pages/PlanPage"));
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
+const RegisterPage = lazyPage(() => import("./pages/RegisterPage"));
+const WelcomePage = lazyPage(() => import("./pages/WelcomePage"));
 const TeamDetailPage = lazyPage(() => import("./pages/TeamDetailPage"));
 const TeamsPage = lazyPage(() => import("./pages/TeamsPage"));
 
@@ -63,7 +66,7 @@ const page = (Page: LazyExoticComponent<ComponentType>) => (
 export const routes: RouteObject[] = [
   // Públicas
   { path: "/entrar", element: <LoginPage /> },
-  { path: "/cadastro", element: <RegisterPage /> },
+  { path: "/cadastro", element: page(RegisterPage) },
   { path: "/convite/:token", element: page(InvitePage) },
 
   {
@@ -73,7 +76,7 @@ export const routes: RouteObject[] = [
       {
         element: <NoCompanyLayout />,
         children: [
-          { path: "/bem-vindo", element: <WelcomePage /> },
+          { path: "/bem-vindo", element: page(WelcomePage) },
           { path: "/empresas/nova", element: page(NewCompanyPage) },
         ],
       },
@@ -89,6 +92,8 @@ export const routes: RouteObject[] = [
           // Autor, gerente de uma equipe do autor ou responsável (a API devolve 404/403 para os demais)
           { path: "/historico/marcacao/:punchId", element: page(PunchDetailPage) },
           { path: "/empresa", element: page(CompanyPage) },
+          // Feature 004: todos os membros veem o plano; só o responsável troca (`canManage`)
+          { path: "/empresa/plano", element: page(PlanPage) },
           {
             element: <RequireRole role="supervisor" />,
             children: [

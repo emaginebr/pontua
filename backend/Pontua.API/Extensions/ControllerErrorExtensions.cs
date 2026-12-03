@@ -38,6 +38,9 @@ public static class ControllerErrorExtensions
         Mensagem = exception.Message,
         Erros = exception.Errors
             .Select(e => new ErrorItem { Campo = e.Field, Mensagem = e.Message })
-            .ToList()
+            .ToList(),
+        // 004 (R-07): recusas por plano levam o código legível pelo app e, no downgrade bloqueado, o gap.
+        Codigo = (exception as ICodedException)?.Code,
+        Gap = (exception as PlanLimitException)?.Gap
     };
 }

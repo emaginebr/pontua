@@ -78,7 +78,8 @@ const ApprovalsPage = () => {
   const { isOwner } = useRole();
   const { isOnline } = useConnectivity();
   const { days, loading, error, stale, fetchedAt, reviewing, load, approve, reject } = useApprovals();
-  const { positions, load: loadPositions } = usePositions();
+  // Filtro de histórico: inclui cargos arquivados (adendo de cargos da 004)
+  const { allPositions: positions, load: loadPositions } = usePositions();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const myMemberId = activeCompany?.myAccess.memberId ?? null;
   const offline = !isOnline;
@@ -104,7 +105,7 @@ const ApprovalsPage = () => {
   }, [load, month, start, end, type, positionId, teamId]);
 
   useEffect(() => {
-    void loadPositions();
+    void loadPositions("all");
   }, [loadPositions]);
 
   const pendingTotal = countPending(days);

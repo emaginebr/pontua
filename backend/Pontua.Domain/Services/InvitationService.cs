@@ -19,7 +19,7 @@ namespace Pontua.Domain.Services;
 
 /// <summary>
 /// Convites (R-13): token aleatório de 32 bytes em base64url, gravado em claro (o link pode ser recopiado),
-/// reutilizável até expirar ou ser revogado. Convites com equipe (R-07 da 003): o responsável cria com ou sem equipe;
+/// reutilizável até expirar, ser revogado ou esgotar as vagas (<c>max_uses</c>, R-05 da 004). Convites com equipe (R-07 da 003): o responsável cria com ou sem equipe;
 /// o gerente só com uma equipe que gerencia e só vê/revoga os convites das suas equipes. O aceite inclui o membro na
 /// equipe do convite (se ela não estiver excluída), e o convite continua válido se o autor perder a gerência.
 /// </summary>
@@ -46,6 +46,7 @@ public class InvitationService : IInvitationService
     private readonly IUserRepository<User> _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyAccessPolicy _accessPolicy;
+    private readonly IPlanLimitGuard _planLimitGuard;
     private readonly ICompanyClock _companyClock;
     private readonly IClock _clock;
     private readonly IValidator<InvitationInsertInfo> _insertValidator;
@@ -61,6 +62,7 @@ public class InvitationService : IInvitationService
         IUserRepository<User> userRepository,
         IUnitOfWork unitOfWork,
         ICompanyAccessPolicy accessPolicy,
+        IPlanLimitGuard planLimitGuard,
         ICompanyClock companyClock,
         IClock clock,
         IValidator<InvitationInsertInfo> insertValidator,
@@ -75,6 +77,7 @@ public class InvitationService : IInvitationService
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _accessPolicy = accessPolicy;
+        _planLimitGuard = planLimitGuard;
         _companyClock = companyClock;
         _clock = clock;
         _insertValidator = insertValidator;
@@ -135,20 +138,39 @@ public class InvitationService : IInvitationService
 
         var position = await _positionRepository.GetByIdAsync(companyId, info.PositionId!.Value)
             ?? throw new NotFoundException(PositionService.POSITION_NOT_FOUND_MESSAGE);
+        // Cargo arquivado não entra em convites novos (004 › R-11).
+        PositionService.EnsureNotArchived(position);
 
         var now = _clock.UtcNow;
-        var invitation = await _invitationRepository.InsertAsync(new Invitation
+        var maxUses = info.MaxUses ?? InvitationInsertInfo.DEFAULT_MAX_USES;
+        Invitation invitation;
+        await _unitOfWork.BeginTransactionAsync();
+        try
         {
-            CompanyId = companyId,
-            PositionId = position.PositionId,
-            TeamId = team?.TeamId,
-            Token = GenerateToken(),
-            ExpiresAt = now.AddDays(info.ExpiresInDays ?? InvitationInsertInfo.DEFAULT_EXPIRES_IN_DAYS),
-            RevokedAt = null,
-            AcceptedCount = 0,
-            CreatedByUserId = userId,
-            CreatedAt = now
-        });
+            // As vagas do convite ficam reservadas no limite de colaboradores do plano (FR-008, R-05 da 004).
+            await _planLimitGuard.EnsureCanAddMembersAsync(companyId, maxUses);
+
+            invitation = await _invitationRepository.InsertAsync(new Invitation
+            {
+                CompanyId = companyId,
+                PositionId = position.PositionId,
+                TeamId = team?.TeamId,
+                Token = GenerateToken(),
+                ExpiresAt = now.AddDays(info.ExpiresInDays ?? InvitationInsertInfo.DEFAULT_EXPIRES_IN_DAYS),
+                RevokedAt = null,
+                AcceptedCount = 0,
+                MaxUses = maxUses,
+                CreatedByUserId = userId,
+                CreatedAt = now
+            });
+
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
 
         var creator = await _userRepository.GetByIdAsync(userId);
         _logger.LogInformation("Convite {InvitationId} para o cargo {PositionId} e a equipe {TeamId} criado na empresa {CompanyId} pelo usuário {UserId}.",
@@ -212,6 +234,11 @@ public class InvitationService : IInvitationService
         if (member is { IsActive: true })
             throw new ConflictException(ALREADY_MEMBER_MESSAGE);
 
+        // Esgotado (R-05 da 004) depois do "já é membro": quem já entrou continua recebendo 409. O guard confere de novo
+        // sob a trava, para os aceites concorrentes.
+        if (invitation.IsExhausted)
+            throw new BusinessRuleException(PlanLimitGuard.INVITATION_USED_MESSAGE);
+
         var today = _companyClock.TodayLocal(company.TimeZone);
         var reactivated = member != null;
 
@@ -221,6 +248,10 @@ public class InvitationService : IInvitationService
         await _unitOfWork.BeginTransactionAsync();
         try
         {
+            // Trava a assinatura e confere, sob a trava, se o convite ainda tem vaga e se a empresa cabe no plano
+            // (FR-008/FR-010, R-04 da 004): aceites simultâneos pela última vaga → só um entra.
+            await _planLimitGuard.EnsureCanAcceptAsync(company.CompanyId, invitation);
+
             if (member == null)
             {
                 member = await _memberRepository.InsertAsync(new Member
@@ -306,12 +337,14 @@ public class InvitationService : IInvitationService
         return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    /// <summary>Situação derivada: revogado → expirado (<c>expires_at ≤ agora</c>) → ativo.</summary>
+    /// <summary>Situação derivada: revogado → expirado (<c>expires_at ≤ agora</c>) → esgotado (<c>used</c>) → ativo.</summary>
     public static string StatusOf(Invitation invitation, DateTime utcNow)
     {
         if (invitation.RevokedAt != null)
             return InvitationStatuses.REVOKED;
-        return invitation.ExpiresAt <= utcNow ? InvitationStatuses.EXPIRED : InvitationStatuses.ACTIVE;
+        if (invitation.ExpiresAt <= utcNow)
+            return InvitationStatuses.EXPIRED;
+        return invitation.IsExhausted ? InvitationStatuses.USED : InvitationStatuses.ACTIVE;
     }
 
     public string BuildUrl(string token) => $"{_appSettings.FrontendBaseUrl.TrimEnd('/')}{INVITE_PATH}{token}";
@@ -326,6 +359,7 @@ public class InvitationService : IInvitationService
         Status = StatusOf(invitation, now),
         ExpiresAt = invitation.ExpiresAt,
         AcceptedCount = invitation.AcceptedCount,
+        MaxUses = invitation.MaxUses,
         CreatedBy = createdBy ?? string.Empty,
         CreatedAt = invitation.CreatedAt
     };
@@ -345,7 +379,7 @@ public class InvitationService : IInvitationService
             return null;
         var normalized = status.Trim().ToLowerInvariant();
         if (!InvitationStatuses.ALL.Contains(normalized))
-            throw new Exceptions.ValidationException("status", "Situação inválida. Use active, expired ou revoked.");
+            throw new Exceptions.ValidationException("status", "Situação inválida. Use active, used, expired ou revoked.");
         return normalized;
     }
 

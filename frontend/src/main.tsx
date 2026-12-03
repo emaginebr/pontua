@@ -12,6 +12,7 @@ import { ConnectivityProvider } from "./Contexts/ConnectivityContext";
 import { HistoryProvider } from "./Contexts/HistoryContext";
 import { InvitationProvider } from "./Contexts/InvitationContext";
 import { MemberProvider } from "./Contexts/MemberContext";
+import { PlanProvider } from "./Contexts/PlanContext";
 import { PositionProvider } from "./Contexts/PositionContext";
 import { PunchProvider } from "./Contexts/PunchContext";
 import { PunchQueueProvider } from "./Contexts/PunchQueueContext";
@@ -29,7 +30,7 @@ if (!rootElement) {
 
 // Ordem dos providers: Connectivity (independente) → Auth → Company (depende de Auth) →
 // PunchQueue (Auth + Connectivity) → Punch (Company + fila) → Position/Invitation/History/
-// Approval/Member/Team (Company)
+// Approval/Member/Team/Plan (Company)
 createRoot(rootElement).render(
   <StrictMode>
     <ConnectivityProvider>
@@ -43,7 +44,9 @@ createRoot(rootElement).render(
                     <ApprovalProvider>
                       <MemberProvider>
                         <TeamProvider>
-                          <App />
+                          <PlanProvider>
+                            <App />
+                          </PlanProvider>
                         </TeamProvider>
                       </MemberProvider>
                     </ApprovalProvider>

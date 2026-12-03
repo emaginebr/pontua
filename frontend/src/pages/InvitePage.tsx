@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Building2, CalendarX, LogIn, SearchX, UserPlus, Users } from "lucide-react";
+import { Building2, CalendarX, LogIn, SearchX, UserCheck, UserPlus, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
@@ -12,7 +12,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PublicLayout } from "../components/PublicLayout";
 import { useAuth } from "../hooks/useAuth";
 import { useInvitations } from "../hooks/useInvitations";
-import { isApiError, toErrorMessage } from "../Services/apiClient";
+import { isApiError, isPlanLimitError, toErrorMessage } from "../Services/apiClient";
 import { clearPendingInvite, readPendingInvite, savePendingInvite } from "../Services/authSession";
 import type { InvitationPublicInfo } from "../types/invitation";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
@@ -23,16 +23,34 @@ const INVITE_UNAVAILABLE_STATUS = 422;
 
 type LoadState = "loading" | "ready" | "notFound" | "error";
 
-/** Estado sem formulário (convite inexistente, expirado ou revogado). */
-const UnavailableInvite = ({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) => {
+type UnavailableTone = "danger" | "warning" | "neutral";
+
+const TONE_CLASSES: Record<UnavailableTone, string> = {
+  danger: "bg-danger-soft text-danger",
+  warning: "bg-warning-soft text-warning",
+  neutral: "bg-neutral-soft text-neutral",
+};
+
+interface UnavailableInviteProps {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  /** Linha extra (ex.: "O convite continua valendo até …") */
+  caption?: string;
+  tone?: UnavailableTone;
+}
+
+/** Estado sem formulário (convite inexistente, expirado, revogado, esgotado ou recusado por limite). */
+const UnavailableInvite = ({ icon: Icon, title, text, caption, tone = "danger" }: UnavailableInviteProps) => {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center gap-3 pt-4 text-center">
-      <span className="grid size-[72px] place-items-center rounded-full bg-danger-soft text-danger">
+      <span className={`grid size-[72px] place-items-center rounded-full ${TONE_CLASSES[tone]}`}>
         <Icon aria-hidden="true" className="size-10" strokeWidth={1.75} />
       </span>
       <PageHeader title={title} centered className="mb-0" />
       <p className="max-w-prose text-body-sm text-muted">{text}</p>
+      {caption && <p className="text-caption text-muted">{caption}</p>}
       <Link to="/" className={buttonClasses({ variant: "secondary", fullWidth: true, className: "mt-2" })}>
         {t("convites:public.goToApp")}
       </Link>
@@ -57,6 +75,8 @@ const InvitePage = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  /** Recusa por limite do plano da empresa (422 `plan_limit_members`, mensagem para o convidado) */
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
   const autoStarted = useRef(false);
   const acceptErrorRef = useRef<HTMLDivElement>(null);
 
@@ -86,6 +106,7 @@ const InvitePage = () => {
   const doAccept = useCallback(async () => {
     setAccepting(true);
     setAcceptError(null);
+    setLimitMessage(null);
     try {
       const outcome = await accept(token);
       const name = outcome.companyName ?? "";
@@ -94,8 +115,13 @@ const InvitePage = () => {
       navigate("/", { replace: true });
     } catch (err) {
       setAccepting(false);
+      if (isPlanLimitError(err)) {
+        // A empresa está sem vagas: o convite continua valendo, sem link de upgrade (o convidado não gerencia)
+        setLimitMessage(err.mensagem);
+        return;
+      }
       if (isApiError(err) && (err.status === INVITE_UNAVAILABLE_STATUS || err.status === 404)) {
-        // Expirou/foi revogado entre a abertura e o aceite: mostra o estado atual do convite
+        // Expirou, foi revogado ou se esgotou entre a abertura e o aceite: mostra o estado atual do convite
         await loadInfo();
         if (err.status === 404) setState("notFound");
         return;
@@ -170,6 +196,27 @@ const InvitePage = () => {
           icon={CalendarX}
           title={t("convites:public.revoked")}
           text={t("convites:public.revokedText", { company: info.companyName })}
+        />
+      );
+    }
+    if (info.status === "used") {
+      return (
+        <UnavailableInvite
+          icon={UserCheck}
+          tone="neutral"
+          title={t("convites:public.used")}
+          text={t("convites:public.usedText")}
+        />
+      );
+    }
+    if (limitMessage) {
+      return (
+        <UnavailableInvite
+          icon={Users}
+          tone="warning"
+          title={t("convites:public.limitTitle", { company: info.companyName })}
+          text={limitMessage}
+          caption={t("convites:public.limitStillValid", { date: expiresOn })}
         />
       );
     }

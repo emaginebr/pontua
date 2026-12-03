@@ -9,6 +9,7 @@ Destino: `react-developer` aplica em T071. Nada em `frontend/src` foi alterado a
 
 > Feature 003: a revisão de contraste das cores novas (selos de situação do dia e "Não registra
 > ponto") está no fim deste arquivo, em [Feature 003 — revisão de contraste (T006)](#feature-003--revisão-de-contraste-t006).
+> Feature 004: contraste e foco das peças de planos em [Feature 004 — revisão de contraste e foco (T004)](#feature-004--revisão-de-contraste-e-foco-t004).
 
 ## Resumo
 
@@ -874,3 +875,636 @@ genérica e semana 00:00/00:00 no Histórico sem ponto).
     equipes: o caminho preferido é a API devolver `teams` no painel (tarefa separada para o
     `dotnet-developer`, com o contrato definido antes); como alternativa só de frontend, cruzar
     `memberId` com `teams` da lista de membros já carregada.
+
+---
+
+## Feature 004 — revisão de contraste e foco (T004)
+
+Tarefa T004 de [`specs/004-planos-assinatura/tasks.md`](../../specs/004-planos-assinatura/tasks.md).
+Revisão **dos mockups** [`plan.html`](./screens/plan.html) e
+[`plan-limits.html`](./screens/plan-limits.html) (o app ainda não implementa a 004), feita em
+02/12/2026 com Chrome headless (molduras de 360 px e 1280 px) e o mesmo cálculo de luminância
+relativa da WCAG 2.1 usado em `tokens.css`. Mínimos: 4,5:1 texto normal; 3:1 ícones, bordas de
+controle, indicadores e anel de foco. **Nenhum token novo**: todas as peças recombinam cores já
+existentes.
+
+### Combinações novas
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| Selo "Plano atual" (sólido) | branco / `primary` | 7,84 | ✓ AA |
+| Borda do cartão do plano atual (2 px) | `primary` / `surface` · / `bg` | 7,84 · 7,23 | ✓ (≥ 3:1) |
+| Selo "economize X%" e "economize até 25%" | `primary` / `primary-soft` | 6,67 | ✓ AA |
+| Selo "Muda em 02/12/2027" | `warning` / `warning-soft` | 6,09 | ✓ AA |
+| Faixa "Pagamento simulado" | `text` / `primary-soft` · ícone `primary` | 13,21 · 6,67 | ✓ AAA / ✓ |
+| Aviso de troca agendada (texto + "Cancelar mudança") | `text` / `warning-soft` · botão `primary` sobre `surface` | 13,91 · 7,84 | ✓ |
+| `PlanUsage` — texto normal | `text` / `bg` e `surface` · "· 2 vagas em convites" `text-muted` / `surface` | ≥ 14,32 · 7,35 | ✓ AA |
+| `PlanUsage` — "limite atingido" | `warning` / `bg` · / `surface` | 6,27 · 6,80 | ✓ AA |
+| `PlanUsage` — "acima do limite" | `danger` / `surface` · / `warning-soft` (dentro do `OverLimitBanner`) | 6,57 · 5,89 | ✓ AA |
+| Barra de uso — preenchimento × trilho | `primary` · `warning` · `danger` / `surface-2` | 6,83 · 5,92 · 5,72 | ✓ (≥ 3:1; a barra é redundante ao texto) |
+| Segmento hachurado (vagas em convites) | listras `primary` / `surface-2` | 6,83 | ✓ — distinguível pela forma |
+| `PlanLimitError` | `text` / `danger-soft` · ícone `danger` / `danger-soft` · link `primary` / `danger-soft` | 13,59 · 5,75 · 6,86 | ✓ AA |
+| "Fale com o responsável…" | `text-muted` / `surface` · / `danger-soft` | 7,35 · 6,42 | ✓ AA |
+| `OverLimitBanner` | `text` / `warning-soft` · ícone `warning` · explicação `text-muted` | 13,91 · 6,09 · 6,58 | ✓ AA |
+| Resumo do modal (`dl` em `surface-2`) | `text` · `text-muted` / `surface-2` | 13,53 · 6,40 | ✓ AA |
+| Selo "Esgotado" | `neutral` / `neutral-soft` | 6,25 | ✓ AA |
+| Selos do histórico | Aprovado `success`/`success-soft` 5,44 · Recusado `danger`/`danger-soft` 5,75 · Sem cobrança `neutral`/`neutral-soft` 6,25 | — | ✓ AA |
+| Stepper — borda dos botões | `border` / `surface` | 3,96 | ✓ (≥ 3:1) |
+| "Nova equipe"/"Gerar convite" bloqueados | `text-disabled` / `surface-2` + motivo `text-muted` / `bg` | 2,64 + 6,77 | ✓ (desabilitado é isento — 1.4.3; o **motivo** tem contraste AA) |
+| Ícone do estado vazio "Seu plano não permite criar equipes" | `primary` / `primary-soft` | 6,67 | ✓ |
+| Aceite recusado (convidado) | ícone `warning` / `warning-soft` · Esgotado `neutral` / `neutral-soft` | 6,09 · 6,25 | ✓ |
+| Offline da página de plano | ícone `offline` / `offline-soft` | 6,16 | ✓ |
+
+### Foco
+
+| Onde | Combinação | Razão | Demonstrado em |
+|---|---|---|---|
+| Botão "Fazer upgrade" do cartão | `focus` / `surface` (anel fora do botão) | 5,18 | `plan.html` var. 1 |
+| "Confirmar" no modal de upgrade · "Fechar" no bloqueado | `focus` / `surface` | 5,18 | `plan.html` var. 4 e 7 |
+| Opção do `BillingPeriodToggle` | `focus` / `surface-2` | 4,51 | `plan-limits.html` peças |
+| `UpgradeLink inline` dentro de `PlanLimitError` | `focus` / `danger-soft` | 4,53 | `plan-limits.html` var. 8 |
+| `UpgradeLink` dentro do `OverLimitBanner` / aviso de troca agendada | `focus` / `warning-soft` | 4,64 | — (mesmo anel) |
+| Link da faixa/avisos `info` | `focus` / `primary-soft` | 4,40 | — |
+| "Fazer upgrade" do estado vazio de equipes | `focus` / `surface` | 5,18 | `plan-limits.html` var. 1 |
+
+Todos ≥ 3:1. O anel é `outline` (não `box-shadow`), então aparece no modo de alto contraste.
+
+### Outros pontos verificados
+
+- **Nada só por cor (1.4.1)**: plano atual = borda + "Plano atual" + `Check`; troca agendada =
+  data escrita + `CalendarClock`; limite = "limite atingido"/"acima do limite" + ícone; reserva
+  = hachura + "· N vagas em convites"; resultado do pagamento = texto + ícone; upgrade/downgrade
+  = rótulo + `CircleArrowUp`/`CircleArrowDown`. Em escala de cinza, o cartão atual e os estados
+  da barra continuam identificáveis.
+- **Alvos ≥ 44 px**: botões 48 px (cartões, modal, stepper 48 × 48); opções do seletor 44 px;
+  `UpgradeLink inline` com 44 px de altura; links dos passos do downgrade bloqueado 44 px;
+  "Histórico de trocas" 56 px; linhas do histórico ≥ 64 px.
+- **Ação bloqueada visível**: "Nova equipe" e "Gerar convite" ficam na tela com
+  `aria-disabled` + `aria-describedby` para o motivo; o "Reativar" continua habilitado (o servidor
+  decide) e a recusa aparece em linha.
+- **Anúncios**: `role="alert"` só em respostas a uma ação (limite, pagamento recusado, downgrade
+  bloqueado, aceite recusado); `role="status"` no `OverLimitBanner`; `role="note"` na faixa
+  simulada; `PlanUsage` com `aria-label` completo e o texto visual `aria-hidden` (sem leitura dupla).
+- **Seletor de periodicidade**: `radiogroup` com roving tabindex e setas (components.md §13.6).
+- **360 px**: preços até "R$ 2.249,00" cabem numa linha (`white-space: nowrap` no valor); o
+  título longo do modal bloqueado quebra em 2 linhas sem cortar; os quatro cartões empilham.
+- **Pendências para o app**: conferir com leitor de tela (NVDA + Chrome, TalkBack) o nome
+  acessível do bloco de preço ("R$ 399,00 por ano, equivale a R$ 33,25 por mês, economia de
+  16,7%") e do `PlanUsage`; e conferir que o "R$ " do `Intl.NumberFormat` não quebra linha.
+
+Totais: **0 combinações reprovadas**. Nenhuma cor existente mudou.
+
+---
+
+## Feature 004 — revisão das telas implementadas (T050)
+
+Tarefa T050 de [`specs/004-planos-assinatura/tasks.md`](../../specs/004-planos-assinatura/tasks.md).
+Comparação do **app real** (homologação, build de produção em `http://localhost:8081`, Chrome
+headless, 360 px e 1280 px, 02/12/2026) com [`plan.html`](./screens/plan.html),
+[`plan-limits.html`](./screens/plan-limits.html) e [`components.md` §13](./components.md#13-planos--feature-004).
+Roteiro de dados: Ana (responsável da "Empresa P4 259045"), U2 (membro comum), U1 (designado
+gerente da equipe Alfa durante o roteiro), uma convidada nova e uma empresa nova no Grátis
+("Padaria Limpa", 1 membro). Estados percorridos, nesta ordem: Grátis acima do limite (11 de 10
+colaboradores, 2 equipes) → U10 desativado e reativação recusada → upgrade para Equipe anual →
+3 equipes criadas (5 de 5) → convite pendente de 1 vaga → upgrade para Empresa mensal → troca
+agendada para Equipe mensal. A recusa do aceite por limite (visão do convidado) foi obtida
+interceptando o `POST /accept` com o 422 `plan_limit_members` e a `mensagem` exata do contrato
+(o servidor reserva a vaga do convite, então o caso real só acontece quando o limite cai depois).
+
+Classificação igual à da T065: **bloqueante** (quebra o Princípio IX — contraste, informação só
+por cor, alvo < 44 px, texto ilegível, layout quebrado), **ajuste** e **aceita**. Os ajustes
+numerados (A-n) estão detalhados na lista final, com arquivo e correção.
+
+### `/empresa/plano` — responsável (`PlanPage`, `PlanCard`, `BillingPeriodToggle`, `PlanUsage`)
+
+Capturas: `p1-ana-plano`, `p1-ana-plano-historico`, `p2-ana-plano-equipe`,
+`p2-ana-plano-equipe-mensal`, `p3-ana-plano-agendado`, `p4-gratis-plano`.
+
+- **Fiel**: ordem da §13.8 (faixa "Pagamento simulado" → "Seu plano" → "Escolha o plano" +
+  seletor → grade → "Histórico de trocas"); "Seu plano" em duas colunas a 1280 (identificação |
+  uso) e empilhado a 360; "Sem cobrança · Sem vencimento" no Grátis, "Anual · R$ 399,00/ano ·
+  Renova em 02/12/2027" no pago e "Vigente até 02/01/2027" com troca agendada; `PlanUsage` com
+  "acima do limite" (`CircleAlert` + `danger`), "limite atingido" (`TriangleAlert` + `warning`)
+  e o segmento hachurado de "· 1 vaga em convite"; "Sem equipes neste plano" (`Ban`) no Grátis.
+- **Fiel — cartões**: 1 coluna a 360 e 4 colunas de altura igual a 1280; plano atual com borda
+  2 px + selo sólido [`Check` Plano atual]; anual com "equivale a R$ 33,25/mês" + selo
+  [`Percent` economize 16,7%]; valores com `nowrap` ("R$ 2.249,00" numa linha); destino da troca
+  agendada com [`CalendarClock` Muda em 02/01/2027] e "Mudança já agendada"; "Fazer upgrade"
+  (`primary`), "Mudar para mensal" e "Mudar para este plano" (`secondary` + `CircleArrowDown`).
+  Texto oculto do preço confere: "R$ 399,00 por ano, equivale a R$ 33,25 por mês, economia de
+  16,7%".
+- **Fiel — troca agendada**: aviso `warning-soft` com `CalendarClock`, "**Muda para Equipe em
+  02/01/2027.** Até lá, vale o plano Empresa; novos cadastros já seguem os limites do Equipe." e
+  "Cancelar mudança" (`Undo2`) alinhado ao texto, como no mockup var. 2.
+- **Fiel — histórico**: divulgação de 56 px fechada por padrão; linhas ≥ 64 px com título por
+  `kind`, "02/12/2026 · Ana", valor e selos [Aprovado · `success`] / [Recusado · `danger`] /
+  [Sem cobrança · `neutral`].
+- **Ajuste A-5**: no Grátis (e em qualquer plano menor) o botão "Mudar para este plano" quebra em
+  **duas linhas** dentro do botão de 48 px a 1280 (cartão de ~232 px). Os textos "Seu plano hoje"
+  e "Mudança já agendada" ficam à esquerda; no mockup são centralizados.
+- **Ajuste A-7**: a 360 px o selo "economize até 25%" da opção "Anual" quebra em duas linhas e o
+  ícone `Percent` se separa do texto; o seletor cresce para ~74 px. No mockup o selo cabe numa
+  linha.
+- **Aceita**: a coluna de uso de "Seu plano" mostra os limites **efetivos** do contrato
+  (`limits` = mínimo com o agendado): com Empresa → Equipe agendado aparece "10 de 30
+  colaboradores · 5 de 5 equipes · limite atingido". O mockup var. 2 mostra os limites do plano
+  vigente; o app segue `api.md`, e o aviso ("novos cadastros já seguem os limites do Equipe")
+  explica o número. Vale corrigir o mockup numa próxima revisão.
+- **Aceita (já combinada)**: histórico sem "vale em" na linha de agendamento.
+
+### `/empresa/plano` — não responsável
+
+Capturas: `p1-u2-plano`, `p3-u2-plano-agendado`.
+
+- **Fiel**: rótulo "Plano da empresa"; aviso `info` único "Só o responsável pela empresa pode
+  trocar o plano." acima da grade; cartões sem nenhuma ação; sem "Histórico de trocas"; sem
+  "Cancelar mudança" no aviso de troca agendada.
+- **Ajuste A-9**: o título da grade continua "Escolha o plano" — um convite a uma ação que esta
+  pessoa não pode fazer. O mockup var. 3 usa "Planos".
+
+### Modais de troca (`PlanChangeModal`)
+
+Capturas: `p1-ana-modal-upgrade`, `p1-ana-modal-upgrade-anual`, `p2-ana-modal-bloqueado`,
+`p2-ana-modal-anual-mensal`, `p3-ana-modal-downgrade`, `p3-ana-modal-upgrade-com-agendamento`,
+`p3-ana-modal-teclado`.
+
+- **Fiel — upgrade**: título "Fazer upgrade para o plano Empresa"; resumo Plano · Periodicidade
+  · Valor ("R$ 959,00 por ano" + "equivale a R$ 79,92/mês") · Quando vale ("Agora — vigência até
+  02/12/2027"); ganho com `CircleArrowUp` "Até 15 equipes e 100 colaboradores"; faixa simulada;
+  "Confirmar" (48 px, largura total a 360) e "Cancelar"; com troca agendada, aviso "A mudança
+  agendada para Equipe será cancelada.".
+- **Fiel — agendado**: "Mudar para o plano Equipe" / "Mudar o plano Equipe para mensal", "Em
+  02/12/2027, no fim do período já pago", aviso `CalendarClock` "Até lá, o plano Equipe continua
+  anual." e "No dia da mudança, o pagamento simulado do novo plano é feito.".
+- **Fiel — bloqueado**: aberto direto no estado C (pré-cálculo no cliente); `Notice danger` "Exclua
+  2 equipes para mudar para o plano Grátis."; passo numerado "Excluir 2 equipes · Hoje são 2; o
+  plano Grátis não permite equipes." com "Ir para Equipes" (44 px); "Nada foi alterado. O Pontua
+  não desativa nada sozinho."; só "Fechar" no rodapé.
+- **Foco**: aberto pelo teclado (Tab + Enter), o foco inicial cai em "Fechar"/"Confirmar" com o
+  anel visível (`:focus-visible`, 3 px `focus`, deslocamento 2 px). Aberto pelo toque não há anel,
+  que é o comportamento esperado.
+- **Ajuste A-6**: o resumo (`dl`) aparece solto no corpo do modal; no mockup (var. 4 e 6) e na
+  tabela de contraste da T004 ("Resumo do modal — `dl` em `surface-2`") ele fica num bloco
+  `surface-2` arredondado, que separa os dados da troca dos avisos.
+- **Ajuste A-8**: a descrição visível do modal ("O pagamento é feito agora e o novo plano vale na
+  hora." / "A mudança vale no fim do período já pago.") repete o "Quando vale" e, presa ao
+  `pr-12` do cabeçalho, quebra cedo ("…período já / pago."). Não existe no mockup.
+- **Aceita**: "Pagamento simulado" e "No dia da mudança…" em dois blocos (faixa + legenda) em
+  vez de um texto só como no mockup var. 6 — a faixa é o mesmo componente da página.
+
+### `/empresa` — item "Plano" e `OverLimitBanner`
+
+Capturas: `p1-ana-empresa`, `p1-u2-empresa`, `p2-ana-empresa`, `p3-ana-empresa-agendado`.
+
+- **Fiel**: banner `warning-soft` com `TriangleAlert`, título "Sua empresa está acima do limite do
+  plano Grátis.", "11 de 10 colaboradores · acima do limite", explicação e "Fazer upgrade"; some
+  quando a empresa volta a caber. Item "Plano" (`CreditCard`) entre "Equipes" e "Configurações",
+  para todos (U2 vê só "Plano"); legenda "Grátis" e "Empresa · muda para Equipe em 02/01/2027".
+- **Ajuste A-1**: a 1280 px o "Fazer upgrade" do banner ocupa a **largura toda** (~900 px); a
+  §13.5 pede largura automática ≥ 1024 (o mockup var. 11 mostra o botão do tamanho do texto).
+- **Ajuste A-2**: a linha das equipes no Grátis ("2 equipes · o plano Grátis não permite
+  equipes") sai como texto comum, sem o ícone `CircleAlert` e sem o trecho de estado em `danger`
+  que a linha dos colaboradores tem logo acima. No mockup var. 11 as duas linhas têm o mesmo
+  tratamento; no app só uma delas parece um problema.
+- **Aceita (já combinada)**: legenda do item "Plano" sem periodicidade ("Empresa", não "Empresa
+  · mensal").
+
+### `/empresa/equipes` — Grátis e no limite (`TeamsPage`, `TeamsView`)
+
+Capturas: `p4-gratis-equipes`, `p4-gratis-foco-upgrade-vazio`, `p4-gratis-home`,
+`p1-ana-equipes`, `p2-ana-equipes`, `p2-ana-equipes-limite`, `p2-ana-equipes-limite-foco`.
+
+- **Fiel — Grátis**: sem "Nova equipe"; `EmptyState` com `LayoutGrid` em círculo `primary-soft`,
+  "Seu plano não permite criar equipes", o texto do §13.10 e "Fazer upgrade" (anel de foco
+  visível). Na tela principal (`TeamsView`) o "Criar equipe" virou "Seu plano não permite criar
+  equipes." + `UpgradeLink`.
+- **Fiel — no limite**: "5 de 5 equipes · limite atingido" com barra `warning`; "Nova equipe"
+  visível, `aria-disabled`, **focável** (anel visível) e ligado ao motivo "Seu plano permite até
+  5 equipes."; "Fazer upgrade" logo abaixo. Com 2 de 5 (`p2-ana-equipes`) o botão fica normal.
+- **Ajuste A-1 (mesma causa)**: no estado vazio do Grátis, a 360 px, o "Fazer upgrade" tem
+  largura automática (177 px); a §13.3 pede `w-full` < 1024 (o mockup var. 1 mostra o botão de
+  ponta a ponta).
+- **Ajuste A-4**: a 1280 px o motivo "Seu plano permite até 5 equipes." fica alinhado à direita
+  sob o botão, mas o "Fazer upgrade" fica alinhado à **esquerda** da coluna (o `self-start` do
+  `UpgradeLink inline` vence o `lg:items-end`), e a coluna mais alta empurra o "‹ Voltar" para
+  baixo. A 360 px a ordem é botão → motivo → link → uso; no mockup var. 2 o uso vem antes.
+- **Aceita**: Grátis **com** equipes antigas (empresa acima do limite) mostra a lista, sem "Nova
+  equipe", com "Seu plano não permite criar equipes." + "Fazer upgrade" acima — caso que o
+  mockup não cobre; a solução é coerente com o estado vazio.
+
+### `/empresa/convites` + modal de novo convite (`InvitationsPage`, `NewInvitationModal`, `NumberStepper`, `InvitationRow`)
+
+Capturas: `p1-ana-convites`, `p2-ana-convites`, `p2-ana-modal-convite`, `p2-ana-stepper-erro`,
+`p2-u1-equipe-modal-convite`, `p4-gratis-modal-convite`.
+
+- **Fiel — sem vagas**: "11 de 10 colaboradores · acima do limite"; "Gerar convite"
+  `aria-disabled` + motivo "Sem vagas: 11 colaboradores ocupam o limite de 10." + "Fazer
+  upgrade"; o estado vazio não repete o botão.
+- **Fiel — lista**: "Vale até 09/12 · 0 de 1 uso · criado em 02/12"; selo [`UserCheck` Esgotado ·
+  `neutral`] sem Compartilhar/Copiar/Revogar; filtro "Situação" com "Esgotados".
+- **Fiel — stepper**: rótulo "Quantas pessoas podem usar este convite"; botões 48 × 48 com
+  "Diminuir"/"Aumentar", "−" desabilitado em 1; máximo = vagas livres ("De 1 a 20" no Equipe com
+  10 membros; "De 1 a 19" com 1 vaga reservada; "De 1 a 9" no Grátis limpo); fora do intervalo o
+  erro "Escolha de 1 a 19 pessoas." aparece no campo, com borda `danger` e ícone.
+- **Ajuste A-3**: o campo central do stepper **estica** até ocupar a linha (~216 px a 360 px); a
+  §13.10 e o mockup var. 4 pedem 72 px, com os três controles agrupados à esquerda.
+- **Ajuste A-4 (mesma regra)**: a 1280 px o "Gerar convite" bloqueado fica no canto direito do
+  cabeçalho e o motivo + "Fazer upgrade" ficam à esquerda, sob a barra de uso — longe do botão que
+  explicam. A 360 px o botão vem antes do uso (mockup var. 5: uso → botão → motivo → link).
+- **Ajuste A-10**: nos convites esgotados a legenda é "criado em 02/12 · 2 de 2 usos"; no mockup
+  var. 5 os usos vêm primeiro ("2 de 2 usos · criado em 28/11"), como já acontece nos ativos
+  ("Vale até … · 0 de 1 uso · criado em …").
+- **Ajuste A-11**: o modal não mostra o uso ("7 de 10 colaboradores · 1 vaga em convite" do
+  mockup var. 4, abaixo do stepper). Para a responsável o número está na página atrás da folha,
+  mas o gerente só gera convites pela gestão da equipe (`/empresa/convites` é só do responsável)
+  e, com vagas, não vê o uso em lugar nenhum — só o "De 1 a 19".
+- **Aceitas**: título "Novo convite" e "Validade (dias)" em campo numérico (da 002); "Sem vagas:
+  11 colaboradores ocupam o limite de 10." também quando a empresa já passou do limite.
+  **Já combinadas**: gerente vê uso/bloqueio dentro do modal; filtro "Esgotados" no plural.
+
+### Reativar membro recusado (`MemberDetailPage`)
+
+Capturas: `p1-ana-membro-reativar`, `p1-ana-membro-reativar-recusado`.
+
+- **Fiel**: "Reativar U10" (`secondary`, `UserCheck`) habilitado mesmo no limite; depois da
+  confirmação, `PlanLimitError` em linha logo abaixo do botão, `danger-soft` com `CircleAlert`,
+  "Seu plano permite até 10 colaboradores." e "Fazer upgrade" (44 px). Igual nas duas larguras.
+- **Aceita**: a confirmação "Reativar U10?" antes da chamada (fluxo da 002) — o mockup var. 8 só
+  mostra o resultado.
+
+### Aceite do convidado (`InvitePage`)
+
+Capturas: `p1-convidado-esgotado`, `p1-anon-esgotado`, `p2-convidado-convite`,
+`p2-convidado-limite`.
+
+- **Fiel — esgotado**: círculo `neutral-soft` com `UserCheck`, "Este convite já foi usado", texto
+  do §13.10 e "Ir para o Pontua"; igual logado e sem sessão.
+- **Fiel — recusa por limite**: círculo `warning-soft` com `Users`, "Não foi possível entrar na
+  Empresa P4 259045", a `mensagem` do contrato sem reescrita ("Esta empresa atingiu o limite de
+  colaboradores do plano. Fale com o responsável da empresa."), "O convite continua valendo até
+  09/12/2026." e nenhum link de upgrade.
+- **Aceita**: o bloco não tem `role="alert"` (mockup var. 9), mas o foco vai para o `h1` "Não foi
+  possível entrar…", que é anunciado — mesma solução dos outros estados do convite.
+
+### Acessibilidade (Princípio IX) — conferido nas capturas e no DOM
+
+- **Alvos**: nenhum controle novo da 004 abaixo de 44 px em 360 ou 1280 (varredura de todos os
+  `a`, `button`, `input` e `[role=radio]` visíveis). Opções do seletor 48 px a 1280 (66 px a 360,
+  ver A-7); botões dos cartões, do modal e do stepper 48 px; "Nova equipe" 44 px; `UpgradeLink
+  inline` e links dos passos do bloqueio 44 px; divulgação do histórico 56 px. Fora do escopo,
+  já existentes: "Instalar app" do `SideNav` com 36 px de altura e os nomes da tabela de membros
+  com 20 px (a linha toda é o alvo).
+- **Foco**: anel 3 px `focus` + 2 px nas opções do seletor (roving tabindex: só a marcada recebe o
+  Tab), nos botões dos cartões, no "Nova equipe" bloqueado e no "Fazer upgrade" do estado vazio.
+- **Nada só por cor**: estados de uso com texto + ícone; plano atual com borda + selo escrito +
+  `Check`; troca agendada com data + `CalendarClock`; resultados do histórico com texto + ícone.
+  A linha das equipes do `OverLimitBanner` (A-2) tem o texto, só falta o ícone e a cor de estado
+  da linha vizinha — não é informação só por cor, por isso não é bloqueante.
+- **Textos**: acentos e cedilhas corretos em todas as telas; mensagens de limite iguais às do
+  `api.md` ("Seu plano permite até 10 colaboradores.", "Seu plano permite até 5 equipes.",
+  "Seu plano não permite criar equipes.", aceite do convidado). Nenhum transbordo horizontal a
+  360 px.
+- **Pendente (fora do alcance das capturas)**: leitor de tela (NVDA/TalkBack) no `aria-label` do
+  `PlanUsage` e do bloco de preço; offline da página de plano; pagamento recusado no modal (o
+  ambiente aprovou todas as tentativas deste roteiro).
+
+### Resumo
+
+| Tela | Status | Itens |
+|---|---|---|
+| `/empresa/plano` — responsável | Ajuste | A-5, A-7 |
+| `/empresa/plano` — não responsável | Ajuste | A-9 |
+| Modais de troca | Ajuste | A-6, A-8 |
+| `/empresa` — item Plano + `OverLimitBanner` | Ajuste | A-1, A-2 |
+| `/empresa/equipes` — Grátis e no limite | Ajuste | A-1, A-4 |
+| `/empresa/convites` + modal | Ajuste | A-3, A-4, A-10, A-11 |
+| Reativar recusado | Fiel | — |
+| Aceite do convidado (esgotado e limite) | Fiel | — |
+
+Totais: **0 bloqueantes · 11 ajustes · 12 aceitas** (4 já combinadas — item "Plano" sem
+periodicidade, histórico sem "vale em", uso/bloqueio do gerente no modal, filtro "Esgotados" — e
+8 novas: limites efetivos em "Seu plano", faixa simulada + legenda separadas no modal, Grátis com
+equipes antigas, título "Novo convite", "Validade (dias)", "Sem vagas" acima do limite,
+confirmação antes de reativar, aceite recusado sem `role="alert"`).
+
+Estado em que a empresa P4 ficou: plano **Empresa mensal** (vigente até 02/01/2027) com **troca
+agendada para Equipe mensal**; 10 membros ativos (U10 desativado), 5 equipes (Alfa, Beta, Gama,
+Delta, Épsilon), U1 gerente da Alfa, 1 convite pendente de 1 vaga. Empresa extra "Padaria Limpa"
+(Grátis, 1 membro) criada para o Grátis limpo.
+
+### Ajustes para o react-developer
+
+1. **A-1 — Largura do `UpgradeLink variant="button"`.** Arquivos:
+   `frontend/src/components/UpgradeLink.tsx`, `frontend/src/components/OverLimitBanner.tsx`,
+   `frontend/src/pages/TeamsPage.tsx`. A regra é uma só: `w-full` < 1024 e largura do conteúdo
+   ≥ 1024. Hoje o pai em `flex-col` estica o link a 1280 (banner) e o `EmptyState` encolhe a 360.
+   No `UpgradeLink` (variante `button`) usar `w-full lg:w-auto lg:self-start`; no `TeamsPage`,
+   passar ao `EmptyState` a ação embrulhada em `div className="w-full lg:w-auto"` (sem mudar o
+   `EmptyState` das outras telas).
+2. **A-2 — Linha das equipes no `OverLimitBanner`.** Arquivos:
+   `frontend/src/components/OverLimitBanner.tsx` e `frontend/src/i18n/pt-BR.json`
+   (`plano:usage.teamsNotAllowed`). Renderizar como a linha do `PlanUsage` acima do limite:
+   `CircleAlert` 16 px `text-danger` + "2 equipes" (`text-text` 600) + `span` "· o plano Grátis não
+   permite equipes" (`text-danger` 650). Separar a chave em `teamsCount` ("{{count}} equipes") e
+   `teamsNotAllowedState` ("· o plano {{plan}} não permite equipes"), e dar ao bloco
+   `role="group"` + `aria-label` "Equipes: 2, o plano Grátis não permite equipes", com o texto
+   visível `aria-hidden` (mesma regra do `PlanUsage`).
+3. **A-3 — Campo do stepper com 72 px.** Arquivo: `frontend/src/components/NumberStepper.tsx`
+   (e, se preciso, `frontend/src/components/fieldStyles.ts`). O `cn` só concatena, então o
+   `w-full` de `fieldInputClasses` vence o `w-[72px]`. Opções: acrescentar a `fieldInputClasses`
+   um parâmetro `fullWidth = true` e chamar com `false` no stepper; ou envolver o `input` num
+   `div className="w-[72px] shrink-0"`. Resultado: [− 48] [72] [+ 48] com `gap-2`, agrupados à
+   esquerda; ajuda e erro continuam embaixo, na largura toda.
+4. **A-4 — Ação bloqueada junto do motivo.** Arquivos: `frontend/src/pages/InvitationsPage.tsx`,
+   `frontend/src/pages/TeamsPage.tsx`, `frontend/src/components/UpgradeLink.tsx`. (a) No
+   `UpgradeLink inline`, trocar o `self-start` fixo por uma prop `align?: "start" | "end"`
+   (padrão `start`; `end` → `lg:self-end`), porque o `cn` não resolve conflito de classes. (b) Em
+   `/empresa/convites`, quando `noSeats`, levar o motivo "Sem vagas: …" e o `UpgradeLink` para a
+   mesma coluna do botão no `PageHeader` (igual ao `TeamsPage`): `flex flex-col gap-1
+   lg:items-end`, motivo `text-caption text-muted lg:max-w-[320px] lg:text-right`,
+   `UpgradeLink align="end"`. O `PlanUsage` fica sozinho logo abaixo do cabeçalho. (c) No
+   `TeamsPage`, `UpgradeLink align="end"`. Com isso o motivo fica sempre colado ao botão que ele
+   explica, nas duas larguras.
+5. **A-5 — Ação do `PlanCard` numa linha.** Arquivos: `frontend/src/components/PlanCard.tsx`,
+   `frontend/src/i18n/pt-BR.json` (`plano:card.downgrade`). Rótulo visível "Mudar para
+   {{plan}}" ("Mudar para Grátis", "Mudar para Equipe") — o `aria-label` já traz plano e período;
+   [`components.md` §13.7](./components.md#137-plancard) foi atualizado. Acrescentar
+   `whitespace-nowrap` ao rótulo dos botões do cartão. "Seu plano hoje" e "Mudança já agendada"
+   com `text-center` e altura mínima de 48 px (`min-h-12 grid place-items-center`), para a base
+   dos quatro cartões ficar alinhada como no mockup.
+6. **A-6 — Resumo do modal em bloco.** Arquivo: `frontend/src/components/PlanChangeModal.tsx`
+   (`dl aria-label="Resumo da troca"`). Acrescentar `rounded-control bg-surface-2 px-3.5 py-3`.
+   `dt text-muted` e `dd` 650 continuam (contraste conferido na T004: 13,53 e 6,40 sobre
+   `surface-2`).
+7. **A-7 — Selo do seletor numa linha a 360 px.** Arquivo:
+   `frontend/src/components/BillingPeriodToggle.tsx`. Na opção "Anual", empilhar rótulo e selo
+   (`flex-col gap-0.5`: rótulo com o `Check` numa linha, selo embaixo) e dar ao selo
+   `whitespace-nowrap px-1.5`. Alvo: opções de 52–56 px a 360, sem quebra dentro do selo; a 1280
+   o visual atual se mantém.
+8. **A-8 — Descrição do modal de troca.** Arquivo: `frontend/src/components/PlanChangeModal.tsx`.
+   Manter o `ModalDescription` (o Radix usa como descrição acessível) com `className="sr-only"`
+   — a informação visível já está em "Quando vale". Alternativa, se preferirem mantê-la visível:
+   mover a frase para a primeira linha do corpo, fora do cabeçalho com `pr-12`.
+9. **A-9 — Título da grade para quem não é responsável.** Arquivos:
+   `frontend/src/pages/PlanPage.tsx` (`h2#plano-escolha`) e `frontend/src/i18n/pt-BR.json`.
+   `canManage ? "Escolha o plano" : "Planos"` (chave nova `plano:page.plans`).
+10. **A-10 — Ordem da legenda dos convites esgotados e vencidos.** Arquivo:
+    `frontend/src/components/InvitationRow.tsx`. Para `used`: "2 de 2 usos · criado em 02/12";
+    para `expired`: "Venceu em 25/11 · 0 de 1 uso" (mockup var. 5). Ativos ficam como estão.
+11. **A-11 — Uso do plano no modal de convite.** Arquivo:
+    `frontend/src/components/NewInvitationModal.tsx`. Logo abaixo do `NumberStepper` (antes do
+    `PlanLimitError` e do rodapé), `PlanUsage kind="members" showBar={false}` com
+    `used`/`reserved`/`limit` de `company.plan`, para todos os papéis. Sem `company.plan`, nada.
+
+Nenhum bloqueante: as diferenças são de alinhamento, largura e hierarquia; contraste, foco, alvos
+e textos passam em todas as telas revisadas.
+
+---
+
+## Feature 004 — adendo de cargos: revisão de contraste e foco (T052)
+
+Tarefa T052 de [`specs/004-planos-assinatura/tasks.md`](../../specs/004-planos-assinatura/tasks.md).
+Revisão **dos mockups** novos de [`plan-limits.html`](./screens/plan-limits.html) (var. 12–20 e
+peças da var. 21) e das linhas de cargos em [`plan.html`](./screens/plan.html) (var. 1–4, 6 e 8),
+feita em 02/12/2026 com Chrome headless (molduras de 360 px e 1280 px, conferindo que nenhuma
+moldura corta conteúdo) e o mesmo cálculo de luminância relativa da WCAG 2.1. Especificação em
+[`components.md` §13.12](./components.md#1312-cargos--limite-arquivar-e-excluir-adendo).
+**Nenhum token novo**; a única peça nova de CSS é a variante `neutral` do `Notice`, que reaproveita
+`neutral-soft`/`neutral`.
+
+### Combinações novas
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| Selo "Arquivado" | `neutral` / `neutral-soft` | 6,25 | ✓ AA |
+| `Notice neutral` (cargo arquivado) — texto · ícone | `text` / `neutral-soft` · `neutral` / `neutral-soft` | 13,69 · 6,25 | ✓ AAA / ✓ |
+| Legendas do cartão arquivado ("Arquivado em…", "Já teve colaboradores…") | `text-muted` / `surface` | 7,35 | ✓ AA |
+| "Nenhum membro hoje" (linha ativa) | `text-subtle` / `surface` | 5,74 | ✓ AA |
+| `PlanUsage` cargos "limite atingido" | `warning` / `bg` | 6,27 | ✓ AA |
+| "Desarquivar" / "Arquivar cargo" (`secondary`) — texto · borda | `primary` / `surface` · `border` / `surface` | 7,84 · 3,96 | ✓ |
+| "Excluir" / "Excluir cargo" (`danger-ghost`) | `danger` / `surface` | 6,57 | ✓ AA |
+| "Excluir cargo" no modal (`danger` cheio) | branco / `danger` | 6,57 | ✓ AA |
+| Motivo das ações bloqueadas (`.why`) | `text-muted` / `surface` · / `bg` | 7,35 · 6,77 | ✓ AA |
+| "Novo cargo" / "Arquivar" / "Excluir" bloqueados | `text-disabled` / `surface-2` | 2,64 | ✓ isento (1.4.3); o **motivo** escrito é AA |
+| `PlanLimitError` dentro do cartão arquivado | `text` / `danger-soft` · link `primary` / `danger-soft` | 13,59 · 6,86 | ✓ AA |
+| Aviso da aba Arquivados (`Notice info`) | `text` / `primary-soft` | 13,21 | ✓ AAA |
+| Lista do modal de confirmação — texto · ícones | `text` / `surface` · `text-muted` / `surface` | ≥ 14 · 7,35 | ✓ |
+| 409 no modal | `text` / `danger-soft` · ícone `danger` | 13,59 · 5,75 | ✓ AA |
+| Períodos só leitura — número · horário | `text` / `surface-2` · `text-muted` / `surface` | 13,53 · 7,35 | ✓ AA |
+| Linha "Até 3 cargos" nos cartões de plano (ícone `Briefcase`) | `text` / `surface` · ícone `text-muted` | ≥ 14 · 7,35 | ✓ |
+
+### Foco
+
+| Onde | Combinação | Razão | Demonstrado em |
+|---|---|---|---|
+| Opção "Ativos" da alternância | `focus` / `surface-2` | 4,51 | `plan-limits.html` var. 12 |
+| "Arquivar cargo" no editor | `focus` / `surface` | 5,18 | var. 15 |
+| "Arquivar cargo" no modal (confirmação e 409) | `focus` / `surface` | 5,18 | var. 17 e 19 |
+| "Cancelar" no modal de excluir (foco inicial, `tone="danger"`) | `focus` / `surface` | 5,18 | var. 18 |
+| "Fazer upgrade" no `PlanLimitError` do cartão | `focus` / `danger-soft` | 4,53 | var. 14 |
+| Link dentro do `Notice neutral` (se houver) | `focus` / `neutral-soft` | 4,56 | — |
+| "Fechar" no downgrade bloqueado por cargos | `focus` / `surface` | 5,18 | `plan.html` var. 8 |
+
+Todos ≥ 3:1. O anel do botão `danger` fica fora do botão (offset 2 px), sobre `surface`; contra o
+próprio vermelho seria 1,27:1, por isso o offset é obrigatório.
+
+### Outros pontos verificados
+
+- **Nada só por cor**: arquivado = selo escrito + `Archive` + aviso; bloqueio = motivo escrito
+  ligado por `aria-describedby`; limite = "limite atingido" + ícone; arquivar × excluir = rótulo +
+  ícone diferente (`Archive` × `Trash2`), não só azul × vermelho.
+- **Alvos ≥ 44 px**: alternância 44 px; link do cartão arquivado 64 px; ações `sm` 44 px;
+  botões do editor e dos modais 48 px; linhas de período só leitura 44 px.
+- **Ações bloqueadas visíveis**: "Novo cargo" no limite e "Arquivar"/"Excluir" com membros ficam na
+  tela, com o motivo e o caminho (upgrade ou "Ir para Membros"). "Desarquivar" fica habilitado e
+  a recusa aparece em linha.
+- **Só leitura sem campos desabilitados**: o cargo arquivado mostra os dados em texto (AA), não em
+  `input disabled` (2,64:1).
+- **Anúncios**: `role="alert"` só em resposta a ação (recusa ao desarquivar, 409, 422 do arquivar,
+  downgrade bloqueado); o aviso de cargo arquivado é conteúdo estático, sem `role`.
+- **360 px**: "Arquivado em 15/11/2026 · Seg–Sáb · 40 h/semana" quebra só entre itens (espaço
+  inseparável antes de "h/semana"); "Desarquivar" e "Excluir" cabem na mesma linha do rodapé.
+- **Pendências para o app**: conferir com leitor de tela o nome do link do cartão arquivado
+  ("Padeiro, Arquivado, Arquivado em 15/11/2026…") e o anúncio da troca de título do modal no 409.
+
+Totais: **0 combinações reprovadas**. Nenhuma cor existente mudou.
+
+---
+
+## Feature 004 — adendo de cargos: revisão das telas implementadas (T069)
+
+Tarefa T069 de [`specs/004-planos-assinatura/tasks.md`](../../specs/004-planos-assinatura/tasks.md).
+Comparação do **app real** (homologação, build de produção em `http://localhost:8081`, Chrome
+headless, 360 px e 1280 px, 02/12/2026) com [`plan-limits.html`](./screens/plan-limits.html)
+var. 11–21, as linhas de cargos de [`plan.html`](./screens/plan.html) (var. 1–4 e 8) e
+[`components.md` §13.12](./components.md#1312-cargos--limite-arquivar-e-excluir-adendo).
+Roteiro de dados, todo pela API: "Mercado Cargos" no **Grátis** com 3 de 3 cargos ativos
+(Responsável, Caixa com 1 membro ativo, Estoquista sem membros) e 2 arquivados (Padeiro, que já
+teve colaborador — membro desativado antes de arquivar —, e Atendente, que nunca teve);
+"Padaria Seis" no **Equipe mensal** com 6 cargos. Dois estados foram obtidos interceptando a
+resposta no navegador, porque a API não os produz neste roteiro: o **409** da exclusão (o app só
+mostra "Excluir" em cargo sem histórico, então o 409 real só acontece em corrida) e o
+**`OverLimitBanner`** com a linha de cargos (a "Padaria Seis" com o `GET /companies/{id}`
+devolvido como Grátis, 6 de 3 cargos — não dá para forçar o Grátis com > 3 cargos pela API).
+Os fluxos de sucesso (arquivar, excluir, desarquivar com vaga) não foram executados.
+
+Classificação igual à da T050: **bloqueante** (quebra o Princípio IX — contraste, informação só
+por cor, alvo < 44 px, texto ilegível, layout quebrado), **ajuste** e **aceita**. Desvios já
+combinados e não repetidos abaixo: modais sem número de convites afetados; cartão "Histórico" sem
+contagem de pessoas; selo "Arquivado" abaixo do `h1` no editor em leitura.
+
+### `/empresa/cargos` — no limite, Ativos | Arquivados (`PositionsPage`)
+
+Capturas: `c1-cargos-ativos`, `c1-cargos-ativos-foco-novo`, `c1-cargos-arquivados`,
+`c1-cargos-desarquivar-recusado`.
+
+- **Fiel**: ordem da §13.12 (cabeçalho com "3 ativos · 2 arquivados" → `PlanUsage` "3 de 3
+  cargos · limite atingido" com `TriangleAlert` e barra `warning` → alternância → lista); "Novo
+  cargo" bloqueado visível com `aria-disabled`, motivo "Seu plano permite até 3 cargos." e
+  "Fazer upgrade" logo abaixo — a 360 botão em largura total, a 1280 coluna à direita alinhada
+  pela direita (regra A-4 da T050). Foco de teclado no botão bloqueado: anel 3 px `focus` +
+  2 px, 44 px de altura.
+- **Fiel — alternância**: "Ativos (3)" · "Arquivados (2)", 44 px, largura total a 360 e 400 px a
+  1280; `?situacao=arquivados` na URL.
+- **Fiel — aba Arquivados**: `Notice info` com o complemento do limite ("…com 3 de 3 cargos,
+  libere uma vaga ou faça upgrade antes."); cartões com nome 650 + selo [`Archive` Arquivado],
+  "Arquivado em 02/12/2026 · …" e a segunda legenda certa por cargo ("Nunca teve colaboradores."
+  / "Já teve colaboradores, por isso não pode ser excluído."); "Excluir" (`danger-ghost`) **só**
+  no cargo sem histórico, à direita; "Desarquivar" (`secondary`) nos dois.
+- **Fiel — desarquivar recusado**: `PlanLimitError` dentro do cartão, abaixo do rodapé, com a
+  `mensagem` da API e "Fazer upgrade"; o resto da lista não se mexe.
+- **Aceita**: a legenda do cartão arquivado traz o resumo completo da jornada ("Seg–Sex · 2
+  marcações · 40 h/semana") — o mockup mostra só dias e carga; é o mesmo resumo da linha ativa e
+  quebra só entre itens a 360.
+- **Ajuste**: voltar diz "Voltar" (padrão do `PageHeader`) em vez de "Empresa" (**A-2**).
+
+### Editor de cargo ativo — bloco "Arquivar ou excluir" (`PositionEditorPage`)
+
+Capturas: `c1-editor-vazio`, `c1-editor-membros`.
+
+- **Fiel**: bloco próprio com `h2` "Arquivar ou excluir"; a 1280 segundo cartão do `aside`, abaixo
+  de "Resumo"; a 360 depois do cartão com "Salvar cargo". Sem membros: "Arquivar cargo"
+  (`secondary` + `Archive`) e "Excluir cargo" (`danger-ghost` + `Trash2`), cada um com a sua
+  legenda. Com 1 membro ativo: os dois botões visíveis com `aria-disabled`, motivo "1 membro tem
+  este cargo. Troque o cargo dele para poder arquivar ou excluir." e "Ir para Membros" (`Users`).
+  Editar nome e jornada continua liberado no limite.
+- **Ajuste**: voltar diz "Voltar"; no editor arquivado (mesma rota) já diz "Cargos" (**A-2**).
+
+### Modais de arquivar e excluir (`PositionArchiveModals`)
+
+Capturas: `c1-modal-arquivar`, `c1-modal-excluir`, `c1-modal-409`, `c1-modal-409-arquivado`,
+`c1-modal-excluir-arquivado`.
+
+- **Fiel — arquivar**: título "Arquivar o cargo Estoquista?"; lista com ícone por item
+  (`CircleArrowDown` "de **3 de 3** para **2 de 3 cargos**", `EyeOff`, `Ban`, `History`,
+  `ArchiveRestore`); "Arquivar cargo" `primary` com foco inicial; folha inferior a 360 e diálogo
+  central a 1280.
+- **Fiel — excluir**: título "Excluir o cargo Estoquista?", `Trash2` / `Ban` / `TriangleAlert`,
+  "Excluir cargo" `danger` cheio, foco inicial em **Cancelar**.
+- **Fiel — 409**: o modal não fecha; título vira "Não dá para excluir o cargo Estoquista",
+  `Notice danger` com a `mensagem`, "Ao arquivar:" + lista curta e "Arquivar cargo" `primary`
+  com o foco. Pela aba Arquivados, o texto do cliente "…Ele continua arquivado e fora do limite."
+  com só "Fechar".
+
+### Editor de cargo arquivado — só leitura (`ArchivedPositionView`)
+
+Capturas: `c1-editor-arquivado-historico`, `c1-editor-arquivado-nunca`,
+`c1-editor-arquivado-recusado`.
+
+- **Fiel**: voltar "Cargos"; `Notice neutral` "**Este cargo está arquivado** desde 02/12/2026…";
+  "Dados do cargo" em `dl` de texto (nenhum campo desabilitado); "Períodos" numerados com horário
+  à direita em `tabular-nums`; "Histórico" só no cargo que já teve colaborador; "Desarquivar"
+  `primary` no cartão "Resumo" com "Volta a contar no limite do plano (hoje 3 de 3 cargos)." e,
+  conforme o caso, "Já teve colaboradores, então não pode ser excluído." ou "Excluir cargo"
+  (`danger-ghost`) abaixo. Recusa por limite: `PlanLimitError` logo abaixo do botão e da legenda.
+  Sem "Salvar cargo", sem interruptor.
+- **Aceita**: valores do `dl` em 650 (o mockup usa peso normal) — mesma hierarquia do resumo do
+  `PlanChangeModal`; contraste não muda.
+- **Aceita**: título "Períodos" + linha "Seg–Sex · 8 h por dia" no lugar de "Períodos de segunda
+  a sexta" — mesma informação, e funciona igual no modo diário.
+- **Aceita**: a 360, "Desarquivar" fica dentro de um cartão "Resumo" no fim da página (o mockup
+  mostra o botão solto, em largura total). Continua no fim e em largura total; o cartão repete o
+  padrão do editor ativo.
+
+### `/empresa/plano` com cargos (`PlanPage`, `PlanCard`, `PlanUsage`, `PlanChangeModal`)
+
+Capturas: `c1-plano`, `c2-plano-equipe`, `c2-modal-downgrade-bloqueado`.
+
+- **Fiel**: "Seu plano" com a terceira linha de uso — "3 de 3 cargos · limite atingido" no Grátis
+  e "6 de 10 cargos" com barra no Equipe; cartões com a terceira linha `Briefcase` "Até 3 / 10 /
+  25 cargos" e `Infinity` "Cargos ilimitados", altura igual a 1280.
+- **Fiel — downgrade bloqueado por cargos**: "Ainda não dá para mudar para o plano Grátis",
+  `Notice danger` "Exclua ou arquive 3 cargos para mudar para o plano Grátis.", passo 1
+  "Excluir ou arquivar 3 cargos" com "Hoje são 6 cargos ativos; o plano Grátis permite 3. Cargos
+  arquivados não contam. Só cargos sem membros podem ser arquivados." e "Ir para Cargos"; só
+  "Fechar", com o foco.
+
+### `/empresa` — `OverLimitBanner` com a linha de cargos
+
+Capturas: `c2-empresa` (Equipe, sem aviso) e `c2-empresa-overlimit-mock` (resposta interceptada).
+
+- **Fiel**: linha "6 de 3 cargos · acima do limite" com `CircleAlert` `danger`, na mesma forma das
+  linhas de colaboradores e equipes; "Fazer upgrade" com a largura do conteúdo a 1280 (A-1 da
+  T050 aplicado). Item "Plano" do hub mostra "Grátis".
+- **Não verificado no dado real**: a combinação Grátis + > 3 cargos não é alcançável pela API;
+  a ordem colaboradores → equipes → cargos com as três linhas juntas também não foi vista.
+
+### Fora dos mockups
+
+Captura: `c1-cargos-novo-direto`.
+
+- **Ajuste**: com 3 de 3 cargos, `/empresa/cargos/novo` aberto pela URL (favorito, histórico do
+  navegador, outra aba) mostra o formulário inteiro sem nenhum aviso; a recusa só aparece depois
+  de preencher tudo e tocar em "Salvar cargo" (**A-1**).
+
+### Acessibilidade (Princípio IX) — conferido nas capturas e no DOM
+
+- **Alvos**: nenhum controle novo abaixo de 44 px em 360 ou 1280 (alternância 44 px; "Novo
+  cargo" bloqueado 44 px; "Desarquivar"/"Excluir" do cartão 44 px; botões do editor e dos
+  modais 48 px). O único item < 44 px da varredura é do `SideNav` a 1280, já registrado na T050.
+- **Foco**: anel visível no "Novo cargo" bloqueado; foco inicial dos modais no elemento da §13.12
+  (arquivar → "Arquivar cargo"; excluir → "Cancelar"; 409 → "Arquivar cargo"; 409 arquivado e
+  downgrade bloqueado → "Fechar").
+- **Nada só por cor**: arquivado = selo escrito + ícone + aviso; bloqueio = motivo escrito ao lado
+  do botão; arquivar × excluir com rótulo e ícone diferentes.
+- **Sem rolagem horizontal** em nenhuma tela, nas duas larguras.
+- **Pendente**: leitor de tela no nome do link do cartão arquivado e no anúncio da troca de
+  título do modal no 409 (já apontado na T052).
+
+### Resumo
+
+| Tela | Status | Itens |
+|---|---|---|
+| `/empresa/cargos` — no limite, Ativos e Arquivados, desarquivar recusado | Ajuste | A-2 |
+| Editor de cargo ativo — "Arquivar ou excluir" (livre e bloqueado) | Ajuste | A-2 |
+| Modais de arquivar, excluir e 409 (ativo e arquivado) | Fiel | — |
+| Editor de cargo arquivado — só leitura (com e sem histórico, recusa) | Fiel | — |
+| `/empresa/plano` — uso, cartões e downgrade bloqueado por cargos | Fiel | — |
+| `OverLimitBanner` — linha de cargos | Fiel (resposta interceptada) | — |
+| `/empresa/cargos/novo` no limite (fora dos mockups) | Ajuste | A-1 |
+
+Totais: **0 bloqueantes · 2 ajustes · 4 aceitas novas** (legenda do cartão arquivado com o resumo
+completo, `dd` em 650, título "Períodos" com linha de dias, "Desarquivar" dentro do cartão
+"Resumo" a 360) além dos 3 desvios já combinados.
+
+Estado em que os dados ficaram: "Mercado Cargos" (Grátis) com Responsável, Caixa (1 membro) e
+Estoquista ativos, Padeiro e Atendente arquivados; "Padaria Seis" (Equipe mensal) com 6 cargos.
+Nenhum dado foi alterado pelas interceptações.
+
+### Ajustes para o react-developer
+
+1. **A-1 — Cargo novo aberto já no limite.** Arquivo: `frontend/src/pages/PositionEditorPage.tsx`
+   (modo criação). Quando o responsável abre `/empresa/cargos/novo` com
+   `usage.positions ≥ limits.maxPositions` (limite efetivo, como na lista), mostrar logo abaixo
+   do cabeçalho o mesmo `PlanLimitError` usado na corrida, com o texto do cliente "Seu plano
+   permite até 3 cargos." e o `UpgradeLink`, e deixar "Salvar cargo" com `aria-disabled` +
+   `aria-describedby` apontando para esse aviso (o formulário continua visível; nada é apagado).
+   O 422 `plan_limit_positions` na gravação continua como está, para a corrida.
+2. **A-2 — Rótulo do voltar nas telas de cargos.** Arquivos: `frontend/src/pages/PositionsPage.tsx`
+   (`backLabel={t("empresa:title")}` → "Empresa", como em `PlanPage`) e
+   `frontend/src/pages/PositionEditorPage.tsx` (os `PageHeader` com `backTo="/empresa/cargos"`
+   passam `backLabel={t("cargos:title")}` → "Cargos", igual ao modo arquivado). Assim a mesma
+   rota não alterna entre "Voltar" e "Cargos" quando o cargo é arquivado ou desarquivado.
+
+Nenhum bloqueante: contraste, foco, alvos e textos passam em todas as telas revisadas; as
+diferenças são de rótulo e de um estado de entrada não desenhado.

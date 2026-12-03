@@ -11,6 +11,7 @@
  */
 import i18n from "../i18n";
 import type { ApiFieldError, FreshnessInfo } from "../types/common";
+import type { DowngradeGap, PlanLimitCode } from "../types/plan";
 import { getStoredToken, readStoredSession } from "./authSession";
 import { offlineCache } from "./offlineCache";
 
@@ -21,6 +22,14 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 /** Status usado em falhas de rede/timeout/offline. */
 export const NETWORK_ERROR_STATUS = 0;
 
+/** Campos opcionais do envelope de erro (feature 004). */
+export interface ApiErrorExtras {
+  /** `codigo` do envelope (ex.: `plan_limit_teams`) */
+  codigo?: string;
+  /** `gap` do 422 `plan_downgrade_blocked` */
+  gap?: DowngradeGap;
+}
+
 /** Erro de chamada à API com a mensagem e os erros por campo do envelope. */
 export class ApiError extends Error {
   readonly status: number;
@@ -28,14 +37,20 @@ export class ApiError extends Error {
   readonly erros: ApiFieldError[];
   /** Falha por falta de conexão (rede, timeout ou bloqueio offline) */
   readonly offline: boolean;
+  /** Código de negócio do envelope (ausente nos erros sem código) */
+  readonly codigo?: string;
+  /** Diferença do downgrade bloqueado */
+  readonly gap?: DowngradeGap;
 
-  constructor(status: number, mensagem: string, erros: ApiFieldError[] = [], offline = false) {
+  constructor(status: number, mensagem: string, erros: ApiFieldError[] = [], offline = false, extras: ApiErrorExtras = {}) {
     super(mensagem);
     this.name = "ApiError";
     this.status = status;
     this.mensagem = mensagem;
     this.erros = erros;
     this.offline = offline;
+    if (extras.codigo !== undefined) this.codigo = extras.codigo;
+    if (extras.gap !== undefined) this.gap = extras.gap;
   }
 
   /** Mensagem do erro de um campo (comparação sem diferenciar maiúsculas). */
@@ -46,6 +61,25 @@ export class ApiError extends Error {
 }
 
 export const isApiError = (value: unknown): value is ApiError => value instanceof ApiError;
+
+/** Recusa por limite do plano (422 `plan_limit_teams`/`plan_limit_members`/`plan_limit_positions`). */
+export type PlanLimitApiError = ApiError & { codigo: PlanLimitCode };
+
+const PLAN_LIMIT_CODES: readonly string[] = ["plan_limit_teams", "plan_limit_members", "plan_limit_positions"];
+
+/**
+ * `true` para recusa por limite do plano — a tela mostra `PlanLimitError` (mensagem + caminho de
+ * upgrade) em linha, em vez do tratamento de erro genérico (components.md §13.4).
+ */
+export const isPlanLimitError = (value: unknown): value is PlanLimitApiError =>
+  isApiError(value) && value.codigo !== undefined && PLAN_LIMIT_CODES.includes(value.codigo);
+
+/**
+ * `true` para recusa por cargo arquivado (422 `position_archived`: renomear, salvar jornada,
+ * criar convite, trocar cargo e reativar membro — adendo de cargos da 004).
+ */
+export const isPositionArchivedError = (value: unknown): value is ApiError =>
+  isApiError(value) && value.codigo === "position_archived";
 
 /** Mensagem amigável de qualquer erro (para `error` dos contexts e toasts). */
 export const toErrorMessage = (err: unknown): string => {
@@ -197,6 +231,19 @@ const toFieldErrors = (value: unknown): ApiFieldError[] => {
     .filter((item) => item.mensagem.length > 0);
 };
 
+const toCount = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+
+/** `gap` do envelope (só quando é um objeto). */
+const toGap = (value: unknown): DowngradeGap | undefined => {
+  if (!isRecord(value)) return undefined;
+  return {
+    teamsToRemove: toCount(value.teamsToRemove),
+    membersToDeactivate: toCount(value.membersToDeactivate),
+    seatsInInvitations: toCount(value.seatsInInvitations),
+    positionsToRemove: toCount(value.positionsToRemove),
+  };
+};
+
 /** Lê o envelope de erro (ou texto puro de 500) e monta o `ApiError`. */
 const buildApiError = (status: number, body: string): ApiError => {
   const generic = status >= 500 ? i18n.t("erros:servidor") : i18n.t("erros:generico");
@@ -209,7 +256,8 @@ const buildApiError = (status: number, body: string): ApiError => {
       typeof parsed.mensagem === "string" && parsed.mensagem.trim().length > 0
         ? parsed.mensagem
         : (erros[0]?.mensagem ?? generic);
-    return new ApiError(status, mensagem, erros);
+    const codigo = typeof parsed.codigo === "string" && parsed.codigo.length > 0 ? parsed.codigo : undefined;
+    return new ApiError(status, mensagem, erros, false, { codigo, gap: toGap(parsed.gap) });
   } catch {
     // 500 com `ex.Message` em texto puro (Princípio VII) — não expõe detalhe técnico
     return new ApiError(status, generic);

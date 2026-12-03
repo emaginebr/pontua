@@ -2,9 +2,18 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import PositionEditorPage from "../PositionEditorPage";
-import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import { codedErrorResponse, emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
-import { axeInAct, companyInfo, companySummary, memberInfo, renderRoute, seedSession } from "../../test/renderWithProviders";
+import {
+  axeInAct,
+  companyInfo,
+  companySummary,
+  memberInfo,
+  planSummary,
+  renderRoute,
+  seedSession,
+} from "../../test/renderWithProviders";
+import type { CompanyPlanSummary } from "../../types/plan";
 import type { PositionInfo } from "../../types/position";
 import { addDays, formatYmdNumeric, todayInZone } from "../../utils/dateTime";
 
@@ -12,6 +21,8 @@ const position: PositionInfo = {
   positionId: 4,
   name: "Atendente",
   activeMembers: 6,
+  archivedAt: null,
+  hasMemberHistory: true,
   recordsPunches: true,
   currentSchedule: {
     scheduleId: 9,
@@ -42,9 +53,13 @@ const waitForCompany = async (api: ReturnType<typeof mockFetch>) => {
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 };
 
-const renderNew = (routes: MockRoute[] = []) => {
+const renderNew = (routes: MockRoute[] = [], plan?: CompanyPlanSummary) => {
   seedSession();
-  const api = mockFetch([...routes, ...companyRoutes]);
+  const api = mockFetch([
+    ...routes,
+    ...(plan ? [{ method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ plan })) }] : []),
+    ...companyRoutes,
+  ]);
   const view = renderRoute(<PositionEditorPage />, {
     path: "/empresa/cargos/novo",
     extraRoutes: [{ path: "/empresa/cargos", element: <p>Lista de cargos</p> }],
@@ -52,11 +67,12 @@ const renderNew = (routes: MockRoute[] = []) => {
   return { api, view, user: userEvent.setup() };
 };
 
-const renderEdit = (routes: MockRoute[] = []) => {
+const renderEdit = (routes: MockRoute[] = [], info: PositionInfo = position, plan?: CompanyPlanSummary) => {
   seedSession();
   const api = mockFetch([
     ...routes,
-    { method: "GET", url: "/api/companies/3/positions/4", response: jsonResponse(position) },
+    { method: "GET", url: "/api/companies/3/positions/4", response: jsonResponse(info) },
+    ...(plan ? [{ method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ plan })) }] : []),
     ...companyRoutes,
   ]);
   const view = renderRoute(<PositionEditorPage />, {
@@ -127,26 +143,248 @@ describe("PositionEditorPage", () => {
     expect(periodName).toHaveAttribute("aria-invalid", "true");
   });
 
-  it.each([
-    [422, "Não é possível excluir um cargo com membros ativos."],
-    [409, "Este cargo tem histórico de marcações e não pode ser excluído."],
-  ])("exclusão recusada (%i) explica o motivo e sugere renomear", async (status, message) => {
-    const { api, view, user } = renderEdit([
-      { method: "DELETE", url: "/api/companies/3/positions/4", response: errorResponse(status, message) },
-    ]);
+  it("cargo com membros: 'Arquivar' e 'Excluir' ficam aria-disabled com o motivo e o atalho para Membros", async () => {
+    const { api, view, user } = renderEdit();
     expect(await screen.findByRole("heading", { level: 1, name: "Atendente" })).toBeInTheDocument();
     expect(screen.getByLabelText("Nome do cargo")).toHaveValue("Atendente");
     expect(screen.getByText("Seg–Sex · 2 marcações · 44 h/semana")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Excluir cargo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Excluir o cargo Atendente?" });
+    const block = screen.getByRole("region", { name: "Arquivar ou excluir" });
+    const archive = within(block).getByRole("button", { name: "Arquivar cargo" });
+    const remove = within(block).getByRole("button", { name: "Excluir cargo" });
+    const reason = "6 membros têm este cargo. Troque o cargo deles para poder arquivar ou excluir.";
+    expect(archive).toHaveAttribute("aria-disabled", "true");
+    expect(archive).toHaveAccessibleDescription(reason);
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(within(block).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", "/empresa/membros");
+
+    await user.click(remove);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/positions/4", "DELETE")).toHaveLength(0);
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("excluir: foco em Cancelar; o 409 mantém o modal e troca o botão por 'Arquivar cargo', que arquiva direto", async () => {
+    const message = "Este cargo já teve colaboradores e não pode ser excluído. Arquive-o para tirá-lo do limite.";
+    const { api, user } = renderEdit(
+      [
+        { method: "DELETE", url: "/api/companies/3/positions/4", response: errorResponse(409, message) },
+        { method: "POST", url: "/api/companies/3/positions/4/archive", response: emptyResponse() },
+      ],
+      { ...position, name: "Caixa", activeMembers: 0, hasMemberHistory: false },
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Caixa" })).toBeInTheDocument();
+    const block = screen.getByRole("region", { name: "Arquivar ou excluir" });
+    expect(within(block).getByText("Apaga o cargo e os convites dele. Não dá para desfazer.")).toBeInTheDocument();
+
+    await user.click(within(block).getByRole("button", { name: "Excluir cargo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Excluir o cargo Caixa?" });
+    expect(within(dialog).getByText("O cargo e a jornada dele são apagados.")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus());
     await user.click(within(dialog).getByRole("button", { name: "Excluir cargo" }));
 
-    const alert = await screen.findByText(new RegExp(`${message} Se quiser reaproveitá-lo, renomeie o cargo`));
-    expect(alert.closest("[role='alert']")).not.toBeNull();
-    expect(api.requestsTo("/api/companies/3/positions/4", "DELETE")).toHaveLength(1);
+    const blocked = await screen.findByRole("dialog", { name: "Não dá para excluir o cargo Caixa" });
+    expect(within(blocked).getByRole("alert")).toHaveTextContent(message);
+    expect(within(blocked).getByText("Ao arquivar:")).toBeInTheDocument();
+    expect(within(blocked).queryByRole("button", { name: "Excluir cargo" })).not.toBeInTheDocument();
+    const archive = within(blocked).getByRole("button", { name: "Arquivar cargo" });
+    await waitFor(() => expect(archive).toHaveFocus());
+    expect(await axeInAct(blocked)).toHaveNoViolations();
+
+    await user.click(archive);
+    expect(await screen.findByText("Lista de cargos")).toBeInTheDocument();
+    expect(await screen.findByText("Cargo Caixa arquivado.")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/positions/4/archive", "POST")).toHaveLength(1);
+  });
+
+  it("arquivar: confirmação primária com o uso antes → depois; 422 fica no modal com o atalho para Membros", async () => {
+    const message = "Este cargo tem colaboradores. Troque o cargo deles antes de arquivar.";
+    const { api, user } = renderEdit(
+      [{ method: "POST", url: "/api/companies/3/positions/4/archive", response: errorResponse(422, message) }],
+      { ...position, name: "Caixa", activeMembers: 0, hasMemberHistory: true },
+      planSummary({ code: "free", name: "Grátis", limits: { maxTeams: 0, maxMembers: 10, maxPositions: 3 }, usage: { members: 2, reservedSeats: 0, teams: 0, positions: 3 } }),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Caixa" })).toBeInTheDocument();
+    const block = screen.getByRole("region", { name: "Arquivar ou excluir" });
+    // Já teve colaborador: só arquivar
+    expect(within(block).queryByRole("button", { name: "Excluir cargo" })).not.toBeInTheDocument();
+    expect(within(block).getByText("Já teve colaboradores: não pode ser excluído, só arquivado.")).toBeInTheDocument();
+
+    await user.click(within(block).getByRole("button", { name: "Arquivar cargo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Arquivar o cargo Caixa?" });
+    expect(within(dialog).getByText(/Deixa de contar no limite do plano/)).toHaveTextContent(
+      "Deixa de contar no limite do plano: de 3 de 3 para 2 de 3 cargos.",
+    );
+    expect(within(dialog).getByText("Os convites ativos deste cargo serão revogados.")).toBeInTheDocument();
+    const confirm = within(dialog).getByRole("button", { name: "Arquivar cargo" });
+    await waitFor(() => expect(confirm).toHaveFocus());
+    expect(await axeInAct(dialog)).toHaveNoViolations();
+
+    await user.click(confirm);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+    expect(within(dialog).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", "/empresa/membros");
+    expect(screen.getByRole("dialog", { name: "Arquivar o cargo Caixa?" })).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/positions/4/archive", "POST")).toHaveLength(1);
+  });
+
+  it("cargo arquivado abre só leitura; desarquivar recusado mostra o limite em linha e, com vaga, volta ao modo normal", async () => {
+    const archived: PositionInfo = { ...position, name: "Padeiro", activeMembers: 0, archivedAt: "2026-11-15", hasMemberHistory: true };
+    let unarchived = false;
+    seedSession();
+    const api = mockFetch([
+      {
+        method: "POST",
+        url: "/api/companies/3/positions/4/unarchive",
+        once: true,
+        response: codedErrorResponse(422, "Seu plano permite até 3 cargos.", "plan_limit_positions"),
+      },
+      {
+        method: "POST",
+        url: "/api/companies/3/positions/4/unarchive",
+        response: () => {
+          unarchived = true;
+          return emptyResponse();
+        },
+      },
+      {
+        method: "GET",
+        url: "/api/companies/3/positions/4",
+        response: () => jsonResponse(unarchived ? { ...archived, archivedAt: null } : archived),
+      },
+      ...companyRoutes,
+    ]);
+    const view = renderRoute(<PositionEditorPage />, { path: "/empresa/cargos/:positionId", initialEntry: "/empresa/cargos/4" });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Padeiro" })).toBeInTheDocument();
+    expect(screen.getByText("Arquivado")).toBeInTheDocument();
+    expect(screen.getByText(/desde 15\/11\/2026\. Ele não conta no limite do plano/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cargos" })).toHaveAttribute("href", "/empresa/cargos?situacao=arquivados");
+    // Dados em texto, sem campos nem "Salvar cargo"
+    expect(screen.queryByLabelText("Nome do cargo")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salvar cargo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Dados do cargo" })).toHaveTextContent("Carga semanal44 h");
+    expect(screen.getByText(/Já teve colaboradores, então não pode ser excluído\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Excluir cargo" })).not.toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole("button", { name: "Desarquivar" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Seu plano permite até 3 cargos.");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+
+    await user.click(screen.getByRole("button", { name: "Desarquivar" }));
+    expect(await screen.findByText("Cargo Padeiro desarquivado.")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Nome do cargo")).toHaveValue("Padeiro");
+    expect(screen.getByRole("button", { name: "Salvar cargo" })).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/positions/4/unarchive", "POST")).toHaveLength(2);
+  });
+
+  it("422 position_archived ao salvar recarrega o cargo e mostra o modo só leitura", async () => {
+    let archivedNow = false;
+    const { user } = renderEdit([
+      {
+        method: "PUT",
+        url: "/api/companies/3/positions/4",
+        response: () => {
+          archivedNow = true;
+          return codedErrorResponse(422, "Este cargo está arquivado.", "position_archived");
+        },
+      },
+      {
+        method: "GET",
+        url: "/api/companies/3/positions/4",
+        response: () => jsonResponse(archivedNow ? { ...position, archivedAt: "2026-12-02" } : position),
+      },
+    ]);
+    const name = await screen.findByLabelText("Nome do cargo");
+    await waitFor(() => expect(name).toHaveValue("Atendente"));
+    await user.clear(name);
+    await user.type(name, "Atendente sênior");
+    await user.click(screen.getByRole("button", { name: "Salvar cargo" }));
+
+    expect(await screen.findByText(/Este cargo está arquivado/, { selector: "strong" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome do cargo")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desarquivar" })).toBeInTheDocument();
+  });
+
+  it("422 sem código (outra recusa) ao salvar fica no aviso do topo, sem trocar para só leitura", async () => {
+    const { api, user } = renderEdit([
+      { method: "PUT", url: "/api/companies/3/positions/4", response: errorResponse(422, "Este cargo está arquivado.") },
+    ]);
+    const name = await screen.findByLabelText("Nome do cargo");
+    await waitFor(() => expect(name).toHaveValue("Atendente"));
+    await user.clear(name);
+    await user.type(name, "Atendente sênior");
+    await user.click(screen.getByRole("button", { name: "Salvar cargo" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Este cargo está arquivado.");
+    expect(screen.getByLabelText("Nome do cargo")).toBeInTheDocument();
+    // Não recarregou o cargo (só a carga inicial)
+    expect(api.requestsTo("/api/companies/3/positions/4", "GET")).toHaveLength(1);
+  });
+
+  it("cargo novo aberto já no limite: aviso abaixo do cabeçalho e 'Salvar cargo' aria-disabled, sem enviar (T069 A-1)", async () => {
+    const { api, view, user } = renderNew(
+      [],
+      planSummary({
+        code: "free",
+        name: "Grátis",
+        limits: { maxTeams: 0, maxMembers: 10, maxPositions: 3 },
+        usage: { members: 2, reservedSeats: 0, teams: 0, positions: 3 },
+      }),
+    );
+    await waitForCompany(api);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Seu plano permite até 3 cargos.");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    // Voltar com o nome da lista (T069 A-2)
+    expect(screen.getByRole("link", { name: "Cargos" })).toHaveAttribute("href", "/empresa/cargos");
+    const save = screen.getByRole("button", { name: "Salvar cargo" });
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(save).toHaveAccessibleDescription(/Seu plano permite até 3 cargos\./);
+    // O formulário continua visível
+    expect(screen.getByLabelText("Nome do cargo")).toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+
+    await user.type(screen.getByLabelText("Nome do cargo"), "Caixa");
+    await user.click(save);
+    expect(api.requestsTo("/api/companies/3/positions", "POST")).toHaveLength(0);
     expect(screen.queryByText("Lista de cargos")).not.toBeInTheDocument();
-    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("cargo novo abaixo do limite não mostra o aviso", async () => {
+    const { api } = renderNew(
+      [],
+      planSummary({
+        code: "free",
+        name: "Grátis",
+        limits: { maxTeams: 0, maxMembers: 10, maxPositions: 3 },
+        usage: { members: 2, reservedSeats: 0, teams: 0, positions: 2 },
+      }),
+    );
+    await waitForCompany(api);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar cargo" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("criar no limite do plano (422 plan_limit_positions) mostra a recusa em linha com o upgrade", async () => {
+    const { api, user } = renderNew([
+      {
+        method: "POST",
+        url: "/api/companies/3/positions",
+        response: codedErrorResponse(422, "Seu plano permite até 3 cargos.", "plan_limit_positions"),
+      },
+    ]);
+    await waitForCompany(api);
+    await user.type(screen.getByLabelText("Nome do cargo"), "Caixa");
+    await user.click(screen.getByRole("button", { name: "Salvar cargo" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Seu plano permite até 3 cargos.");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toBeInTheDocument();
+    expect(screen.queryByText("Lista de cargos")).not.toBeInTheDocument();
   });
 
   it("cargo novo com 'Não registra ponto': jornada sai do DOM e envia só recordsPunches e vigência, sem violações", async () => {
