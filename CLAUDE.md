@@ -45,6 +45,9 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
   reconciliação; PostgreSQL ganha `company_billing_profiles`, `payments`,
   `payment_webhook_events` e bloqueio em `company_subscriptions.blocked_at` (filtro global com
   `[AllowWhenCompanyBlocked]`); `Payment__Provider`, `Asaas__*` (005-pagamento-asaas)
+- Sem dependências nem migrations novas; intenção de compra da landing em `localStorage`
+  `pontua:planIntent` (24 h), rota `/contratar` e `CompanyPlanSummary.pendingPayment` (só para o
+  responsável) (006-cadastro-plano-pago)
 
 ## Commits e versionamento
 

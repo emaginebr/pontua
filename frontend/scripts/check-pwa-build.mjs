@@ -148,7 +148,15 @@ if (existsSync(swFile)) {
   }
   // Feature 005: nada de pagamento no aparelho — o chunk da PlanPage (plano, pagamento e textos
   // `pagamento`) fica fora do precache, assim como o da landing
-  for (const pattern of [/(^|\/)PlanPage-[^/]*\.js$/, /(^|\/)LandingPage-[^/]*\.js$/]) {
+  // Feature 006: a contratação a partir do cadastro (`/contratar` e o cartão "Plano escolhido")
+  // também só funciona com conexão, assim como o corpo do aviso de contratação (`PlanIntentNotice`)
+  for (const pattern of [
+    /(^|\/)PlanPage-[^/]*\.js$/,
+    /(^|\/)LandingPage-[^/]*\.js$/,
+    /(^|\/)ContractPlanPage-[^/]*\.js$/,
+    /(^|\/)ChosenPlanCard-[^/]*\.js$/,
+    /(^|\/)PlanIntentNotice-[^/]*\.js$/,
+  ]) {
     const found = urls.find((url) => pattern.test(url));
     check(!found, `precache não deve incluir ${found}`);
   }

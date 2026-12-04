@@ -7,6 +7,7 @@ import { buttonClasses } from "../components/buttonStyles";
 import { Notice } from "../components/Notice";
 import { OverLimitBanner } from "../components/OverLimitBanner";
 import { PageHeader } from "../components/PageHeader";
+import { PlanIntentNoticeSlot } from "../components/PlanIntentNoticeSlot";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
@@ -114,6 +115,8 @@ const CompanyPage = () => {
 
   return (
     <>
+      {/* Feature 006 (§16.6): acima do `PageHeader`, antes do `OverLimitBanner` */}
+      <PlanIntentNoticeSlot />
       <PageHeader title={t("empresa:title")} subtitle={activeCompany.name} />
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={activeCompany.timeZone} className="mb-4" />
       {isOwner && plan?.overLimit && <OverLimitBanner plan={plan} className="mb-4" />}

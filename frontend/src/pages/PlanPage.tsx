@@ -47,8 +47,16 @@ import { isPayableStatus } from "../types/payment";
 import type { BillingPeriod, PaymentResult, PlanCatalogItem, PlanChangeInfo, PlanCode, PlanOverview } from "../types/plan";
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
-import { notifyError, notifySuccess } from "../utils/notify";
+import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
 import { formatCents, isCompanyBlocked, maxDiscountPercent } from "../utils/plan";
+import {
+  CONTRACT_PARAM,
+  ORIGIN_PARAM,
+  ORIGIN_SIGNUP,
+  clearPlanIntent,
+  isPaidPlanCode,
+  readPlanIntent,
+} from "../utils/planIntent";
 
 const PERIOD_PARAM = "periodo";
 const PERIOD_VALUES: Record<BillingPeriod, string> = { monthly: "mensal", yearly: "anual" };
@@ -84,10 +92,17 @@ const PlanPage = () => {
   /** Pagar a renovação de assinatura sem cobrança no provedor (R-10) */
   const [renewal, setRenewal] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  /** Contratação vinda do cadastro (006, `origem=cadastro`): modal em modo boas-vindas */
+  const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  const changeModalOpen = (open: boolean) => {
+    setModalOpen(open);
+    if (!open) setWelcome(false);
+  };
 
   // Vindo do aviso de bloqueio ou da renovação em `/empresa`: `?pagar=1` abre as instruções da
   // cobrança aberta; `?gratis=1` abre a troca para o Grátis
@@ -121,6 +136,41 @@ const PlanPage = () => {
       { replace: true },
     );
   }, [overview, payParam, freeParam, setSearchParams]);
+
+  // Feature 006 (R-04): `?contratar=<code>&periodo=<p>[&origem=cadastro]` — vindo do cadastro com
+  // plano escolhido (ou do aviso de contratação adiada). Só o responsável; plano superior ao atual
+  // abre a contratação nesse plano/periodicidade; igual ou inferior só mostra a página (FR-012).
+  // Os parâmetros saem da URL depois de lidos.
+  const contractParam = searchParams.get(CONTRACT_PARAM);
+  const originParam = searchParams.get(ORIGIN_PARAM);
+  useEffect(() => {
+    if (!overview || !contractParam) return;
+    const chosen = isPaidPlanCode(contractParam) ? (overview.plans.find((item) => item.code === contractParam) ?? null) : null;
+    const blockedNow = overview.subscription.blocked !== null || isCompanyBlocked(activeCompany);
+    if (overview.canManage && chosen && !blockedNow) {
+      const currentOrder = overview.plans.find((item) => item.code === overview.subscription.plan)?.order ?? 0;
+      if (chosen.order > currentOrder) {
+        setTarget({ plan: chosen, billingPeriod: searchParams.get(PERIOD_PARAM) === PERIOD_VALUES.yearly ? "yearly" : "monthly" });
+        setPayment(null);
+        setRenewal(false);
+        setWelcome(originParam === ORIGIN_SIGNUP);
+        setModalOpen(true);
+      } else {
+        if (readPlanIntent()) clearPlanIntent();
+        notifyInfo(t("pagamento:welcome.alreadyOnPlan", { company: activeCompany?.name ?? "", plan: chosen.name }));
+      }
+    }
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        params.delete(CONTRACT_PARAM);
+        params.delete(ORIGIN_PARAM);
+        params.delete(PERIOD_PARAM);
+        return params;
+      },
+      { replace: true },
+    );
+  }, [overview, contractParam, originParam, searchParams, activeCompany, setSearchParams, t]);
 
   const rawPeriod = searchParams.get(PERIOD_PARAM);
   const period: BillingPeriod =
@@ -320,7 +370,7 @@ const PlanPage = () => {
 
       <PlanChangeModal
         open={modalOpen}
-        onOpenChange={setModalOpen}
+        onOpenChange={changeModalOpen}
         target={target}
         overview={overview}
         timeZone={timeZone}
@@ -328,6 +378,7 @@ const PlanPage = () => {
         payment={payment}
         renewal={renewal}
         companyBlocked={companyBlocked}
+        welcome={welcome}
       />
     </>
   );

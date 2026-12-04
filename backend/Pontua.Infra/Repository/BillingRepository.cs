@@ -98,6 +98,14 @@ public class BillingRepository : IBillingRepository<CompanyBillingProfile, Payme
             .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId)
             .FirstOrDefaultAsync();
 
+    public Task<Payment?> GetOpenChangeAttemptAsync(long companyId) =>
+        _context.Payments.AsNoTracking()
+            .Where(p => p.CompanyId == companyId
+                        && (p.Kind == PaymentKind.Contract || p.Kind == PaymentKind.Change)
+                        && (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Overdue))
+            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId)
+            .FirstOrDefaultAsync();
+
     public Task<List<Payment>> ListOpenPaymentsAsync(long companyId) =>
         _context.Payments.AsNoTracking()
             .Where(p => p.CompanyId == companyId && p.ProviderPaymentId != null

@@ -52,7 +52,7 @@
     "toggleLabel": "Periodicidade dos preços",
     "announceYearly": "Mostrando preços anuais.",
     "announceMonthly": "Mostrando preços mensais.",
-    "note": "Toda empresa começa no plano Grátis. Quem é responsável pela empresa troca de plano quando quiser, pelo próprio app, em Empresa › Plano."
+    "note": "Toda empresa começa no plano Grátis. Ao escolher um plano pago, você cria a conta e a empresa e paga em seguida; o plano vale assim que o pagamento for confirmado."
   },
   "planCard": {
     "noExpiry": "Sem vencimento",
@@ -60,8 +60,9 @@
     "priceFreeLabel": "{{value}}, sem cobrança, sem vencimento",
     "priceMonthlyLabel": "{{value}} por mês, ou {{yearly}} no anual, economia de {{percent}}%",
     "signUpFree": "Criar conta grátis",
-    "signUp": "Criar conta",
-    "signUpLabel": "{{label}} — plano {{plan}}"
+    "signUpLabel": "{{label}} — plano {{plan}}",
+    "contract": "Contratar",
+    "contractLabel": "Contratar o plano {{plan}}, {{period}}"
   },
   "final": {
     "title": "Comece hoje, no plano Grátis",

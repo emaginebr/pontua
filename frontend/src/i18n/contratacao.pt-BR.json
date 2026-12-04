@@ -1,0 +1,53 @@
+{
+  "auth": {
+    "chosenPlan": {
+      "title": "Plano escolhido",
+      "priceMonthly": "Mensal · {{value}}/mês",
+      "priceYearly": "Anual · {{value}}/ano",
+      "equivalent": "equivale a {{value}}/mês",
+      "nextRegister": "Depois de criar a conta, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado.",
+      "nextLogin": "Depois de entrar, você escolhe a empresa e como pagar.",
+      "change": "Trocar plano",
+      "changeLabel": "Trocar plano (volta para a lista de planos)",
+      "keepFree": "Seguir no Grátis",
+      "keptFree": "Plano Grátis selecionado. Você pode contratar outro plano depois, em Empresa › Plano."
+    }
+  },
+  "empresa": {
+    "newWithPlan": {
+      "next": "Depois de criar a empresa, você escolhe como pagar. Até a confirmação, ela usa o plano Grátis."
+    }
+  },
+  "plano": {
+    "contract": {
+      "loading": "Preparando a contratação…",
+      "title": "Para qual empresa?",
+      "lead": "Escolha a empresa que vai contratar o plano {{planWithPeriod}}.",
+      "next": "Você escolhe como pagar no próximo passo.",
+      "listLabel": "Empresas de que você é responsável",
+      "newCompany": "Criar outra empresa com este plano",
+      "keepFree": "Seguir no Grátis",
+      "keptFree": "Plano Grátis mantido. Você pode contratar quando quiser em Empresa › Plano.",
+      "loadError": "Não foi possível carregar suas empresas.",
+      "selectError": "Não foi possível abrir a contratação nesta empresa.",
+      "retry": "Tentar de novo",
+      "offline": "Sem conexão. A contratação fica disponível quando a internet voltar."
+    },
+    "intent": {
+      "pendingTitle": "Pagamento do plano {{planWithPeriod}} pendente.",
+      "pendingText": "Até a confirmação, a empresa usa o plano Grátis. Veja as instruções, troque o meio de pagamento ou desista da contratação.",
+      "overdueTitle": "O pagamento do plano {{planWithPeriod}} venceu.",
+      "overdueText": "A empresa continua no plano Grátis. Gere uma nova cobrança ou escolha outro meio de pagamento.",
+      "viewPayment": "Ver pagamento",
+      "viewPendingLabel": "Ver o pagamento pendente do plano {{planWithPeriod}}",
+      "viewOverdueLabel": "Ver o pagamento vencido do plano {{planWithPeriod}}",
+      "deferredTitle": "Continue a contratação do plano {{planWithPeriod}}.",
+      "deferredText": "Por enquanto, a empresa está no plano Grátis.",
+      "continue": "Continuar contratação",
+      "continueLabel": "Continuar a contratação do plano {{planWithPeriod}}",
+      "dismiss": "Dispensar",
+      "dismissLabel": "Dispensar o aviso de contratação do plano {{planWithPeriod}}",
+      "dismissed": "Aviso dispensado. Você pode contratar quando quiser em Empresa › Plano."
+    }
+  }
+}

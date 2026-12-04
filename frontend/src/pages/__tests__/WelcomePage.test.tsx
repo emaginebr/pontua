@@ -4,6 +4,7 @@ import { axe } from "vitest-axe";
 import WelcomePage from "../WelcomePage";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import { renderRoute, seedSession } from "../../test/renderWithProviders";
+import { attachCompany, markDeferred, savePlanIntent } from "../../utils/planIntent";
 
 const TOKEN = "q3Xy_8-abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -59,6 +60,29 @@ describe("WelcomePage", () => {
 
     expect(await screen.findByText("Tela do convite")).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent(`/convite/${TOKEN}`);
+  });
+
+  it("com plano escolhido na landing, segue para /contratar (feature 006)", async () => {
+    savePlanIntent({ plan: "team", period: "monthly" });
+    seedSession({ name: "Mariana Costa" });
+    mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
+    renderRoute(<WelcomePage />, {
+      path: "/bem-vindo",
+      extraRoutes: [{ path: "/contratar", element: <p>Contratação</p> }],
+    });
+
+    expect(await screen.findByText("Contratação")).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  });
+
+  it("intenção adiada (\"Pagar depois\") não desvia as boas-vindas", async () => {
+    savePlanIntent({ plan: "team", period: "monthly" });
+    attachCompany(3);
+    markDeferred();
+    renderWelcome();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Olá, Mariana" })).toBeInTheDocument();
   });
 
   it("aceita só o código e abre já expandido com ?convite=1", async () => {

@@ -428,7 +428,7 @@ public class CompanyServiceTests
         _subscriptions.Setup(s => s.CreateFreeAsync(It.IsAny<long>(), It.IsAny<DateTime>(), It.IsAny<long?>()))
             .Callback(() => createdInsideTransaction = inTransaction)
             .ReturnsAsync(new CompanySubscription { Plan = PlanCode.Free });
-        _subscriptions.Setup(s => s.GetSummaryAsync(It.IsAny<long>()))
+        _subscriptions.Setup(s => s.GetSummaryAsync(It.IsAny<long>(), It.IsAny<bool>()))
             .ReturnsAsync(new CompanyPlanSummary { Code = "free", Name = "Grátis" });
 
         var info = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Lua" });
@@ -449,7 +449,7 @@ public class CompanyServiceTests
             OverLimit = true
         };
         var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
-        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId)).ReturnsAsync(summary);
+        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId, It.IsAny<bool>())).ReturnsAsync(summary);
 
         var info = await _sut.GetAsync(created.CompanyId, ANA);
 
@@ -462,7 +462,7 @@ public class CompanyServiceTests
     {
         // Adendo de cargos: CompanyInfo.plan.limits.maxPositions e plan.usage.positions.
         var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
-        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId)).ReturnsAsync(new CompanyPlanSummary
+        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId, It.IsAny<bool>())).ReturnsAsync(new CompanyPlanSummary
         {
             Code = "free", Name = "Grátis",
             Limits = new PlanLimitsInfo { MaxTeams = 0, MaxMembers = 10, MaxPositions = 3 },
@@ -479,7 +479,7 @@ public class CompanyServiceTests
     public async Task GetAsync_ShouldExposeThePlanBillingPeriod_AlwaysSerialized()
     {
         var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
-        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId))
+        _subscriptions.Setup(s => s.GetSummaryAsync(created.CompanyId, It.IsAny<bool>()))
             .ReturnsAsync(new CompanyPlanSummary { Code = "team", Name = "Equipe", BillingPeriod = "yearly" });
 
         var info = await _sut.GetAsync(created.CompanyId, ANA);
@@ -488,5 +488,47 @@ public class CompanyServiceTests
         JsonSerializer.Serialize(info).Should().Contain("\"billingPeriod\":\"yearly\"");
         JsonSerializer.Serialize(new CompanyPlanSummary { Code = "free", Name = "Grátis" })
             .Should().Contain("\"billingPeriod\":null");
+    }
+
+    // ---------- pendingPayment só para o responsável (006, T004) ----------
+
+    [Fact]
+    public async Task GetAsync_ShouldAskForThePendingPayment_OnlyWhenTheCallerIsTheOwner()
+    {
+        var (created, _) = await CompanyWithJoaoAsync();
+        _subscriptions.Invocations.Clear();
+
+        await _sut.GetAsync(created.CompanyId, ANA);
+        await _sut.GetAsync(created.CompanyId, JOAO);
+
+        _subscriptions.Verify(s => s.GetSummaryAsync(created.CompanyId, true), Times.Once);
+        _subscriptions.Verify(s => s.GetSummaryAsync(created.CompanyId, false), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldBuildThePlanSummaryAsTheOwner()
+    {
+        var created = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+
+        _subscriptions.Verify(s => s.GetSummaryAsync(created.CompanyId, true), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListAsync_ShouldNotBuildPlanSummariesPerCompany_WhenUserHasSeveralCompanies()
+    {
+        // A lista (CompanySummary) não traz o plano: nenhuma consulta de resumo/cobrança por empresa (sem N+1).
+        await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Café Lua" });
+        await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Mercado Sol" });
+        _subscriptions.Invocations.Clear();
+        _companies.Invocations.Clear();
+
+        var list = await _sut.ListAsync(ANA);
+
+        list.Should().HaveCount(3);
+        _subscriptions.Verify(s => s.GetSummaryAsync(It.IsAny<long>(), It.IsAny<bool>()), Times.Never);
+        _companies.Verify(r => r.GetByIdsAsync(It.IsAny<IEnumerable<long>>()), Times.Once);
+        _companies.Verify(r => r.GetByIdAsync(It.IsAny<long>()), Times.Never);
+        JsonSerializer.Serialize(list).Should().NotContain("pendingPayment");
     }
 }

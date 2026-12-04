@@ -17,6 +17,7 @@ import { clearPendingInvite, readPendingInvite, savePendingInvite } from "../Ser
 import type { InvitationPublicInfo } from "../types/invitation";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
 import { notifyInfo, notifySuccess } from "../utils/notify";
+import { clearPlanIntent, readPlanIntent } from "../utils/planIntent";
 
 /** Status da API: convite expirado/revogado no aceite. */
 const INVITE_UNAVAILABLE_STATUS = 422;
@@ -98,6 +99,11 @@ const InvitePage = () => {
   useEffect(() => {
     void loadInfo();
   }, [loadInfo]);
+
+  // Feature 006 (FR-013): o convite tem prioridade — colaborador não paga, a escolha de plano sai
+  useEffect(() => {
+    if (readPlanIntent()) clearPlanIntent();
+  }, []);
 
   useEffect(() => {
     if (acceptError) acceptErrorRef.current?.focus();

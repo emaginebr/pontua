@@ -215,7 +215,7 @@ public partial class SubscriptionService : ISubscriptionService
 
     // ---------- Leituras ----------
 
-    public async Task<CompanyPlanSummary> GetSummaryAsync(long companyId)
+    public async Task<CompanyPlanSummary> GetSummaryAsync(long companyId, bool isOwner = false)
     {
         var company = await RequireCompanyAsync(companyId);
         var subscription = await GetCurrentAsync(companyId);
@@ -231,9 +231,21 @@ public partial class SubscriptionService : ISubscriptionService
             Usage = ToUsageInfo(usage),
             OverLimit = PlanCatalog.IsOverLimit(plan, usage),
             Blocked = subscription.IsBlocked,
-            ScheduledChange = ToScheduledInfo(subscription, company.TimeZone)
+            ScheduledChange = ToScheduledInfo(subscription, company.TimeZone),
+            // Dados de cobrança só para o responsável (005); renovação fica de fora (já tem o bloqueio).
+            PendingPayment = isOwner ? ToPendingSummary(await _billingRepository.GetOpenChangeAttemptAsync(companyId)) : null
         };
     }
+
+    private static PendingPaymentSummaryInfo? ToPendingSummary(Payment? payment) =>
+        payment == null || !payment.IsChangeAttempt || !payment.IsOpen
+            ? null
+            : new PendingPaymentSummaryInfo
+            {
+                Plan = PlanCatalog.CodeOf(payment.Plan),
+                BillingPeriod = PlanCatalog.CodeOf(payment.BillingPeriod)!,
+                Status = ApiText.Of(payment.Status)
+            };
 
     public async Task<PlanOverview> GetOverviewAsync(long companyId, long userId)
     {

@@ -13,6 +13,7 @@ using Pontua.Tests.Domain.Support;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace Pontua.Tests.Domain;
 
@@ -274,6 +275,84 @@ public class SubscriptionServicePaymentTests
 
         (await Sut.GetSummaryAsync(COMPANY)).Blocked.Should().BeTrue();
         (await Sut.GetOverviewAsync(COMPANY, OWNER)).Subscription.Blocked!.Since.Should().Be(new DateOnly(2026, 12, 2));
+    }
+
+    // ---------- Resumo do plano: pendingPayment (006, T004) ----------
+
+    [Theory]
+    [InlineData(PaymentKind.Contract, PaymentStatus.Pending, "pending")]
+    [InlineData(PaymentKind.Contract, PaymentStatus.Overdue, "overdue")]
+    [InlineData(PaymentKind.Change, PaymentStatus.Pending, "pending")]
+    [InlineData(PaymentKind.Change, PaymentStatus.Overdue, "overdue")]
+    public async Task GetSummaryAsync_ShouldFillPendingPayment_ForTheOwner_WhenAChangeAttemptIsOpen(
+        PaymentKind kind, PaymentStatus status, string expected)
+    {
+        _plan.AddPayment(kind, status, PlanCode.Business, BillingPeriod.Yearly);
+
+        var summary = await Sut.GetSummaryAsync(COMPANY, isOwner: true);
+
+        summary.PendingPayment.Should().BeEquivalentTo(new PendingPaymentSummaryInfo
+        {
+            Plan = "business", BillingPeriod = "yearly", Status = expected
+        });
+        _plan.Billing.Verify(r => r.GetOpenChangeAttemptAsync(COMPANY), Times.Once);
+        _plan.Gateway.Verify(g => g.GetPaymentAsync(It.IsAny<string>()), Times.Never, "lê do banco, sem chamar o Asaas");
+    }
+
+    [Theory]
+    [InlineData(PaymentStatus.Confirmed)]
+    [InlineData(PaymentStatus.Canceled)]
+    [InlineData(PaymentStatus.Declined)]
+    [InlineData(PaymentStatus.Refunded)]
+    public async Task GetSummaryAsync_ShouldNotFillPendingPayment_WhenTheChangeAttemptIsClosed(PaymentStatus status)
+    {
+        _plan.AddPayment(PaymentKind.Contract, status, PlanCode.Business, BillingPeriod.Yearly);
+
+        (await Sut.GetSummaryAsync(COMPANY, isOwner: true)).PendingPayment.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_ShouldNotFillPendingPayment_ForMembersThatAreNotTheOwner()
+    {
+        _plan.AddPayment(PaymentKind.Contract, PaymentStatus.Pending, PlanCode.Business, BillingPeriod.Yearly);
+
+        (await Sut.GetSummaryAsync(COMPANY)).PendingPayment.Should().BeNull();
+        (await Sut.GetSummaryAsync(COMPANY, isOwner: false)).PendingPayment.Should().BeNull();
+        _plan.Billing.Verify(r => r.GetOpenChangeAttemptAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(PaymentStatus.Pending)]
+    [InlineData(PaymentStatus.Overdue)]
+    public async Task GetSummaryAsync_ShouldNotFillPendingPayment_ForAnOpenRenewal(PaymentStatus status)
+    {
+        _plan.OnPlan(PlanCode.Team, BillingPeriod.Monthly);
+        _plan.AddPayment(PaymentKind.Renewal, status);
+
+        (await Sut.GetSummaryAsync(COMPANY, isOwner: true)).PendingPayment.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_ShouldReturnTheMostRecentOpenChangeAttempt()
+    {
+        _plan.AddPayment(PaymentKind.Contract, PaymentStatus.Overdue, PlanCode.Team, BillingPeriod.Monthly);
+        _plan.Now = START.AddMinutes(5);
+        _plan.AddPayment(PaymentKind.Contract, PaymentStatus.Pending, PlanCode.Unlimited, BillingPeriod.Yearly);
+
+        var pending = (await Sut.GetSummaryAsync(COMPANY, isOwner: true)).PendingPayment;
+
+        pending!.Plan.Should().Be("unlimited");
+        pending.Status.Should().Be("pending");
+    }
+
+    [Fact]
+    public async Task GetSummaryAsync_ShouldAlwaysSerializePendingPayment_InCamelCase()
+    {
+        _plan.AddPayment(PaymentKind.Contract, PaymentStatus.Pending, PlanCode.Business, BillingPeriod.Yearly);
+
+        JsonSerializer.Serialize(await Sut.GetSummaryAsync(COMPANY, isOwner: true)).Should()
+            .Contain("\"pendingPayment\":{\"plan\":\"business\",\"billingPeriod\":\"yearly\",\"status\":\"pending\"}");
+        JsonSerializer.Serialize(await Sut.GetSummaryAsync(COMPANY)).Should().Contain("\"pendingPayment\":null");
     }
 
     [Fact]

@@ -3,6 +3,7 @@
  * `authService` para o `apiClient` ler o token sem dependência circular.
  */
 import type { AuthSession } from "../types/auth";
+import { CONTRACT_ROUTE, clearPlanIntent, isLeadingIntent, readPlanIntent } from "../utils/planIntent";
 
 /** Sessão: `{ token, expiresAt, user }` (nunca em cookie — Princípio VI). */
 export const AUTH_STORAGE_KEY = "pontua:auth";
@@ -114,14 +115,19 @@ export const readPendingInvite = (): string | null => {
 export const clearPendingInvite = (): void => safeRemove(sessionStorage, PENDING_INVITE_STORAGE_KEY);
 
 /**
- * Destino depois de entrar/cadastrar: convite pendente (aceito pela tela do convite) →
- * rota pedida (`from`, vinda do guard) → rota guardada (`pontua:returnTo`, sessão expirada) →
- * tela de ponto (os guards levam a `/bem-vindo` sem empresa).
+ * Destino depois de entrar/cadastrar: convite pendente (aceito pela tela do convite; descarta a
+ * escolha de plano — colaborador não paga, 006 FR-013) → plano escolhido na landing (`/contratar`,
+ * 006 R-03) → rota pedida (`from`, vinda do guard) → rota guardada (`pontua:returnTo`, sessão
+ * expirada) → tela de ponto (os guards levam a `/bem-vindo` sem empresa).
  */
 export const resolvePostLoginPath = (from?: string | null): string => {
   const stored = consumeReturnTo();
   const invite = readPendingInvite();
-  if (invite) return `/convite/${encodeURIComponent(invite)}`;
+  if (invite) {
+    if (readPlanIntent()) clearPlanIntent();
+    return `/convite/${encodeURIComponent(invite)}`;
+  }
+  if (isLeadingIntent(readPlanIntent())) return CONTRACT_ROUTE;
   if (isSafeInternalPath(from) && !from.startsWith("/entrar") && !from.startsWith("/cadastro")) return from;
   return stored ?? "/";
 };

@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Building2, ChevronRight, Link as LinkIcon } from "lucide-react";
 import { Button } from "../components/Button";
@@ -9,8 +9,10 @@ import { PageHeader } from "../components/PageHeader";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
+import { usePlanIntent } from "../hooks/usePlanIntent";
 import { cn } from "../utils/cn";
 import { extractInviteToken } from "../utils/invite";
+import { CONTRACT_ROUTE, isLeadingIntent } from "../utils/planIntent";
 
 const OPTION_CLASSES =
   "flex min-h-[88px] w-full items-start gap-3.5 rounded-card border border-separator bg-surface p-4 text-left text-text shadow-sm hover:bg-surface-2";
@@ -31,8 +33,13 @@ const WelcomePage = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
 
+  const intent = usePlanIntent();
+
   const firstName = user?.name.trim().split(/\s+/)[0] ?? "";
   const hasCompanies = companies.length > 0;
+
+  // Feature 006 (R-03): com um plano escolhido na landing, a contratação decide o próximo passo
+  if (isLeadingIntent(intent)) return <Navigate to={CONTRACT_ROUTE} replace />;
 
   const openInvite = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

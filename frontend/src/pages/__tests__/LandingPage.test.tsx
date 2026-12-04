@@ -100,19 +100,49 @@ describe("LandingPage (components.md §14)", () => {
     screen.getAllByRole("link", { name: "Já tenho conta" }).forEach((link) => expect(link).toHaveAttribute("href", "/entrar"));
     screen.getAllByRole("link", { name: "Criar conta grátis" }).forEach((link) => expect(link).toHaveAttribute("href", "/cadastro"));
     expect(screen.getAllByRole("link", { name: "Criar conta" }).length).toBeGreaterThan(0);
-    // CTAs dos cartões: texto visível primeiro no nome acessível (WCAG 2.5.3)
-    for (const name of [
-      "Criar conta grátis — plano Grátis",
-      "Criar conta — plano Equipe",
-      "Criar conta — plano Empresa",
-      "Criar conta — plano Ilimitado",
-    ]) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", "/cadastro");
-    }
+    // CTAs dos cartões: texto visível primeiro no nome acessível (WCAG 2.5.3); pagos dizem
+    // "Contratar" e levam a escolha na query (006, R-01, §16.1), o Grátis não
+    const expectCardLinks = (period: "mensal" | "anual") => {
+      expect(screen.getByRole("link", { name: "Criar conta grátis — plano Grátis" })).toHaveAttribute("href", "/cadastro");
+      for (const [name, code] of [
+        ["Equipe", "team"],
+        ["Empresa", "business"],
+        ["Ilimitado", "unlimited"],
+      ] as const) {
+        const link = screen.getByRole("link", { name: `Contratar o plano ${name}, ${period}` });
+        expect(link).toHaveTextContent("Contratar");
+        expect(link).toHaveAttribute("href", `/cadastro?plano=${code}&periodo=${period}`);
+      }
+    };
+    expectCardLinks("mensal");
+    await user.click(plansSection().getByRole("radio", { name: /^Anual/ }));
+    expectCardLinks("anual");
+    expect(
+      plansSection().getByText(
+        "Toda empresa começa no plano Grátis. Ao escolher um plano pago, você cria a conta e a empresa e paga em seguida; o plano vale assim que o pagamento for confirmado.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Contratar o plano Empresa, anual" }));
+    expect(await screen.findByRole("heading", { name: "Tela de cadastro" })).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent("/cadastro?plano=business&periodo=anual");
+  });
+
+  it("o CTA do cabeçalho leva para /cadastro sem plano", async () => {
+    await renderLanding();
+    const user = userEvent.setup();
 
     await user.click(within(screen.getByRole("navigation", { name: "Principal" })).getByRole("link", { name: "Criar conta" }));
     expect(await screen.findByRole("heading", { name: "Tela de cadastro" })).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent("/cadastro");
+  });
+
+  it("\"Trocar plano\" do cadastro volta na periodicidade escolhida e com o foco nos planos (006)", async () => {
+    await renderRouteReady(<LandingPage />, { path: "/", initialEntry: "/?periodo=anual#planos" });
+
+    expect(plansSection().getByRole("radio", { name: /^Anual/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("link", { name: "Contratar o plano Equipe, anual" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Comece grátis e cresça quando precisar" })).toHaveFocus();
   });
 
   it("o link Planos leva o foco para a seção de planos", async () => {

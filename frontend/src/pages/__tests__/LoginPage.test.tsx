@@ -1,10 +1,11 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import LoginPage from "../LoginPage";
 import { AUTH_STORAGE_KEY, PENDING_INVITE_STORAGE_KEY, RETURN_TO_STORAGE_KEY } from "../../Services/authSession";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import { TEST_USER, renderRoute } from "../../test/renderWithProviders";
+import { readPlanIntent } from "../../utils/planIntent";
 
 const authResult = () => ({
   token: "jwt",
@@ -125,5 +126,69 @@ describe("LoginPage", () => {
   it("tem link para criar conta", () => {
     renderLogin();
     expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro");
+  });
+});
+
+describe("LoginPage com plano escolhido na landing (feature 006, §16.2)", () => {
+  const renderLoginAt = (search: string) => {
+    const api = mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
+    const view = renderRoute(<LoginPage />, {
+      path: "/entrar",
+      initialEntry: { pathname: "/entrar", search },
+      extraRoutes: [...DESTINATIONS, { path: "/contratar", element: <p>Contratação</p> }],
+    });
+    return { api, view };
+  };
+
+  it("?plano&periodo grava a intenção, mostra o plano e o texto de contratar; \"Criar conta\" preserva a query", async () => {
+    const { view } = renderLoginAt("?plano=business&periodo=anual");
+
+    const card = await screen.findByRole("region", { name: "Plano escolhido" });
+    expect(screen.getByText("Entre para contratar o plano escolhido.")).toBeInTheDocument();
+    expect(within(card).getByText("Anual · R$ 959,00/ano")).toBeInTheDocument();
+    expect(within(card).getByText("Depois de entrar, você escolhe a empresa e como pagar.")).toBeInTheDocument();
+    await waitFor(() => expect(readPlanIntent()).toMatchObject({ plan: "business", period: "yearly" }));
+    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro?plano=business&periodo=anual");
+    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("\"Seguir no Grátis\" remove a escolha e volta ao texto padrão", async () => {
+    renderLoginAt("?plano=team&periodo=mensal");
+    const user = userEvent.setup();
+
+    await user.click(within(await screen.findByRole("region", { name: "Plano escolhido" })).getByRole("button", { name: "Seguir no Grátis" }));
+
+    expect(readPlanIntent()).toBeNull();
+    expect(screen.queryByRole("region", { name: "Plano escolhido" })).not.toBeInTheDocument();
+    expect(screen.getByText("Use sua conta para registrar o ponto.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro");
+  });
+
+  it("parâmetro inválido é ignorado", () => {
+    renderLoginAt("?plano=free&periodo=anual");
+    expect(screen.queryByRole("region", { name: "Plano escolhido" })).not.toBeInTheDocument();
+    expect(readPlanIntent()).toBeNull();
+  });
+
+  it("depois de entrar com um plano escolhido, segue para /contratar", async () => {
+    const { api } = renderLoginAt("?plano=team&periodo=mensal");
+    api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
+    await screen.findByRole("region", { name: "Plano escolhido" });
+
+    await fillAndSubmit("ana@ex.com", "segredo123");
+
+    expect(await screen.findByText("Contratação")).toBeInTheDocument();
+  });
+
+  it("convite pendente vence a escolha de plano e a descarta", async () => {
+    sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, "q3abcdefghijklmnopqrstu");
+    const { api } = renderLoginAt("?plano=team&periodo=mensal");
+    api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
+    await waitFor(() => expect(readPlanIntent()).not.toBeNull());
+
+    await fillAndSubmit("ana@ex.com", "segredo123");
+
+    expect(await screen.findByText("Tela do convite")).toBeInTheDocument();
+    expect(readPlanIntent()).toBeNull();
   });
 });

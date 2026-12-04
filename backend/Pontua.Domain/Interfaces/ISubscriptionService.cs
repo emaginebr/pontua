@@ -27,8 +27,12 @@ public interface ISubscriptionService
     /// <summary>Limites efetivos: mínimo entre o plano atual e o agendado (FR-017); nulo = ilimitado.</summary>
     PlanLimits EffectiveLimits(CompanySubscription subscription);
 
-    /// <summary>Resumo do plano para <c>CompanyInfo.plan</c> (aplica a virada de período antes).</summary>
-    Task<CompanyPlanSummary> GetSummaryAsync(long companyId);
+    /// <summary>
+    /// Resumo do plano para <c>CompanyInfo.plan</c> (aplica a virada de período antes). Com
+    /// <paramref name="isOwner"/>, inclui a contratação/troca pendente ou vencida (<c>pendingPayment</c>, 006) lida do
+    /// banco; senão <c>pendingPayment</c> fica nulo.
+    /// </summary>
+    Task<CompanyPlanSummary> GetSummaryAsync(long companyId, bool isOwner = false);
 
     /// <summary>Catálogo, assinatura e uso; membro ativo (sem vínculo → 404).</summary>
     Task<PlanOverview> GetOverviewAsync(long companyId, long userId);

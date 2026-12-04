@@ -32,4 +32,11 @@ public class CompanyPlanSummary
 
     [JsonPropertyName("scheduledChange")]
     public ScheduledChangeInfo? ScheduledChange { get; set; }
+
+    /// <summary>
+    /// Contratação/troca (<c>contract</c>/<c>change</c>) pendente ou vencida mais recente (006). Só para o responsável;
+    /// nulo para os demais membros e para renovação. Sempre serializado.
+    /// </summary>
+    [JsonPropertyName("pendingPayment")]
+    public PendingPaymentSummaryInfo? PendingPayment { get; set; }
 }

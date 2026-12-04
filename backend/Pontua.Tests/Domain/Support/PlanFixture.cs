@@ -269,6 +269,9 @@ internal sealed class PlanFixture
             Payments.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId).Take(take).ToList());
         Billing.Setup(r => r.GetOpenPaymentAsync(COMPANY)).ReturnsAsync(() =>
             Payments.Where(p => p.IsOpen).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId).FirstOrDefault());
+        Billing.Setup(r => r.GetOpenChangeAttemptAsync(COMPANY)).ReturnsAsync(() =>
+            Payments.Where(p => p.IsChangeAttempt && p.IsOpen)
+                .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.PaymentId).FirstOrDefault());
         Billing.Setup(r => r.ListOpenPaymentsAsync(COMPANY)).ReturnsAsync(() =>
             Payments.Where(p => p.IsOpen && p.ProviderPaymentId != null).ToList());
         Billing.Setup(r => r.InsertPaymentAsync(It.IsAny<Payment>())).ReturnsAsync((Payment p) =>

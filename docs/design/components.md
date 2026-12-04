@@ -1380,8 +1380,8 @@ precisar" + "Preço por empresa, com limite de equipes, colaboradores e cargos."
 
 - **Ação**: Grátis `primary` "Criar conta grátis"; pagos `secondary` "Criar conta"; todos `a` →
   `/cadastro`, `w-full` 48 px, `aria-label` com o plano ("Criar conta — plano Equipe"; o texto
-  visível vem primeiro, WCAG 2.5.3). Opcional: `/cadastro?plano=equipe&periodo=anual` só se o
-  cadastro/plano passar a usar isso — hoje não há efeito.
+  visível vem primeiro, WCAG 2.5.3). **Substituído pela feature 006 (§16.1)**: os planos pagos
+  passam a "Contratar" → `/cadastro?plano=<code>&periodo=<mensal|anual>`.
 - **Nota** (`Info` `primary` + `body-sm` muted) abaixo da grade: "Toda empresa começa no plano
   Grátis. Quem é responsável pela empresa troca de plano quando quiser, pelo próprio app, em
   Empresa › Plano."
@@ -1683,3 +1683,332 @@ em cache, "Pagar agora" `aria-disabled` + "Disponível com conexão".
   `prefers-reduced-motion`.
 - Privacidade: nenhum campo de cartão; CPF/CNPJ só mascarado na leitura (FR-024); dados de
   pagamento fora do cache offline.
+
+## 16. Cadastro com plano — feature 006
+
+Tarefa T001 da feature [`006-cadastro-plano-pago`](../../specs/006-cadastro-plano-pago/spec.md)
+(US1, US2, US3) · rotas em [`ui-routes.md`](../../specs/006-cadastro-plano-pago/contracts/ui-routes.md)
+(fonte da verdade da navegação) · decisões em
+[`research.md`](../../specs/006-cadastro-plano-pago/research.md) (R-01 a R-08) · mockup
+[`screens/signup-plan.html`](./screens/signup-plan.html) (360 e 1280 px) · contraste e foco em
+[`REVIEW.md`](./REVIEW.md#feature-006--revisão-de-contraste-e-foco-t002).
+
+A direção continua **Expediente**. **Nenhum token novo e nenhum ícone novo** (todos já estão no
+sprite: `CreditCard`, `ArrowLeftRight`, `CircleArrowUp`, `CircleCheck`, `Hourglass`,
+`TriangleAlert`, `Building2`, `ChevronRight`, `LoaderCircle`, `CloudOff`, `Crown`). A cobrança é a
+da 005: esta seção só especifica **o que muda** quando a pessoa chega pela escolha de um plano na
+landing. Tudo o que não está aqui segue §13.9 e §15 sem alteração.
+
+Todos os textos desta seção são os **textos finais em PT-BR** e devem ir para o i18next como
+estão. A coluna "Chave sugerida" é só uma sugestão de organização (namespaces já existentes:
+`landing`, `auth`, `empresa`, `plano`, `pagamento`, `inicio`); o `react-developer` pode ajustar os
+nomes, nunca os textos. `{plan}` = nome do plano ("Equipe", "Empresa", "Ilimitado");
+`{period}` = "mensal"/"anual" em minúscula; `{planWithPeriod}` = `plano.planWithPeriod`
+("Empresa anual"); `{company}` = nome da empresa.
+
+### 16.0 Decisões visuais
+
+| Decisão | Motivo |
+|---|---|
+| A escolha do plano aparece como um **cartão com borda 2 px `primary`** (`ChosenPlanCard`), a mesma pista visual de "opção selecionada" do `PaymentMethodPicker` (§15.3) e do `option.sel` | a pessoa reconhece que "isto já está escolhido"; não precisa de cor nova nem de selo inventado |
+| **Nenhum indicador global de etapas** ("1 de 3") entre cadastro, empresa e pagamento | o modal já tem "Passo X de Y"; dois contadores diferentes na mesma jornada confundem. A próxima etapa é dita em texto no próprio cartão ("Depois de criar a conta, você cria a empresa e escolhe como pagar.") |
+| O pagamento do cadastro é o **mesmo `PlanChangeModal`** da 005, num modo "boas-vindas" (`welcome`) que muda só título, abertura, rodapé e o fim | zero regra de cobrança nova (R-04); os mesmos testes e o mesmo sandbox |
+| Abertura do modo boas-vindas com uma linha de conclusão em `success` ("Conta e empresa criadas") | marca o fim do cadastro sem tela extra; o título do passo continua sendo a ação ("Contratar o plano Empresa") |
+| `PlanIntentNotice` "pagamento pendente" = caixa `warning-soft` + `Hourglass`; "contratação adiada" = caixa `primary-soft` + `CircleArrowUp` | `warning` já significa "algo que ainda vai acontecer" (selo "Aguardando pagamento"); adiar é só um convite, informativo. `danger` continua reservado ao bloqueio (§15.0) |
+| Um aviso por vez no topo: `CompanyBlockedBanner` > pagamento pendente > contratação adiada | nunca empilhar avisos de cobrança acima do botão de ponto (tela mais usada) |
+| "Pagar depois" e "Seguir no Grátis" sempre como `tertiary`, nunca escondidos | ninguém fica preso no pagamento (US2); a ação principal continua sendo pagar |
+
+Formatação: preços iguais aos da landing (§14.6, `PUBLIC_PLANS`, FR-015): mensal "R$ 99,90/mês";
+anual "R$ 959,00/ano" + "equivale a R$ 79,92/mês". `Intl.NumberFormat` BRL, `tabular-nums`.
+
+### 16.1 Landing — botões dos planos (ajuste da §14.6)
+
+| Parte | Especificação |
+|---|---|
+| Grátis | sem mudança: `primary` "Criar conta grátis" → `/cadastro` (sem parâmetros) |
+| Pagos | `secondary` **"Contratar"** → `/cadastro?plano=<team\|business\|unlimited>&periodo=<mensal\|anual>`; o `href` acompanha o `BillingPeriodToggle` (é um `a` real: funciona sem JS e com "abrir em nova aba") |
+| Nome acessível | `aria-label` "Contratar o plano {plan}, {period}" (texto visível primeiro, WCAG 2.5.3); muda junto com a periodicidade, sem anunciar (o anúncio do seletor já existe) |
+| Nota abaixo da grade | troca o texto da §14.6 por: "Toda empresa começa no plano Grátis. Ao escolher um plano pago, você cria a conta e a empresa e paga em seguida; o plano vale assim que o pagamento for confirmado." |
+| Hero, cabeçalho, chamada final | sem mudança ("Criar conta grátis"/"Criar conta" → `/cadastro`) |
+
+| Chave sugerida | Texto |
+|---|---|
+| `landing.planCard.contract` | Contratar |
+| `landing.planCard.contractLabel` | Contratar o plano {{plan}}, {{period}} |
+| `landing.pricing.note` | Toda empresa começa no plano Grátis. Ao escolher um plano pago, você cria a conta e a empresa e paga em seguida; o plano vale assim que o pagamento for confirmado. |
+
+### 16.2 ChosenPlanCard (cadastro e login)
+
+Props: `plan: "team" | "business" | "unlimited"`, `period: "monthly" | "yearly"`,
+`context: "register" | "login" | "company"`, `onKeepFree()`, `changeHref?` (omitido em
+`company`). Preço vem de `PUBLIC_PLANS`. Renderiza só com intenção válida (`readPlanIntent()`);
+sem intenção, nada (a tela fica exatamente como hoje).
+
+**Onde**: `/cadastro` e `/entrar` — dentro do `pub-card`, logo abaixo do `h1` ("Criar conta" /
+"Entrar") e **antes** do botão do Google. `/empresas/nova` — variante `company` (§16.3).
+
+| Parte | Especificação |
+|---|---|
+| Contêiner | `section aria-labelledby` → título; `bg-surface`, borda 2 px `primary`, `rounded-lg`, padding 14/16 (12/14 dentro da borda de 2 px), `flex-col gap-3` |
+| Linha principal | quadrado 40 px `primary-soft`/`primary` com `CreditCard` 24 (`aria-hidden`) + bloco de texto |
+| Título (`h2`, `caption` 650 `text-muted`, maiúsculas não) | "Plano escolhido" |
+| Nome | `title-sm` 700 `text`: "Empresa" |
+| Preço | `body-sm` 600 `tabular-nums`: mensal "Mensal · R$ 99,90/mês"; anual "Anual · R$ 959,00/ano" + `caption text-muted` na linha de baixo "equivale a R$ 79,92/mês" |
+| Próxima etapa | `caption text-muted`, separada por `border-t separator` (padding-top 10): ver tabela de textos por `context` |
+| Ações | `div` `flex flex-wrap gap-2`, alinhadas à esquerda, `-ml-3` para alinhar o texto do botão ao texto do cartão: `tertiary sm` (44 px) `ArrowLeftRight` 16 **"Trocar plano"** (`a` → `changeHref`) · `tertiary sm` **"Seguir no Grátis"** (`button`) |
+
+`changeHref` = `/?periodo=<mensal|anual>#planos` (a landing já lê `?periodo`, §14.6; volta com a
+mesma periodicidade). Na landing a escolha antiga continua gravada até a pessoa clicar em outro
+plano (que sobrescreve) — nenhum aviso extra.
+
+**Estados**
+
+| Estado | Comportamento |
+|---|---|
+| Padrão | como acima |
+| Hover (ponteiro fino) | só nos botões (§0); o cartão não é clicável |
+| Foco | anel §0 nos dois botões (`focus` sobre `surface` 5,18:1) |
+| "Seguir no Grátis" | `clearPlanIntent()`; o cartão sai **sem animação**; um `p.sr-only` `role="status"` `aria-live="polite"` (sempre montado na página, fora do cartão) recebe "Plano Grátis selecionado. Você pode contratar outro plano depois, em Empresa › Plano."; o foco vai para o `h1` da página (`tabIndex=-1`) — nunca fica no `body` |
+| Carregando | não há: o preço vem do catálogo no cliente. Durante o envio do formulário ("Criando conta…"/"Entrando…") os dois botões ficam `aria-disabled` |
+| Erro | não há erro próprio: parâmetro inválido, `free` ou intenção expirada = cartão não aparece, sem mensagem (FR-013). Erros de formulário continuam os da §7.1 |
+| Offline | igual ao padrão (o cadastro em si já avisa quando não há conexão) |
+
+**Brand aside (≥ 1024, `aria-hidden`, decorativo)**: com intenção, o painel navy troca título e
+lista por: `h2` "Contrate o plano {plan} em três passos." + lista com `CircleCheck` `brand-leaf`:
+"Crie sua conta" · "Crie a empresa" · "Pague com PIX, boleto ou cartão". Sem intenção, o texto atual.
+
+**Links entre as telas**: "Já tem conta? **Entrar**" e "Não tem conta? **Criar conta**" preservam
+`?plano&periodo` (R-01). No `/entrar` com intenção, o `lead` "Use sua conta para registrar o
+ponto." vira "Entre para contratar o plano escolhido."
+
+| Chave sugerida | Texto |
+|---|---|
+| `auth.chosenPlan.title` | Plano escolhido |
+| `auth.chosenPlan.priceMonthly` | Mensal · {{value}}/mês |
+| `auth.chosenPlan.priceYearly` | Anual · {{value}}/ano |
+| `auth.chosenPlan.equivalent` | equivale a {{value}}/mês |
+| `auth.chosenPlan.nextRegister` | Depois de criar a conta, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado. |
+| `auth.chosenPlan.nextLogin` | Depois de entrar, você escolhe a empresa e como pagar. |
+| `auth.chosenPlan.change` | Trocar plano |
+| `auth.chosenPlan.changeLabel` | Trocar plano (volta para a lista de planos) |
+| `auth.chosenPlan.keepFree` | Seguir no Grátis |
+| `auth.chosenPlan.keptFree` | Plano Grátis selecionado. Você pode contratar outro plano depois, em Empresa › Plano. |
+| `auth.login.leadWithPlan` | Entre para contratar o plano escolhido. |
+| `auth.brand.planHeadline` | Contrate o plano {{plan}} em três passos. |
+| `auth.brand.planStep1` | Crie sua conta |
+| `auth.brand.planStep2` | Crie a empresa |
+| `auth.brand.planStep3` | Pague com PIX, boleto ou cartão |
+
+### 16.3 `/empresas/nova` com plano escolhido
+
+Com intenção paga (`readPlanIntent()` válida), a tela de criar empresa (welcome.html var. 3) muda
+assim; sem intenção, nada muda.
+
+| Parte | Especificação |
+|---|---|
+| Ordem | `h1` "Criar empresa" → `ChosenPlanCard context="company"` → formulário atual (nome, CNPJ/CPF opcional, fuso, aviso `Crown` do responsável) → botão |
+| `ChosenPlanCard` `company` | igual à §16.2, **sem** "Trocar plano" (a landing não existe para quem está logado); texto da próxima etapa: "Depois de criar a empresa, você escolhe como pagar. Até a confirmação, ela usa o plano Grátis." Ação única `tertiary sm` "Seguir no Grátis" |
+| Link "Voltar" | omitido com intenção (`/bem-vindo` redirecionaria para `/contratar` e voltaria aqui). Volta a aparecer depois de "Seguir no Grátis" |
+| Botão | `primary` `w-full` **"Criar empresa e continuar"** → carregando "Criando empresa…" (`LoaderCircle`, `aria-busy`, campos `readonly`, "Seguir no Grátis" `aria-disabled`) |
+| Sucesso | `attachCompany(id)`, seleciona a empresa e `navigate("/empresa/plano?contratar=<code>&periodo=<p>&origem=cadastro", { replace: true })`. **Sem toast** "Empresa criada" (o modal anuncia a conclusão, §16.5) |
+| Erro | os de hoje (campo, 409, rede). Sem conexão: botão `aria-disabled` + "Disponível com conexão" |
+| Foco | anel §0 em campos, "Seguir no Grátis" e botão; foco inicial no campo "Nome da empresa" |
+| Após "Seguir no Grátis" | cartão some, botão volta a "Criar empresa", status sr-only "Plano Grátis selecionado. Você pode contratar outro plano depois, em Empresa › Plano.", foco no `h1` |
+
+| Chave sugerida | Texto |
+|---|---|
+| `empresa.newWithPlan.next` | Depois de criar a empresa, você escolhe como pagar. Até a confirmação, ela usa o plano Grátis. |
+| `empresa.newWithPlan.submit` | Criar empresa e continuar |
+| `empresa.newWithPlan.submitting` | Criando empresa… |
+
+### 16.4 `/contratar` — ContractResolverPage
+
+Rota autenticada, sem empresa obrigatória, casca **`bare`** (logo + "Minha conta", sem navegação,
+como `/bem-vindo`). Resolve o destino (R-03) e só **mostra** conteúdo em três casos: carregando,
+mais de uma empresa e erro.
+
+| Situação | Comportamento |
+|---|---|
+| Sem intenção válida | `Navigate` `replace` → `/` (sem mensagem) |
+| 0 empresas como responsável | `replace` → `/empresas/nova` (§16.3). **Não há tela vazia**: quem só é colaborador vai direto criar a própria empresa (US3-3) |
+| 1 empresa | `attachCompany`, seleciona, `replace` → `/empresa/plano?contratar=<code>&periodo=<p>&origem=cadastro` |
+| 2+ empresas | lista (abaixo) |
+| Plano da empresa ≥ escolhido | a `PlanPage` resolve (FR-012, §16.5 "Já contratado") — a lista não filtra |
+
+**Carregando** (`myCompanies` ainda não chegou): `pub-card` centralizado com `LoadingState` (§10.1):
+`LoaderCircle` 32 px `primary` (parado com reduced-motion) + `body` "Preparando a contratação…";
+`role="status"` `aria-live="polite"`; nenhum botão.
+
+**Lista (2+ empresas)**
+
+| Parte | Especificação |
+|---|---|
+| Cabeçalho | `h1` (alinhado à esquerda) "Para qual empresa?" (`tabIndex=-1`, recebe o foco ao montar) + `body text-muted` "Escolha a empresa que vai contratar o plano {planWithPeriod}." |
+| Resumo | `ChosenPlanCard context="company"` **sem ações**, texto da próxima etapa "Você escolhe como pagar no próximo passo." |
+| Lista | `ul aria-labelledby` → `h2.sr-only` "Empresas de que você é responsável"; cada item é um `a` no estilo `option` de `/bem-vindo` (≥ 88 px, `rounded-lg`, `surface`, borda `separator` + `shadow-sm`): quadrado 48 px `primary-soft`/`primary` com `Building2` 24 · nome `body` 700 · `body-sm text-muted` "Plano atual: Grátis" / "Plano atual: Equipe mensal" · `ChevronRight` à direita |
+| Só responsável | lista **apenas** empresas com papel responsável (`isOwner`); as de colaborador não aparecem. Ordem alfabética |
+| Situações na linha (texto + ícone, nunca só cor) | já no plano escolhido ou acima: `caption` com `CircleCheck` `success` "Já está no plano {plan} ou acima"; empresa bloqueada: `caption` com `Lock` `danger` "Bloqueada por falta de pagamento" (a `PlanPage` mostra o bloqueio da 005). **Implementação atual (REVIEW T027, D1)**: a listagem `myCompanies` não traz o plano, então a linha mostra só o nome (sem "Plano atual" e sem situações) e é um `button` (seleciona a empresa e grava a intenção antes de navegar); FR-012 e o bloqueio ficam com a `PlanPage`. Voltam quando a API trouxer o plano na listagem |
+| Ação | toque/Enter na linha → `attachCompany(id)`, seleciona a empresa e navega como "1 empresa" |
+| Rodapé | links `tertiary` (44 px), empilhados: **"Criar outra empresa com este plano"** → `/empresas/nova` · **"Seguir no Grátis"** (`clearPlanIntent()` → `/`, toast `info` "Plano Grátis mantido. Você pode contratar quando quiser em Empresa › Plano.") |
+| Foco | anel §0 em cada linha (`focus` sobre `bg` 4,77) e nos links |
+| ≥ 1024 | `pub-card` 560 px centralizado, mesma composição |
+
+**Erro ao carregar as empresas**: `ErrorState` (§10.3) "Não foi possível carregar suas empresas." +
+`secondary` `RefreshCw` "Tentar de novo"; `role="alert"`.
+
+**Sem conexão** (lista do cache): `Notice offline` `CloudOff` no topo "Sem conexão. A contratação
+fica disponível quando a internet voltar."; linhas `aria-disabled="true"` + `aria-describedby` →
+aviso, texto `text-muted`, sem `ChevronRight`. "Seguir no Grátis" continua habilitado.
+
+| Chave sugerida | Texto |
+|---|---|
+| `plano.contract.loading` | Preparando a contratação… |
+| `plano.contract.title` | Para qual empresa? |
+| `plano.contract.lead` | Escolha a empresa que vai contratar o plano {{planWithPeriod}}. |
+| `plano.contract.next` | Você escolhe como pagar no próximo passo. |
+| `plano.contract.listLabel` | Empresas de que você é responsável |
+| `plano.contract.currentPlan` | Plano atual: {{plan}} |
+| `plano.contract.alreadyThere` | Já está no plano {{plan}} ou acima |
+| `plano.contract.blocked` | Bloqueada por falta de pagamento |
+| `plano.contract.newCompany` | Criar outra empresa com este plano |
+| `plano.contract.keepFree` | Seguir no Grátis |
+| `plano.contract.keptFree` | Plano Grátis mantido. Você pode contratar quando quiser em Empresa › Plano. |
+| `plano.contract.loadError` | Não foi possível carregar suas empresas. |
+| `plano.contract.retry` | Tentar de novo |
+| `plano.contract.offline` | Sem conexão. A contratação fica disponível quando a internet voltar. |
+
+### 16.5 PlanChangeModal — modo boas-vindas (`origem=cadastro`)
+
+Prop nova `welcome?: boolean` (ligada quando a `PlanPage` lê `origem=cadastro`; os parâmetros saem
+da URL depois de lidos, `replace`). A página de fundo é a `PlanPage` normal. Passos, respostas da
+API, polling, `TestEnvironmentNotice`, `BillingProfileForm`, `PaymentMethodPicker` e
+`PaymentInstructions` são **os da §15.5, sem mudança**; abaixo, só as diferenças.
+
+Empresa recém-criada não tem dados de cobrança → o fluxo tem **4 passos** ("Passo 1 de 4").
+
+| Passo | Diferença no modo boas-vindas |
+|---|---|
+| 1. Resumo | Acima do indicador "Passo 1 de 4": linha de conclusão `body-sm` 650 `success` com `CircleCheck` 16 — "Conta e empresa criadas". Título **"Contratar o plano {plan}"** (não "Fazer upgrade…"). Depois do `dl` e da linha de ganho: `Notice info` "Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis." Rodapé: `tertiary` **"Pagar depois"** · `primary` "Continuar" (foco inicial em "Continuar") |
+| 2. Dados de cobrança | igual (§15.2). Rodapé "Voltar" · "Continuar" |
+| 3. Forma de pagamento | igual. Rodapé "Voltar" · "Continuar para pagamento" |
+| 3 com recusa (`422 payment_declined`) | `Notice danger role="alert"`: "**Pagamento não aprovado. Tente novamente.**" + "A empresa continua no plano Grátis. Tente outro cartão, outro meio ou pague depois." Rodapé: `tertiary` **"Pagar depois"** · `primary` `RefreshCw` "Tentar de novo" (o picker continua visível acima para trocar o meio) |
+| 3 com serviço indisponível (`503`) | `Notice danger role="alert"`: "**Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.**" + "Nada foi cobrado. Você pode começar no plano Grátis e pagar depois." Rodapé: "Pagar depois" · "Tentar de novo" |
+| 4. Pagamento (PIX, boleto, cartão) | instruções iguais. Caixa de espera (`role="status"`): "**Aguardando pagamento…**" + "Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança." Rodapé: `secondary` **"Ir para o app"** (no lugar de "Fechar") |
+| Confirmado | título "Pagamento confirmado"; corpo (§15.4) com `body` 700 **"Tudo pronto: {company} já está no plano {plan}."** + "Os limites novos já valem: até 15 equipes, 100 colaboradores e 25 cargos." + `caption` "Vigência até 03/12/2027." Anúncio: "Pagamento confirmado. {company} já está no plano {plan}." Rodapé: só `primary` **"Começar a usar"** (foco) |
+
+**Saídas do modal** (todas levam a `/`; a página do plano não fica no histórico — `replace`)
+
+| Como sai | Efeito |
+|---|---|
+| "Pagar depois", `X` ou `Esc` **antes** de gerar a cobrança (passos 1–3) | `markDeferred()`; `navigate("/", { replace: true })`; **sem toast** — o foco vai para o título do `PlanIntentNotice` "Contratação adiada" (`tabIndex=-1`), que é a confirmação (no celular um toast no topo cobriria justamente esse aviso) |
+| "Ir para o app", `X` ou `Esc` **depois** de gerar a cobrança (passo 4) | intenção removida (a cobrança pendente assume, R-05); `navigate("/")`; **sem toast** — foco no título do `PlanIntentNotice` "Pagamento pendente" |
+| "Começar a usar", `X` ou `Esc` no confirmado | intenção removida; `navigate("/")`; **sem toast** (o modal já confirmou) |
+| Plano da empresa ≥ escolhido (FR-012) | o modal **não abre**; a `PlanPage` aparece com "Seu plano"; toast `info` "{company} já está no plano {plan} ou acima. Nada foi cobrado."; intenção removida |
+
+**Estados comuns**: carregando ("Gerando cobrança…", `aria-busy`) desabilita também "Pagar depois",
+`X` e `Esc` (§15.5); foco ao trocar de passo vai para o `h2` do passo; offline → "Continuar"
+`aria-disabled` + "Disponível com conexão", "Pagar depois" continua habilitado. A linha "Conta e
+empresa criadas" aparece **só no passo 1** e faz parte do `Dialog.Description` junto com
+"Passo 1 de 4".
+
+| Chave sugerida | Texto |
+|---|---|
+| `pagamento.welcome.done` | Conta e empresa criadas |
+| `pagamento.welcome.title` | Contratar o plano {{plan}} |
+| `pagamento.welcome.freeMeanwhile` | Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis. |
+| `pagamento.welcome.payLater` | Pagar depois |
+| `pagamento.welcome.declinedDetail` | A empresa continua no plano Grátis. Tente outro cartão, outro meio ou pague depois. |
+| `pagamento.welcome.gatewayDetail` | Nada foi cobrado. Você pode começar no plano Grátis e pagar depois. |
+| `pagamento.welcome.waitText` | Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança. |
+| `pagamento.welcome.goToApp` | Ir para o app |
+| `pagamento.welcome.confirmed` | Tudo pronto: {{company}} já está no plano {{plan}}. |
+| `pagamento.welcome.confirmedAnnounce` | Pagamento confirmado. {{company}} já está no plano {{plan}}. |
+| `pagamento.welcome.start` | Começar a usar |
+| `pagamento.welcome.alreadyOnPlan` | {{company}} já está no plano {{plan}} ou acima. Nada foi cobrado. |
+
+Textos reaproveitados da 005 sem mudança: "Passo {{current}} de {{total}}", "Continuar",
+"Continuar para pagamento", "Gerando cobrança…", "Voltar", "Tentar de novo", "Aguardando
+pagamento…", "Pagamento confirmado", "Pagamento não aprovado. Tente novamente.", "Não foi possível
+falar com o serviço de pagamento. Tente de novo em instantes.", "Os limites novos já valem: …",
+"Vigência até …", "Assim que o pagamento for confirmado".
+
+### 16.6 PlanIntentNotice
+
+Props: `company` (com `plan.pendingPayment`), `intent` (`usePlanIntent()`), `onDismiss()`. Só para
+o **responsável**; nada para gerente/membro. Calculado sem chamada extra (R-05/R-06).
+
+**Onde**: primeiro bloco do conteúdo da Home (`/`, acima das abas/`h1`) e de `/empresa` (acima do
+`PageHeader`, antes do `OverLimitBanner`) — o mesmo lugar do `CompanyBlockedBanner`. **Não** é
+fixo ao rolar. Não aparece em `/empresa/plano` (a página já tem "Cobrança pendente").
+
+**Prioridade (um aviso por vez)**
+
+1. `company.plan.blocked` → só o `CompanyBlockedBanner` (§15.8); este componente não renderiza.
+2. `pendingPayment` não nulo (`pending`/`overdue`) → variante **Pagamento pendente**.
+3. Intenção com `companyId === company.id` e `deferredAt` definido, sem cobrança pendente → variante
+   **Contratação adiada**.
+4. Plano da empresa já ≥ o da intenção → remove a intenção e não renderiza. Compara **só o plano**, como a `PlanPage` (FR-012): o mesmo plano em outra periodicidade já cobre a intenção (troca de periodicidade é a da 005; REVIEW T027, D5).
+
+| Parte | Pagamento pendente (`pending`) | Pagamento vencido (`overdue`) | Contratação adiada |
+|---|---|---|---|
+| Visual | caixa `warning-soft`, `rounded-lg`, padding 14/16, `Hourglass` 24 `warning` | igual, ícone `TriangleAlert` 24 `warning` | caixa `primary-soft`, `rounded-lg`, padding 14/16, `CircleArrowUp` 24 `primary` |
+| Título (`body` 700) | "Pagamento do plano {planWithPeriod} pendente." | "O pagamento do plano {planWithPeriod} venceu." | "Continue a contratação do plano {planWithPeriod}." |
+| Detalhe (`body-sm`) | "Até a confirmação, a empresa usa o plano Grátis. Veja as instruções, troque o meio de pagamento ou desista da contratação." | "A empresa continua no plano Grátis. Gere uma nova cobrança ou escolha outro meio de pagamento." | "Por enquanto, a empresa está no plano Grátis." |
+| Ação principal | `primary sm` "Ver pagamento" → `/empresa/plano?pagar=1` | `primary sm` "Ver pagamento" → `/empresa/plano?pagar=1` | `primary sm` "Continuar contratação" → `/empresa/plano?contratar=<code>&periodo=<p>` (sem `origem`: modo normal da §15.5) |
+| Nome acessível | "Ver o pagamento pendente do plano {planWithPeriod}" | "Ver o pagamento vencido do plano {planWithPeriod}" | "Continuar a contratação do plano {planWithPeriod}" |
+| Ação secundária | nenhuma (some ao pagar, cancelar ou trocar) | nenhuma | `tertiary sm` "Dispensar" (`aria-label` "Dispensar o aviso de contratação do plano {planWithPeriod}") |
+| Ações | `div` `flex flex-wrap gap-2` abaixo do texto (< 1024 a ação principal ocupa a linha; "Dispensar" quebra embaixo); ≥ 1024 em linha à direita do texto |
+
+**Estados**
+
+| Estado | Comportamento |
+|---|---|
+| Padrão | `section aria-labelledby` → título; `role="status"` (não `alert`: nada aconteceu por ação da pessoa). O título é `tabIndex=-1`: ao chegar do modal de boas-vindas ("Pagar depois"/"Ir para o app"), a Home move o foco para ele (uma vez; flag de navegação `state.focusPlanNotice`) |
+| Foco | anel §0 nos botões: `focus` sobre `warning-soft` 4,64:1, sobre `primary-soft` 4,40:1 |
+| Carregando | não renderiza até a empresa carregar (nunca "pisca" um aviso errado) |
+| "Dispensar" | `clearPlanIntent()`; aviso sai sem animação; foco vai para o `h1` da tela (Home: o `h1` oculto "Início"; `/empresa`: o `h1` "Empresa" — o nome da empresa é o subtítulo; REVIEW T027, D3); toast `info` "Aviso dispensado. Você pode contratar quando quiser em Empresa › Plano." |
+| Offline | continua visível com os dados do cache; ação principal `aria-disabled` + `aria-describedby` → `caption` "Disponível com conexão"; "Dispensar" continua habilitado (é local) |
+| Erro | não há erro próprio; a navegação leva à `PlanPage`, que trata os erros da 005 |
+| Confirmação depois (app fechado) | na próxima leitura da empresa `pendingPayment` vem `null` e o plano já é o novo: o aviso some sem mensagem (US2-5) |
+
+| Chave sugerida | Texto |
+|---|---|
+| `plano.intent.pendingTitle` | Pagamento do plano {{planWithPeriod}} pendente. |
+| `plano.intent.pendingText` | Até a confirmação, a empresa usa o plano Grátis. Veja as instruções, troque o meio de pagamento ou desista da contratação. |
+| `plano.intent.overdueTitle` | O pagamento do plano {{planWithPeriod}} venceu. |
+| `plano.intent.overdueText` | A empresa continua no plano Grátis. Gere uma nova cobrança ou escolha outro meio de pagamento. |
+| `plano.intent.viewPayment` | Ver pagamento |
+| `plano.intent.viewPendingLabel` | Ver o pagamento pendente do plano {{planWithPeriod}} |
+| `plano.intent.viewOverdueLabel` | Ver o pagamento vencido do plano {{planWithPeriod}} |
+| `plano.intent.deferredTitle` | Continue a contratação do plano {{planWithPeriod}}. |
+| `plano.intent.deferredText` | Por enquanto, a empresa está no plano Grátis. |
+| `plano.intent.continue` | Continuar contratação |
+| `plano.intent.continueLabel` | Continuar a contratação do plano {{planWithPeriod}} |
+| `plano.intent.dismiss` | Dispensar |
+| `plano.intent.dismissLabel` | Dispensar o aviso de contratação do plano {{planWithPeriod}} |
+| `plano.intent.dismissed` | Aviso dispensado. Você pode contratar quando quiser em Empresa › Plano. |
+| `plano.intent.offline` | Disponível com conexão |
+
+### 16.7 Acessibilidade (Princípio IX, FR-016)
+
+- **Alvos ≥ 44 px**: "Trocar plano", "Seguir no Grátis", "Dispensar" e "Ver pagamento" são `sm`
+  (44 px); linhas de `/contratar` ≥ 88 px; botões de formulário e do modal 48 px.
+- **Nada só por cor**: plano escolhido = título "Plano escolhido" escrito + borda; situação do
+  aviso = título escrito ("pendente", "venceu", "Continue…") + ícone diferente por variante;
+  linhas de `/contratar` com situação escrita.
+- **Anúncios**: `role="status"` `aria-live="polite"` em "Plano Grátis selecionado…", em "Preparando
+  a contratação…" e no estado vivo do pagamento (§15.4); `role="alert"` só em recusa/503 (resposta
+  a ação) e no erro de carregamento de `/contratar`. `PlanIntentNotice` é `role="status"` e nunca
+  `alert`.
+- **Foco**: nunca no `body` depois de remover algo ("Seguir no Grátis", "Dispensar" → `h1` com
+  `tabIndex=-1`); `/contratar` foca o `h1` ao montar; o modal foca "Continuar" no passo 1 e
+  "Começar a usar" no confirmado; ao sair do modal sem pagar, o foco vai para o título do
+  `PlanIntentNotice`; ordem de foco = ordem visual.
+- **Toasts**: nenhum toast na saída do modal de boas-vindas (cobririam o aviso no topo em 360 px);
+  toasts só depois de remover o aviso/cartão ("Dispensar", "Seguir no Grátis" em `/contratar`).
+- **Nomes acessíveis** com plano e periodicidade nos botões repetíveis ("Contratar o plano
+  Empresa, anual", "Ver o pagamento pendente do plano Empresa anual").
+- **Movimento**: nenhuma animação nova; spinners só em "Criando empresa…", "Gerando cobrança…" e
+  "Preparando a contratação…", todos parados com `prefers-reduced-motion`.
+- **Privacidade**: a intenção (`pontua:planIntent`) guarda só código do plano, periodicidade,
+  datas e id da empresa — nenhum dado pessoal.

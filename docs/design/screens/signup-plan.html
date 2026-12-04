@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadastro com plano · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Cadastro já contratando um plano pago</h1><p class="lead">Feature 006 · US1, US2, US3 · FR-001 a FR-016. O plano escolhido na landing acompanha a pessoa pelo cadastro (ou login), pela criação da empresa e chega ao pagamento da 005 num modo "boas-vindas". A empresa nasce no Grátis e só muda de plano quando o pagamento é confirmado; quem paga depois vê um aviso na tela inicial que leva de volta à cobrança. Especificação em <a href="../components.md#16-cadastro-com-plano--feature-006">components.md §16</a>; contraste e foco em <a href="../REVIEW.md#feature-006--revisão-de-contraste-e-foco-t002">REVIEW.md</a>. Nenhum token novo, nenhum ícone novo.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="landing.html">Landing</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="plan.html">Plano</a><a href="payment.html">Pagamento</a><a href="signup-plan.html" aria-current="page">Cadastro com plano</a></nav>
+
+  <h2 style="font-size:1.375rem;margin-top:32px">A. Landing</h2>
+
+  <section class="variant" data-tpl="t-lp" data-sizes="360x1660,1280x780">
+    <h2>1. Planos em "Anual" — botões "Contratar" levam a escolha ao cadastro</h2>
+    <p>Os planos pagos trocam "Criar conta" por "Contratar" e apontam para <code>/cadastro?plano=business&amp;periodo=anual</code>; o <code>href</code> acompanha o seletor Mensal/Anual. Nome acessível com plano e periodicidade ("Contratar o plano Empresa, anual"). O Grátis continua "Criar conta grátis" → <code>/cadastro</code>. Nota abaixo da grade reescrita. Foco demonstrado em "Contratar" do Empresa.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">B. Cadastro e login com o plano escolhido</h2>
+
+  <section class="variant" data-tpl="t-reg" data-sizes="360x940,1280x820">
+    <h2>2. <code>/cadastro?plano=business&amp;periodo=anual</code> — <code>ChosenPlanCard</code></h2>
+    <p>Cartão "Plano escolhido" com borda 2 px <code>primary</code> logo abaixo do título e antes do Google: nome, periodicidade, preço igual ao da landing e o que vem depois. "Trocar plano" volta para <code>/?periodo=anual#planos</code>; "Seguir no Grátis" remove a escolha (status lido pelo leitor de tela e foco no título). No computador, o painel navy diz os três passos. "Entrar" preserva a query.</p>
+  </section>
+  <section class="variant" data-tpl="t-reg-m" data-sizes="360x860">
+    <h2>3. Plano mensal (Equipe) com foco em "Trocar plano"</h2>
+    <p>Mensal mostra só "Mensal · R$ 39,90/mês" (sem a linha "equivale a"). Os dois botões do cartão têm 44 px.</p>
+  </section>
+  <section class="variant" data-tpl="t-login" data-sizes="360x820,1280x760">
+    <h2>4. <code>/entrar?plano=business&amp;periodo=anual</code> — quem já tem conta (US3)</h2>
+    <p>Mesmo cartão, com "Depois de entrar, você escolhe a empresa e como pagar." O <code>lead</code> vira "Entre para contratar o plano escolhido." Depois de entrar, o app vai para <code>/contratar</code>.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">C. Empresa nova e escolha da empresa</h2>
+
+  <section class="variant" data-tpl="t-new" data-sizes="360x780,1280x760">
+    <h2>5. <code>/empresas/nova</code> com o plano escolhido</h2>
+    <p>Sem "Voltar" (voltaria para cá); cartão sem "Trocar plano", só "Seguir no Grátis". O botão vira "Criar empresa e continuar" e leva direto ao pagamento, sem toast.</p>
+  </section>
+  <section class="variant" data-tpl="t-new-busy" data-sizes="360x780">
+    <h2>6. Criando a empresa</h2>
+    <p>"Criando empresa…" com <code>aria-busy</code>; campos somente leitura e "Seguir no Grátis" desabilitado durante o envio.</p>
+  </section>
+  <section class="variant" data-tpl="t-pick" data-sizes="360x780,1280x760">
+    <h2>7. <code>/contratar</code> — responsável por 2 empresas</h2>
+    <p>Só empresas de que a pessoa é responsável, em linhas de 88 px. A situação de cada uma é escrita ("Plano atual: Grátis"; "Já está no plano Empresa ou acima" com ícone). Com 0 empresas vai direto para <code>/empresas/nova</code>; com 1, direto ao pagamento — não há tela vazia. Foco no título ao abrir; anel demonstrado na primeira linha.</p>
+  </section>
+  <section class="variant" data-tpl="t-pick-load" data-sizes="360x420,1280x420">
+    <h2>8. <code>/contratar</code> carregando</h2>
+    <p>"Preparando a contratação…" em <code>role="status"</code>; nenhum botão. Na maioria dos casos (0 ou 1 empresa) esta é a única coisa vista antes do redirecionamento.</p>
+  </section>
+  <section class="variant" data-tpl="t-pick-off" data-sizes="360x780">
+    <h2>9. <code>/contratar</code> sem conexão</h2>
+    <p>Lista do cache com as linhas <code>aria-disabled</code> e ligadas ao aviso; "Seguir no Grátis" continua disponível.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">D. Pagamento no modo boas-vindas (<code>/empresa/plano?contratar=business&amp;periodo=anual&amp;origem=cadastro</code>)</h2>
+
+  <section class="variant" data-tpl="t-w1" data-sizes="360x1000,1280x880">
+    <h2>10. Passo 1 — "Conta e empresa criadas" + "Contratar o plano Empresa"</h2>
+    <p>Empresa nova sem dados de cobrança: 4 passos. A linha em <code>success</code> conclui o cadastro; o título é a ação. "Pagar depois" no lugar de "Cancelar" (vai para o app no Grátis e deixa o aviso "Continue a contratação"). Passos 2 e 3 são os de <a href="payment.html">payment.html</a> (var. 4 e 5).</p>
+  </section>
+  <section class="variant" data-tpl="t-wpix" data-sizes="360x1280,1280x940">
+    <h2>11. Passo 4 — PIX, com "Ir para o app"</h2>
+    <p>Instruções iguais à 005. O texto da espera explica que dá para ir ao app enquanto isso; o rodapé troca "Fechar" por "Ir para o app", que leva à tela inicial com o aviso de pagamento pendente (var. 16).</p>
+  </section>
+  <section class="variant" data-tpl="t-wboleto" data-sizes="360x1080,1280x900">
+    <h2>12. Passo 4 — Boleto</h2>
+    <p>Boleto leva até 3 dias úteis: o caminho natural é "Ir para o app". A empresa usa o Grátis até a compensação.</p>
+  </section>
+  <section class="variant" data-tpl="t-wcard" data-sizes="360x880,1280x860">
+    <h2>13. Passo 4 — Cartão de crédito</h2>
+    <p>Fatura do Asaas em nova aba; nenhum campo de cartão no Pontua. A espera continua nesta aba.</p>
+  </section>
+  <section class="variant" data-tpl="t-wpaid" data-sizes="360x820,1280x820">
+    <h2>14. Pagamento confirmado — "Começar a usar"</h2>
+    <p>"Tudo pronto: Mercado Bom Preço já está no plano Empresa." anunciado uma vez pelo <code>role="status"</code>. Foco em "Começar a usar", que leva à tela inicial (sem toast).</p>
+  </section>
+  <section class="variant" data-tpl="t-wdecl" data-sizes="360x1080,1280x900">
+    <h2>15. Pagamento não aprovado — tentar de novo ou pagar depois</h2>
+    <p>Fica no passo de forma de pagamento com <code>role="alert"</code>; o detalhe diz que a empresa continua no Grátis. Rodapé: "Pagar depois" · "Tentar de novo" (o meio pode ser trocado acima).</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">E. Tela inicial e <code>/empresa</code> — <code>PlanIntentNotice</code></h2>
+
+  <section class="variant" data-tpl="t-hpend" data-sizes="360x920,1280x820">
+    <h2>16. Pagamento pendente (depois de "Ir para o app")</h2>
+    <p>Caixa <code>warning-soft</code> + <code>Hourglass</code> acima das abas, só para o responsável. "Ver pagamento" → <code>/empresa/plano?pagar=1</code> (instruções, troca de meio, cancelar). Persistente: some quando o pagamento é confirmado ou cancelado. Ao chegar do modal, o foco vai para o título do aviso (sem toast: no celular ele cobriria o próprio aviso).</p>
+  </section>
+  <section class="variant" data-tpl="t-hover" data-sizes="360x920">
+    <h2>17. Pagamento vencido</h2>
+    <p>Cobrança de contratação vencida não bloqueia (só renovação bloqueia, 005): mesmo aviso com <code>TriangleAlert</code> e o texto "venceu".</p>
+  </section>
+  <section class="variant" data-tpl="t-hdef" data-sizes="360x920,1280x820">
+    <h2>18. Contratação adiada (depois de "Pagar depois") — com "Dispensar"</h2>
+    <p>Caixa <code>primary-soft</code> + <code>CircleArrowUp</code>. "Continuar contratação" reabre o modal no plano e periodicidade escolhidos; "Dispensar" remove a escolha, o foco vai para o título da tela e um toast diz onde contratar depois. Ao chegar de "Pagar depois", o foco vai para o título do aviso (sem toast). Foco demonstrado em "Dispensar".</p>
+  </section>
+  <section class="variant" data-tpl="t-hoff" data-sizes="360x920">
+    <h2>19. Contratação adiada sem conexão</h2>
+    <p>"Continuar contratação" fica <code>aria-disabled</code> com "Disponível com conexão"; "Dispensar" continua (é local).</p>
+  </section>
+  <section class="variant" data-tpl="t-emp" data-sizes="360x900,1280x760">
+    <h2>20. <code>/empresa</code> com pagamento pendente</h2>
+    <p>Mesmo lugar do <code>CompanyBlockedBanner</code> (acima do cabeçalho). Prioridade: bloqueio &gt; pagamento pendente &gt; contratação adiada — um aviso por vez; com a empresa bloqueada, só o banner da 005 aparece (<a href="payment.html">payment.html</a> var. 15).</p>
+  </section>
+</div>
+
+<!-- ======================= 1. Landing — Planos anual ======================= -->
+<template id="t-lp" data-shell="public">
+  <div class="lp">
+    <header class="lp-head">
+      <div class="lp-in">
+        <a class="home" href="#/"><img src="../assets/logo.png" alt="Pontua — página inicial"></a>
+        <nav class="row" style="gap:4px" aria-label="Principal">
+          <a class="lp-link only-wide" href="#planos">Planos</a>
+          <a class="lp-link" href="#/entrar">Entrar</a>
+          <a class="btn btn-primary btn-sm" href="#/cadastro">Criar conta</a>
+        </nav>
+      </div>
+    </header>
+    <main id="conteudo">
+      <section class="lp-sec lp-pricing" id="planos" aria-labelledby="planos-t">
+        <div class="lp-in">
+          <div class="lp-sh center">
+            <p class="section-t">Planos</p>
+            <h2 id="planos-t">Comece grátis e cresça quando precisar</h2>
+            <p>Preço por empresa, com limite de equipes, colaboradores e cargos.</p>
+          </div>
+          <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade dos preços">
+            <label role="radio" aria-checked="false" tabindex="-1"><i data-i="check" class="chk"></i>Mensal</label>
+            <label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check" class="chk"></i>Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label>
+          </div>
+          <p class="sr" aria-live="polite"></p>
+          <div class="pgrid">
+            <article class="card plan" aria-labelledby="lp-g">
+              <div class="ph"><h3 id="lp-g">Grátis</h3></div>
+              <p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p>
+              <p class="eq"><span>Sem vencimento</span></p>
+              <ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul>
+              <div class="act"><a class="btn btn-primary btn-block" href="#/cadastro" aria-label="Criar conta grátis — plano Grátis">Criar conta grátis</a></div>
+            </article>
+            <article class="card plan" aria-labelledby="lp-e">
+              <div class="ph"><h3 id="lp-e">Equipe</h3></div>
+              <p class="price"><span class="v">R$&nbsp;399,00</span><span class="per">/ano</span></p>
+              <p class="eq"><span>equivale a R$&nbsp;33,25/mês</span><span class="badge bg-save"><i data-i="percent"></i>economize 16,7%</span></p>
+              <ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul>
+              <div class="act"><a class="btn btn-secondary btn-block" href="#/cadastro?plano=team&amp;periodo=anual" aria-label="Contratar o plano Equipe, anual">Contratar</a></div>
+            </article>
+            <article class="card plan" aria-labelledby="lp-m">
+              <div class="ph"><h3 id="lp-m">Empresa</h3></div>
+              <p class="price"><span class="v">R$&nbsp;959,00</span><span class="per">/ano</span></p>
+              <p class="eq"><span>equivale a R$&nbsp;79,92/mês</span><span class="badge bg-save"><i data-i="percent"></i>economize 20%</span></p>
+              <ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul>
+              <div class="act"><a class="btn btn-secondary btn-block demo-focus" href="#/cadastro?plano=business&amp;periodo=anual" aria-label="Contratar o plano Empresa, anual">Contratar</a></div>
+            </article>
+            <article class="card plan" aria-labelledby="lp-i">
+              <div class="ph"><h3 id="lp-i">Ilimitado</h3></div>
+              <p class="price"><span class="v">R$&nbsp;2.249,00</span><span class="per">/ano</span></p>
+              <p class="eq"><span>equivale a R$&nbsp;187,42/mês</span><span class="badge bg-save"><i data-i="percent"></i>economize 25%</span></p>
+              <ul class="lims"><li><i data-i="infinity"></i>Colaboradores ilimitados</li><li><i data-i="infinity"></i>Equipes ilimitadas</li><li><i data-i="infinity"></i>Cargos ilimitados</li></ul>
+              <div class="act"><a class="btn btn-secondary btn-block" href="#/cadastro?plano=unlimited&amp;periodo=anual" aria-label="Contratar o plano Ilimitado, anual">Contratar</a></div>
+            </article>
+          </div>
+          <p class="lp-note"><i data-i="info"></i><span>Toda empresa começa no plano Grátis. Ao escolher um plano pago, você cria a conta e a empresa e paga em seguida; o plano vale assim que o pagamento for confirmado.</span></p>
+        </div>
+      </section>
+    </main>
+  </div>
+</template>
+
+<!-- ======================= 2. Cadastro com Empresa anual ======================= -->
+<template id="t-reg" data-shell="public">
+  <aside class="pub-brand on-dark" aria-hidden="true">
+    <div class="chip-logo"><img src="../assets/logo.png" alt=""></div>
+    <div><h2>Contrate o plano Empresa em três passos.</h2></div>
+    <ol class="planflow"><li><i data-i="circle-check"></i>Crie sua conta</li><li><i data-i="circle-check"></i>Crie a empresa</li><li><i data-i="circle-check"></i>Pague com PIX, boleto ou cartão</li></ol>
+  </aside>
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo hide-d" src="../assets/logo.png" alt="Pontua">
+    <h1 tabindex="-1">Criar conta</h1>
+    <section class="chosen" aria-labelledby="cp2">
+      <div class="cm"><span class="ci"><i data-i="credit-card" class="s24"></i></span>
+        <div class="grow"><h2 id="cp2">Plano escolhido</h2><p class="nm">Empresa</p><p class="pr">Anual · R$&nbsp;959,00/ano<span class="eqv">equivale a R$&nbsp;79,92/mês</span></p></div></div>
+      <p class="nx">Depois de criar a conta, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado.</p>
+      <div class="acts"><a class="btn btn-tertiary btn-sm" href="#/?periodo=anual#planos" aria-label="Trocar plano (volta para a lista de planos)"><i data-i="arrow-left-right" class="s16"></i>Trocar plano</a><button class="btn btn-tertiary btn-sm">Seguir no Grátis</button></div>
+    </section>
+    <p class="sr" role="status" aria-live="polite"></p>
+    <button class="btn btn-google btn-block"><svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.8z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77z"/></svg>Continuar com Google</button>
+    <div class="divider">ou</div>
+    <form class="stack" novalidate>
+      <div class="field"><label for="n2">Nome</label><input class="input" id="n2" autocomplete="name" value="Ana Souza"></div>
+      <div class="field"><label for="e2">E-mail</label><input class="input" id="e2" type="email" autocomplete="email" value="ana.souza@gmail.com"></div>
+      <div class="field"><label for="p2">Senha</label><div class="input-wrap"><input class="input" id="p2" type="password" autocomplete="new-password" value="segredo123" aria-describedby="p2-h"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="help" id="p2-h">Mínimo de 8 caracteres.</p></div>
+      <button class="btn btn-primary btn-block">Criar conta</button>
+    </form>
+    <p class="sm" style="text-align:center">Já tem conta? <a href="#/entrar?plano=business&amp;periodo=anual"><strong>Entrar</strong></a></p>
+  </div></main>
+</template>
+
+<!-- ======================= 3. Cadastro com Equipe mensal ======================= -->
+<template id="t-reg-m" data-shell="public">
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo" src="../assets/logo.png" alt="Pontua">
+    <h1 tabindex="-1">Criar conta</h1>
+    <section class="chosen" aria-labelledby="cp3">
+      <div class="cm"><span class="ci"><i data-i="credit-card" class="s24"></i></span>
+        <div class="grow"><h2 id="cp3">Plano escolhido</h2><p class="nm">Equipe</p><p class="pr">Mensal · R$&nbsp;39,90/mês</p></div></div>
+      <p class="nx">Depois de criar a conta, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado.</p>
+      <div class="acts"><a class="btn btn-tertiary btn-sm demo-focus" href="#/?periodo=mensal#planos" aria-label="Trocar plano (volta para a lista de planos)"><i data-i="arrow-left-right" class="s16"></i>Trocar plano</a><button class="btn btn-tertiary btn-sm">Seguir no Grátis</button></div>
+    </section>
+    <button class="btn btn-google btn-block"><svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.8z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77z"/></svg>Continuar com Google</button>
+    <div class="divider">ou</div>
+    <form class="stack" novalidate>
+      <div class="field"><label for="n3">Nome</label><input class="input" id="n3" autocomplete="name"></div>
+      <div class="field"><label for="e3">E-mail</label><input class="input" id="e3" type="email" autocomplete="email" placeholder="voce@empresa.com.br"></div>
+      <div class="field"><label for="p3">Senha</label><div class="input-wrap"><input class="input" id="p3" type="password" autocomplete="new-password" aria-describedby="p3-h"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="help" id="p3-h">Mínimo de 8 caracteres.</p></div>
+      <button class="btn btn-primary btn-block">Criar conta</button>
+    </form>
+  </div></main>
+</template>
+
+<!-- ======================= 4. Entrar com plano ======================= -->
+<template id="t-login" data-shell="public">
+  <aside class="pub-brand on-dark" aria-hidden="true">
+    <div class="chip-logo"><img src="../assets/logo.png" alt=""></div>
+    <div><h2>Contrate o plano Empresa em três passos.</h2></div>
+    <ol class="planflow"><li><i data-i="circle-check"></i>Crie sua conta</li><li><i data-i="circle-check"></i>Crie a empresa</li><li><i data-i="circle-check"></i>Pague com PIX, boleto ou cartão</li></ol>
+  </aside>
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo hide-d" src="../assets/logo.png" alt="Pontua">
+    <h1 tabindex="-1">Entrar</h1>
+    <p class="lead">Entre para contratar o plano escolhido.</p>
+    <section class="chosen" aria-labelledby="cp4">
+      <div class="cm"><span class="ci"><i data-i="credit-card" class="s24"></i></span>
+        <div class="grow"><h2 id="cp4">Plano escolhido</h2><p class="nm">Empresa</p><p class="pr">Anual · R$&nbsp;959,00/ano<span class="eqv">equivale a R$&nbsp;79,92/mês</span></p></div></div>
+      <p class="nx">Depois de entrar, você escolhe a empresa e como pagar.</p>
+      <div class="acts"><a class="btn btn-tertiary btn-sm" href="#/?periodo=anual#planos" aria-label="Trocar plano (volta para a lista de planos)"><i data-i="arrow-left-right" class="s16"></i>Trocar plano</a><button class="btn btn-tertiary btn-sm">Seguir no Grátis</button></div>
+    </section>
+    <button class="btn btn-google btn-block"><svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.8z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77z"/></svg>Continuar com Google</button>
+    <div class="divider">ou</div>
+    <form class="stack" novalidate>
+      <div class="field"><label for="e4">E-mail</label><input class="input" id="e4" type="email" autocomplete="email" value="mariana@padariasol.com.br"></div>
+      <div class="field"><label for="p4">Senha</label><div class="input-wrap"><input class="input" id="p4" type="password" autocomplete="current-password" value="segredo123"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div></div>
+      <button class="btn btn-primary btn-block"><i data-i="log-in"></i>Entrar</button>
+    </form>
+    <p class="sm" style="text-align:center">Não tem conta? <a href="#/cadastro?plano=business&amp;periodo=anual"><strong>Criar conta</strong></a></p>
+  </div></main>
+</template>
+
+<!-- ======================= 5. Nova empresa com plano ======================= -->
+<template id="t-new" data-shell="bare">
+  <div class="pub-card" style="margin:0 auto;max-width:560px">
+    <h1 style="text-align:left" tabindex="-1">Criar empresa</h1>
+    <section class="chosen" aria-labelledby="cp5">
+      <div class="cm"><span class="ci"><i data-i="credit-card" class="s24"></i></span>
+        <div class="grow"><h2 id="cp5">Plano escolhido</h2><p class="nm">Empresa</p><p class="pr">Anual · R$&nbsp;959,00/ano<span class="eqv">equivale a R$&nbsp;79,92/mês</span></p></div></div>
+      <p class="nx">Depois de criar a empresa, você escolhe como pagar. Até a confirmação, ela usa o plano Grátis.</p>
+      <div class="acts"><button class="btn btn-tertiary btn-sm">Seguir no Grátis</button></div>
+    </section>
+    <form class="stack" novalidate>
+      <div class="field"><label for="cn5">Nome da empresa</label><input class="input demo-focus" id="cn5" autocomplete="organization" value="Mercado Bom Preço"></div>
+      <div class="field"><label for="cd5">CNPJ ou CPF <span class="opt">(opcional)</span></label><input class="input" id="cd5" inputmode="numeric" placeholder="00.000.000/0000-00"></div>
+      <div class="field"><label for="tz5">Fuso horário</label><select class="input" id="tz5" aria-describedby="tz5-h"><option>Horário de Brasília (GMT−3)</option></select><p class="help" id="tz5-h">Define o "hoje" e os horários de todas as marcações da empresa.</p></div>
+      <div class="notice n-info"><i data-i="crown"></i><span>Você será o <strong>responsável</strong> e já poderá registrar o ponto com o cargo "Responsável".</span></div>
+      <button class="btn btn-primary btn-block">Criar empresa e continuar</button>
+    </form>
+  </div>
+</template>
+
+<!-- ======================= 6. Criando empresa ======================= -->
+<template id="t-new-busy" data-shell="bare">
+  <div class="pub-card" style="margin:0 auto;max-width:560px">
+    <h1 style="text-align:left">Criar empresa</h1>
+    <section class="chosen" aria-labelledby="cp6">
+      <div class="cm"><span class="ci"><i data-i="credit-card" class="s24"></i></span>
+        <div class="grow"><h2 id="cp6">Plano escolhido</h2><p class="nm">Empresa</p><p class="pr">Anual · R$&nbsp;959,00/ano<span class="eqv">equivale a R$&nbsp;79,92/mês</span></p></div></div>
+      <p class="nx">Depois de criar a empresa, você escolhe como pagar. Até a confirmação, ela usa o plano Grátis.</p>
+      <div class="acts"><button class="btn btn-tertiary btn-sm" aria-disabled="true" style="color:var(--pt-text-disabled)">Seguir no Grátis</button></div>
+    </section>
+    <form class="stack" novalidate aria-busy="true">
+      <div class="field"><label for="cn6">Nome da empresa</label><input class="input" id="cn6" value="Mercado Bom Preço" readonly></div>
+      <div class="field"><label for="cd6">CNPJ ou CPF <span class="opt">(opcional)</span></label><input class="input" id="cd6" readonly></div>
+      <div class="field"><label for="tz6">Fuso horário</label><select class="input" id="tz6" disabled><option>Horário de Brasília (GMT−3)</option></select></div>
+      <div class="notice n-info"><i data-i="crown"></i><span>Você será o <strong>responsável</strong> e já poderá registrar o ponto com o cargo "Responsável".</span></div>
+      <button class="btn btn-primary btn-block" aria-busy="true"><i data-i="loader-circle" class="spin"></i>Criando empresa…</button>
+    </form>
+  </div>
+</template>
+
+<!-- ======================= 7. /contratar com 2 empresas ======================= -->
+<template id="t-pick" data-shell="bare">
+  <div class="pub-card" style="margin:0 auto;max-width:560px">
+    <div class="stack" style="gap:6px"><h1 style="text-align:left" tabindex="-1">Para qual empresa?</h1><p class="muted">Escolha a empresa que vai contratar o plano Empresa anual.</p></div>
+    <section class="chosen" aria-labelledby="cp7">
+      <div class="cm"><span class="ci"><i data-i="credit-card" class="s24"></i></span>
+        <div class="grow"><h2 id="cp7">Plano escolhido</h2><p class="nm">Empresa</p><p class="pr">Anual · R$&nbsp;959,00/ano<span class="eqv">equivale a R$&nbsp;79,92/mês</span></p></div></div>
+      <p class="nx">Você escolhe como pagar no próximo passo.</p>
+    </section>
+    <h2 class="sr" id="pk7">Empresas de que você é responsável</h2>
+    <ul class="pickco" aria-labelledby="pk7">
+      <li><a class="option demo-focus" href="#/empresa/plano?contratar=business&amp;periodo=anual&amp;origem=cadastro"><span class="oi"><i data-i="building-2" class="s24"></i></span><span class="grow"><h2>Café Aurora</h2><p>Plano atual: Grátis</p></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="option" href="#/empresa/plano"><span class="oi"><i data-i="building-2" class="s24"></i></span><span class="grow"><h2>Padaria Sol</h2><p>Plano atual: Ilimitado mensal</p><span class="st ok"><i data-i="circle-check"></i>Já está no plano Empresa ou acima</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul>
+    <div class="linkstack"><a class="btn btn-tertiary btn-sm" href="#/empresas/nova">Criar outra empresa com este plano</a><button class="btn btn-tertiary btn-sm">Seguir no Grátis</button></div>
+  </div>
+</template>
+
+<!-- ======================= 8. /contratar carregando ======================= -->
+<template id="t-pick-load" data-shell="bare">
+  <div class="pub-card" style="margin:0 auto;max-width:560px">
+    <div class="loadcard" role="status" aria-live="polite"><i data-i="loader-circle" class="spin"></i><p>Preparando a contratação…</p></div>
+  </div>
+</template>
+
+<!-- ======================= 9. /contratar offline ======================= -->
+<template id="t-pick-off" data-shell="bare" data-offline="1">
+  <div class="pub-card" style="margin:0 auto;max-width:560px">
+    <div class="notice n-offline" id="off9" role="status"><i data-i="cloud-off"></i><span>Sem conexão. A contratação fica disponível quando a internet voltar.</span></div>
+    <div class="stack" style="gap:6px"><h1 style="text-align:left" tabindex="-1">Para qual empresa?</h1><p class="muted">Escolha a empresa que vai contratar o plano Empresa anual.</p></div>
+    <h2 class="sr" id="pk9">Empresas de que você é responsável</h2>
+    <ul class="pickco" aria-labelledby="pk9">
+      <li><a class="option" aria-disabled="true" aria-describedby="off9"><span class="oi"><i data-i="building-2" class="s24"></i></span><span class="grow"><h2>Café Aurora</h2><p>Plano atual: Grátis</p></span></a></li>
+      <li><a class="option" aria-disabled="true" aria-describedby="off9"><span class="oi"><i data-i="building-2" class="s24"></i></span><span class="grow"><h2>Padaria Sol</h2><p>Plano atual: Equipe mensal</p><span class="st bad"><i data-i="lock"></i>Bloqueada por falta de pagamento</span></span></a></li>
+    </ul>
+    <div class="linkstack"><button class="btn btn-tertiary btn-sm">Seguir no Grátis</button></div>
+  </div>
+</template>
+
+<!-- ======================= Modais (fundo: página do plano) ======================= -->
+<template id="t-w1" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-overlay="o-w1">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-w1">
+  <p class="welcomedone"><i data-i="circle-check"></i>Conta e empresa criadas</p>
+  <p class="stepnum">Passo 1 de 4</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Contratar o plano Empresa</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="sumdl"><dt>Plano</dt><dd>Empresa</dd><dt>Periodicidade</dt><dd>Anual</dd><dt>Valor</dt><dd>R$&nbsp;959,00 por ano<span class="cap">equivale a R$&nbsp;79,92/mês</span></dd><dt>Quando vale</dt><dd>Assim que o pagamento for confirmado<span class="cap">vigência de 12 meses a partir da confirmação</span></dd></dl>
+  <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 15 equipes, 100 colaboradores e 25 cargos</p>
+  <div class="notice n-info"><i data-i="info"></i><span>Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.</span></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Pagar depois</button><button class="btn btn-primary btn-block demo-focus">Continuar</button></div>
+</template>
+
+<template id="t-wpix" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-overlay="o-wpix">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-wpix" data-wide="1">
+  <p class="stepnum">Passo 4 de 4</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com PIX</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="pix">
+    <div class="payamt"><span class="v">R$&nbsp;959,00</span><span class="cap muted">Empresa anual · vence em 04/12/2026</span></div>
+    <button class="btn btn-primary btn-block"><i data-i="copy"></i>Copiar código PIX</button>
+    <div class="field"><span class="lbl" id="wpxl">Código PIX (Copia e Cola)</span><p class="paycode" aria-labelledby="wpxl">00020126580014br.gov.bcb.pix0136c7d2e9a1-4b3f-4e2a-8d1c-5f9e0a7b6c32520400005303986540959.005802BR5917MERCADO BOM PRECO6009SAO PAULO62070503***6304A9F3</p></div>
+    <div class="qrwrap"><svg class="qr" role="img" aria-label="QR code PIX para pagar R$ 959,00" viewBox="0 0 25 25" shape-rendering="crispEdges"></svg><p class="cap muted hide-d">Para pagar de outro aparelho, escaneie o QR code.</p></div>
+    <p class="row sm valid"><i data-i="clock" class="s16 muted"></i>Válido até 04/12/2026 às 23:59.</p>
+  </div>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Ir para o app</button></div>
+</template>
+
+<template id="t-wboleto" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-overlay="o-wboleto">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-wboleto">
+  <p class="stepnum">Passo 4 de 4</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com boleto</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;959,00</span><span class="cap muted">Empresa anual</span></div>
+  <div class="field"><span class="lbl" id="wbll">Linha digitável</span><p class="paycode tnum" aria-labelledby="wbll">23793.38128 60082.677132 47000.063306 7 12340000095900</p></div>
+  <div class="stack" style="gap:8px">
+    <button class="btn btn-primary btn-block" aria-label="Copiar linha digitável"><i data-i="copy"></i>Copiar</button>
+    <a class="btn btn-secondary btn-block extl" href="#" target="_blank" rel="noopener"><i data-i="file-text"></i>Abrir boleto (PDF)<i data-i="external-link"></i><span class="sr">(abre em nova aba)</span></a>
+  </div>
+  <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Vence em 06/12/2026.</p>
+  <p class="cap muted">Depois de pago, o banco leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Ir para o app</button></div>
+</template>
+
+<template id="t-wcard" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-overlay="o-wcard">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-wcard">
+  <p class="stepnum">Passo 4 de 4</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;959,00</span><span class="cap muted">Empresa anual · renova todo ano no cartão</span></div>
+  <div class="notice n-info"><i data-i="shield-check"></i><span><strong>Você vai digitar o cartão no ambiente seguro do Asaas.</strong> O Pontua não vê nem guarda os dados do cartão.</span></div>
+  <a class="btn btn-primary btn-block extl" href="#" target="_blank" rel="noopener"><i data-i="credit-card"></i>Pagar com cartão<i data-i="external-link"></i><span class="sr">(abre em nova aba)</span></a>
+  <p class="cap muted">Depois de pagar, volte para esta aba. As renovações serão cobradas automaticamente neste cartão.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Ir para o app</button></div>
+</template>
+
+<template id="t-wpaid" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-overlay="o-wpaid">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-wpaid">
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pagamento confirmado</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="paid" role="status" aria-live="polite"><span class="circ"><i data-i="circle-check" class="s40"></i></span><span class="sr">Pagamento confirmado.</span><p class="b" style="font-size:1.0625rem">Tudo pronto: Mercado Bom Preço já está no plano Empresa.</p><p class="sm muted">Os limites novos já valem: até 15 equipes, 100 colaboradores e 25 cargos.</p><p class="cap muted">Vigência até 03/12/2027.</p></div>
+  <div class="sheet-f"><button class="btn btn-primary btn-block demo-focus">Começar a usar</button></div>
+</template>
+
+<template id="t-wdecl" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-overlay="o-wdecl">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-wdecl">
+  <p class="stepnum">Passo 3 de 4</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa anual</strong> · R$&nbsp;959,00</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method"><input type="radio" name="wpm"><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="wpm"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method on"><input type="radio" name="wpm" checked><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Pagamento não aprovado. Tente novamente.</strong> A empresa continua no plano Grátis. Tente outro cartão, outro meio ou pague depois.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Pagar depois</button><button class="btn btn-primary btn-block demo-focus"><i data-i="refresh-cw"></i>Tentar de novo</button></div>
+</template>
+
+<!-- ======================= Home — fragmento do ponto (responsável, empresa nova) ======================= -->
+<template id="frag-home">
+  <div class="htabs" role="tablist" aria-label="Tela principal">
+    <button class="htab" role="tab" aria-selected="true" tabindex="0"><i data-i="clock"></i>Meu ponto</button>
+    <button class="htab" role="tab" aria-selected="false" tabindex="-1"><i data-i="users"></i>Equipes</button>
+  </div>
+  <div role="tabpanel">
+    <div class="l2r">
+      <section class="stack" aria-label="Registrar ponto">
+        <div class="clockpanel on-dark">
+          <p class="date">quinta-feira, 3 de dezembro</p>
+          <time class="clock">08:01</time>
+          <p class="tz">Horário de Brasília</p>
+          <ol class="steps" aria-label="Jornada de hoje">
+            <li class="next"><span class="nm">Entrada</span><span class="tm">08:00</span></li>
+            <li class="todo"><span class="nm">Pausa</span><span class="tm">12:00</span></li>
+            <li class="todo"><span class="nm">Retorno</span><span class="tm">13:00</span></li>
+            <li class="todo"><span class="nm">Saída</span><span class="tm">17:00</span></li>
+          </ol>
+        </div>
+        <div class="punchzone">
+          <div class="punchwrap"><button class="punch" aria-label="Registrar ponto: Entrada, previsto 08:00"><i data-i="clock" class="s40"></i><span class="pl">Registrar ponto</span><span class="ps">Entrada · previsto 08:00</span></button></div>
+          <p class="punchhint">Nenhuma marcação hoje</p>
+        </div>
+      </section>
+      <section class="card"><div class="card-h"><h2>Marcações de hoje</h2><a class="btn btn-tertiary btn-sm" href="#/historico">Histórico</a></div>
+        <ol class="tl list">
+          <li class="next"><span class="dot"></span><span class="grow"><span class="nm">Entrada</span><span class="meta">Próxima · previsto 08:00</span></span><span class="tm subtle">—</span></li>
+          <li><span class="dot"></span><span class="grow"><span class="nm">Pausa</span><span class="meta">previsto 12:00</span></span><span class="tm subtle">—</span></li>
+          <li><span class="dot"></span><span class="grow"><span class="nm">Retorno</span><span class="meta">previsto 13:00</span></span><span class="tm subtle">—</span></li>
+          <li><span class="dot"></span><span class="grow"><span class="nm">Saída</span><span class="meta">previsto 17:00</span></span><span class="tm subtle">—</span></li>
+        </ol></section>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 16. Home — pagamento pendente ======================= -->
+<template id="t-hpend" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com">
+  <h1 class="sr" tabindex="-1">Início</h1>
+  <section class="intentban warn" role="status" aria-labelledby="ib16"><i data-i="hourglass"></i>
+    <div class="grow"><div class="tx"><p class="t" id="ib16" tabindex="-1">Pagamento do plano Empresa anual pendente.</p><p class="d">Até a confirmação, a empresa usa o plano Grátis. Veja as instruções, troque o meio de pagamento ou desista da contratação.</p></div>
+      <div class="acts"><a class="btn btn-primary btn-sm" href="#/empresa/plano?pagar=1" aria-label="Ver o pagamento pendente do plano Empresa anual">Ver pagamento</a></div></div>
+  </section>
+  <div data-frag="frag-home"></div>
+</template>
+
+<!-- ======================= 17. Home — pagamento vencido ======================= -->
+<template id="t-hover" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com">
+  <h1 class="sr" tabindex="-1">Início</h1>
+  <section class="intentban warn" role="status" aria-labelledby="ib17"><i data-i="triangle-alert"></i>
+    <div class="grow"><div class="tx"><p class="t" id="ib17">O pagamento do plano Empresa anual venceu.</p><p class="d">A empresa continua no plano Grátis. Gere uma nova cobrança ou escolha outro meio de pagamento.</p></div>
+      <div class="acts"><a class="btn btn-primary btn-sm demo-focus" href="#/empresa/plano?pagar=1" aria-label="Ver o pagamento vencido do plano Empresa anual">Ver pagamento</a></div></div>
+  </section>
+  <div data-frag="frag-home"></div>
+</template>
+
+<!-- ======================= 18. Home — contratação adiada ======================= -->
+<template id="t-hdef" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com">
+  <h1 class="sr" tabindex="-1">Início</h1>
+  <section class="intentban info" role="status" aria-labelledby="ib18"><i data-i="circle-arrow-up"></i>
+    <div class="grow"><div class="tx"><p class="t" id="ib18" tabindex="-1">Continue a contratação do plano Empresa anual.</p><p class="d">Por enquanto, a empresa está no plano Grátis.</p></div>
+      <div class="acts"><a class="btn btn-primary btn-sm" href="#/empresa/plano?contratar=business&amp;periodo=anual" aria-label="Continuar a contratação do plano Empresa anual">Continuar contratação</a><button class="btn btn-tertiary btn-sm demo-focus" aria-label="Dispensar o aviso de contratação do plano Empresa anual">Dispensar</button></div></div>
+  </section>
+  <div data-frag="frag-home"></div>
+</template>
+
+<!-- ======================= 19. Home — contratação adiada offline ======================= -->
+<template id="t-hoff" data-nav="ponto" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com" data-offline="1">
+  <h1 class="sr" tabindex="-1">Início</h1>
+  <section class="intentban info" role="status" aria-labelledby="ib19"><i data-i="circle-arrow-up"></i>
+    <div class="grow"><div class="tx"><p class="t" id="ib19">Continue a contratação do plano Empresa anual.</p><p class="d">Por enquanto, a empresa está no plano Grátis.</p></div>
+      <div class="acts"><a class="btn btn-primary btn-sm" aria-disabled="true" aria-describedby="why19" style="background:var(--pt-surface-2);color:var(--pt-text-disabled);box-shadow:none" aria-label="Continuar a contratação do plano Empresa anual">Continuar contratação</a><p class="why" id="why19">Disponível com conexão</p><button class="btn btn-tertiary btn-sm" aria-label="Dispensar o aviso de contratação do plano Empresa anual">Dispensar</button></div></div>
+  </section>
+  <div data-frag="frag-home"></div>
+</template>
+
+<!-- ======================= 20. /empresa — pagamento pendente ======================= -->
+<template id="t-emp" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-company="Mercado Bom Preço" data-me="Ana Souza|ana.souza@gmail.com">
+  <section class="intentban warn" role="status" aria-labelledby="ib20"><i data-i="hourglass"></i>
+    <div class="grow"><div class="tx"><p class="t" id="ib20">Pagamento do plano Empresa anual pendente.</p><p class="d">Até a confirmação, a empresa usa o plano Grátis. Veja as instruções, troque o meio de pagamento ou desista da contratação.</p></div>
+      <div class="acts"><a class="btn btn-primary btn-sm" href="#/empresa/plano?pagar=1" aria-label="Ver o pagamento pendente do plano Empresa anual">Ver pagamento</a></div></div>
+  </section>
+  <div class="page-head"><div><h1 tabindex="-1">Mercado Bom Preço</h1><p class="sub">Você é a responsável · 1 membro</p></div></div>
+  <div class="l2">
+    <ul class="card list">
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="briefcase"></i></span><span class="grow"><span class="b" style="display:block">Cargos e jornadas</span><span class="sm muted">1 cargo ativo</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Membros</span><span class="sm muted">1 ativo</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="user-plus"></i></span><span class="grow"><span class="b" style="display:block">Convites</span><span class="sm muted">Nenhum ativo</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="credit-card"></i></span><span class="grow"><span class="b" style="display:block">Plano</span><span class="sm muted">Grátis · pagamento do Empresa anual pendente</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="avatar" style="border-radius:12px"><i data-i="settings-2"></i></span><span class="grow"><span class="b" style="display:block">Configurações</span><span class="sm muted">Dados, fuso, limites e transferência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul>
+    <section class="card pad stack"><h2 class="t">Sobre a empresa</h2><dl class="dl"><dt>Fuso</dt><dd>Horário de Brasília</dd><dt>Plano</dt><dd>Grátis · Empresa anual aguardando pagamento</dd></dl></section>
+  </div>
+</template>
+
+<script>
+/* Só para o mockup: copia fragmentos repetidos (data-frag) para dentro dos templates antes de montar as molduras. */
+document.querySelectorAll("template").forEach(function (t) {
+  t.content.querySelectorAll("[data-frag]").forEach(function (el) {
+    el.outerHTML = document.getElementById(el.dataset.frag).innerHTML;
+  });
+});
+</script>
+<script src="mockup.js"></script>
+<script>
+/* Só para o mockup: desenha um QR fictício (não decodificável) nos <svg class="qr">. */
+(function () {
+  const N = 25; let seed = 11;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const finder = (x, y, r, c) => (r >= y && r < y + 7 && c >= x && c < x + 7);
+  const zone = (x, y, r, c) => (r >= y - 1 && r <= y + 7 && c >= x - 1 && c <= x + 7);
+  const inFinder = (r, c) => zone(0, 0, r, c) || zone(N - 7, 0, r, c) || zone(0, N - 7, r, c);
+  const finderOn = (r, c) => { for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) { if (finder(x, y, r, c)) { const a = r - y, b = c - x; return a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4); } } return false; };
+  let rects = "";
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const on = inFinder(r, c) ? finderOn(r, c) : (r === 6 || c === 6) ? (r + c) % 2 === 0 : rnd() > 0.52;
+    if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+  }
+  document.querySelectorAll("svg.qr").forEach((s) => { s.innerHTML = `<g fill="#000">${rects}</g>`; });
+})();
+</script>
+</body>
+</html>

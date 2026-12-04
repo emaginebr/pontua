@@ -127,6 +127,7 @@
     "login": {
       "title": "Entrar",
       "lead": "Use sua conta para registrar o ponto.",
+      "leadWithPlan": "Entre para contratar o plano escolhido.",
       "submit": "Entrar",
       "submitting": "Entrando…",
       "noAccount": "Não tem conta?",
@@ -152,7 +153,11 @@
       "registerHeadline": "Comece em menos de um minuto.",
       "registerText": "Crie sua conta e depois crie sua empresa ou entre por um convite.",
       "devices": "Funciona no celular e no computador",
-      "noInstall": "Sem instalar nada"
+      "noInstall": "Sem instalar nada",
+      "planHeadline": "Contrate o plano {{plan}} em três passos.",
+      "planStep1": "Crie sua conta",
+      "planStep2": "Crie a empresa",
+      "planStep3": "Pague com PIX, boleto ou cartão"
     },
     "fields": {
       "name": "Nome",
@@ -541,6 +546,10 @@
       "payLabel": "Pagar a renovação de {{value}}"
     },
     "newTitle": "Criar empresa",
+    "newWithPlan": {
+      "submit": "Criar empresa e continuar",
+      "submitting": "Criando empresa…"
+    },
     "settingsTitle": "Configurações",
     "settings": {
       "dataTitle": "Dados da empresa",
