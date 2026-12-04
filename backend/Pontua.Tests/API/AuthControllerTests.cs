@@ -18,7 +18,8 @@ public class AuthControllerTests
         var authService = new Mock<IAuthService>();
         authService.Setup(s => s.GoogleLoginAsync(It.IsAny<GoogleLoginInfo>()))
             .ThrowsAsync(new NotFoundException(AuthService.GOOGLE_LOGIN_DISABLED_MESSAGE));
-        var controller = new AuthController(authService.Object);
+        var controller = new AuthController(authService.Object, Mock.Of<IEmailVerificationService>(),
+            Mock.Of<IPasswordResetService>(), Mock.Of<IOnboardingService>());
 
         var result = await controller.Google(new GoogleLoginInfo { IdToken = "x" });
 

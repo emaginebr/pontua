@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{subject}}</title>
+<!--[if mso]>
+<noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
+<style>td, th, p, h1, a { font-family: Arial, sans-serif !important; }</style>
+<![endif]-->
+<style>
+  /* Pontua — layout dos emails transacionais (feature 007, T005). Direção "Expediente".
+     Tudo o que importa está INLINE; este bloco só faz ajustes progressivos
+     (celular, modo escuro, Outlook.com) em clientes que leem <style>. */
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  body { margin: 0 !important; padding: 0 !important; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+  table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+  img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+  a:focus-visible { outline: 3px solid #C2410C; outline-offset: 2px; }
+
+  @media only screen and (max-width: 620px) {
+    .pt-outer { padding: 16px 8px !important; }
+    .pt-pad { padding-left: 20px !important; padding-right: 20px !important; }
+    .pt-h1 { font-size: 22px !important; line-height: 30px !important; }
+    .pt-btn-t { width: 100% !important; }
+    .pt-btn-a { display: block !important; text-align: center !important; }
+    .pt-code { font-size: 30px !important; letter-spacing: 6px !important; }
+  }
+
+  /* Modo escuro (Apple Mail, iOS Mail, Outlook macOS/iOS, alguns webmails).
+     Clientes que invertem as cores sozinhos (Gmail app, Outlook.com) ignoram isto:
+     por isso o cabeçalho é texto (sem imagem) e todo texto tem cor sólida, nunca transparência. */
+  @media (prefers-color-scheme: dark) {
+    .pt-body { background-color: #0B1826 !important; }
+    .pt-card { background-color: #12263A !important; border-color: #27405A !important; }
+    .pt-text { color: #E6EDF3 !important; }
+    .pt-muted { color: #B4C2D0 !important; }
+    .pt-box { background-color: #1B3550 !important; }
+    .pt-code { color: #FFFFFF !important; }
+    .pt-warn { background-color: #2A2410 !important; }
+    .pt-link { color: #8CC4F5 !important; }
+    .pt-sep { border-color: #27405A !important; }
+    .pt-btn { border: 1px solid #8CC4F5 !important; }
+  }
+  [data-ogsc] .pt-body { background-color: #0B1826 !important; }
+  [data-ogsc] .pt-card { background-color: #12263A !important; border-color: #27405A !important; }
+  [data-ogsc] .pt-text { color: #E6EDF3 !important; }
+  [data-ogsc] .pt-muted { color: #B4C2D0 !important; }
+  [data-ogsc] .pt-box { background-color: #1B3550 !important; }
+  [data-ogsc] .pt-code { color: #FFFFFF !important; }
+  [data-ogsc] .pt-warn { background-color: #2A2410 !important; }
+  [data-ogsc] .pt-link { color: #8CC4F5 !important; }
+</style>
+</head>
+<body class="pt-body" style="margin:0;padding:0;background-color:#F3F6F9;">
+  <!-- Pré-cabeçalho: aparece na lista de mensagens, nunca no corpo. -->
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:#F3F6F9;">{{preheader}}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+
+  <div role="article" aria-roledescription="email" aria-label="{{subject}}" lang="pt-BR" dir="ltr">
+  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#F3F6F9" class="pt-body" style="width:100%;background-color:#F3F6F9;">
+    <tr>
+      <td align="center" class="pt-outer" style="padding:32px 16px;">
+        <!--[if mso]><table role="presentation" width="600" border="0" cellpadding="0" cellspacing="0" align="center"><tr><td><![endif]-->
+        <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;margin:0 auto;">
+
+          <!-- Cartão -->
+          <tr>
+            <td>
+              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" class="pt-card" style="width:100%;border-collapse:separate;background-color:#FFFFFF;border:1px solid #DDE4EB;border-top:4px solid #022B4D;border-radius:16px;">
+                <!-- Cabeçalho: wordmark só em texto (sem imagem: a imagem quebrava em clientes de email como o Gmail) -->
+                <tr>
+                  <td class="pt-pad" style="padding:28px 40px 0 40px;">
+                    <a href="{{appUrl}}" class="pt-text" style="font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:22px;line-height:44px;font-weight:700;color:#022B4D;text-decoration:none;">Pontua</a>
+                  </td>
+                </tr>
+                <!-- Conteúdo do tipo de email -->
+                <tr>
+                  <td class="pt-pad pt-text" style="padding:24px 40px 32px 40px;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;line-height:24px;color:#0A2540;">
+{{@content}}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Rodapé -->
+          <tr>
+            <td class="pt-pad" style="padding:24px 40px 8px 40px;text-align:center;">
+              <p class="pt-muted" style="margin:0 0 8px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:18px;font-weight:700;color:#44586C;">Pontua · ponto eletrônico pelo celular</p>
+              <p class="pt-muted" style="margin:0 0 8px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:18px;color:#44586C;">Este é um email automático, enviado para {{recipientEmail}}. Não responda a esta mensagem.</p>
+              <p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:13px;line-height:18px;"><a href="{{appUrl}}" class="pt-link" style="color:#0A5394;text-decoration:underline;">Abrir o Pontua</a></p>
+            </td>
+          </tr>
+
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+  </div>
+</body>
+</html>

@@ -316,7 +316,7 @@ describe("TeamDetailPage", () => {
     expect(within(dialog).getByLabelText("Equipe")).toHaveValue("Loja Centro");
     await within(dialog).findByRole("option", { name: "Padeiro" });
     await user.selectOptions(within(dialog).getByLabelText("Cargo"), "6");
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
 
     const done = await screen.findByRole("dialog", { name: "Convite criado" });
     expect(within(done).getByText(/na equipe Loja Centro/)).toBeInTheDocument();

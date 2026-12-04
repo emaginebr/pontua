@@ -44,4 +44,12 @@ public class InvitationInfo
 
     [JsonPropertyName("createdAt")]
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>007 (R-09): email do convidado (nulo = convite só por link).</summary>
+    [JsonPropertyName("inviteeEmail")]
+    public string? InviteeEmail { get; set; }
+
+    /// <summary>007 (R-09): último envio do email do convite (UTC; reenvio ≥ 60 s).</summary>
+    [JsonPropertyName("emailSentAt")]
+    public DateTime? EmailSentAt { get; set; }
 }

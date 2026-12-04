@@ -1,0 +1,17 @@
+Mudança de plano confirmada
+
+Olá, {{firstName}}.
+
+Você confirmou a mudança do plano da empresa {{companyName}} de {{currentPlan}} para {{newPlan}}.
+
+Empresa: {{companyName}}
+De: {{currentPlan}}
+Para: {{newPlan}}
+Vale a partir de: {{#effectiveDate}}{{effectiveDate}}{{/effectiveDate}}{{^effectiveDate}}agora{{/effectiveDate}}
+
+{{#effectiveDate}}Até {{effectiveDate}}, a empresa continua com tudo o que o plano {{currentPlan}} oferece. Mudou de ideia? Você pode cancelar a mudança até essa data em Empresa › Plano.{{/effectiveDate}}{{^effectiveDate}}A mudança já vale. Os limites do plano {{newPlan}} passam a valer a partir de agora.{{/effectiveDate}}
+
+Ver o plano da empresa:
+{{appUrl}}/empresa/plano
+
+Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.

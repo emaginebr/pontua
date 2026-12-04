@@ -16,3 +16,8 @@
 
 Valores de `periodo`: os mesmos de `PERIOD_VALUES` da `PlanPage` (`mensal`/`anual`). Valores de
 `plano`/`contratar`: `team`, `business`, `unlimited`; qualquer outro é ignorado.
+
+> **Feature 007**: para contas novas, o cadastro com plano escolhido na landing passa pelo assistente
+> (`/cadastro` → `/cadastro/verificar` → `/cadastro/empresa` → `/cadastro/plano` (pré-selecionado
+> pela intenção) → `/cadastro/pagamento` → `/cadastro/concluir`). `/contratar` continua valendo para
+> contas existentes (US3 desta feature). Ver `specs/007-emails-cadastro-assistente/contracts/ui-routes.md`.

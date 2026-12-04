@@ -48,6 +48,7 @@ public partial class SubscriptionService : ISubscriptionService
     private readonly IPaymentGatewayAppService _paymentGateway;
     private readonly IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent> _billingRepository;
     private readonly IValidator<PlanChangeInsertInfo> _changeValidator;
+    private readonly IEmailOutbox _emailOutbox;
     private readonly ILogger<SubscriptionService> _logger;
 
     public SubscriptionService(
@@ -61,6 +62,7 @@ public partial class SubscriptionService : ISubscriptionService
         IPaymentGatewayAppService paymentGateway,
         IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent> billingRepository,
         IValidator<PlanChangeInsertInfo> changeValidator,
+        IEmailOutbox emailOutbox,
         ILogger<SubscriptionService> logger)
     {
         _subscriptionRepository = subscriptionRepository;
@@ -73,6 +75,7 @@ public partial class SubscriptionService : ISubscriptionService
         _paymentGateway = paymentGateway;
         _billingRepository = billingRepository;
         _changeValidator = changeValidator;
+        _emailOutbox = emailOutbox;
         _logger = logger;
     }
 
@@ -509,7 +512,7 @@ public partial class SubscriptionService : ISubscriptionService
 
         await RecordAsync(subscription.CompanyId, kind, fromPlan, fromPeriod, payment.Plan, payment.BillingPeriod,
             payment.AmountCents, PaymentResult.Approved, payment.ProviderPaymentId, payment.CreatedByUserId, at,
-            paymentId: payment.PaymentId);
+            paymentId: payment.PaymentId, validUntil: subscription.CurrentPeriodEnd);
         _logger.LogInformation("Empresa {CompanyId} passou de {FromPlan}/{FromPeriod} para {Plan}/{Period} ({Kind}) pela cobrança {PaymentId}.",
             subscription.CompanyId, fromPlan, fromPeriod, payment.Plan, payment.BillingPeriod, kind, payment.PaymentId);
 
@@ -857,7 +860,11 @@ public partial class SubscriptionService : ISubscriptionService
         MaxPositions = limits.MaxPositions
     };
 
-    private Task<PlanChange> RecordAsync(
+    /// <summary>
+    /// Grava o histórico (ponto único, 004 › FR-004) e, para as ações do responsável, enfileira o email de plano na
+    /// mesma transação (007, R-10 / T028) — ver <see cref="EnqueuePlanEmailAsync"/>.
+    /// </summary>
+    private async Task<PlanChange> RecordAsync(
         long companyId,
         PlanChangeKind kind,
         PlanCode? fromPlan,
@@ -870,8 +877,11 @@ public partial class SubscriptionService : ISubscriptionService
         long? changedByUserId,
         DateTime createdAt,
         DateTime? effectiveAt = null,
-        long? paymentId = null) =>
-        _subscriptionRepository.InsertChangeAsync(new PlanChange
+        long? paymentId = null,
+        DateTime? validUntil = null,
+        bool ownerDowngradeNow = false)
+    {
+        var change = await _subscriptionRepository.InsertChangeAsync(new PlanChange
         {
             CompanyId = companyId,
             Kind = kind,
@@ -887,6 +897,79 @@ public partial class SubscriptionService : ISubscriptionService
             EffectiveAt = effectiveAt,
             PaymentId = paymentId
         });
+        await EnqueuePlanEmailAsync(change, validUntil, ownerDowngradeNow);
+        return change;
+    }
+
+    /// <summary>
+    /// Emails de plano (007, R-10; FR-022–FR-024), só para ações do responsável, ao responsável atual da empresa, com
+    /// dedupe <c>plan:{planChangeId}</c>:
+    /// <list type="bullet">
+    /// <item><c>Upgrade</c>/<c>PeriodChange</c> aprovados (cartão síncrono, webhook ou reconciliação — todos passam por
+    /// <see cref="ActivateChangeAsync"/>) → <c>plan-upgraded</c>;</item>
+    /// <item><c>DowngradeScheduled</c> → <c>plan-downgrade-scheduled</c> com a data no fuso da empresa;</item>
+    /// <item>Grátis imediato com a empresa bloqueada (<c>DowngradeApplied</c> pedido pelo responsável) →
+    /// <c>plan-downgrade-scheduled</c> sem data ("agora");</item>
+    /// <item><c>DowngradeCanceled</c> → <c>plan-downgrade-canceled</c>.</item>
+    /// </list>
+    /// Nada para <c>Initial</c>, <c>Renewal</c>, <c>DowngradeApplied</c> do sistema, <c>Blocked</c>, <c>Unblocked</c> e
+    /// tentativas recusadas. Sem CPF/CNPJ nem dados de cobrança no payload (FR-029).
+    /// </summary>
+    private async Task EnqueuePlanEmailAsync(PlanChange change, DateTime? validUntil, bool ownerDowngradeNow)
+    {
+        EmailType? type = change.Kind switch
+        {
+            PlanChangeKind.Upgrade or PlanChangeKind.PeriodChange when change.PaymentResult == PaymentResult.Approved
+                => EmailType.PlanUpgraded,
+            PlanChangeKind.DowngradeScheduled => EmailType.PlanDowngradeScheduled,
+            PlanChangeKind.DowngradeApplied when ownerDowngradeNow => EmailType.PlanDowngradeScheduled,
+            PlanChangeKind.DowngradeCanceled => EmailType.PlanDowngradeCanceled,
+            _ => null
+        };
+        if (type == null)
+            return;
+
+        var company = await RequireCompanyAsync(change.CompanyId);
+        var owner = await _userRepository.GetByIdAsync(company.OwnerUserId);
+        if (owner == null || string.IsNullOrWhiteSpace(owner.Email))
+        {
+            _logger.LogWarning("Email {Type} da troca {PlanChangeId} não enfileirado: empresa {CompanyId} sem responsável com email.",
+                type, change.PlanChangeId, change.CompanyId);
+            return;
+        }
+
+        var from = EmailValues.PlanName(change.FromPlan ?? change.ToPlan, change.FromBillingPeriod);
+        var to = EmailValues.PlanName(change.ToPlan, change.ToBillingPeriod);
+        var values = new Dictionary<string, string>
+        {
+            ["firstName"] = EmailValues.FirstName(owner.Name),
+            ["companyName"] = company.Name
+        };
+        switch (type.Value)
+        {
+            case EmailType.PlanUpgraded:
+                values["previousPlan"] = from;
+                values["newPlan"] = to;
+                values["amount"] = EmailValues.Amount(change.AmountCents, change.ToBillingPeriod);
+                values["validUntil"] = validUntil == null ? string.Empty : EmailValues.Date(_companyClock, validUntil.Value, company.TimeZone);
+                break;
+            case EmailType.PlanDowngradeScheduled:
+                values["currentPlan"] = from;
+                values["newPlan"] = to;
+                // Vazio = vale agora (Grátis imediato com a empresa bloqueada).
+                values["effectiveDate"] = ownerDowngradeNow || change.EffectiveAt == null
+                    ? string.Empty
+                    : EmailValues.Date(_companyClock, change.EffectiveAt.Value, company.TimeZone);
+                break;
+            case EmailType.PlanDowngradeCanceled:
+                values["currentPlan"] = from;
+                values["canceledPlan"] = to;
+                break;
+        }
+
+        await _emailOutbox.EnqueueAsync(type.Value, owner.Email, owner.Name, values,
+            dedupeKey: $"plan:{change.PlanChangeId}", companyId: change.CompanyId, userId: owner.UserId);
+    }
 
     private async Task<Company> RequireCompanyAsync(long companyId) =>
         await _companyRepository.GetByIdAsync(companyId)

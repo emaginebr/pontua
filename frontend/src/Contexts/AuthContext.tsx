@@ -1,10 +1,11 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { setUnauthorizedHandler, toErrorMessage } from "../Services/apiClient";
+import { setEmailNotVerifiedHandler, setUnauthorizedHandler, toErrorMessage } from "../Services/apiClient";
 import {
   AUTH_STORAGE_KEY,
   clearStoredCompany,
   clearStoredSession,
+  normalizeUserInfo,
   readStoredSession,
   saveReturnTo,
   writeStoredSession,
@@ -16,9 +17,12 @@ import type {
   AuthSession,
   GoogleLoginInput,
   LoginInput,
+  OnboardingInfo,
+  PasswordResetInput,
   PasswordUpdateInput,
   RegisterInput,
   UserInfo,
+  VerificationSendResult,
 } from "../types/auth";
 
 /** Maior atraso aceito por `setTimeout` (~24,8 dias). */
@@ -42,8 +46,31 @@ export interface AuthContextType {
   loginWithGoogle: (idToken: string) => Promise<AuthResult>;
   logout: () => void;
   updateName: (name: string) => Promise<UserInfo>;
-  updatePassword: (data: PasswordUpdateInput) => Promise<void>;
+  /** Troca/define a senha e aplica o token novo (as outras sessões são encerradas) */
+  updatePassword: (data: PasswordUpdateInput) => Promise<AuthResult>;
   refreshMe: () => Promise<UserInfo>;
+  /** (Re)envia o código de validação do email */
+  sendVerification: () => Promise<VerificationSendResult>;
+  /** Valida o código e troca o token pelo novo, sem a restrição de email */
+  confirmVerification: (code: string) => Promise<AuthResult>;
+  /** Troca o email ainda não validado e envia código novo */
+  changeVerificationEmail: (email: string) => Promise<VerificationSendResult>;
+  /** Pede o link de redefinição de senha (anônimo, resposta sempre genérica) */
+  forgotPassword: (email: string) => Promise<void>;
+  /** Redefine a senha com o token do link (anônimo) */
+  resetPassword: (data: PasswordResetInput) => Promise<void>;
+  /** Encerra o assistente de cadastro */
+  completeOnboarding: () => Promise<void>;
+  /**
+   * Atualiza só no aparelho o passo do assistente (ex.: empresa criada → `plan`), sem esperar o
+   * `GET me`; a próxima leitura do servidor continua sendo a fonte da verdade
+   */
+  updateOnboarding: (patch: Partial<OnboardingInfo>) => void;
+  /**
+   * Troca a sessão pelo `AuthResult` devolvido por outra rota (ex.: aceite de convite que validou
+   * o email — token novo sem a restrição, feature 007)
+   */
+  startSession: (result: AuthResult) => void;
   /**
    * Avisa quando a sessão de um usuário termina (caches de leitura). A fila de marcações offline
    * não escuta este evento: ela nunca é apagada no logout/401 (research R-07 › Atualização).
@@ -58,7 +85,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const toSession = (result: AuthResult): AuthSession => ({
   token: result.token,
   expiresAt: result.expiresAt,
-  user: result.user,
+  user: normalizeUserInfo(result.user),
 });
 
 /** Rota atual relativa ao `basename` do roteador (para `returnTo`). */
@@ -196,7 +223,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     (user: UserInfo) => {
       const current = sessionRef.current;
       if (!current) return;
-      const next: AuthSession = { ...current, user };
+      const next: AuthSession = { ...current, user: normalizeUserInfo(user) };
       writeStoredSession(next);
       applySession(next);
     },
@@ -220,21 +247,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [replaceUser, handleError],
   );
 
+  // A senha nova incrementa a versão da sessão: o token antigo deixa de valer (007)
   const updatePassword = useCallback(
-    async (data: PasswordUpdateInput): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-        await authService.updatePassword(data);
-        const current = sessionRef.current;
-        if (current && !current.user.hasPassword) replaceUser({ ...current.user, hasPassword: true });
-      } catch (err) {
-        handleError(err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [replaceUser, handleError],
+    (data: PasswordUpdateInput) => runAuth(() => authService.updatePassword(data)),
+    [runAuth],
   );
 
   const refreshMe = useCallback(async (): Promise<UserInfo> => {
@@ -247,6 +263,82 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return handleError(err);
     }
   }, [replaceUser, handleError]);
+
+  /** Executa uma ação com `loading`/`error`, sem mexer na sessão. */
+  const run = useCallback(
+    async <T,>(action: () => Promise<T>): Promise<T> => {
+      try {
+        setLoading(true);
+        setError(null);
+        return await action();
+      } catch (err) {
+        return handleError(err);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [handleError],
+  );
+
+  const sendVerification = useCallback(() => run(() => authService.sendVerification()), [run]);
+
+  const confirmVerification = useCallback(
+    (code: string) => runAuth(() => authService.confirmVerification(code)),
+    [runAuth],
+  );
+
+  const changeVerificationEmail = useCallback(
+    (email: string) =>
+      run(async () => {
+        const result = await authService.changeVerificationEmail(email);
+        const current = sessionRef.current;
+        if (current) replaceUser({ ...current.user, email, emailVerified: false });
+        return result;
+      }),
+    [run, replaceUser],
+  );
+
+  const forgotPassword = useCallback((email: string) => run(() => authService.forgotPassword(email)), [run]);
+
+  const resetPassword = useCallback(
+    (data: PasswordResetInput) => run(() => authService.resetPassword(data)),
+    [run],
+  );
+
+  const completeOnboarding = useCallback(
+    () =>
+      run(async () => {
+        await authService.completeOnboarding();
+        const current = sessionRef.current;
+        if (current) {
+          replaceUser({ ...current.user, onboarding: { ...current.user.onboarding, pending: false, step: "done" } });
+        }
+      }),
+    [run, replaceUser],
+  );
+
+  const updateOnboarding = useCallback(
+    (patch: Partial<OnboardingInfo>) => {
+      const current = sessionRef.current;
+      if (!current) return;
+      replaceUser({ ...current.user, onboarding: { ...current.user.onboarding, ...patch } });
+    },
+    [replaceUser],
+  );
+
+  // 403 `email_not_verified`: marca a conta como não validada para os guardas redirecionarem
+  const markEmailNotVerified = useCallback(() => {
+    const current = sessionRef.current;
+    if (!current) return;
+    const { user } = current;
+    if (user.emailVerificationRequired && !user.emailVerified) return;
+    replaceUser({ ...user, emailVerified: false, emailVerificationRequired: true });
+  }, [replaceUser]);
+
+  useEffect(() => {
+    setEmailNotVerifiedHandler(markEmailNotVerified);
+    return () => setEmailNotVerifiedHandler(null);
+  }, [markEmailNotVerified]);
 
   const onLogout = useCallback((listener: LogoutListener) => {
     const listeners = logoutListeners.current;
@@ -275,6 +367,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       updateName,
       updatePassword,
       refreshMe,
+      sendVerification,
+      confirmVerification,
+      changeVerificationEmail,
+      forgotPassword,
+      resetPassword,
+      completeOnboarding,
+      updateOnboarding,
+      startSession,
       onLogout,
       clearError,
       clearSessionExpired,
@@ -291,6 +391,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       updateName,
       updatePassword,
       refreshMe,
+      sendVerification,
+      confirmVerification,
+      changeVerificationEmail,
+      forgotPassword,
+      resetPassword,
+      completeOnboarding,
+      updateOnboarding,
+      startSession,
       onLogout,
       clearError,
       clearSessionExpired,

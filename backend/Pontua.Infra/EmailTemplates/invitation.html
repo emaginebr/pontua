@@ -1,0 +1,50 @@
+<!-- subject: {{inviterName}} convidou você para {{companyName}} no Pontua -->
+<!-- preheader: Aceite o convite para registrar seu ponto como {{positionName}}. Vale até {{expiresAt}}. -->
+<h1 class="pt-text pt-h1" style="margin:0 0 16px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:24px;line-height:32px;font-weight:700;color:#0A2540;">Você foi convidado para {{companyName}}</h1>
+<p class="pt-text" style="margin:0 0 16px 0;font-size:16px;line-height:24px;color:#0A2540;">Olá.</p>
+<p class="pt-text" style="margin:0 0 20px 0;font-size:16px;line-height:24px;color:#0A2540;"><strong>{{inviterName}}</strong> convidou você para entrar em <strong>{{companyName}}</strong> no Pontua, o app de ponto eletrônico da empresa.</p>
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#EAF0F5" class="pt-box" style="width:100%;margin:0 0 24px 0;background-color:#EAF0F5;border-radius:12px;">
+  <tr>
+    <td style="padding:12px 20px;">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0" aria-label="Dados do convite" style="width:100%;">
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Empresa</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{companyName}}</td>
+        </tr>
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Cargo</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{positionName}}</td>
+        </tr>
+        {{#teamName}}<tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Equipe</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{teamName}}</td>
+        </tr>{{/teamName}}
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Convite de</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{inviterName}}</td>
+        </tr>
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Vale até</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{expiresAt}}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" class="pt-btn-t" style="border-collapse:separate;margin:0 0 20px 0;">
+  <tr>
+    <td align="center" bgcolor="#0A5394" class="pt-btn" style="border-radius:12px;background-color:#0A5394;">
+      <a href="{{inviteUrl}}" class="pt-btn-a" style="display:inline-block;padding:14px 28px;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;line-height:20px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px;">Aceitar convite</a>
+    </td>
+  </tr>
+</table>
+<p class="pt-text" style="margin:0 0 20px 0;font-size:16px;line-height:24px;color:#0A2540;">Crie sua conta com este email (<strong>{{recipientEmail}}</strong>) para entrar direto na empresa, sem precisar confirmar o email de novo.</p>
+<p class="pt-muted" style="margin:0 0 4px 0;font-size:14px;line-height:20px;color:#44586C;">Se o botão não funcionar, copie e cole este endereço no navegador:</p>
+<p style="margin:0 0 24px 0;font-size:14px;line-height:20px;word-break:break-all;"><a href="{{inviteUrl}}" class="pt-link" style="color:#0A5394;text-decoration:underline;">{{inviteUrl}}</a></p>
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;">
+  <tr>
+    <td class="pt-sep" style="border-top:1px solid #DDE4EB;padding-top:16px;">
+      <p class="pt-muted" style="margin:0;font-size:14px;line-height:20px;color:#44586C;"><strong>Não esperava este convite?</strong> Ignore esta mensagem. Ninguém entra na empresa sem aceitar o convite.</p>
+    </td>
+  </tr>
+</table>

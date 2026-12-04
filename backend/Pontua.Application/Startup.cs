@@ -1,6 +1,11 @@
+using Microsoft.AspNetCore.Http;
+using System.Security.Claims;
 using System.Text;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Pontua.Application.Json;
+using Pontua.Application.RateLimiting;
 using Pontua.Domain.Interfaces;
 using Pontua.Domain.Models;
 using Pontua.Domain.Services;
@@ -20,6 +26,7 @@ using Pontua.Infra.Context;
 using Pontua.Infra.Interfaces.AppServices;
 using Pontua.Infra.Interfaces.Repository;
 using Pontua.Infra.Repository;
+using Pontua.Infra.Workers;
 
 namespace Pontua.Application;
 
@@ -44,6 +51,8 @@ public static class Startup
         services.Configure<DatabaseSettings>(configuration.GetSection(DATABASE_SECTION));
         services.Configure<PaymentSettings>(configuration.GetSection(PaymentSettings.SECTION));
         services.Configure<AsaasSettings>(configuration.GetSection(AsaasSettings.SECTION_NAME));
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SECTION_NAME));             // 007
+        services.Configure<MailerSendSettings>(configuration.GetSection(MailerSendSettings.SECTION_NAME));   // 007
 
         // DbContext e transação
         var connectionString = configuration.GetConnectionString(CONNECTION_STRING_NAME) ?? string.Empty;
@@ -62,11 +71,20 @@ public static class Startup
         services.AddScoped<IPunchRepository<Punch, PunchStatusChange>, PunchRepository>();
         services.AddScoped<ISubscriptionRepository<CompanySubscription, PlanChange>, SubscriptionRepository>();
         services.AddScoped<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent>, BillingRepository>(); // 005
+        services.AddScoped<IEmailVerificationRepository<EmailVerification>, EmailVerificationRepository>(); // 007
+        services.AddScoped<IPasswordResetRepository<PasswordReset>, PasswordResetRepository>();             // 007
+        services.AddScoped<IEmailMessageRepository<EmailMessage>, EmailMessageRepository>();                // 007
 
         // AppServices
         services.AddScoped<IGoogleTokenAppService, GoogleTokenAppService>();
         // 005 (R-09): Payment:Provider escolhe a porta de pagamento (Asaas ou simulado), validado na subida.
         services.AddPontuaPayment(configuration, environment);
+        // 007 (R-01/R-02/R-03): Email:Provider escolhe a porta de envio (MailerSend ou log), validado na subida; outbox
+        // e dispatcher em segundo plano.
+        services.AddPontuaEmail(configuration, environment);
+        // 007 (R-06): versão de sessão com cache em memória de 60 s (validação do JWT sem ir ao banco a cada requisição).
+        services.AddMemoryCache();
+        services.AddScoped<ISessionVersionStore, SessionVersionStore>();
 
         // Validators (FluentValidation) do Domain
         services.AddValidatorsFromAssembly(typeof(DateRangeResolver).Assembly, ServiceLifetime.Scoped);
@@ -95,12 +113,17 @@ public static class Startup
         services.AddScoped<IPlanLimitGuard, PlanLimitGuard>();          // 004: limites do plano
         services.AddScoped<IPaymentEventService, PaymentEventService>(); // 005: webhook e reconciliação
         services.AddScoped<IBillingService, BillingService>();          // 005: dados de cobrança e cobranças
+        services.AddScoped<IEmailVerificationService, EmailVerificationService>(); // 007: código de validação do email
+        services.AddScoped<IOnboardingService, OnboardingService>();               // 007: assistente de cadastro
+        services.AddScoped<IPasswordResetService, PasswordResetService>();         // 007: recuperação de senha
 
         // JSON da API: camelCase, enums como string camelCase, horários HH:mm.
         services.Configure<JsonOptions>(options => options.JsonSerializerOptions.ConfigurePontuaJson());
 
         services.AddPontuaAuthentication(configuration);
         services.AddPontuaCors(configuration, environment);
+        services.AddPontuaRateLimiting();
+        services.AddPontuaForwardedHeaders();
 
         // GET /health inclui a conexão com o PostgreSQL.
         services.AddHealthChecks().AddNpgSql(_ => connectionString, name: "postgresql", tags: new[] { "db" });
@@ -171,6 +194,127 @@ public static class Startup
     }
 
     /// <summary>
+    /// Envio de email (007, R-01/R-02/R-03): <c>Email:Provider</c> = <c>mailersend</c> registra o
+    /// <see cref="MailerSendAppService"/> (HttpClient nomeado com URL e timeout e, no lugar dos loggers padrão, o
+    /// <see cref="MailerSendHttpClientLogger"/> — sem headers nem corpo) atrás do <see cref="MailerSendEmailAppService"/>;
+    /// <c>log</c> (padrão fora de Production) registra o <see cref="LogEmailAppService"/>. A subida falha — com mensagens
+    /// que nomeiam o item, nunca o valor — com provedor desconhecido, Production sem <c>mailersend</c> ou MailerSend sem
+    /// token/remetente. Registra também o outbox e, se <c>Email:DispatcherEnabled</c>, o <see cref="EmailDispatcherService"/>.
+    /// Registra também o <see cref="EmailTemplateRenderer"/> (templates embutidos, R-04).
+    /// </summary>
+    public static void AddPontuaEmail(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        var email = configuration.GetSection(EmailSettings.SECTION_NAME).Get<EmailSettings>() ?? new EmailSettings();
+        var mailerSend = configuration.GetSection(MailerSendSettings.SECTION_NAME).Get<MailerSendSettings>() ?? new MailerSendSettings();
+        EnsureEmailConfiguration(email, mailerSend, environment.IsProduction());
+
+        services.AddSingleton<IEmailDispatchSignal, EmailDispatchSignal>();
+        // R-04: templates embutidos em Pontua.Infra/EmailTemplates/ (lidos uma vez; appUrl = App:FrontendBaseUrl).
+        services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
+        services.AddScoped<IEmailOutbox, EmailOutbox>();
+
+        if (email.UsesMailerSend)
+        {
+            services.AddHttpClient(MailerSendAppService.HTTP_CLIENT_NAME, (sp, client) =>
+            {
+                var settings = sp.GetRequiredService<IOptions<MailerSendSettings>>().Value;
+                client.BaseAddress = new Uri(settings.ResolveApiUrl());
+                client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
+            })
+                // Os loggers padrão gravariam a URL e, em Trace, headers: saem todos; fica o log próprio, sem token nem corpo.
+                .RemoveAllLoggers()
+                .AddLogger(sp => new MailerSendHttpClientLogger(sp.GetRequiredService<ILogger<MailerSendHttpClientLogger>>()));
+            services.AddScoped<IMailerSendAppService, MailerSendAppService>();
+            services.AddScoped<IEmailAppService, MailerSendEmailAppService>();
+        }
+        else
+        {
+            var showContent = environment.IsDevelopment(); // R-02: código/link visíveis no log só em Development
+            services.AddSingleton(sp => new LogEmailAppService(sp.GetRequiredService<ILogger<LogEmailAppService>>(), showContent));
+            services.AddSingleton<IEmailAppService>(sp => sp.GetRequiredService<LogEmailAppService>());
+        }
+
+        if (email.DispatcherEnabled)
+            services.AddHostedService<EmailDispatcherService>();
+    }
+
+    /// <summary>Recusa a configuração de email inválida; a mensagem lista os itens, nunca os valores.</summary>
+    public static void EnsureEmailConfiguration(EmailSettings email, MailerSendSettings mailerSend, bool isProduction)
+    {
+        var errors = email.Validate(isProduction).ToList();
+        if (errors.Count == 0 && email.UsesMailerSend)
+            errors.AddRange(mailerSend.Validate());
+        if (errors.Count > 0)
+            throw new InvalidOperationException("Configuração de email inválida: " + string.Join(" ", errors));
+    }
+
+    /// <summary>Registra na subida o provedor de email — nunca o token.</summary>
+    public static void LogEmailProvider(this IServiceProvider serviceProvider)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Startup).FullName!);
+        var emailAppService = scope.ServiceProvider.GetRequiredService<IEmailAppService>();
+        if (emailAppService.Provider == EmailSettings.PROVIDER_LOG)
+        {
+            logger.LogWarning("Email em modo LOG: nenhum email é enviado (só para desenvolvimento e testes).");
+            return;
+        }
+
+        var mailerSend = scope.ServiceProvider.GetRequiredService<IOptions<MailerSendSettings>>().Value;
+        var from = mailerSend.FromEmail.Trim();
+        logger.LogInformation("Email pela MailerSend ({ApiUrl}), remetente no domínio {Domain}.",
+            mailerSend.ResolveApiUrl(), from[(from.LastIndexOf('@') + 1)..]);
+    }
+
+    /// <summary>
+    /// Rate limiter nativo (007, R-07): políticas <see cref="RateLimitPolicies.AUTH_ANON"/> (IP, 10/min) e
+    /// <see cref="RateLimitPolicies.AUTH_VERIFY"/> (usuário, 20/10 min), aplicadas por atributo nos endpoints.
+    /// </summary>
+    public static void AddPontuaRateLimiting(this IServiceCollection services)
+    {
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = RateLimitPolicies.OnRejectedAsync;
+            options.AddPolicy(RateLimitPolicies.AUTH_ANON, new AuthAnonRateLimitPolicy());
+            options.AddPolicy(RateLimitPolicies.AUTH_VERIFY, new AuthVerifyRateLimitPolicy());
+        });
+    }
+
+    /// <summary>
+    /// IP real do cliente atrás do ingress (007, R-07): aceita <c>X-Forwarded-For</c>/<c>X-Forwarded-Proto</c> do proxy
+    /// imediatamente anterior (<c>ForwardLimit = 1</c> — usa só o último salto, que o cliente não controla). As redes
+    /// conhecidas são limpas porque o IP do ingress no cluster não é fixo.
+    /// </summary>
+    public static void AddPontuaForwardedHeaders(this IServiceCollection services)
+    {
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardLimit = 1;
+            options.KnownNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+    }
+
+    /// <summary>
+    /// Confere a claim <c>sv</c> do token com a versão de sessão atual do usuário (007, R-06). Falso → 401: usuário
+    /// inexistente, <c>sub</c>/<c>sv</c> inválidos ou sessão encerrada (redefinição/troca de senha). Token sem <c>sv</c>
+    /// (emitido antes da 007) vale como a versão inicial.
+    /// </summary>
+    public static async Task<bool> IsSessionCurrentAsync(ClaimsPrincipal principal, ISessionVersionStore store,
+        CancellationToken cancellationToken = default)
+    {
+        if (!long.TryParse(principal.FindFirst("sub")?.Value, out var userId))
+            return false;
+        var tokenVersion = TokenService.ReadSessionVersion(principal);
+        if (tokenVersion == null)
+            return false;
+        var current = await store.GetAsync(userId, cancellationToken);
+        return current != null && current.Value == tokenVersion.Value;
+    }
+
+    /// <summary>
     /// Aplica as migrações pendentes do <see cref="PontuaContext"/> somente quando <c>Database:MigrateOnStartup</c>
     /// é <c>true</c> (homologação/Docker). Nos demais ambientes não faz nada.
     /// </summary>
@@ -221,6 +365,17 @@ public static class Startup
                     ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                     ClockSkew = TimeSpan.FromMinutes(1),
                     NameClaimType = "name"
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    // 007 (R-06): sessão encerrada pela troca/redefinição de senha → 401 (cache de 60 s por usuário).
+                    OnTokenValidated = async context =>
+                    {
+                        var store = context.HttpContext.RequestServices.GetRequiredService<ISessionVersionStore>();
+                        if (context.Principal == null
+                            || !await IsSessionCurrentAsync(context.Principal, store, context.HttpContext.RequestAborted))
+                            context.Fail("Sessão encerrada.");
+                    }
                 };
             });
         services.AddAuthorization();

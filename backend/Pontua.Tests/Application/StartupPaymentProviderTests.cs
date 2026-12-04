@@ -28,7 +28,11 @@ public class StartupPaymentProviderTests
             ["Jwt:Issuer"] = "pontua",
             ["Jwt:Audience"] = "pontua",
             ["App:FrontendBaseUrl"] = "http://localhost:5173",
-            ["Cors:AllowedOrigins:0"] = "https://pontua.site"
+            ["Cors:AllowedOrigins:0"] = "https://pontua.site",
+            // 007: Production exige a MailerSend; estes testes tratam só do pagamento.
+            ["Email:Provider"] = "mailersend",
+            ["MailerSend:ApiToken"] = "mlsn.unit-tests-token",
+            ["MailerSend:FromEmail"] = "nao-responda@pontua.site"
         };
         foreach (var (key, value) in extra)
             settings[key] = value;

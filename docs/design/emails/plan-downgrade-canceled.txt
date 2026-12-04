@@ -1,0 +1,14 @@
+Mudança de plano cancelada
+
+Olá, {{firstName}}.
+
+Você cancelou a mudança para o plano {{canceledPlan}}. A empresa {{companyName}} continua no plano {{currentPlan}}, com as renovações normais.
+
+Empresa: {{companyName}}
+Plano mantido: {{currentPlan}}
+Mudança cancelada: para {{canceledPlan}}
+
+Ver o plano da empresa:
+{{appUrl}}/empresa/plano
+
+Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.

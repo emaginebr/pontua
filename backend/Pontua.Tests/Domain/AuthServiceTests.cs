@@ -25,6 +25,10 @@ public class AuthServiceTests
     private readonly Mock<ITokenService> _tokens = new();
     private readonly Mock<IGoogleTokenAppService> _google = new();
     private readonly Mock<IClock> _clock = new();
+    private readonly Mock<IEmailVerificationService> _verification = new();
+    private readonly Mock<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent>> _billing = new();
+    private readonly Mock<IInvitationRepository<Invitation>> _invitations = new();
+    private readonly Mock<ISessionVersionStore> _sessions = new();
     private readonly PasswordHasher<User> _hasher = new();
     private readonly List<User> _store = new();
     private readonly AuthService _sut;
@@ -68,6 +72,11 @@ public class AuthServiceTests
             new GoogleLoginInfoValidator(),
             new UserUpdateInfoValidator(),
             new PasswordUpdateInfoValidator(),
+            _verification.Object,
+            new OnboardingService(_users.Object, _billing.Object, _clock.Object, NullLogger<OnboardingService>.Instance),
+            _invitations.Object,
+            _sessions.Object,
+            new Mock<IEmailOutbox>().Object,
             NullLogger<AuthService>.Instance);
 
     private User AddUser(string email, string? password = PASSWORD, string? googleSubject = null)
@@ -90,7 +99,7 @@ public class AuthServiceTests
     [Fact]
     public async Task RegisterAsync_ShouldCreateUserWithLowercaseEmailAndHashedPassword_WhenDataIsValid()
     {
-        var result = await _sut.RegisterAsync(new RegisterInfo { Name = " Ana Silva ", Email = "Ana@Ex.COM", Password = PASSWORD });
+        var result = await _sut.RegisterAsync(new RegisterInfo { Name = " Ana Silva ", Email = "Ana@Ex.COM", Password = PASSWORD, PasswordConfirmation = PASSWORD });
 
         result.Token.Should().Be("jwt");
         result.IsNewUser.Should().BeTrue();
@@ -109,7 +118,7 @@ public class AuthServiceTests
     {
         AddUser("ana@ex.com");
 
-        var act = () => _sut.RegisterAsync(new RegisterInfo { Name = "Outra Ana", Email = "ANA@ex.com", Password = PASSWORD });
+        var act = () => _sut.RegisterAsync(new RegisterInfo { Name = "Outra Ana", Email = "ANA@ex.com", Password = PASSWORD, PasswordConfirmation = PASSWORD });
 
         await act.Should().ThrowAsync<ConflictException>();
         _users.Verify(r => r.InsertAsync(It.IsAny<User>()), Times.Never);
@@ -118,7 +127,7 @@ public class AuthServiceTests
     [Fact]
     public async Task RegisterAsync_ShouldThrowValidation_WhenPasswordHasLessThan8Characters()
     {
-        var act = () => _sut.RegisterAsync(new RegisterInfo { Name = "Ana", Email = "ana@ex.com", Password = "1234567" });
+        var act = () => _sut.RegisterAsync(new RegisterInfo { Name = "Ana", Email = "ana@ex.com", Password = "1234567", PasswordConfirmation = "1234567" });
 
         var ex = await act.Should().ThrowAsync<ValidationException>();
         ex.Which.Errors.Should().ContainSingle(e => e.Field == "password");

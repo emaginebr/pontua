@@ -11,6 +11,7 @@ Destino: `react-developer` aplica em T071. Nada em `frontend/src` foi alterado a
 > ponto") está no fim deste arquivo, em [Feature 003 — revisão de contraste (T006)](#feature-003--revisão-de-contraste-t006).
 > Feature 004: contraste e foco das peças de planos em [Feature 004 — revisão de contraste e foco (T004)](#feature-004--revisão-de-contraste-e-foco-t004).
 > Feature 006: contraste e foco do cadastro com plano em [Feature 006 — revisão de contraste e foco (T002)](#feature-006--revisão-de-contraste-e-foco-t002).
+> Feature 007: contraste e foco do assistente de cadastro, telas de senha, convites com email e emails transacionais em [Feature 007 — revisão de contraste e foco (T004)](#feature-007--revisão-de-contraste-e-foco-t004).
 
 ## Resumo
 
@@ -1986,3 +1987,132 @@ acompanhando a periodicidade.
 
 Totais: **2 correções obrigatórias** (O1, O2), **6 sugestões**, **5 desvios** (4 aceitos, 1
 recusado → O1). Nenhum token, cor ou ícone novo.
+
+---
+
+## Feature 007 — revisão de contraste e foco (T004)
+
+Tarefa T004 de [`specs/007-emails-cadastro-assistente/tasks.md`](../../specs/007-emails-cadastro-assistente/tasks.md).
+Revisão **dos mockups** de [`signup-wizard.html`](./screens/signup-wizard.html) (var. 1–24; o app
+ainda não implementa a 007) e dos **emails** de [`emails/`](./emails/README.md) (T005), feita em
+04/12/2026 com Chrome headless (molduras de 360 px e 1280 px; emails em 360 e 760 px, claro e
+escuro) e o mesmo cálculo de luminância relativa da WCAG 2.1 de `tokens.css`. Especificação em
+[`components.md` §17](./components.md#17-assistente-de-cadastro-e-emails--feature-007). Mínimos: 4,5:1
+texto normal; 3:1 ícones, bordas de controle e anel de foco. **Nenhum token novo, nenhum ícone novo.**
+
+### Combinações novas — app
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| Trilho do stepper — nomes e "Concluído"/"Não se aplica…" | `text-on-dark-muted` / `brand-navy` · / `brand-navy-2` (fim do degradê) | 9,52 · 6,01 | ✓ AA |
+| Trilho — passo atual (nome e "Agora") | branco / `brand-navy` · / `brand-navy-2` | 14,43 · 9,11 | ✓ AAA |
+| Trilho — marcador concluído (círculo) | `brand-leaf` / `brand-navy` · / `brand-navy-2` | 8,21 · 5,19 | ✓ (≥ 3:1) |
+| Trilho — `Check` no marcador concluído | `brand-navy` / `brand-leaf` | 8,21 | ✓ |
+| Trilho — marcador atual (número) | `brand-navy` / branco | 14,43 | ✓ |
+| Trilho — anel "a fazer" e anel tracejado "não se aplica" | `text-on-dark-muted` / `brand-navy` | 9,52 | ✓ (≥ 3:1) |
+| Trilho — "Entrar"/"Sair" e foco | branco / navy · anel `focus-on-dark` / `brand-navy` · / `brand-navy-2` | 14,43 · 8,56 · 5,40 | ✓ |
+| Progresso compacto — "Passo 2 de 6" · nome do passo | `text-muted` / `surface` · `text` / `surface` | 7,35 · 15,54 | ✓ AA |
+| Progresso compacto — barra | `primary` / `surface-3` (decorativa, `aria-hidden`; a informação está no texto) · contorno tracejado `border` / `surface` | — · 3,96 | ✓ isenta (1.4.11) · ✓ |
+| Campo do código (24 px 750) · ajuda | `text` / `surface` · `text-muted` / `bg` | 15,54 · 6,77 | ✓ |
+| "Reenviar código em 0:42" (`aria-disabled`) | `text-muted` / `surface-2` | 6,40 | ✓ AA (mais forte que `text-disabled`: o texto informa o tempo) |
+| Bloco "Alterar email" / "Tenho um convite" — texto · borda do campo | `text` / `surface-2` 13,53 · `border` / `surface-2` | 3,45 | ✓ |
+| Foco sobre `surface-2` (campos dos blocos) | `focus` / `surface-2` | 4,51 | ✓ (≥ 3:1) |
+| Cartão de plano marcado — nome/preço · limites | `text` / `primary-soft` · `text-muted` / `primary-soft` | 13,21 · 6,25 | ✓ AA |
+| Cartão de plano — rádio marcado · desmarcado | `primary` / `primary-soft` · `border` / `surface` | 6,67 · 3,96 | ✓ (≥ 3:1) |
+| Selo "Selecionado" | `primary` / `surface` | 7,84 | ✓ AA |
+| Foco no cartão de plano | `focus` / `bg` | 4,77 | ✓ |
+| Concluir — círculo `CircleCheck` · selo "Confirmado" | `success` / `success-soft` | 5,44 | ✓ |
+| Concluir — selo "Pendente" | `warning` / `warning-soft` | 6,09 | ✓ AA |
+| "Confira seu email" — `Mail` · "Este link não vale mais" — `CalendarX` | `primary` / `primary-soft` · `danger` / `danger-soft` | 6,67 · 5,75 | ✓ |
+| Convites — linha do email | `text-muted` / `surface` | 7,35 | ✓ AA |
+| "Convite enviado por email…" | `text` / `success-soft` | 13,51 | ✓ AAA |
+
+### Emails (claro / escuro)
+
+Tabela completa em [`emails/README.md`](./emails/README.md#contraste-wcag-21-luminância-relativa). Menor
+razão de texto: 6,40 (claro, apoio sobre caixa) e 6,92 (escuro, apoio sobre caixa); botão 7,84 nos
+dois. Menor texto: 13 px (rodapé). Logo com fundo branco opaco: legível com inversão automática de
+cores (Gmail app). Verificação em clientes reais fica para T035.
+
+### Foco e ordem
+
+- Passo 2: foco inicial no campo do código (única ação); demais passos: `h1`. Ordem: campo →
+  "Confirmar código" → "Reenviar código" → "Alterar email".
+- "Esqueci minha senha" (`/entrar`) vem **depois** do campo Senha e antes de "Entrar" (var. 16).
+- Blocos recolhidos ("Alterar email", "Tenho um convite") recebem o foco no primeiro campo ao abrir e
+  devolvem ao gatilho ao cancelar.
+- Alvos: todos os botões ≥ 44 px (`sm`) ou 48 px; cartões de plano ≥ 88 px; nenhuma rolagem
+  horizontal em 360 px (var. 1–24).
+
+### Achados
+
+Nenhum bloqueante. Ajuste fino registrado na própria especificação: o selo "Selecionado" e o
+fundo `primary-soft` do cartão de plano seguem o `PaymentMethodPicker` (§15.3), para a mesma pista
+de "escolhido" nas duas telas seguidas (passos 4 e 5).
+
+## Feature 007 — revisão da implementação (T035)
+
+Tarefa T035 de [`specs/007-emails-cadastro-assistente/tasks.md`](../../specs/007-emails-cadastro-assistente/tasks.md).
+Revisão **do código** em `frontend/` e `backend/` (sem commit, branch `007-emails-cadastro-assistente`),
+feita em 04/12/2026, somente leitura, contra [`components.md` §17](./components.md#17-assistente-de-cadastro-e-emails--feature-007)
+e [`signup-wizard.html`](./screens/signup-wizard.html). Arquivos lidos: `pages/signup/*` (`SignupLayout`,
+`SignupStepper`, `StepAccount`, `StepVerify`, `StepCompany`, `StepPlan`, `StepPayment`, `StepDone`),
+`CompanyForm`, `PaymentSteps`, `ForgotPasswordPage`, `ResetPasswordPage`, `LoginPage`, `InvitePage`,
+`InvitationsPage`, `NewInvitationModal`, `InvitationRow`, `InvitationContext`, `i18n/cadastro.pt-BR.json`,
+`i18n/pt-BR.json` (`convites`), `i18n/contratacao.pt-BR.json`; e `backend/Pontua.Infra/EmailTemplates/*`
+com o `EmailTemplateRenderer`. Sem renderização com dados reais (exige sessão no backend): espaçamentos
+conferidos pelas classes Tailwind contra o CSS do mockup. Contraste: nenhuma combinação além das
+aprovadas na T004 (mesmos tokens).
+
+### Conferido e aprovado
+
+- **Textos**: todos os textos finais das tabelas da §17 estão no i18n exatamente como especificados
+  (conferência automática de todas as linhas das tabelas; `auth.chosenPlan.nextRegisterWizard` em `contratacao.pt-BR.json`).
+- **Stepper**: `nav aria-label` + `ol`, `aria-current="step"` só no atual, situação escrita
+  ("Concluído", "Agora", "Não se aplica no plano Grátis"); no `compact` a lista é `sr-only` e o resumo
+  é `aria-hidden`; passo 5 vira "Não se aplica" na hora ao marcar o Grátis; sem animação.
+- **Foco**: `h1` a cada passo (`PageHeader`); passo 2 e telas de senha focam o campo (efeito roda depois
+  do `PageHeader`); blocos "Alterar email"/"Tenho um convite" focam o campo ao abrir e devolvem ao
+  gatilho; passo 5 foca o `h2` da seção e, no confirmado, o "Continuar"; resultados ("Confira seu
+  email", "Senha alterada", "Este link não vale mais") remontam o `PageHeader` e focam o `h1`.
+- **Código**: campo único `one-time-code`/`numeric`, colar "123 456" normaliza, sem envio automático,
+  botão nunca `disabled` (mensagem "Digite os 6 dígitos"), bloqueio com `aria-describedby` no erro,
+  contagem `m:ss` sem `aria-live` e liberação anunciada uma vez.
+- **Plano**: rádios nativos num `fieldset` com `legend`, anel de foco via `has-focus-visible`, selo
+  "Selecionado" em texto, cartões ≥ 88 px, 2 colunas ≥ 1024.
+- **Concluir**: selos texto + ícone (nada só por cor), `Notice warning` só em aguardando/adiado.
+- **Senha**: token sai da URL ao montar (`replaceState`); `new-password` + "Mostrar senha" próprio na
+  confirmação; "Esqueci minha senha" no `/entrar` depois do campo Senha.
+- **Convites**: campo de email depois de "Quantas pessoas…", botão troca para `Mail` "Gerar e enviar
+  convite" só com email válido, `Notice success` na folha de criado, linha do email com `Mail` +
+  data no fuso da empresa, "Reenviar email" só em ativo com `aria-label` completo; a linha atualiza a
+  data (contexto substitui o item) e `409` recarrega a lista. `InvitePage` leva a `/cadastro?convite=`.
+- **Emails**: os 20 arquivos de `backend/Pontua.Infra/EmailTemplates/` são **cópias byte a byte** de
+  `docs/design/emails/` (`cmp`); `EmailTemplateRendererTests` 46/46 aprovados (seções `#`/`^`, encode
+  no HTML, `@content` só no layout). As chaves que os serviços enviam (`firstName`, `code`, `resetUrl`,
+  `inviteUrl`, `companyName`, planos…) batem com as dos templates. Verificação em clientes reais
+  (Gmail web/app, Outlook) fica para a homologação com MailerSend (T037).
+
+### Obrigatório (vira correção — ⚛️ react-developer)
+
+| # | Arquivo | O que mudar |
+|---|---|---|
+| A-1 | `pages/signup/SignupLayout.tsx` (+ `StepPlan.tsx`, `StepPayment.tsx`) | ≥ 1024 o conteúdo está sempre centralizado na vertical (`lg:justify-center`). A §17.1 e o mockup (`data-wztop` em t-s4/t-s5) pedem **alinhado ao topo** nos passos 4 e 5: nova prop `top?: boolean` que troca para `lg:justify-start` (manter o padding `lg:p-12`); passar `top` em `StepPlan` e `StepPayment`. Sem isso o passo 5 "pula" ao trocar de seção (dados → forma → instruções têm alturas diferentes). |
+| A-2 | `pages/ForgotPasswordPage.tsx`, `pages/ResetPasswordPage.tsx` | Estado de formulário com `h1`/lead alinhados à esquerda, mas os estados de resultado da mesma tela são centralizados e o mockup (t-forgot, t-reset, moldura `pub` igual ao `/entrar`) centraliza o título: usar `PageHeader ... centered` nos formulários. Em `/esqueci-senha`, "Voltar para entrar" é `tertiary` **largura total** (mockup), não `self-start -ml-3`. |
+
+### Sugestões
+
+| # | Arquivo | O que mudar |
+|---|---|---|
+| S-1 | `pages/signup/StepVerify.tsx` | "Alterar email" tem `aria-expanded={false}` fixo e o `changeBlockId` não é usado. Como o gatilho some ao abrir, remover `aria-expanded` (ou manter o gatilho visível com `aria-expanded`/`aria-controls={changeBlockId}`). |
+| S-2 | `pages/signup/StepVerify.tsx`, `ForgotPasswordPage.tsx` | A região `role="status"` não repete um anúncio igual ao anterior (ex.: reenviar duas vezes para o mesmo email). Limpar `status` antes de definir o novo texto (`setStatus("")` + `requestAnimationFrame`). |
+| S-3 | `pages/signup/StepPlan.tsx` | O selo "Selecionado" entra no nome acessível do rádio, que já anuncia "marcado": `aria-hidden="true"` no selo. |
+| S-4 | `pages/signup/StepAccount.tsx` | `aria-disabled` num `div` sem papel não é exposto e o botão do Google (iframe) continua focável durante "Criando conta…"; usar `inert` no invólucro enquanto `busy`. |
+| S-5 | `pages/signup/StepPayment.tsx` | "Pagar depois" usa `disabled` nativo (sai da ordem de foco enquanto salva/gera); padrão do app é `aria-disabled`. |
+| S-6 | `pages/signup/StepDone.tsx` | "Começar a usar" sem tratamento offline: `aria-disabled` + "Disponível com conexão", como nos outros passos. |
+| S-7 | `pages/ForgotPasswordPage.tsx` | Mockup t-forgot tem ícone `Mail` em "Enviar instruções". |
+| S-8 | `pages/signup/StepAccount.tsx` | Link "Entrar" de "Já tem conta?" só sublinha no hover; dentro de frase, preferir sublinhado permanente (WCAG 1.4.1), como os links do painel navy. |
+
+### Contagem
+
+0 bloqueantes · 2 obrigatórios (A-1, A-2) · 8 sugestões. Emails: 0 achados.

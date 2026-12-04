@@ -1,0 +1,6 @@
+{{@content}}
+
+--
+Pontua · ponto eletrônico pelo celular
+Este é um email automático, enviado para {{recipientEmail}}. Não responda a esta mensagem.
+Abrir o Pontua: {{appUrl}}

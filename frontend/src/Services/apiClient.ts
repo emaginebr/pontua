@@ -28,6 +28,10 @@ export interface ApiErrorExtras {
   codigo?: string;
   /** `gap` do 422 `plan_downgrade_blocked` */
   gap?: DowngradeGap;
+  /** Segundos até poder tentar de novo (429, feature 007) */
+  retryAfterSeconds?: number;
+  /** Tentativas restantes (400 `verification_code_invalid`, feature 007) */
+  attemptsLeft?: number;
 }
 
 /** Erro de chamada à API com a mensagem e os erros por campo do envelope. */
@@ -41,6 +45,10 @@ export class ApiError extends Error {
   readonly codigo?: string;
   /** Diferença do downgrade bloqueado */
   readonly gap?: DowngradeGap;
+  /** Segundos até poder tentar de novo (429) */
+  readonly retryAfterSeconds?: number;
+  /** Tentativas restantes do código de validação */
+  readonly attemptsLeft?: number;
 
   constructor(status: number, mensagem: string, erros: ApiFieldError[] = [], offline = false, extras: ApiErrorExtras = {}) {
     super(mensagem);
@@ -51,6 +59,8 @@ export class ApiError extends Error {
     this.offline = offline;
     if (extras.codigo !== undefined) this.codigo = extras.codigo;
     if (extras.gap !== undefined) this.gap = extras.gap;
+    if (extras.retryAfterSeconds !== undefined) this.retryAfterSeconds = extras.retryAfterSeconds;
+    if (extras.attemptsLeft !== undefined) this.attemptsLeft = extras.attemptsLeft;
   }
 
   /** Mensagem do erro de um campo (comparação sem diferenciar maiúsculas). */
@@ -105,6 +115,24 @@ export const isBillingProfileRequiredError = (value: unknown): value is ApiError
 export const isPaymentGatewayError = (value: unknown): value is ApiError =>
   hasErrorCode(value, PAYMENT_GATEWAY_UNAVAILABLE);
 
+/**
+ * Feature 007 (contracts/api.md): token com `email_verified=false` fora de `api/auth/*` → 403.
+ * Os guardas levam a `/cadastro/verificar`.
+ */
+export const EMAIL_NOT_VERIFIED = "email_not_verified";
+
+/** 403 `email_not_verified`: a conta precisa validar o email antes de usar o app. */
+export type EmailNotVerifiedApiError = ApiError & { status: 403; codigo: typeof EMAIL_NOT_VERIFIED };
+
+export const isEmailNotVerifiedError = (value: unknown): value is EmailNotVerifiedApiError =>
+  isApiError(value) && value.status === 403 && value.codigo === EMAIL_NOT_VERIFIED;
+
+/** 429 com `retryAfterSeconds` (reenvio de código, limite por hora, reenvio de convite). */
+export type RateLimitedApiError = ApiError & { status: 429; retryAfterSeconds: number };
+
+export const isRateLimitedError = (value: unknown): value is RateLimitedApiError =>
+  isApiError(value) && value.status === 429 && typeof value.retryAfterSeconds === "number";
+
 /** Mensagem amigável de qualquer erro (para `error` dos contexts e toasts). */
 export const toErrorMessage = (err: unknown): string => {
   if (isApiError(err)) return err.mensagem;
@@ -135,9 +163,11 @@ export interface NetworkResult {
 }
 
 type UnauthorizedHandler = () => void;
+type EmailNotVerifiedHandler = () => void;
 type NetworkResultListener = (result: NetworkResult) => void;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
+let emailNotVerifiedHandler: EmailNotVerifiedHandler | null = null;
 const networkListeners = new Set<NetworkResultListener>();
 /** Último resultado de rede conhecido (bloqueio de escrita offline). */
 let lastNetworkOnline = true;
@@ -145,6 +175,14 @@ let lastNetworkOnline = true;
 /** Registra (ou remove, com `null`) o handler de 401 em chamadas autenticadas. */
 export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null): void => {
   unauthorizedHandler = handler;
+};
+
+/**
+ * Registra (ou remove, com `null`) o handler de 403 `email_not_verified` em chamadas
+ * autenticadas: o `AuthContext` marca a conta como não validada e os guardas redirecionam.
+ */
+export const setEmailNotVerifiedHandler = (handler: EmailNotVerifiedHandler | null): void => {
+  emailNotVerifiedHandler = handler;
 };
 
 /** Assina os resultados de rede; devolve a função que cancela. */
@@ -163,6 +201,7 @@ export const isOfflineNow = (): boolean =>
 export const resetApiClientState = (): void => {
   lastNetworkOnline = true;
   unauthorizedHandler = null;
+  emailNotVerifiedHandler = null;
   networkListeners.clear();
 };
 
@@ -268,23 +307,41 @@ const toGap = (value: unknown): DowngradeGap | undefined => {
   };
 };
 
+/** Inteiro não negativo (ou `undefined`). */
+const toNonNegativeInt = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined;
+
+/** Header `Retry-After` em segundos (a forma de data HTTP não é usada pela API). */
+const readRetryAfterHeader = (headers: Headers | null): number | undefined => {
+  const raw = headers?.get("Retry-After");
+  if (!raw || !/^\d+$/.test(raw.trim())) return undefined;
+  return Number(raw.trim());
+};
+
 /** Lê o envelope de erro (ou texto puro de 500) e monta o `ApiError`. */
-const buildApiError = (status: number, body: string): ApiError => {
+const buildApiError = (status: number, body: string, headers: Headers | null = null): ApiError => {
   const generic = status >= 500 ? i18n.t("erros:servidor") : i18n.t("erros:generico");
-  if (body.trim().length === 0) return new ApiError(status, generic);
+  const headerRetry = status === 429 ? readRetryAfterHeader(headers) : undefined;
+  const fallback = () => new ApiError(status, generic, [], false, { retryAfterSeconds: headerRetry });
+  if (body.trim().length === 0) return fallback();
   try {
     const parsed: unknown = JSON.parse(body);
-    if (!isRecord(parsed)) return new ApiError(status, generic);
+    if (!isRecord(parsed)) return fallback();
     const erros = toFieldErrors(parsed.erros);
     const mensagem =
       typeof parsed.mensagem === "string" && parsed.mensagem.trim().length > 0
         ? parsed.mensagem
         : (erros[0]?.mensagem ?? generic);
     const codigo = typeof parsed.codigo === "string" && parsed.codigo.length > 0 ? parsed.codigo : undefined;
-    return new ApiError(status, mensagem, erros, false, { codigo, gap: toGap(parsed.gap) });
+    return new ApiError(status, mensagem, erros, false, {
+      codigo,
+      gap: toGap(parsed.gap),
+      retryAfterSeconds: toNonNegativeInt(parsed.retryAfterSeconds) ?? headerRetry,
+      attemptsLeft: toNonNegativeInt(parsed.attemptsLeft),
+    });
   } catch {
     // 500 com `ex.Message` em texto puro (Princípio VII) — não expõe detalhe técnico
-    return new ApiError(status, generic);
+    return fallback();
   }
 };
 
@@ -339,7 +396,9 @@ export const apiRequest = async <T>(path: string, options: ApiFetchOptions = {})
 
   if (!response.ok) {
     if (response.status === 401 && authenticated) unauthorizedHandler?.();
-    throw buildApiError(response.status, text);
+    const error = buildApiError(response.status, text, response.headers);
+    if (authenticated && isEmailNotVerifiedError(error)) emailNotVerifiedHandler?.();
+    throw error;
   }
 
   const data = parseSuccessBody<T>(response, text);

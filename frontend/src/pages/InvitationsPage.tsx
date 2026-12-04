@@ -202,6 +202,7 @@ const InvitationsPage = () => {
               invitation={invitation}
               offline={offline}
               onRevoke={setRevokeTarget}
+              onNotActive={() => void load({ month, start, end }, status)}
               showTeam
             />
           ))}

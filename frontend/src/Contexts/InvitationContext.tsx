@@ -1,6 +1,7 @@
 import { createContext, useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import i18n from "../i18n";
+import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { clearPendingInvite, readPendingInvite } from "../Services/authSession";
@@ -29,6 +30,8 @@ export interface InvitationContextType {
   load: (range: DateRangeQuery, status?: InvitationStatus | null, teamId?: number | null) => Promise<void>;
   create: (data: InvitationInput) => Promise<InvitationInfo>;
   revoke: (invitationId: number) => Promise<void>;
+  /** Reenvia o email do convite e atualiza `emailSentAt` na lista (feature 007) */
+  sendEmail: (invitationId: number) => Promise<InvitationInfo>;
   getPublic: (token: string) => Promise<InvitationPublicInfo>;
   /** Aceita, seleciona a empresa e limpa `pontua:pendingInvite` (research R-12) */
   accept: (token: string) => Promise<AcceptInviteOutcome>;
@@ -40,6 +43,7 @@ const InvitationContext = createContext<InvitationContextType | undefined>(undef
 /** Convites da empresa ativa e aceite de convite (US4, skill `react-architecture`). */
 export const InvitationProvider = ({ children }: { children: ReactNode }) => {
   const { activeCompany, selectCompany, refresh } = useCompany();
+  const { startSession } = useAuth();
   const companyId = activeCompany?.companyId ?? null;
   const [invitations, setInvitations] = useState<InvitationInfo[]>([]);
   const [loading, setLoading] = useState(false);
@@ -151,11 +155,29 @@ export const InvitationProvider = ({ children }: { children: ReactNode }) => {
     [selectCompany, refresh],
   );
 
+  const sendEmail = useCallback(
+    async (invitationId: number): Promise<InvitationInfo> => {
+      try {
+        if (companyId === null) throw new Error(i18n.t("erros:semEmpresa"));
+        setError(null);
+        const updated = await invitationService.sendEmail(companyId, invitationId);
+        setInvitations((prev) => prev.map((item) => (item.invitationId === updated.invitationId ? updated : item)));
+        return updated;
+      } catch (err) {
+        return handleError(err);
+      }
+    },
+    [companyId, handleError],
+  );
+
   const accept = useCallback(
     async (token: string): Promise<AcceptInviteOutcome> => {
       try {
         setError(null);
         const summary = await invitationService.accept(token);
+        // O aceite validou o email (feature 007): o token novo, sem a restrição, entra antes de
+        // qualquer chamada da empresa (o antigo recebe 403 `email_not_verified` fora de `api/auth`)
+        if (summary.auth) startSession(summary.auth);
         try {
           await selectCompany(summary.companyId);
         } catch {
@@ -169,14 +191,14 @@ export const InvitationProvider = ({ children }: { children: ReactNode }) => {
         if (readPendingInvite() === token) clearPendingInvite();
       }
     },
-    [selectCompany, openExistingCompany, handleError],
+    [selectCompany, openExistingCompany, handleError, startSession],
   );
 
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<InvitationContextType>(
-    () => ({ invitations, loading, error, stale, fetchedAt, load, create, revoke, getPublic, accept, clearError }),
-    [invitations, loading, error, stale, fetchedAt, load, create, revoke, getPublic, accept, clearError],
+    () => ({ invitations, loading, error, stale, fetchedAt, load, create, revoke, sendEmail, getPublic, accept, clearError }),
+    [invitations, loading, error, stale, fetchedAt, load, create, revoke, sendEmail, getPublic, accept, clearError],
   );
 
   return <InvitationContext.Provider value={value}>{children}</InvitationContext.Provider>;

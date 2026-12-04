@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
+import { pendingSignupPath, signupRedirect } from "../Services/authSession";
 import { isStandaloneDisplay } from "../utils/displayMode";
 import { AppShell } from "./AppShell";
 import { CompanyBlockedBanner } from "./CompanyBlockedBanner";
@@ -22,19 +23,53 @@ export interface RequireAuthProps {
   visitorHome?: ReactNode;
 }
 
-/** Sem sessão → `/entrar`, levando a rota pedida em `state.from` (FR-008); `/` → landing. */
+/**
+ * Sem sessão → `/entrar`, levando a rota pedida em `state.from` (FR-008); `/` → landing. Com
+ * sessão, conta com email a validar ou assistente de cadastro pendente (feature 007) vai para o
+ * passo pendente (`/cadastro/verificar`, `/cadastro/empresa`…) — inclusive `/bem-vindo` e
+ * `/empresas/nova`.
+ */
 export const RequireAuth = ({ visitorHome }: RequireAuthProps = {}) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const location = useLocation();
   if (!isAuthenticated) {
     if (visitorHome && location.pathname === "/" && !isStandaloneDisplay()) return <>{visitorHome}</>;
     return <Navigate to="/entrar" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
+  const signup = user ? pendingSignupPath(user) : null;
+  if (signup) return <Navigate to={signup} replace />;
+  return <Outlet />;
+};
+
+/**
+ * Passos 2–6 do assistente (`/cadastro/verificar|empresa|plano|pagamento|concluir`): exige sessão
+ * e leva ao passo certo (contracts/ui-routes.md › Guardas); assistente encerrado → app.
+ */
+export const RequireSignupStep = () => {
+  const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
+  if (!isAuthenticated || !user) return <Navigate to="/entrar" replace />;
+  const target = signupRedirect(user, location.pathname);
+  if (target !== null && target !== location.pathname) return <Navigate to={target} replace />;
   return <Outlet />;
 };
 
 /** Landing indisponível (sem conexão; o chunk fica fora do precache): segue para o login. */
 export const LandingUnavailable = () => <Navigate to="/entrar" replace />;
+
+/**
+ * Passo do assistente sem conexão e sem o chunk (fora do precache, feature 007): aviso de falta
+ * de conexão com "Tentar de novo" (recarrega para baixar a tela).
+ */
+export const SignupUnavailable = () => {
+  const { t } = useTranslation();
+  return (
+    <CompanyGate>
+      <h1 className="sr-only">{t("comum:appName")}</h1>
+      <ErrorState message={t("erros:rede")} onRetry={() => window.location.reload()} />
+    </CompanyGate>
+  );
+};
 
 /** Tela cheia enquanto a lista de empresas carrega (ou falha sem dados). */
 const CompanyGate = ({ children }: { children: ReactNode }) => (

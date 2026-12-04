@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { loadEnv } from "vite";
+import type { Plugin, Rollup } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -12,6 +13,54 @@ const BACKGROUND_COLOR = "#F3F6F9";
 /** API de homolog (research R-15); sobrescrevível por VITE_DEV_API_PROXY */
 const DEFAULT_DEV_API_PROXY = "http://localhost:5080";
 
+/**
+ * Telas que só funcionam com conexão e ficam fora do precache (teto de 900 KiB): landing,
+ * plano/pagamento (005), contratação (006), os passos do assistente de cadastro e as telas de
+ * recuperação de senha (007).
+ */
+const ONLINE_ONLY_PAGES: RegExp[] = [
+  /\/src\/pages\/LandingPage\.tsx$/,
+  /\/src\/pages\/PlanPage\.tsx$/,
+  /\/src\/pages\/ContractPlanPage\.tsx$/,
+  /\/src\/pages\/signup\/Step\w+\.tsx$/,
+  // Recuperação de senha (007, US2)
+  /\/src\/pages\/(ForgotPassword|ResetPassword)Page\.tsx$/,
+];
+
+/** Chunks alcançáveis só pelas telas de `ONLINE_ONLY_PAGES` (preenchido no build). */
+const onlineOnlyChunks = new Set<string>();
+
+/**
+ * Feature 007 (T012): além das telas acima, tira do precache os chunks compartilhados **só** entre
+ * elas (ex.: componentes de pagamento usados pela `PlanPage` e pelo passo 5 do cadastro, textos
+ * `cadastro`, ícones). Percorre os imports a partir da entrada sem atravessar essas telas: o que
+ * não for alcançado só serve a elas e é baixado com conexão (guardado pelo cache HTTP, nome com
+ * hash). Um chunk usado também por tela da casca continua no precache.
+ */
+const onlineOnlyChunksPlugin = (): Plugin => ({
+  name: "pontua-online-only-chunks",
+  apply: "build",
+  generateBundle(_options, bundle) {
+    const chunks = Object.values(bundle).filter((item): item is Rollup.OutputChunk => item.type === "chunk");
+    const byFile = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+    const isOnlineOnlyPage = (chunk: Rollup.OutputChunk): boolean => {
+      const facade = chunk.facadeModuleId?.replace(/\\/g, "/") ?? "";
+      return ONLINE_ONLY_PAGES.some((pattern) => pattern.test(facade));
+    };
+    const reachable = new Set<string>();
+    const pending = chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
+    while (pending.length > 0) {
+      const fileName = pending.pop();
+      const chunk = fileName ? byFile.get(fileName) : undefined;
+      if (!chunk || reachable.has(chunk.fileName) || isOnlineOnlyPage(chunk)) continue;
+      reachable.add(chunk.fileName);
+      pending.push(...chunk.imports, ...chunk.dynamicImports);
+    }
+    onlineOnlyChunks.clear();
+    chunks.filter((chunk) => !reachable.has(chunk.fileName)).forEach((chunk) => onlineOnlyChunks.add(chunk.fileName));
+  },
+});
+
 // https://vite.dev/config/ — o bloco `test` é lido pelo Vitest
 export default defineConfig(({ mode }) => {
   // Lê VITE_DEV_API_PROXY tanto do ambiente do processo quanto de .env/.env.local
@@ -22,6 +71,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      onlineOnlyChunksPlugin(),
       // research R-14: SW com precache só da casca; registro feito pelo app
       // (`virtual:pwa-register/react` no aviso "Nova versão disponível"); em dev não há SW.
       VitePWA({
@@ -81,6 +131,15 @@ export default defineConfig(({ mode }) => {
             // os textos ficam de fora; a decisão de exibir (PlanIntentNoticeSlot) está na casca.
             // Offline sem o chunk no cache HTTP, o aviso não aparece (a PlanPage exige conexão).
             "assets/PlanIntentNotice-*.js",
+            // Logo dos emails (feature 007): servida a clientes de email, nenhuma tela usa
+            "email-logo.png",
+          ],
+          // Feature 007: chunks alcançáveis só por telas que exigem conexão (`onlineOnlyChunksPlugin`)
+          manifestTransforms: [
+            (entries) => ({
+              manifest: entries.filter((entry) => !onlineOnlyChunks.has(entry.url)),
+              warnings: [],
+            }),
           ],
           // Chunks da contratação (feature 006, REVIEW S1): fora do precache (teto de 900 KiB), mas
           // guardados no primeiro uso para que o aviso de contratação e o cartão "Plano escolhido"

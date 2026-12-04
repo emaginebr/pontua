@@ -1,0 +1,13 @@
+Confirme seu email
+
+Olá, {{firstName}}.
+
+Digite este código no Pontua para confirmar seu email e continuar o cadastro:
+
+Código de verificação: {{code}}
+
+O código vale por 15 minutos e só pode ser usado uma vez. Se você pedir um código novo, este deixa de valer.
+
+Não pediu este código? Alguém pode ter digitado seu email por engano. Ignore esta mensagem: nenhuma conta é ativada sem o código.
+
+O Pontua nunca pede este código por telefone, mensagem ou email.

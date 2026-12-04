@@ -1,4 +1,6 @@
 /** Tipos de convite (API › Invitations). */
+import type { AuthResult } from "./auth";
+import type { CompanySummary } from "./company";
 import type { PositionRef } from "./position";
 import type { TeamRef } from "./team";
 
@@ -22,6 +24,10 @@ export interface InvitationInfo {
   /** Nome de quem gerou */
   createdBy: string;
   createdAt: string;
+  /** Email do convidado (feature 007); nulo = convite só por link */
+  inviteeEmail?: string | null;
+  /** Último envio do email do convite (nulo = envio em andamento) */
+  emailSentAt?: string | null;
 }
 
 /** Dados públicos do convite (`GET /api/invitations/{token}`). */
@@ -32,6 +38,8 @@ export interface InvitationPublicInfo {
   teamName?: string | null;
   status: InvitationStatus;
   expiresAt: string;
+  /** Email do convidado mascarado (`b***@ex.com`), quando o convite tem email (feature 007, R-09) */
+  inviteeEmailHint?: string | null;
 }
 
 /** `POST .../invitations` */
@@ -43,4 +51,14 @@ export interface InvitationInput {
   expiresInDays?: number;
   /** Vagas do convite: 1–500, padrão 1 (feature 004) */
   maxUses?: number;
+  /** Email do convidado (opcional, ≤ 254): o Pontua envia o convite (feature 007) */
+  inviteeEmail?: string;
+}
+
+/**
+ * `200` de `POST /api/invitations/{token}/accept`: a empresa e, só quando o aceite validou o email
+ * da conta (email igual ao do convite), a sessão nova sem a restrição de email (feature 007).
+ */
+export interface InvitationAcceptResult extends CompanySummary {
+  auth?: AuthResult | null;
 }

@@ -126,9 +126,10 @@ jobs:
           failed=0
 
           # Padrões de credenciais conhecidos (token da DigitalOcean, chave privada, senha em
-          # connection string, chave de API do Asaas). Só os nomes dos arquivos/linhas são mostrados.
-          if grep -rnE 'dop_v1_|BEGIN .*PRIVATE KEY|Password=|\$aact_(hmlg|prod)_[A-Za-z0-9]{8,}' deploy/k8s/; then
-            echo "::error::deploy/k8s/ contém um padrão de credencial (dop_v1_, chave privada, Password= ou chave do Asaas)."
+          # connection string, chave de API do Asaas, token da MailerSend). Só os nomes dos
+          # arquivos/linhas são mostrados.
+          if grep -rnE 'dop_v1_|BEGIN .*PRIVATE KEY|Password=|\$aact_(hmlg|prod)_[A-Za-z0-9]{8,}|mlsn\.[A-Za-z0-9]{8,}' deploy/k8s/; then
+            echo "::error::deploy/k8s/ contém um padrão de credencial (dop_v1_, chave privada, Password=, chave do Asaas ou token da MailerSend)."
             failed=1
           fi
 
@@ -297,6 +298,7 @@ jobs:
           PONTUA_JWT_SECRET: ${{ secrets.PONTUA_JWT_SECRET }}
           PONTUA_ASAAS_API_KEY: ${{ secrets.PONTUA_ASAAS_API_KEY }}
           PONTUA_ASAAS_WEBHOOK_TOKEN: ${{ secrets.PONTUA_ASAAS_WEBHOOK_TOKEN }}
+          PONTUA_MAILERSEND_API_TOKEN: ${{ secrets.PONTUA_MAILERSEND_API_TOKEN }}
         run: |
           set -euo pipefail
           missing=0
@@ -345,6 +347,13 @@ jobs:
             echo "::error::Secret PONTUA_ASAAS_API_KEY não é uma chave do ambiente $asaas_env do Asaas (esperado o prefixo $expected_prefix, conforme Asaas__Environment em $configmap)."
             missing=1
           fi
+          # Token da MailerSend: obrigatório quando o ConfigMap envia emails de verdade
+          # (Email__Provider: "mailersend"); com "log" fica opcional. O valor nunca é impresso.
+          email_provider="$(sed -nE 's/^[[:space:]]+Email__Provider:[[:space:]]*"?([A-Za-z]+)"?.*$/\1/p' "$configmap" | head -n 1)"
+          if [[ "${email_provider,,}" == "mailersend" && -z "${PONTUA_MAILERSEND_API_TOKEN:-}" ]]; then
+            echo "::error::Secret PONTUA_MAILERSEND_API_TOKEN não definido no GitHub (environment production), obrigatório com Email__Provider=mailersend em $configmap."
+            missing=1
+          fi
           exit "$missing"
 
       - name: Kubeconfig
@@ -369,6 +378,7 @@ jobs:
           PONTUA_GOOGLE_CLIENT_ID: ${{ vars.PONTUA_GOOGLE_CLIENT_ID }}
           PONTUA_ASAAS_API_KEY: ${{ secrets.PONTUA_ASAAS_API_KEY }}
           PONTUA_ASAAS_WEBHOOK_TOKEN: ${{ secrets.PONTUA_ASAAS_WEBHOOK_TOKEN }}
+          PONTUA_MAILERSEND_API_TOKEN: ${{ secrets.PONTUA_MAILERSEND_API_TOKEN }}
           GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER || vars.GHCR_PULL_USER }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
@@ -382,7 +392,8 @@ jobs:
             Jwt__Secret:PONTUA_JWT_SECRET \
             Google__ClientId:PONTUA_GOOGLE_CLIENT_ID \
             Asaas__ApiKey:PONTUA_ASAAS_API_KEY \
-            Asaas__WebhookToken:PONTUA_ASAAS_WEBHOOK_TOKEN; do
+            Asaas__WebhookToken:PONTUA_ASAAS_WEBHOOK_TOKEN \
+            MailerSend__ApiToken:PONTUA_MAILERSEND_API_TOKEN; do
             key="${pair%%:*}"
             var="${pair#*:}"
             [[ -n "${!var:-}" ]] || continue

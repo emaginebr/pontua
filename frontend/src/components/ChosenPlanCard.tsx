@@ -27,7 +27,8 @@ export interface ChosenPlanCardProps {
 }
 
 const NEXT_KEY: Record<ChosenPlanContext, string> = {
-  register: "auth:chosenPlan.nextRegister",
+  // Passo 1 do assistente de cadastro (feature 007, components.md §17.2)
+  register: "auth:chosenPlan.nextRegisterWizard",
   login: "auth:chosenPlan.nextLogin",
   company: "empresa:newWithPlan.next",
   contract: "plano:contract.next",

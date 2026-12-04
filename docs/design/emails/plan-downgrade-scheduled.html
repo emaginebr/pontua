@@ -1,0 +1,45 @@
+<!-- subject: Mudança para o plano {{newPlan}} confirmada -->
+<!-- preheader: {{#effectiveDate}}A empresa {{companyName}} muda para o plano {{newPlan}} em {{effectiveDate}}.{{/effectiveDate}}{{^effectiveDate}}A empresa {{companyName}} já está no plano {{newPlan}}.{{/effectiveDate}} -->
+<h1 class="pt-text pt-h1" style="margin:0 0 16px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:24px;line-height:32px;font-weight:700;color:#0A2540;">Mudança de plano confirmada</h1>
+<p class="pt-text" style="margin:0 0 16px 0;font-size:16px;line-height:24px;color:#0A2540;">Olá, {{firstName}}.</p>
+<p class="pt-text" style="margin:0 0 20px 0;font-size:16px;line-height:24px;color:#0A2540;">Você confirmou a mudança do plano da empresa <strong>{{companyName}}</strong> de <strong>{{currentPlan}}</strong> para <strong>{{newPlan}}</strong>.</p>
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#EAF0F5" class="pt-box" style="width:100%;margin:0 0 20px 0;background-color:#EAF0F5;border-radius:12px;">
+  <tr>
+    <td style="padding:12px 20px;">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0" aria-label="Resumo da mudança de plano" style="width:100%;">
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Empresa</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{companyName}}</td>
+        </tr>
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">De</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{currentPlan}}</td>
+        </tr>
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Para</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;color:#0A2540;">{{newPlan}}</td>
+        </tr>
+        <tr>
+          <th scope="row" align="left" valign="top" class="pt-muted" style="width:38%;padding:6px 12px 6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#44586C;text-align:left;">Vale a partir de</th>
+          <td valign="top" class="pt-text" style="padding:6px 0;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:22px;font-weight:700;font-variant-numeric:tabular-nums;color:#0A2540;">{{#effectiveDate}}{{effectiveDate}}{{/effectiveDate}}{{^effectiveDate}}agora{{/effectiveDate}}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+{{#effectiveDate}}<p class="pt-text" style="margin:0 0 20px 0;font-size:16px;line-height:24px;color:#0A2540;">Até {{effectiveDate}}, a empresa continua com tudo o que o plano {{currentPlan}} oferece. Mudou de ideia? Você pode cancelar a mudança até essa data em <strong>Empresa › Plano</strong>.</p>{{/effectiveDate}}
+{{^effectiveDate}}<p class="pt-text" style="margin:0 0 20px 0;font-size:16px;line-height:24px;color:#0A2540;">A mudança já vale. Os limites do plano {{newPlan}} passam a valer a partir de agora.</p>{{/effectiveDate}}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" class="pt-btn-t" style="border-collapse:separate;margin:0 0 24px 0;">
+  <tr>
+    <td align="center" bgcolor="#0A5394" class="pt-btn" style="border-radius:12px;background-color:#0A5394;">
+      <a href="{{appUrl}}/empresa/plano" class="pt-btn-a" style="display:inline-block;padding:14px 28px;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;line-height:20px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px;">Ver o plano da empresa</a>
+    </td>
+  </tr>
+</table>
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;">
+  <tr>
+    <td class="pt-sep" style="border-top:1px solid #DDE4EB;padding-top:16px;">
+      <p class="pt-muted" style="margin:0;font-size:14px;line-height:20px;color:#44586C;">Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.</p>
+    </td>
+  </tr>
+</table>

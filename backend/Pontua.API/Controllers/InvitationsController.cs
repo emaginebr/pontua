@@ -93,6 +93,33 @@ public class InvitationsController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
+    /// <summary>
+    /// 007 (R-09): reenvia o email do convite ao convidado (responsável: qualquer convite; gerente: só os das equipes
+    /// que gerencia). No máximo um envio por minuto por convite.
+    /// </summary>
+    /// <response code="202">Email enfileirado; devolve o convite com <c>emailSentAt</c> atualizado.</response>
+    /// <response code="403">Membro comum, ou convite fora das equipes do gerente.</response>
+    /// <response code="404">Convite inexistente.</response>
+    /// <response code="409"><c>invitation_without_email</c> (convite sem email) ou <c>invitation_not_active</c>
+    /// (revogado, expirado ou esgotado).</response>
+    /// <response code="429"><c>invitation_email_too_soon</c>, com <c>retryAfterSeconds</c>.</response>
+    [HttpPost("companies/{companyId:long}/invitations/{invitationId:long}/send-email")]
+    [ProducesResponseType(typeof(InvitationInfo), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> SendEmail(long companyId, long invitationId)
+    {
+        try
+        {
+            var invitation = await _invitationService.SendEmailAsync(companyId, User.GetUserId(), invitationId);
+            return StatusCode(StatusCodes.Status202Accepted, invitation);
+        }
+        catch (DomainException ex) { return this.DomainError(ex); }
+        catch (Exception ex) { return StatusCode(500, ex.Message); }
+    }
+
     /// <summary>Consulta pública do convite: empresa, cargo, equipe (<c>teamName</c>, nulo se não houver), situação e expiração.</summary>
     /// <response code="404">Token inexistente.</response>
     [HttpGet("invitations/{token}")]
@@ -113,10 +140,15 @@ public class InvitationsController : ControllerBase
     /// Aceita o convite: o usuário vira membro ativo com o cargo do convite (ou é reativado) e entra na equipe do
     /// convite, se ela ainda existir.
     /// </summary>
+    /// <response code="200">Membro criado/reativado. Se o aceite validou o email (mesmo email do convite), o corpo traz
+    /// <c>auth</c> com token novo sem a restrição de email; senão <c>auth</c> é omitido.</response>
+    /// <response code="403"><c>email_not_verified</c>: conta com email não validado e diferente do email do convite
+    /// (com o mesmo email, o aceite valida o email).</response>
     /// <response code="409">Já é membro ativo da empresa.</response>
     /// <response code="422">Convite expirado ou revogado.</response>
     [HttpPost("invitations/{token}/accept")]
-    [ProducesResponseType(typeof(CompanySummary), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(InvitationAcceptResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ErrorResult), StatusCodes.Status422UnprocessableEntity)]
