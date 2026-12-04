@@ -9,8 +9,8 @@ import {
   RETURN_TO_STORAGE_KEY,
 } from "../../Services/authSession";
 import { offlineCache } from "../../Services/offlineCache";
-import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
-import { TEST_USER, seedSession } from "../../test/renderWithProviders";
+import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import { TEST_USER, UNVERIFIED_USER, seedSession } from "../../test/renderWithProviders";
 
 const Probe = () => {
   const { user, isAuthenticated, sessionExpired, login, logout } = useAuth();
@@ -23,6 +23,23 @@ const Probe = () => {
       </button>
       <button type="button" onClick={logout}>
         sair
+      </button>
+    </div>
+  );
+};
+
+/** Estado de validação/assistente e as ações da 007. */
+const VerifyProbe = () => {
+  const { user, confirmVerification, completeOnboarding } = useAuth();
+  return (
+    <div>
+      <p data-testid="verify">{`${user?.emailVerified ? "validado" : "pendente"}:${user?.onboarding.step ?? "-"}`}</p>
+      <p data-testid="required">{user?.emailVerificationRequired ? "exige" : "livre"}</p>
+      <button type="button" onClick={() => void confirmVerification("123456").catch(() => undefined)}>
+        validar
+      </button>
+      <button type="button" onClick={() => void completeOnboarding().catch(() => undefined)}>
+        concluir
       </button>
     </div>
   );
@@ -100,6 +117,60 @@ describe("AuthContext", () => {
     expect(localStorage.getItem(COMPANY_STORAGE_KEY)).toBeNull();
     expect(sessionStorage.getItem(RETURN_TO_STORAGE_KEY)).toBe("/historico?month=2026-10");
     await waitFor(async () => expect(await offlineCache.get(7, "/api/companies")).toBeUndefined());
+  });
+
+  it("confirmVerification troca o token e completeOnboarding encerra o assistente (007)", async () => {
+    seedSession(UNVERIFIED_USER);
+    mockFetch([
+      {
+        method: "POST",
+        url: "/api/auth/email-verification/confirm",
+        response: jsonResponse({
+          token: "token-validado",
+          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+          isNewUser: false,
+          user: { ...UNVERIFIED_USER, emailVerified: true, onboarding: { pending: true, step: "company", companyId: null } },
+        }),
+      },
+      { method: "POST", url: "/api/auth/onboarding/complete", response: emptyResponse() },
+    ]);
+    render(
+      <AuthProvider>
+        <VerifyProbe />
+      </AuthProvider>,
+    );
+    expect(screen.getByTestId("verify")).toHaveTextContent("pendente:verify");
+
+    await userEvent.click(screen.getByRole("button", { name: "validar" }));
+    await waitFor(() => expect(screen.getByTestId("verify")).toHaveTextContent("validado:company"));
+    const stored = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? "{}") as { token?: string };
+    expect(stored.token).toBe("token-validado");
+
+    await userEvent.click(screen.getByRole("button", { name: "concluir" }));
+    await waitFor(() => expect(screen.getByTestId("verify")).toHaveTextContent("validado:done"));
+  });
+
+  it("403 email_not_verified marca a conta como não validada (os guardas redirecionam)", async () => {
+    seedSession();
+    mockFetch([
+      {
+        url: "/api/companies",
+        response: jsonResponse({ sucesso: false, mensagem: "Valide seu email.", erros: [], codigo: "email_not_verified" }, { status: 403 }),
+      },
+    ]);
+    render(
+      <AuthProvider>
+        <VerifyProbe />
+      </AuthProvider>,
+    );
+    expect(screen.getByTestId("verify")).toHaveTextContent("validado:done");
+
+    await act(async () => {
+      await apiFetch("/api/companies").catch(() => undefined);
+    });
+
+    expect(screen.getByTestId("verify")).toHaveTextContent("pendente:done");
+    expect(screen.getByTestId("required")).toHaveTextContent("exige");
   });
 
   it("logout limpa a sessão sem marcar como expirada nem guardar returnTo", async () => {

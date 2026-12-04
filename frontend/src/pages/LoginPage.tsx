@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LogIn } from "lucide-react";
 import { Button } from "../components/Button";
+import { buttonClasses } from "../components/buttonStyles";
 import { GoogleSignInButton } from "../components/GoogleSignInButton";
 import { LazyChosenPlanCard } from "../components/LazyChosenPlanCard";
 import { Notice } from "../components/Notice";
@@ -32,6 +33,12 @@ const readFrom = (state: unknown): string | null => {
   return typeof from === "string" ? from : null;
 };
 
+const readStateEmail = (state: unknown): string => {
+  if (typeof state !== "object" || state === null || !("email" in state)) return "";
+  const email: unknown = state.email;
+  return typeof email === "string" ? email : "";
+};
+
 /**
  * Entrar (`/entrar`, mockup login.html; US1, FR-007/FR-008): Google primeiro, depois e-mail e
  * senha; erros por campo (inclusive `erros[]` da API); depois de entrar vai para o convite
@@ -41,7 +48,8 @@ const LoginPage = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const { login, loginWithGoogle, isAuthenticated, loading, sessionExpired } = useAuth();
-  const [email, setEmail] = useState("");
+  // Email vindo do cadastro ou de "Esqueci minha senha" (`state.email`, feature 007)
+  const [email, setEmail] = useState(() => readStateEmail(location.state));
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors<LoginField>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -191,6 +199,14 @@ const LoginPage = () => {
           onChange={(event) => setPassword(event.target.value)}
           error={errors.password}
         />
+        {/* Feature 007 (§17.8): depois do campo na ordem de foco, levando o email digitado */}
+        <Link
+          to="/esqueci-senha"
+          state={{ email: email.trim() || undefined }}
+          className={buttonClasses({ variant: "tertiary", size: "sm", className: "-mt-2 -mr-3 self-end" })}
+        >
+          {t("auth:login.forgot")}
+        </Link>
         <Button
           type="submit"
           fullWidth

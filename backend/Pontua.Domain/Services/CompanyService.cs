@@ -139,6 +139,14 @@ public class CompanyService : ICompanyService
             // Toda empresa nova começa no Grátis (FR-003), na mesma transação.
             await _subscriptionService.CreateFreeAsync(company.CompanyId, now, userId);
 
+            // 007 (R-08): primeira empresa criada durante o assistente de cadastro → retomada dos passos Plano/Pagamento.
+            if (user.OnboardingCompletedAt == null && user.OnboardingCompanyId == null)
+            {
+                user.OnboardingCompanyId = company.CompanyId;
+                user.UpdatedAt = now;
+                await _userRepository.UpdateAsync(user);
+            }
+
             owner = await _memberRepository.InsertAsync(new Member
             {
                 CompanyId = company.CompanyId,

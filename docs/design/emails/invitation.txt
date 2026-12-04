@@ -1,0 +1,18 @@
+Você foi convidado para {{companyName}}
+
+Olá.
+
+{{inviterName}} convidou você para entrar em {{companyName}} no Pontua, o app de ponto eletrônico da empresa.
+
+Empresa: {{companyName}}
+Cargo: {{positionName}}
+{{#teamName}}Equipe: {{teamName}}
+{{/teamName}}Convite de: {{inviterName}}
+Vale até: {{expiresAt}}
+
+Aceitar convite:
+{{inviteUrl}}
+
+Crie sua conta com este email ({{recipientEmail}}) para entrar direto na empresa, sem precisar confirmar o email de novo.
+
+Não esperava este convite? Ignore esta mensagem. Ninguém entra na empresa sem aceitar o convite.

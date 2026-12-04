@@ -120,6 +120,20 @@ internal sealed class PlanFixture
             .ReturnsAsync(new Company { CompanyId = COMPANY, Name = "Padaria Sol", OwnerUserId = OWNER_USER, TimeZone = TIME_ZONE });
         Users.Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync(new List<User> { new() { UserId = OWNER_USER, Name = "Ana Silva" } });
+        // 007: responsável atual (destinatário dos emails de plano).
+        Users.Setup(r => r.GetByIdAsync(It.IsAny<long>())).ReturnsAsync((long id) => id == OWNER_USER
+            ? new User { UserId = OWNER_USER, Name = OwnerName, Email = OWNER_EMAIL }
+            : null);
+        Outbox.Setup(o => o.EnqueueAsync(It.IsAny<EmailType>(), It.IsAny<string>(), It.IsAny<string?>(),
+                It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<string?>(), It.IsAny<long?>(), It.IsAny<long?>()))
+            .ReturnsAsync((EmailType type, string to, string? _, IReadOnlyDictionary<string, string> values, string? dedupe,
+                long? _, long? _) =>
+            {
+                if (dedupe != null && Enqueued.Any(e => e.DedupeKey == dedupe))
+                    return false;
+                Enqueued.Add(new EnqueuedEmail(type, to, values, dedupe, InTransaction));
+                return true;
+            });
 
         var owner = new AccessContext { CompanyId = COMPANY, UserId = OWNER_USER, MemberId = 12, IsActive = true, IsOwner = true };
         var employee = new AccessContext { CompanyId = COMPANY, UserId = EMPLOYEE_USER, MemberId = 14, IsActive = true };
@@ -140,6 +154,7 @@ internal sealed class PlanFixture
             Gateway.Object,
             Billing.Object,
             new PlanChangeInsertInfoValidator(),
+            Outbox.Object,
             NullLogger<SubscriptionService>.Instance);
 
         Guard = new PlanLimitGuard(Service, Repository.Object, InvitationRepository.Object, UnitOfWork.Object, Clock.Object);
@@ -356,6 +371,17 @@ internal sealed class PlanFixture
     }
 
     public const string VALID_CNPJ = "12345678000195";
+    public const string OWNER_EMAIL = "ana.silva@padaria.com";
+
+    /// <summary>Nome do responsável atual (os emails de plano usam o primeiro nome).</summary>
+    public string OwnerName { get; set; } = "Ana Silva";
+
+    /// <summary>Email enfileirado no outbox (007), com a indicação de que havia transação aberta no momento.</summary>
+    public sealed record EnqueuedEmail(EmailType Type, string To, IReadOnlyDictionary<string, string> Values, string? DedupeKey,
+        bool InTransaction);
+
+    public Mock<IEmailOutbox> Outbox { get; } = new();
+    public List<EnqueuedEmail> Enqueued { get; } = new();
     public const string VALID_CPF = "52998224725";
 
     public Mock<ISubscriptionRepository<CompanySubscription, PlanChange>> Repository { get; } = new();

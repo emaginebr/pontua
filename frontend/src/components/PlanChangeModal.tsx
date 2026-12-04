@@ -9,7 +9,6 @@ import {
   CircleAlert,
   CircleArrowUp,
   CircleCheck,
-  Hourglass,
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
@@ -26,10 +25,11 @@ import {
   PAYMENT_DECLINED,
   toErrorMessage,
 } from "../Services/apiClient";
-import type { PaymentDetailInfo, PaymentInfo, PaymentMethod } from "../types/payment";
+import type { PaymentInfo, PaymentMethod } from "../types/payment";
 import type { BillingPeriod, DowngradeGap, PlanCatalogItem, PlanChangeResult, PlanCode, PlanOverview } from "../types/plan";
 import { formatYmdNumeric, todayInZone } from "../utils/dateTime";
 import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
+import { isInvalidPayment } from "../utils/payment";
 import { clearPlanIntent, markDeferred, readPlanIntent } from "../utils/planIntent";
 import {
   addMonthsYmd,
@@ -44,12 +44,11 @@ import {
 } from "../utils/plan";
 import { BillingProfileForm } from "./BillingProfileForm";
 import { Button } from "./Button";
-import { LoadingState } from "./LoadingState";
 import { Modal, ModalBody, ModalClose, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 import { Notice } from "./Notice";
-import { PaymentInstructions } from "./PaymentInstructions";
-import { PaymentMethodPicker } from "./PaymentMethodPicker";
 import { PaymentModeNotice } from "./PaymentModeNotice";
+import { PaymentMethodStep, PaymentWaitStep } from "./PaymentSteps";
+import type { PaymentChangeError } from "./PaymentSteps";
 
 /** Plano e periodicidade escolhidos no cartão (`billingPeriod` nulo = Grátis). */
 export interface PlanChangeTarget {
@@ -95,23 +94,8 @@ interface BlockedState {
 /** Passos do fluxo com pagamento real (components.md §15.5). */
 type Step = "summary" | "profile" | "method" | "payment" | "confirmed";
 
-/** Erro da geração da cobrança, em linha acima do rodapé. */
-interface ChangeError {
-  message: string;
-  detail?: string;
-  /** O botão principal vira "Tentar de novo" */
-  retry: boolean;
-}
-
 const STEP_LINK =
   "inline-flex min-h-touch items-center gap-1 self-start text-body-sm font-[650] text-primary underline underline-offset-2";
-
-/** A cobrança não pode mais ser paga (troca vencida/cancelada; qualquer uma recusada/estornada). */
-const isInvalidPayment = (payment: PaymentInfo): boolean =>
-  payment.status === "canceled" ||
-  payment.status === "declined" ||
-  payment.status === "refunded" ||
-  (payment.status === "overdue" && payment.kind !== "renewal");
 
 /**
  * Troca de plano (components.md §13.9 e §15.5, skill `react-modal`).
@@ -150,7 +134,7 @@ export const PlanChangeModal = ({
   const [profileRequired, setProfileRequired] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>(overview.subscription.paymentMethod ?? "pix");
   const [currentPayment, setCurrentPayment] = useState<PaymentInfo | null>(payment);
-  const [changeError, setChangeError] = useState<ChangeError | null>(null);
+  const [changeError, setChangeError] = useState<PaymentChangeError | null>(null);
   const [trackedOpen, setTrackedOpen] = useState(open);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -234,8 +218,6 @@ export const PlanChangeModal = ({
   // --- Espera do pagamento ---------------------------------------------------------------------
   const polling = usePaymentPolling(currentPayment?.paymentId ?? null, open && step === "payment");
   const detail = polling.detail;
-  const shownPayment: PaymentDetailInfo | null =
-    detail ?? (currentPayment && currentPayment.method === "creditCard" ? { ...currentPayment, pix: null, boleto: null } : null);
   const invalid = detail !== null && isInvalidPayment(detail);
   const detailStatus = detail?.status ?? null;
 
@@ -624,91 +606,40 @@ export const PlanChangeModal = ({
     );
   };
 
-  const changeErrorNotice = changeError && (
-    <Notice variant="danger" role="alert">
-      <strong className="font-bold">{changeError.message}</strong>
-      {changeError.detail && <> {changeError.detail}</>}
-    </Notice>
+  // Forma de pagamento e espera: etapas compartilhadas com o passo 5 do cadastro (007, `PaymentSteps`)
+  const renderMethod = (destination: PlanChangeTarget): ReactNode => (
+    <PaymentMethodStep
+      summary={{
+        planLabel: withPeriod(destination.plan.code, destination.billingPeriod),
+        amountCents: priceCents(destination.plan, destination.billingPeriod ?? "monthly"),
+      }}
+      method={method}
+      onMethodChange={setMethod}
+      disabled={submitting || offline}
+      mode={overview.paymentMode}
+      error={changeError}
+    />
   );
 
-  const renderMethod = (destination: PlanChangeTarget): ReactNode => {
-    const period = destination.billingPeriod ?? "monthly";
-    return (
-      <>
-        <p className="text-body-sm text-text">
-          <strong className="font-bold">{withPeriod(destination.plan.code, destination.billingPeriod)}</strong>
-          {" · "}
-          <span className="tabular-nums">{formatCents(priceCents(destination.plan, period))}</span>
-        </p>
-        <PaymentMethodPicker value={method} onChange={setMethod} disabled={submitting || offline} />
-        <PaymentModeNotice mode={overview.paymentMode} />
-        {changeErrorNotice}
-      </>
-    );
-  };
-
-  const renderPayment = (): ReactNode => {
-    const planLabel = currentPayment ? withPeriod(currentPayment.plan, currentPayment.billingPeriod) : "";
-    return (
-      <>
-        {shownPayment ? (
-          <PaymentInstructions payment={shownPayment} planLabel={planLabel} />
-        ) : polling.error ? (
-          <Notice variant="danger" role="alert">
-            <p>{t("pagamento:instructions.loadError")}</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-2"
-              icon={<RefreshCw aria-hidden="true" className="size-4" />}
-              onClick={polling.refresh}
-            >
-              {t("comum:retry")}
-            </Button>
-          </Notice>
-        ) : (
-          <div aria-busy="true">
-            <LoadingState lines={3} label={t("pagamento:instructions.loading")} />
-          </div>
-        )}
-
-        {invalid ? (
-          <Notice variant="danger" role="alert">
-            <p>{t("pagamento:wait.invalid")}</p>
-            {target && currentPayment?.kind !== "renewal" && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-2"
-                onClick={() => {
-                  setCurrentPayment(null);
-                  setStartedAtPayment(false);
-                  setChangeError(null);
-                  setStep("method");
-                }}
-              >
-                {t("pagamento:wait.newCharge")}
-              </Button>
-            )}
-          </Notice>
-        ) : (
-          // Estado vivo: um texto só; não anuncia a cada consulta (o texto não muda)
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-start gap-2.5 rounded-md bg-warning-soft px-3.5 py-3 text-body-sm text-text"
-          >
-            <Hourglass aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
-            <p>
-              <strong className="block font-bold">{t("pagamento:wait.title")}</strong>
-              {welcome ? t("pagamento:welcome.waitText") : t("pagamento:wait.text")}
-            </p>
-          </div>
-        )}
-        <PaymentModeNotice mode={overview.paymentMode} />
-      </>
-    );
-  };
+  const renderPayment = (): ReactNode => (
+    <PaymentWaitStep
+      payment={currentPayment}
+      polling={polling}
+      planLabel={currentPayment ? withPeriod(currentPayment.plan, currentPayment.billingPeriod) : ""}
+      waitText={welcome ? t("pagamento:welcome.waitText") : t("pagamento:wait.text")}
+      mode={overview.paymentMode}
+      onNewCharge={
+        target && currentPayment?.kind !== "renewal"
+          ? () => {
+              setCurrentPayment(null);
+              setStartedAtPayment(false);
+              setChangeError(null);
+              setStep("method");
+            }
+          : undefined
+      }
+    />
+  );
 
   const renderConfirmed = (): ReactNode => {
     const code = currentPayment?.plan ?? target?.plan.code ?? subscription.plan;

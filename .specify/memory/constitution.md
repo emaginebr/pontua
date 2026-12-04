@@ -1,6 +1,13 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 1.2.2 → 1.3.0
+Bump rationale: MINOR — Princípio VI amplia os endpoints anônimos permitidos para a recuperação de
+senha (`password/forgot`, `password/reset`) e a tabela de variáveis ganha `Email__Provider` e
+`MailerSend__*` (feature 007-emails-cadastro-assistente).
+Templates e artefatos: ✅ .env.example, docker-compose.yml, manifestos k8s e deploy-prod.yml.
+
+Histórico anterior:
 Version change: 1.2.1 → 1.2.2
 Bump rationale: PATCH — a tabela de variáveis de ambiente do backend ganha `Payment__Provider` e
 `Asaas__*` (feature 005-pagamento-asaas, pagamento real pelo Asaas, sandbox primeiro);
@@ -190,8 +197,10 @@ no PostgreSQL.
 - O frontend **DEVE** descartar o token expirado ou rejeitado (401) e voltar para a tela de
   entrada.
 - Connection strings e secrets **NUNCA** são expostos no frontend.
-- Controllers com dados sensíveis **DEVEM** ter `[Authorize]`; apenas cadastro e login são
-  anônimos.
+- Controllers com dados sensíveis **DEVEM** ter `[Authorize]`; apenas cadastro, login e a
+  recuperação de senha (`POST /api/auth/password/forgot` e `POST /api/auth/password/reset`) são
+  anônimos, e esses endpoints **DEVEM** ter limite de requisições e resposta que não revele se a
+  conta existe.
 - CORS `AllowAnyOrigin` é permitido **apenas** em Development.
 
 **Racional**: JWT dispensa sessão no servidor, permite o login Google sem guardar senha e
@@ -283,6 +292,10 @@ corrigir depois.
 | `Asaas__ApiKey` | Com `asaas` | Chave de API do ambiente escolhido (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção). Secret, nunca no Git |
 | `Asaas__WebhookToken` | Com `asaas` | Token enviado pelo Asaas no header `asaas-access-token` do webhook. Secret |
 | `Asaas__UserAgent` | Não | Identificação no header `User-Agent` (padrão `Pontua`) |
+| `Email__Provider` | Não | `mailersend` (obrigatório em Production) ou `log` (padrão em Development e testes, sem envio real) |
+| `MailerSend__ApiToken` | Com `mailersend` | Token da API da MailerSend. Secret, nunca no Git |
+| `MailerSend__FromEmail` | Com `mailersend` | Remetente de domínio verificado na MailerSend |
+| `MailerSend__FromName` | Não | Nome do remetente (padrão `Pontua`) |
 
 **Frontend**
 
@@ -337,4 +350,4 @@ Antes de submeter qualquer código, verifique:
   justificativa explícita na seção "Complexity Tracking".
 - Revisões de código **DEVEM** verificar o checklist de contribuição acima.
 
-**Version**: 1.2.2 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-03
+**Version**: 1.3.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-04

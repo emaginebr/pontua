@@ -2012,3 +2012,538 @@ fixo ao rolar. Não aparece em `/empresa/plano` (a página já tem "Cobrança pe
   "Preparando a contratação…", todos parados com `prefers-reduced-motion`.
 - **Privacidade**: a intenção (`pontua:planIntent`) guarda só código do plano, periodicidade,
   datas e id da empresa — nenhum dado pessoal.
+
+## 17. Assistente de cadastro e emails — feature 007
+
+Tarefa T003 da feature [`007-emails-cadastro-assistente`](../../specs/007-emails-cadastro-assistente/spec.md)
+(US1, US2, US4) · rotas em [`ui-routes.md`](../../specs/007-emails-cadastro-assistente/contracts/ui-routes.md)
+(fonte da verdade da navegação e das guardas) · decisões em
+[`research.md`](../../specs/007-emails-cadastro-assistente/research.md) (R-05, R-06, R-08, R-09) ·
+contrato em [`api.md`](../../specs/007-emails-cadastro-assistente/contracts/api.md) · mockup
+[`screens/signup-wizard.html`](./screens/signup-wizard.html) (360 e 1280 px) · contraste e foco em
+[`REVIEW.md`](./REVIEW.md#feature-007--revisão-de-contraste-e-foco-t004) · emails em
+[`emails/`](./emails/README.md) (T005).
+
+A direção continua **Expediente**. **Nenhum token novo e nenhum ícone novo** (todos já estão no
+sprite: `Check`, `Minus`, `Mail`, `Link`, `LogOut`, `LogIn`, `Building2`, `Crown`, `CircleCheck`,
+`CircleAlert`, `Hourglass`, `RefreshCw`, `LoaderCircle`, `ChevronLeft`, `Eye`, `Lock`, `CalendarX`).
+
+Todos os textos desta seção são os **textos finais em PT-BR** e devem ir para o i18next como
+estão. Namespace novo **`cadastro`** (`frontend/src/i18n/cadastro.pt-BR.json`, carregado sob demanda
+com as rotas do assistente e das telas de senha, T012/T025); o que fica em telas já existentes usa
+os namespaces atuais (`auth`, `empresa`). A coluna "Chave sugerida" é só sugestão; o
+`react-developer` pode ajustar os nomes, nunca os textos. `{email}` = email do usuário;
+`{company}` = nome da empresa; `{plan}`/`{planWithPeriod}` como na §16.
+
+### 17.0 Decisões visuais
+
+| Decisão | Motivo |
+|---|---|
+| **Um indicador global de etapas** (`SignupStepper`), substituindo para contas novas a decisão "nenhum indicador global" da §16.0 | a 007 junta cadastro, validação, empresa, plano e pagamento num fluxo só (FR-006); o pagamento deixa de ser um modal com "Passo X de Y" próprio |
+| Stepper é **só informativo** (não clicável); voltar é por botões "Voltar" na própria página, só onde faz sentido (5 → 4) | passos 1–3 criam coisas no servidor (conta, código, empresa) e não podem ser refeitos; links em passos concluídos levariam a estados inválidos |
+| ≥ 1024: o **painel navy** das telas públicas (§16.2 "brand aside") vira o trilho do stepper (vertical); < 1024: faixa branca "Passo X de 6" + nome + barra de 6 segmentos | aproveita a moldura já conhecida de `/entrar` e `/cadastro`; no celular o stepper vertical ocuparia a primeira dobra inteira |
+| Dentro do passo 5, as etapas da 005 (dados de cobrança, forma de pagamento, instruções) são **seções com `h2`**, sem "Passo X de Y" interno | dois contadores na mesma tela confundem (§16.0) |
+| Código de 6 dígitos em **um único campo** (não 6 caixas), envio por botão (sem envio automático ao completar) | colar, preencher pelo teclado do sistema (`one-time-code`) e leitor de tela funcionam sem truques de foco; WCAG 3.2.2 (mudar de passo ao digitar é mudança de contexto inesperada) |
+| No passo 2 o email aparece **completo** (vem da sessão), não mascarado | o objetivo é a pessoa notar um email digitado errado e usar "Alterar email" (FR-015) |
+| "Tenho um convite" no passo 3 é um **bloco recolhido abaixo do formulário**, não uma segunda opção do mesmo peso | o caminho do assistente é criar empresa; o convite é a saída para quem chegou ao lugar errado (clarificação Q4) |
+| Escolha do plano por **cartões de rádio** (um grupo, um botão "Continuar"), não pelos botões do `PlanCard` | escolha única dentro de um formulário; o rótulo do botão muda com a escolha ("Continuar no Grátis" / "Continuar para pagamento") |
+| Telas de senha usam a moldura pública (`pub`) sem stepper | são fluxos curtos e independentes do assistente |
+
+### 17.1 SignupLayout e SignupStepper
+
+**SignupLayout** — casca das rotas `/cadastro`, `/cadastro/verificar|empresa|plano|pagamento|concluir`
+(`data-shell="public"` dos mockups). Props: `step: 1..6`, `plan?: "free" | "paid"` (marca o passo 5),
+`authenticated: boolean`, `children`.
+
+| Parte | < 1024 | ≥ 1024 |
+|---|---|---|
+| Barra superior | `header` branco 56 px, borda inferior `separator`: `logo-symbol` 28 px (`alt=""`) + `body-sm` 700 "Pontua" · à direita, autenticado: `tertiary sm` `LogOut` **"Sair"**; no passo 1: `tertiary sm` `LogIn` **"Entrar"** (preserva `?plano&periodo`) | não existe; "Sair"/"Entrar" vão para o rodapé do painel navy |
+| Progresso | `SignupStepper variant="compact"` logo abaixo da barra, fundo `surface`, borda inferior `separator`, padding 12/16 | dentro do painel navy (esquerda, 46 %, como `pub-brand`), `variant="rail"` |
+| Conteúdo | `main` com `pub-card` (até 480 px; passo 4 até 720 px), padding 24/16 | coluna direita, `pub-card` centralizado verticalmente (passo 4: alinhado ao topo) |
+| Título | `h1` alinhado à **esquerda** (diferente de `/entrar`, que centraliza), `tabIndex=-1`, recebe o foco a cada troca de passo | igual |
+
+**SignupStepper** — `nav aria-label="Etapas do cadastro"` > `ol` com os 6 passos. Props:
+`current: 1..6`, `skipPayment: boolean` (Grátis escolhido), `variant: "rail" | "compact"`.
+
+| Passo | Nome | Chave sugerida |
+|---|---|---|
+| 1 | Dados básicos | `cadastro.steps.account` |
+| 2 | Validação do email | `cadastro.steps.verify` |
+| 3 | Empresa | `cadastro.steps.company` |
+| 4 | Plano | `cadastro.steps.plan` |
+| 5 | Pagamento | `cadastro.steps.payment` |
+| 6 | Concluir | `cadastro.steps.done` |
+
+Cada `li` = marcador 32 px + nome + situação escrita. **Nada só por cor**: a situação é sempre texto.
+
+| Situação | Marcador (`rail`, sobre navy) | Nome | Situação escrita (`caption`) | ARIA |
+|---|---|---|---|---|
+| Concluído | círculo cheio `brand-leaf` com `Check` 16 `brand-navy` | `text-on-dark-muted` 650 | "Concluído" | texto `sr-only` não; a palavra é visível |
+| Atual | círculo branco, número `brand-navy` 800 | branco 750 | "Agora" | `aria-current="step"` no `li` |
+| A fazer | anel 2 px `text-on-dark-muted`, número `text-on-dark-muted` | `text-on-dark-muted` 650 | — (sem legenda) | — |
+| Não se aplica (5 no Grátis) | anel **tracejado** 2 px `text-on-dark-muted` com `Minus` 16 | `text-on-dark-muted` 650 | "Não se aplica no plano Grátis" | — |
+
+- Conector vertical de 2 px entre os marcadores: `rgb(255 255 255 / .18)`; vira `brand-leaf` abaixo
+  de passos concluídos (decorativo).
+- `rail`: acima da lista, `chip-logo` (logo sobre branco, como `/entrar`) e `h2` 24 px 750 branco
+  **"Cadastre sua empresa"** + `body-sm` `text-on-dark-muted` "Leva uns 3 minutos." No pé do painel:
+  "Já tem conta? **Entrar**" (passo 1) ou `LogOut` "Sair" (autenticado), links brancos sublinhados,
+  foco `focus-on-dark`.
+- `compact`: a **mesma `ol`** fica `sr-only` (leitor de tela continua recebendo a lista completa) e
+  aparece o resumo visual `aria-hidden="true"`: `caption` 650 `text-muted` **"Passo 2 de 6"** +
+  `title-sm` 700 **"Validação do email"** + barra de 6 segmentos (altura 6 px, `rounded-full`, gap
+  4 px): concluídos e atual `primary`; a fazer `surface-3`; não se aplica: contorno tracejado 1 px
+  `border`, sem preenchimento. No Grátis o passo 6 continua "Passo 6 de 6".
+- Atualização: quando a pessoa seleciona o Grátis no passo 4, o passo 5 muda para "Não se aplica"
+  **na hora** (sem anúncio; a informação é repetida no botão "Continuar no Grátis").
+- Sem animação; movimento nenhum.
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.stepper.label` | Etapas do cadastro |
+| `cadastro.stepper.counter` | Passo {{current}} de {{total}} |
+| `cadastro.stepper.done` | Concluído |
+| `cadastro.stepper.current` | Agora |
+| `cadastro.stepper.notApplicable` | Não se aplica no plano Grátis |
+| `cadastro.stepper.railTitle` | Cadastre sua empresa |
+| `cadastro.stepper.railLead` | Leva uns 3 minutos. |
+| `cadastro.layout.signOut` | Sair |
+| `cadastro.layout.signIn` | Entrar |
+| `cadastro.layout.hasAccount` | Já tem conta? |
+
+**Sair** (autenticado, passos 2–6): sem confirmação; encerra a sessão e vai para `/entrar`. A conta e o
+que já foi feito ficam salvos; ao entrar de novo a pessoa volta ao passo pendente (FR-011).
+
+### 17.2 Passo 1 — Dados básicos (`/cadastro`)
+
+Ordem: `h1` **"Crie sua conta"** → `ChosenPlanCard context="register"` (§16.2, só com intenção) →
+"Continuar com Google" → divisor "ou" → formulário → "Já tem conta? Entrar" (só < 1024; no
+computador o link está no painel).
+
+| Campo | Rótulo | Atributos | Ajuda / erro |
+|---|---|---|---|
+| Nome | Nome | `autocomplete="name"` | erro "Informe seu nome." |
+| Email | Email | `type="email"` `autocomplete="email"` `inputmode="email"` | erro "Informe um email válido." · em uso: ver abaixo |
+| Senha | Senha | `type="password"` `autocomplete="new-password"` + "Mostrar senha" | ajuda "Mínimo de 8 caracteres." · erro "A senha precisa ter pelo menos 8 caracteres." |
+| Confirmação | Confirme a senha | `type="password"` `autocomplete="new-password"` + "Mostrar senha" próprio | erro "As senhas não são iguais." (no envio e ao sair do campo, só se já houver texto) |
+
+- Botão: `primary` `w-full` **"Criar conta e continuar"** → carregando "Criando conta…" (`aria-busy`,
+  campos `readonly`, Google `aria-disabled`).
+- **Email em uso (`409`)**: erro no campo email "Já existe uma conta com este email." e, logo abaixo
+  do erro, `div` `flex-wrap gap-2` com `secondary sm` `LogIn` **"Entrar"** (→ `/entrar` com o email
+  preenchido, preservando `?plano&periodo`) e `tertiary sm` **"Esqueci minha senha"** (→
+  `/esqueci-senha` com o email preenchido). Foco vai para o campo email.
+- `ChosenPlanCard` no passo 1: texto da próxima etapa troca para "Depois de confirmar o email, você
+  cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado."
+- Sucesso: guarda o token, `navigate("/cadastro/verificar", { replace: true })`. Se a resposta trouxer
+  `verificationEmailSent=false`, o passo 2 abre já com o aviso de falha de envio (§17.3).
+- Google: conta nova pula o passo 2 (FR-016) → `/cadastro/empresa`.
+- Sem conexão: botão `aria-disabled` + "Disponível com conexão".
+
+**Modo convite** (`/cadastro?convite=<token>`, R-09): **sem stepper** (o `SignupLayout` usa a moldura
+pública normal, como `/convite/:token`). Acima do formulário, o cartão do convite de
+`invite.html` ("Você foi convidado para {company} como {position}"). `h1` "Crie sua conta para
+aceitar"; botão **"Criar conta e aceitar"**. Quando a API traz `inviteeEmailHint`, ajuda do campo
+email: "O convite foi enviado para {hint}. Use esse email para entrar direto, sem código." Se o
+cadastro exigir código (email diferente), o passo 2 aparece com a mesma moldura sem stepper e a linha
+de contexto "Falta só confirmar seu email para entrar em {company}."
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.account.title` | Crie sua conta |
+| `cadastro.account.name` | Nome |
+| `cadastro.account.email` | Email |
+| `cadastro.account.password` | Senha |
+| `cadastro.account.passwordHelp` | Mínimo de 8 caracteres. |
+| `cadastro.account.passwordConfirmation` | Confirme a senha |
+| `cadastro.account.submit` | Criar conta e continuar |
+| `cadastro.account.submitting` | Criando conta… |
+| `cadastro.account.errors.name` | Informe seu nome. |
+| `cadastro.account.errors.email` | Informe um email válido. |
+| `cadastro.account.errors.passwordLength` | A senha precisa ter pelo menos 8 caracteres. |
+| `cadastro.account.errors.mismatch` | As senhas não são iguais. |
+| `cadastro.account.errors.emailInUse` | Já existe uma conta com este email. |
+| `cadastro.account.emailInUseSignIn` | Entrar |
+| `cadastro.account.emailInUseForgot` | Esqueci minha senha |
+| `cadastro.account.offline` | Disponível com conexão |
+| `auth.chosenPlan.nextRegisterWizard` | Depois de confirmar o email, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado. |
+| `cadastro.invite.title` | Crie sua conta para aceitar |
+| `cadastro.invite.submit` | Criar conta e aceitar |
+| `cadastro.invite.emailHint` | O convite foi enviado para {{hint}}. Use esse email para entrar direto, sem código. |
+| `cadastro.invite.verifyContext` | Falta só confirmar seu email para entrar em {{company}}. |
+
+### 17.3 Passo 2 — Validação do email (`/cadastro/verificar`)
+
+Ordem: `h1` **"Confirme seu email"** → texto → `CodeField` → "Confirmar código" → linha de ações
+(reenviar · alterar email) → dica.
+
+- Texto (`body`): "Enviamos um código de 6 dígitos para **{email}**." (`{email}` completo, da sessão;
+  `overflow-wrap:anywhere`).
+- **CodeField**: rótulo "Código de verificação"; `input` `type="text"` `inputmode="numeric"`
+  `autocomplete="one-time-code"` `maxlength=6` (aceita colar "123 456"/"123-456": tira tudo que não é
+  dígito antes de limitar) `pattern="[0-9]*"`; 56 px de altura, largura até 240 px, `text-align:center`,
+  24 px 750 `tabular-nums`, `letter-spacing: .4em`; ajuda "O código vale por 15 minutos." Foco
+  inicial no campo ao abrir o passo (exceção ao foco no `h1`: é a única ação da tela).
+- Botão: `primary` `w-full` **"Confirmar código"**; com menos de 6 dígitos, erro "Digite os 6
+  dígitos do código." (não desabilitar o botão). Carregando "Confirmando…". Sucesso: troca o token
+  pelo novo (sem restrição), `navigate("/cadastro/empresa", { replace: true })`; o assistente anuncia
+  o novo `h1` (foco); sem toast.
+- **Reenviar**: `tertiary sm` `RefreshCw` **"Reenviar código"**. Durante a espera (60 s a partir do
+  último envio, ou `retryAfterSeconds`), `aria-disabled="true"` com o texto **"Reenviar código em
+  0:42"** (`tabular-nums`, atualiza a cada segundo, **sem** `aria-live`). Quando libera, um `p.sr-only
+  role="status"` anuncia uma vez "Você já pode pedir um novo código." Enviado: status "Enviamos um
+  novo código para {email}." e o campo é limpo e focado.
+- **Alterar email**: `tertiary sm` `Mail` **"Alterar email"** (`aria-expanded`, `aria-controls`) →
+  abre no lugar da linha de ações um bloco `surface-2 rounded-md p-3` com campo "Novo email"
+  (`autocomplete="email"`), `primary sm` "Enviar código" ("Enviando…") e `tertiary sm` "Cancelar".
+  Sucesso: o texto do topo passa a mostrar o novo email; status "Enviamos um código para {email}.";
+  bloco fecha; foco no campo do código. `409 email_in_use`: erro no campo "Já existe uma conta com
+  este email.".
+- Dica (`caption text-muted`, `Mail` 16): "Não chegou? Confira a caixa de spam ou lixo eletrônico."
+
+**Erros** (mensagem no campo do código, `aria-invalid`, `CircleAlert`; foco volta ao campo; o campo é
+selecionado para redigitar):
+
+| Resposta | Mensagem | Efeito |
+|---|---|---|
+| `400 verification_code_invalid` (`attemptsLeft` ≥ 2) | "Código incorreto. Você tem mais {n} tentativas." | — |
+| idem com `attemptsLeft` = 1 | "Código incorreto. Você tem mais 1 tentativa." | — |
+| `400 verification_code_locked` | "Você errou o código 5 vezes. Peça um novo código para continuar." | "Confirmar código" `aria-disabled` até pedir outro; "Reenviar código" liberado e realçado como `secondary` |
+| `400 verification_code_expired` | "Este código expirou. Peça um novo código." | idem |
+| `429 verification_resend_too_soon` | (nenhuma) | contagem com `retryAfterSeconds` |
+| `429 verification_hourly_limit` | `Notice warning` acima das ações: "**Você pediu muitos códigos.** Tente de novo em {minutes} min." | reenviar e alterar email `aria-disabled` até o tempo passar |
+| `503 email_unavailable` (ou `verificationEmailSent=false` ao chegar) | `Notice danger role="alert"`: "**Não foi possível enviar o código agora.** Tente reenviar em instantes." | "Reenviar código" liberado (sem contagem) |
+| Sem conexão | `Notice offline` "Sem conexão. Você pode confirmar o código quando a internet voltar." | botões `aria-disabled` |
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.verify.title` | Confirme seu email |
+| `cadastro.verify.sentTo` | Enviamos um código de 6 dígitos para <strong>{{email}}</strong>. |
+| `cadastro.verify.codeLabel` | Código de verificação |
+| `cadastro.verify.codeHelp` | O código vale por 15 minutos. |
+| `cadastro.verify.submit` | Confirmar código |
+| `cadastro.verify.submitting` | Confirmando… |
+| `cadastro.verify.resend` | Reenviar código |
+| `cadastro.verify.resendIn` | Reenviar código em {{time}} |
+| `cadastro.verify.resendAvailable` | Você já pode pedir um novo código. |
+| `cadastro.verify.resent` | Enviamos um novo código para {{email}}. |
+| `cadastro.verify.changeEmail` | Alterar email |
+| `cadastro.verify.newEmail` | Novo email |
+| `cadastro.verify.sendToNew` | Enviar código |
+| `cadastro.verify.sendingToNew` | Enviando… |
+| `cadastro.verify.cancel` | Cancelar |
+| `cadastro.verify.sentToNew` | Enviamos um código para {{email}}. |
+| `cadastro.verify.spamTip` | Não chegou? Confira a caixa de spam ou lixo eletrônico. |
+| `cadastro.verify.errors.incomplete` | Digite os 6 dígitos do código. |
+| `cadastro.verify.errors.invalid_one` | Código incorreto. Você tem mais 1 tentativa. |
+| `cadastro.verify.errors.invalid_other` | Código incorreto. Você tem mais {{count}} tentativas. |
+| `cadastro.verify.errors.locked` | Você errou o código 5 vezes. Peça um novo código para continuar. |
+| `cadastro.verify.errors.expired` | Este código expirou. Peça um novo código. |
+| `cadastro.verify.errors.hourlyTitle` | Você pediu muitos códigos. |
+| `cadastro.verify.errors.hourlyText` | Tente de novo em {{minutes}} min. |
+| `cadastro.verify.errors.sendFailedTitle` | Não foi possível enviar o código agora. |
+| `cadastro.verify.errors.sendFailedText` | Tente reenviar em instantes. |
+| `cadastro.verify.errors.emailInUse` | Já existe uma conta com este email. |
+| `cadastro.verify.offline` | Sem conexão. Você pode confirmar o código quando a internet voltar. |
+
+`{{time}}` = `m:ss` (`0:42`); leitor de tela recebe o `aria-label` do botão "Reenviar código,
+disponível em 42 segundos" (`cadastro.verify.resendInLabel`: "Reenviar código, disponível em
+{{seconds}} segundos").
+
+### 17.4 Passo 3 — Empresa (`/cadastro/empresa`)
+
+Formulário de `/empresas/nova` (welcome.html var. 3) extraído como componente compartilhado
+(T018): `h1` **"Dados da empresa"** → Nome da empresa · CNPJ ou CPF (opcional) · Fuso horário · `Notice
+info` `Crown` do responsável → `primary` `w-full` **"Criar empresa e continuar"** ("Criando empresa…").
+Mesmos erros de hoje. Sem link "Voltar". Sucesso: `navigate("/cadastro/plano", { replace: true })`,
+sem toast.
+
+**"Tenho um convite"** (abaixo do botão, separado por divisor "ou"):
+
+| Parte | Especificação |
+|---|---|
+| Gatilho | `tertiary` `Link` **"Tenho um convite"** (`aria-expanded`, `aria-controls`), 44 px, alinhado à esquerda |
+| Bloco aberto | `section` `surface-2 rounded-lg p-4` com `h2` `title-sm` "Entrar por um convite" + `body-sm` "Se a sua empresa já usa o Pontua, peça o link a quem cuida do ponto. Ao usar o convite, você não cria empresa nem escolhe plano." + campo **"Link ou código do convite"** (`autocomplete="off"`, `spellcheck=false`, fonte mono `caption`/`body-sm`) com ajuda "Cole o link inteiro, como pontua.app/convite/k7Qm2xR9vLp4, ou só o código." + `secondary` `w-full` **"Usar convite"** ("Verificando convite…") |
+| Abertura | foco no campo; o formulário da empresa continua acima e utilizável |
+| Formato inválido (não é URL `/convite/<token>` nem token) | erro no campo "Não reconhecemos este link. Confira se copiou o link inteiro." |
+| Convite inexistente, expirado, revogado ou esgotado (`GET /api/invitations/{token}`) | erro no campo "Este convite não vale mais. Peça um novo link a quem convidou você ou crie sua empresa acima." — a pessoa continua no passo 3 |
+| Válido | `completeOnboarding()` e `navigate("/convite/<token>", { replace: true })`; o aceite segue o fluxo atual |
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.company.title` | Dados da empresa |
+| `cadastro.company.submit` | Criar empresa e continuar |
+| `cadastro.company.submitting` | Criando empresa… |
+| `cadastro.company.or` | ou |
+| `cadastro.company.haveInvite` | Tenho um convite |
+| `cadastro.company.inviteTitle` | Entrar por um convite |
+| `cadastro.company.inviteText` | Se a sua empresa já usa o Pontua, peça o link a quem cuida do ponto. Ao usar o convite, você não cria empresa nem escolhe plano. |
+| `cadastro.company.inviteLabel` | Link ou código do convite |
+| `cadastro.company.inviteHelp` | Cole o link inteiro, como pontua.app/convite/k7Qm2xR9vLp4, ou só o código. |
+| `cadastro.company.inviteSubmit` | Usar convite |
+| `cadastro.company.inviteChecking` | Verificando convite… |
+| `cadastro.company.errors.inviteFormat` | Não reconhecemos este link. Confira se copiou o link inteiro. |
+| `cadastro.company.errors.inviteInvalid` | Este convite não vale mais. Peça um novo link a quem convidou você ou crie sua empresa acima. |
+
+### 17.5 Passo 4 — Plano (`/cadastro/plano`)
+
+Ordem: `h1` **"Escolha o plano"** → `body-sm text-muted` "Toda empresa pode trocar de plano depois, em
+Empresa › Plano." → `BillingPeriodToggle` (§13.6) → `PlanChoiceGroup` → botão.
+
+**PlanChoiceGroup** — `fieldset` com `legend.sr-only` "Plano da empresa"; um `input type="radio"` por
+plano (nativo, setas trocam a escolha). Cada opção é um `label` cartão:
+
+| Parte | Especificação |
+|---|---|
+| Cartão | `surface`, borda 1 px `separator`, `rounded-lg`, padding 14/16, grade `24px 1fr`; < 1024 uma coluna; ≥ 1024 duas colunas (2 × 2) |
+| Rádio | círculo 22 px, borda 2 px `border`; marcado: borda `primary` + ponto 10 px `primary` |
+| Cabeçalho | nome `title-sm` 700 + preço à direita `body-sm` 650 `tabular-nums` ("R$ 0 · sem cobrança", "R$ 99,90/mês", "R$ 959,00/ano") |
+| Linha 2 | anual: `caption text-muted` "equivale a R$ 79,92/mês" |
+| Limites | `caption text-muted`, uma linha separada por " · ": "Até 10 colaboradores · Sem equipes · Até 3 cargos" (dados do catálogo, ordem da §13.7) |
+| Marcado | borda 2 px `primary` (padding −1 px) e fundo `primary-soft`, como o `PaymentMethodPicker` (§15.3); selo `surface`/`primary` `Check` "Selecionado" ao lado do nome (texto, não só borda) |
+| Foco | anel §0 no cartão inteiro via `:has(:focus-visible)` (`focus` sobre `bg` 4,77) |
+
+- **Pré-seleção**: intenção da 006 válida (`readPlanIntent()`) → plano e periodicidade dela; sem
+  intenção → **Grátis**, periodicidade mensal.
+- Botão `primary` `w-full`: Grátis marcado → **"Continuar no Grátis"**; pago → **"Continuar para
+  pagamento"**. Grátis não chama a API (a empresa já nasce no Grátis): vai para `/cadastro/concluir`
+  e o stepper marca o passo 5 como "Não se aplica". Pago: `/cadastro/pagamento?plano=<code>&periodo=<p>`.
+- Abaixo do botão, só com Grátis marcado: `caption text-muted` "No Grátis não há pagamento: você vai
+  direto para a conclusão."
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.plan.title` | Escolha o plano |
+| `cadastro.plan.lead` | Toda empresa pode trocar de plano depois, em Empresa › Plano. |
+| `cadastro.plan.legend` | Plano da empresa |
+| `cadastro.plan.selected` | Selecionado |
+| `cadastro.plan.free` | R$ 0 · sem cobrança |
+| `cadastro.plan.continueFree` | Continuar no Grátis |
+| `cadastro.plan.continuePaid` | Continuar para pagamento |
+| `cadastro.plan.freeNote` | No Grátis não há pagamento: você vai direto para a conclusão. |
+
+Preços, "equivale a", limites e nomes de plano reaproveitam as chaves de `plano.*`/`landing.*` já
+existentes (§13.7, §16).
+
+### 17.6 Passo 5 — Pagamento (`/cadastro/pagamento`)
+
+Conteúdo das etapas do `PlanChangeModal` (§15.5/§16.5) extraído para componente usado no modal e
+nesta página (T019). Sem `Dialog`, sem "Passo X de Y" interno.
+
+| Parte | Especificação |
+|---|---|
+| Cabeçalho | `h1` **"Pagamento"** + linha de resumo `body-sm`: "**{planWithPeriod}** · R$ 959,00/ano" e `tertiary sm` `ChevronLeft` **"Trocar plano"** (→ `/cadastro/plano`, mantém a escolha) |
+| Aviso | `Notice info` "Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis." + `TestEnvironmentNotice` (§15.1) quando sandbox |
+| Seção A (só sem dados de cobrança) | `h2` "Dados de cobrança" + `BillingProfileForm` (§15.2) + `caption` "Pedimos só uma vez." · botão `primary` "Continuar" ("Salvando…") |
+| Seção B | `h2` "Como você quer pagar?" + `PaymentMethodPicker` (§15.3) · botão `primary` **"Continuar para pagamento"** ("Gerando cobrança…") |
+| Seção C (cobrança gerada) | `h2` "Pague com PIX" / "Pague com boleto" / "Pague com cartão de crédito" + `PaymentInstructions` (§15.4) + caixa de espera `role="status"`: "**Aguardando pagamento…**" + "Esta tela se atualiza sozinha. Se preferir, continue: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança." · botão `primary` **"Continuar"** (→ passo 6 com pagamento pendente) |
+| Confirmado | caixa `success-soft` `CircleCheck` "**Pagamento confirmado.** {company} já está no plano {plan}." (`role="status"`) · botão `primary` **"Continuar"** (foco) |
+| Saída | `tertiary` **"Pagar depois"** abaixo do botão principal nas seções A e B (→ passo 6 com "Pagamento adiado") |
+| Recusa / serviço indisponível | os `Notice danger role="alert"` da §16.5 (textos `pagamento.welcome.declinedDetail`/`gatewayDetail`), botão vira `RefreshCw` "Tentar de novo" |
+| Foco | ao trocar de seção, foco no `h2` da seção (`tabIndex=-1`); a seção anterior some (uma por vez, como no modal) |
+| Já no plano escolhido ou acima | não acontece no cadastro (empresa nova no Grátis) |
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.payment.title` | Pagamento |
+| `cadastro.payment.changePlan` | Trocar plano |
+| `cadastro.payment.waitText` | Esta tela se atualiza sozinha. Se preferir, continue: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança. |
+| `cadastro.payment.confirmed` | {{company}} já está no plano {{plan}}. |
+| `cadastro.payment.continue` | Continuar |
+| `cadastro.payment.payLater` | Pagar depois |
+
+Demais textos: os da §15 e `pagamento.welcome.*` (§16.5), sem mudança.
+
+### 17.7 Passo 6 — Concluir (`/cadastro/concluir`)
+
+| Parte | Especificação |
+|---|---|
+| Ícone | círculo 72 px `success-soft` com `CircleCheck` 40 `success` (`aria-hidden`), alinhado à esquerda |
+| Título | `h1` **"Tudo pronto"** |
+| Texto | `body` "Sua conta e a empresa {company} estão criadas." |
+| Resumo | `dl` (`sumdl`): **Empresa** {company} · **Plano** {planWithPeriod} ou "Grátis" · **Pagamento** selo (abaixo) |
+| Selo do pagamento | confirmado: [`CircleCheck` Confirmado · `success`] · aguardando (cobrança gerada): [`Hourglass` Aguardando pagamento · `warning`] · adiado ("Pagar depois"): [`Hourglass` Pendente · `warning`] · Grátis: `text-muted` "Não se aplica" |
+| Linha de apoio (só aguardando/adiado) | `Notice warning` `Hourglass`: "Até a confirmação, a empresa usa o plano Grátis. O aviso na tela inicial leva você de volta à cobrança." |
+| Próximos passos | `h2` `title-sm` "No app, comece por aqui" + `ul` `body-sm` com `UserPlus` "Convide sua equipe em Empresa › Convites" · `Briefcase` "Ajuste cargos e jornadas em Empresa › Cargos" · `Clock` "Registre seu primeiro ponto" |
+| Botão | `primary` `w-full` **"Começar a usar"** → `POST onboarding/complete` → `navigate("/", { replace: true })`; carregando "Abrindo o app…"; erro: `Notice danger role="alert"` "Não foi possível concluir agora. Tente de novo." (botão continua) |
+| Foco | `h1` ao abrir |
+| Intenção 006 | removida aqui (T020); o `PlanIntentNotice` "Pagamento pendente" assume na Home |
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.done.title` | Tudo pronto |
+| `cadastro.done.text` | Sua conta e a empresa {{company}} estão criadas. |
+| `cadastro.done.company` | Empresa |
+| `cadastro.done.plan` | Plano |
+| `cadastro.done.payment` | Pagamento |
+| `cadastro.done.paymentConfirmed` | Confirmado |
+| `cadastro.done.paymentWaiting` | Aguardando pagamento |
+| `cadastro.done.paymentDeferred` | Pendente |
+| `cadastro.done.paymentNotApplicable` | Não se aplica |
+| `cadastro.done.pendingNotice` | Até a confirmação, a empresa usa o plano Grátis. O aviso na tela inicial leva você de volta à cobrança. |
+| `cadastro.done.nextTitle` | No app, comece por aqui |
+| `cadastro.done.nextInvite` | Convide sua equipe em Empresa › Convites |
+| `cadastro.done.nextPositions` | Ajuste cargos e jornadas em Empresa › Cargos |
+| `cadastro.done.nextPunch` | Registre seu primeiro ponto |
+| `cadastro.done.start` | Começar a usar |
+| `cadastro.done.starting` | Abrindo o app… |
+| `cadastro.done.error` | Não foi possível concluir agora. Tente de novo. |
+
+### 17.8 Entrar — "Esqueci minha senha" (`/entrar`)
+
+No formulário de email e senha, logo abaixo do campo Senha e alinhado à direita: `tertiary sm`
+(44 px) **"Esqueci minha senha"** → `/esqueci-senha`, levando o email digitado (`state.email`). Fica
+**depois** do campo na ordem de foco (não entre o rótulo e o campo). Sem mudança no resto da tela.
+
+| Chave sugerida | Texto |
+|---|---|
+| `auth.login.forgot` | Esqueci minha senha |
+
+### 17.9 Esqueci minha senha (`/esqueci-senha`)
+
+Moldura pública (`pub`), painel navy ≥ 1024 com o texto atual de `/entrar` (decorativo).
+
+**Formulário**: `h1` **"Esqueci minha senha"** + `lead` "Informe o email da sua conta. Se ela
+existir, enviaremos um link para criar uma nova senha." · campo **Email** (`autocomplete="email"`,
+preenchido com `state.email`) · `primary` `w-full` **"Enviar instruções"** ("Enviando…") ·
+`tertiary` `ChevronLeft` **"Voltar para entrar"**. Foco inicial no campo.
+
+**Enviado** (sempre que a API responde `202`, exista ou não a conta — FR-017): o formulário é
+substituído por: círculo 72 px `primary-soft` com `Mail` 40 `primary` · `h1` **"Confira seu email"**
+(recebe o foco) · `body` "Se houver uma conta com **{email}**, enviamos as instruções. O link vale por 1
+hora." · `caption text-muted` "Não chegou? Confira a caixa de spam ou lixo eletrônico." ·
+`tertiary sm` `RefreshCw` **"Enviar de novo"** (contagem de 60 s no cliente, como §17.3: "Enviar de
+novo em 0:42") · `secondary` `w-full` **"Voltar para entrar"**.
+
+**Erros**: email inválido no campo ("Informe um email válido."); `429` (limite por IP):
+`Notice warning` "**Muitas tentativas.** Tente de novo em {minutes} min."; rede: `Notice danger`
+"Não foi possível enviar agora. Confira sua conexão e tente de novo."; sem conexão: botão
+`aria-disabled` + "Disponível com conexão".
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.forgot.title` | Esqueci minha senha |
+| `cadastro.forgot.lead` | Informe o email da sua conta. Se ela existir, enviaremos um link para criar uma nova senha. |
+| `cadastro.forgot.email` | Email |
+| `cadastro.forgot.submit` | Enviar instruções |
+| `cadastro.forgot.submitting` | Enviando… |
+| `cadastro.forgot.back` | Voltar para entrar |
+| `cadastro.forgot.sentTitle` | Confira seu email |
+| `cadastro.forgot.sentText` | Se houver uma conta com <strong>{{email}}</strong>, enviamos as instruções. O link vale por 1 hora. |
+| `cadastro.forgot.spamTip` | Não chegou? Confira a caixa de spam ou lixo eletrônico. |
+| `cadastro.forgot.resend` | Enviar de novo |
+| `cadastro.forgot.resendIn` | Enviar de novo em {{time}} |
+| `cadastro.forgot.errors.email` | Informe um email válido. |
+| `cadastro.forgot.errors.tooManyTitle` | Muitas tentativas. |
+| `cadastro.forgot.errors.tooManyText` | Tente de novo em {{minutes}} min. |
+| `cadastro.forgot.errors.network` | Não foi possível enviar agora. Confira sua conexão e tente de novo. |
+
+### 17.10 Redefinir senha (`/redefinir-senha#token=…`)
+
+Ao montar: lê o token do fragmento, `history.replaceState` sem o fragmento (R-06). Sem token → estado
+**Link inválido** direto.
+
+**Formulário**: `h1` **"Crie uma nova senha"** · campo **Nova senha** (`autocomplete="new-password"`,
+"Mostrar senha", ajuda "Mínimo de 8 caracteres.") · **Confirme a nova senha** (erro "As senhas não
+são iguais.") · `Notice info` `Lock`: "Depois de salvar, as sessões abertas com a senha antiga são
+encerradas em todos os aparelhos." · `primary` `w-full` **"Salvar nova senha"** ("Salvando…"). Foco
+inicial no primeiro campo.
+
+**Sucesso** (`204`): círculo 72 px `success-soft` com `CircleCheck` 40 `success` · `h1` **"Senha
+alterada"** (foco) · `body` "Agora é só entrar com a nova senha." · `primary` `w-full` **"Entrar"** →
+`/entrar`. Enviamos também o email `password-changed`; a tela não precisa dizer.
+
+**Link inválido** (`400 password_reset_invalid` ou sem token): círculo 72 px `danger-soft` com
+`CalendarX` 40 `danger` · `h1` **"Este link não vale mais"** (foco) · `body` "O link para criar uma
+nova senha expirou ou já foi usado. Peça outro: ele vale por 1 hora." · `primary` `w-full` **"Pedir
+um novo link"** → `/esqueci-senha` · `tertiary` "Voltar para entrar". `role="alert"` não (a pessoa
+acabou de abrir a página; o foco no `h1` basta).
+
+| Chave sugerida | Texto |
+|---|---|
+| `cadastro.reset.title` | Crie uma nova senha |
+| `cadastro.reset.password` | Nova senha |
+| `cadastro.reset.passwordConfirmation` | Confirme a nova senha |
+| `cadastro.reset.sessionsNotice` | Depois de salvar, as sessões abertas com a senha antiga são encerradas em todos os aparelhos. |
+| `cadastro.reset.submit` | Salvar nova senha |
+| `cadastro.reset.submitting` | Salvando… |
+| `cadastro.reset.successTitle` | Senha alterada |
+| `cadastro.reset.successText` | Agora é só entrar com a nova senha. |
+| `cadastro.reset.signIn` | Entrar |
+| `cadastro.reset.invalidTitle` | Este link não vale mais |
+| `cadastro.reset.invalidText` | O link para criar uma nova senha expirou ou já foi usado. Peça outro: ele vale por 1 hora. |
+| `cadastro.reset.requestNew` | Pedir um novo link |
+| `cadastro.reset.back` | Voltar para entrar |
+
+### 17.11 Convites com email (`/empresa/convites`)
+
+**NewInvitationModal** — campo novo, **depois** de "Quantas pessoas podem usar este convite" e antes
+do rodapé:
+
+| Parte | Especificação |
+|---|---|
+| Campo | rótulo **"Email do convidado"** + `opt` "(opcional)"; `type="email"` `autocomplete="off"` `inputmode="email"` |
+| Ajuda | "Com email, o Pontua envia o convite para a pessoa. Sem email, você compartilha o link." |
+| Erro | "Informe um email válido." |
+| Botão | sem email: `Link` "Gerar link" (como hoje); com email válido: `Mail` **"Gerar e enviar convite"** ("Gerando convite…") |
+
+**Convite criado** (folha `ShareInvite`, invite.html var. 4): com email, `Notice success`
+`CircleCheck` acima do link: "Convite enviado por email para **{email}**." O link, "Copiar link" e
+"Compartilhar" continuam iguais.
+
+**InvitationRow** — com `inviteeEmail`: linha `caption text-muted` com `Mail` 16: "{email} · email
+enviado em 04/12 às 14:32" (sem `emailSentAt`: "{email} · envio em andamento"). Nas ações (só
+convite **ativo** com email), antes de "Revogar": `tertiary sm` `Mail` **"Reenviar email"**
+(`aria-label` "Reenviar o email do convite de {position} para {email}"), carregando "Reenviando…".
+
+| Resposta de `send-email` | Feedback |
+|---|---|
+| `202` | toast `success` "Email reenviado para {email}."; a linha atualiza a data |
+| `429 invitation_email_too_soon` | toast `warning` "Aguarde {seconds} s para reenviar este email." |
+| `409 invitation_not_active` | toast `danger` "Este convite não está mais ativo." e a lista recarrega |
+| sem conexão | botão `aria-disabled` + "Disponível com conexão" (já é o padrão da tela) |
+
+**InvitePage** (`/convite/:token`): "Criar conta e aceitar" passa a levar a `/cadastro?convite=<token>`
+(§17.2, modo convite); "Entrar e aceitar" sem mudança.
+
+| Chave sugerida | Texto |
+|---|---|
+| `empresa.invitations.inviteeEmail` | Email do convidado |
+| `empresa.invitations.optional` | (opcional) |
+| `empresa.invitations.inviteeEmailHelp` | Com email, o Pontua envia o convite para a pessoa. Sem email, você compartilha o link. |
+| `empresa.invitations.inviteeEmailError` | Informe um email válido. |
+| `empresa.invitations.createAndSend` | Gerar e enviar convite |
+| `empresa.invitations.createLink` | Gerar link |
+| `empresa.invitations.creating` | Gerando convite… |
+| `empresa.invitations.emailSentNotice` | Convite enviado por email para <strong>{{email}}</strong>. |
+| `empresa.invitations.emailSentAt` | {{email}} · email enviado em {{date}} às {{time}} |
+| `empresa.invitations.emailPending` | {{email}} · envio em andamento |
+| `empresa.invitations.resend` | Reenviar email |
+| `empresa.invitations.resendLabel` | Reenviar o email do convite de {{position}} para {{email}} |
+| `empresa.invitations.resending` | Reenviando… |
+| `empresa.invitations.resent` | Email reenviado para {{email}}. |
+| `empresa.invitations.resendTooSoon` | Aguarde {{seconds}} s para reenviar este email. |
+| `empresa.invitations.notActive` | Este convite não está mais ativo. |
+
+### 17.12 Acessibilidade (Princípio IX)
+
+- **Stepper**: `nav aria-label` + `ol`; `aria-current="step"` só no atual; situação escrita
+  ("Concluído", "Agora", "Não se aplica no plano Grátis") — nunca só cor/ícone; no celular a lista
+  continua no DOM como `sr-only` e o resumo visual é `aria-hidden`.
+- **Foco**: a cada passo, foco no `h1` (`tabIndex=-1`) — exceto no passo 2, que foca o campo do
+  código; telas de resultado (enviado, senha alterada, link inválido) focam o `h1`; ao abrir blocos
+  recolhidos ("Alterar email", "Tenho um convite") o foco vai para o campo novo e, ao cancelar,
+  volta ao gatilho. Nunca no `body`.
+- **Anúncios**: `role="status"` para "Enviamos um novo código…", "Você já pode pedir um novo
+  código." e espera do pagamento; `role="alert"` só para falha de envio (503), recusa/serviço
+  indisponível e erro ao concluir. A contagem regressiva **não** é anunciada segundo a segundo.
+- **Campos**: rótulos visíveis; erros com `aria-invalid` + `aria-describedby` (ajuda + erro);
+  `autocomplete` correto (`name`, `email`, `new-password`, `one-time-code`); confirmação de senha
+  com botão "Mostrar senha" próprio.
+- **Alvos**: botões 48 px; `tertiary sm` 44 px ("Reenviar código", "Alterar email", "Esqueci minha
+  senha", "Sair", "Trocar plano", "Reenviar email"); cartões de plano ≥ 88 px.
+- **Desabilitado com motivo**: "Reenviar código em 0:42" (o próprio texto diz o motivo);
+  "Confirmar código" bloqueado após 5 erros tem a mensagem do campo ligada por `aria-describedby`.
+- **Movimento**: só spinners de carregamento, parados com `prefers-reduced-motion`.
+- **Privacidade**: o token de redefinição sai da URL ao montar a página; o código nunca é guardado
+  no `localStorage`.

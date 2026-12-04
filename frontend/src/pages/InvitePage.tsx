@@ -267,7 +267,11 @@ const InvitePage = () => {
         ) : (
           <>
             <h2 className="text-title-sm text-text">{t("convites:public.createToAccept")}</h2>
-            <Link to="/cadastro" className={buttonClasses({ fullWidth: true })}>
+            {/* Feature 007 (R-09): assistente em modo convite (passos 1–2, email sugerido pelo convite) */}
+            <Link
+              to={{ pathname: "/cadastro", search: `?convite=${encodeURIComponent(token)}` }}
+              className={buttonClasses({ fullWidth: true })}
+            >
               <UserPlus aria-hidden="true" className="size-5" />
               {t("convites:public.register")}
             </Link>

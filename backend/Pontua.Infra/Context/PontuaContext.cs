@@ -49,6 +49,15 @@ public class PontuaContext : DbContext
     public const string PAYMENTS_COMPANY_PENDING_CHANGE_INDEX = "ix_payments_company_pending_change";
     public const string WEBHOOK_EVENTS_PROVIDER_EVENT_INDEX = "ix_payment_webhook_events_provider_event_id";
 
+    // 007: emails transacionais, validação de email e assistente de cadastro.
+    public const string EMAIL_VERIFICATIONS_USER_CREATED_INDEX = "ix_email_verifications_user_created";
+    public const string PASSWORD_RESETS_TOKEN_HASH_INDEX = "ix_password_resets_token_hash";
+    public const string PASSWORD_RESETS_USER_CREATED_INDEX = "ix_password_resets_user_created";
+    public const string EMAIL_MESSAGES_DEDUPE_KEY_INDEX = "ix_email_messages_dedupe_key";
+
+    /// <summary>Índice parcial <c>(next_attempt_at) WHERE status IN (1, 2)</c>: varredura do dispatcher (pendentes e reservas vencidas).</summary>
+    public const string EMAIL_MESSAGES_PENDING_INDEX = "ix_email_messages_pending";
+
     public PontuaContext(DbContextOptions<PontuaContext> options) : base(options)
     {
     }
@@ -72,6 +81,9 @@ public class PontuaContext : DbContext
     public DbSet<CompanyBillingProfile> CompanyBillingProfiles => Set<CompanyBillingProfile>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
+    public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
+    public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+    public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -99,6 +111,7 @@ public class PontuaContext : DbContext
         ConfigurePunchStatusChanges(modelBuilder);
         ConfigureSubscriptions(modelBuilder);
         ConfigurePayments(modelBuilder);
+        ConfigureEmails(modelBuilder);
     }
 
     private static void ConfigureUsers(ModelBuilder modelBuilder)
@@ -116,6 +129,20 @@ public class PontuaContext : DbContext
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
             entity.Ignore(e => e.HasPassword);
             entity.Ignore(e => e.HasGoogle);
+
+            // 007: validação de email, versão de sessão e assistente de cadastro.
+            entity.Property(e => e.EmailVerifiedAt).HasColumnName("email_verified_at");
+            entity.Property(e => e.EmailVerificationRequired).HasColumnName("email_verification_required").HasDefaultValue(false);
+            entity.Property(e => e.SessionVersion).HasColumnName("session_version").HasDefaultValue(1);
+            entity.Property(e => e.OnboardingCompletedAt).HasColumnName("onboarding_completed_at");
+            entity.Property(e => e.OnboardingCompanyId).HasColumnName("onboarding_company_id");
+            entity.Property(e => e.WelcomeEmailSentAt).HasColumnName("welcome_email_sent_at");
+            entity.Ignore(e => e.IsEmailVerificationPending);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.OnboardingCompanyId)
+                .HasConstraintName("fk_company_user_onboarding").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasIndex(e => e.OnboardingCompanyId).HasFilter("onboarding_company_id IS NOT NULL")
+                .HasDatabaseName("ix_users_onboarding_company_id");
 
             entity.HasIndex(e => e.Email).IsUnique().HasDatabaseName(USERS_EMAIL_INDEX);
             entity.HasIndex(e => e.GoogleSubject).IsUnique()
@@ -416,6 +443,8 @@ public class PontuaContext : DbContext
             entity.Ignore(e => e.IsExhausted);
             entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.InviteeEmail).HasColumnName("invitee_email").HasMaxLength(254); // 007
+            entity.Property(e => e.EmailSentAt).HasColumnName("email_sent_at");                   // 007
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
                 .HasConstraintName("fk_company_invitation").OnDelete(DeleteBehavior.ClientSetNull);
@@ -672,6 +701,84 @@ public class PontuaContext : DbContext
             entity.Property(e => e.Error).HasColumnName("error").HasMaxLength(500);
 
             entity.HasIndex(e => e.ProviderEventId).IsUnique().HasDatabaseName(WEBHOOK_EVENTS_PROVIDER_EVENT_INDEX);
+        });
+    }
+
+    /// <summary>007: códigos de verificação, pedidos de redefinição de senha e outbox de emails (data-model.md).</summary>
+    private static void ConfigureEmails(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<EmailVerification>(entity =>
+        {
+            entity.ToTable("email_verifications");
+            entity.HasKey(e => e.EmailVerificationId).HasName("email_verifications_pkey");
+            entity.Property(e => e.EmailVerificationId).HasColumnName("email_verification_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(254).IsRequired();
+            entity.Property(e => e.CodeHash).HasColumnName("code_hash").HasMaxLength(64).IsRequired();
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.Attempts).HasColumnName("attempts").HasDefaultValue(0);
+            entity.Property(e => e.ConsumedAt).HasColumnName("consumed_at");
+            entity.Property(e => e.SupersededAt).HasColumnName("superseded_at");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Ignore(e => e.IsLocked);
+
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId)
+                .HasConstraintName("fk_user_email_verification").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }).IsDescending(false, true)
+                .HasDatabaseName(EMAIL_VERIFICATIONS_USER_CREATED_INDEX);
+        });
+
+        modelBuilder.Entity<PasswordReset>(entity =>
+        {
+            entity.ToTable("password_resets");
+            entity.HasKey(e => e.PasswordResetId).HasName("password_resets_pkey");
+            entity.Property(e => e.PasswordResetId).HasColumnName("password_reset_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.TokenHash).HasColumnName("token_hash").HasMaxLength(64).IsRequired();
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.UsedAt).HasColumnName("used_at");
+            entity.Property(e => e.SupersededAt).HasColumnName("superseded_at");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId)
+                .HasConstraintName("fk_user_password_reset").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => e.TokenHash).IsUnique().HasDatabaseName(PASSWORD_RESETS_TOKEN_HASH_INDEX);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }).IsDescending(false, true)
+                .HasDatabaseName(PASSWORD_RESETS_USER_CREATED_INDEX);
+        });
+
+        modelBuilder.Entity<EmailMessage>(entity =>
+        {
+            entity.ToTable("email_messages");
+            entity.HasKey(e => e.EmailMessageId).HasName("email_messages_pkey");
+            entity.Property(e => e.EmailMessageId).HasColumnName("email_message_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.Type).HasColumnName("type").HasConversion<int>().HasColumnType("integer");
+            entity.Property(e => e.ToEmail).HasColumnName("to_email").HasMaxLength(254).IsRequired();
+            entity.Property(e => e.ToName).HasColumnName("to_name").HasMaxLength(120);
+            entity.Property(e => e.Payload).HasColumnName("payload").HasColumnType("jsonb");
+            entity.Property(e => e.Status).HasColumnName("status").HasConversion<int>().HasColumnType("integer")
+                .HasDefaultValue(EmailStatus.Pending).HasSentinel((EmailStatus)0);
+            entity.Property(e => e.Attempts).HasColumnName("attempts").HasDefaultValue(0);
+            entity.Property(e => e.NextAttemptAt).HasColumnName("next_attempt_at");
+            entity.Property(e => e.ProviderMessageId).HasColumnName("provider_message_id").HasMaxLength(100);
+            entity.Property(e => e.LastError).HasColumnName("last_error").HasMaxLength(300);
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.DedupeKey).HasColumnName("dedupe_key").HasMaxLength(100);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.SentAt).HasColumnName("sent_at");
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_email_message").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId)
+                .HasConstraintName("fk_user_email_message").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => e.DedupeKey).IsUnique().HasDatabaseName(EMAIL_MESSAGES_DEDUPE_KEY_INDEX);
+            entity.HasIndex(e => e.NextAttemptAt).HasFilter("status IN (1, 2)").HasDatabaseName(EMAIL_MESSAGES_PENDING_INDEX);
+            entity.HasIndex(e => e.CompanyId).HasFilter("company_id IS NOT NULL").HasDatabaseName("ix_email_messages_company_id");
+            entity.HasIndex(e => e.UserId).HasFilter("user_id IS NOT NULL").HasDatabaseName("ix_email_messages_user_id");
         });
     }
 

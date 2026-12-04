@@ -27,6 +27,16 @@ public class ErrorResult
     [JsonPropertyName("gap")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DowngradeGapInfo? Gap { get; set; }
+
+    /// <summary>Segundos até poder tentar de novo (007: respostas 429). Omitido quando nulo.</summary>
+    [JsonPropertyName("retryAfterSeconds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RetryAfterSeconds { get; set; }
+
+    /// <summary>Tentativas restantes do código de verificação (007: <c>verification_code_invalid</c>). Omitido quando nulo.</summary>
+    [JsonPropertyName("attemptsLeft")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AttemptsLeft { get; set; }
 }
 
 public class ErrorItem

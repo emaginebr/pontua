@@ -1,0 +1,18 @@
+Plano alterado com sucesso
+
+Olá, {{firstName}}.
+
+O pagamento foi confirmado e {{companyName}} já está no plano {{newPlan}}. Os limites do plano novo já valem para equipes, colaboradores e cargos.
+
+Empresa: {{companyName}}
+Plano anterior: {{previousPlan}}
+Plano novo: {{newPlan}}
+Valor: {{amount}}
+Vigência até: {{validUntil}}
+
+Ver o plano da empresa:
+{{appUrl}}/empresa/plano
+
+Os avisos de cobrança das renovações continuam chegando pelo Asaas, nosso parceiro de pagamentos.
+
+Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.

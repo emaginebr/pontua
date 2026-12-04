@@ -1,0 +1,13 @@
+Sua conta está pronta
+
+Olá, {{firstName}}.
+
+Boas-vindas ao Pontua. Sua conta foi criada com o email {{recipientEmail}}. Com ela você registra o ponto pelo celular, acompanha suas horas e resolve marcações esquecidas sem papel.
+
+PRÓXIMOS PASSOS
+- Vai cadastrar sua empresa? Continue de onde parou: crie a empresa, escolha o plano e convide sua equipe.
+- Entrou por um convite? Você já pode registrar seu primeiro ponto.
+
+Abrir o Pontua: {{appUrl}}
+
+Dica: instale o Pontua na tela inicial do celular. Ele abre como um app e registra o ponto em dois toques, mesmo sem internet.

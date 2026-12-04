@@ -1,0 +1,181 @@
+{
+  "steps": {
+    "account": "Dados básicos",
+    "verify": "Validação do email",
+    "company": "Empresa",
+    "plan": "Plano",
+    "payment": "Pagamento",
+    "done": "Concluir"
+  },
+  "stepper": {
+    "label": "Etapas do cadastro",
+    "counter": "Passo {{current}} de {{total}}",
+    "done": "Concluído",
+    "current": "Agora",
+    "notApplicable": "Não se aplica no plano Grátis",
+    "railTitle": "Cadastre sua empresa",
+    "railLead": "Leva uns 3 minutos."
+  },
+  "layout": {
+    "signOut": "Sair",
+    "signIn": "Entrar",
+    "hasAccount": "Já tem conta?"
+  },
+  "account": {
+    "title": "Crie sua conta",
+    "name": "Nome",
+    "email": "Email",
+    "password": "Senha",
+    "passwordHelp": "Mínimo de 8 caracteres.",
+    "passwordConfirmation": "Confirme a senha",
+    "submit": "Criar conta e continuar",
+    "submitting": "Criando conta…",
+    "errors": {
+      "name": "Informe seu nome.",
+      "email": "Informe um email válido.",
+      "passwordLength": "A senha precisa ter pelo menos 8 caracteres.",
+      "mismatch": "As senhas não são iguais.",
+      "emailInUse": "Já existe uma conta com este email."
+    },
+    "emailInUseSignIn": "Entrar",
+    "emailInUseForgot": "Esqueci minha senha",
+    "offline": "Disponível com conexão"
+  },
+  "invite": {
+    "title": "Crie sua conta para aceitar",
+    "submit": "Criar conta e aceitar",
+    "emailHint": "O convite foi enviado para {{hint}}. Use esse email para entrar direto, sem código.",
+    "verifyContext": "Falta só confirmar seu email para entrar em {{company}}."
+  },
+  "verify": {
+    "title": "Confirme seu email",
+    "sentTo": "Enviamos um código de 6 dígitos para <strong>{{email}}</strong>.",
+    "codeLabel": "Código de verificação",
+    "codeHelp": "O código vale por 15 minutos.",
+    "submit": "Confirmar código",
+    "submitting": "Confirmando…",
+    "resend": "Reenviar código",
+    "resendIn": "Reenviar código em {{time}}",
+    "resendInLabel": "Reenviar código, disponível em {{seconds}} segundos",
+    "resendAvailable": "Você já pode pedir um novo código.",
+    "resent": "Enviamos um novo código para {{email}}.",
+    "changeEmail": "Alterar email",
+    "newEmail": "Novo email",
+    "sendToNew": "Enviar código",
+    "sendingToNew": "Enviando…",
+    "cancel": "Cancelar",
+    "sentToNew": "Enviamos um código para {{email}}.",
+    "spamTip": "Não chegou? Confira a caixa de spam ou lixo eletrônico.",
+    "errors": {
+      "incomplete": "Digite os 6 dígitos do código.",
+      "invalid_one": "Código incorreto. Você tem mais 1 tentativa.",
+      "invalid_other": "Código incorreto. Você tem mais {{count}} tentativas.",
+      "locked": "Você errou o código 5 vezes. Peça um novo código para continuar.",
+      "expired": "Este código expirou. Peça um novo código.",
+      "hourlyTitle": "Você pediu muitos códigos.",
+      "hourlyText": "Tente de novo em {{minutes}} min.",
+      "sendFailedTitle": "Não foi possível enviar o código agora.",
+      "sendFailedText": "Tente reenviar em instantes.",
+      "emailInUse": "Já existe uma conta com este email.",
+      "email": "Informe um email válido."
+    },
+    "offline": "Sem conexão. Você pode confirmar o código quando a internet voltar."
+  },
+  "company": {
+    "title": "Dados da empresa",
+    "submit": "Criar empresa e continuar",
+    "submitting": "Criando empresa…",
+    "or": "ou",
+    "haveInvite": "Tenho um convite",
+    "inviteTitle": "Entrar por um convite",
+    "inviteText": "Se a sua empresa já usa o Pontua, peça o link a quem cuida do ponto. Ao usar o convite, você não cria empresa nem escolhe plano.",
+    "inviteLabel": "Link ou código do convite",
+    "inviteHelp": "Cole o link inteiro, como pontua.app/convite/k7Qm2xR9vLp4, ou só o código.",
+    "inviteSubmit": "Usar convite",
+    "inviteChecking": "Verificando convite…",
+    "errors": {
+      "inviteFormat": "Não reconhecemos este link. Confira se copiou o link inteiro.",
+      "inviteInvalid": "Este convite não vale mais. Peça um novo link a quem convidou você ou crie sua empresa acima."
+    }
+  },
+  "plan": {
+    "title": "Escolha o plano",
+    "lead": "Toda empresa pode trocar de plano depois, em Empresa › Plano.",
+    "legend": "Plano da empresa",
+    "selected": "Selecionado",
+    "free": "R$ 0 · sem cobrança",
+    "continueFree": "Continuar no Grátis",
+    "continuePaid": "Continuar para pagamento",
+    "freeNote": "No Grátis não há pagamento: você vai direto para a conclusão."
+  },
+  "payment": {
+    "title": "Pagamento",
+    "changePlan": "Trocar plano",
+    "waitText": "Esta tela se atualiza sozinha. Se preferir, continue: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.",
+    "confirmed": "{{company}} já está no plano {{plan}}.",
+    "continue": "Continuar",
+    "payLater": "Pagar depois"
+  },
+  "done": {
+    "title": "Tudo pronto",
+    "text": "Sua conta e a empresa {{company}} estão criadas.",
+    "company": "Empresa",
+    "plan": "Plano",
+    "payment": "Pagamento",
+    "paymentConfirmed": "Confirmado",
+    "paymentWaiting": "Aguardando pagamento",
+    "paymentDeferred": "Pendente",
+    "paymentNotApplicable": "Não se aplica",
+    "pendingNotice": "Até a confirmação, a empresa usa o plano Grátis. O aviso na tela inicial leva você de volta à cobrança.",
+    "nextTitle": "No app, comece por aqui",
+    "nextInvite": "Convide sua equipe em Empresa › Convites",
+    "nextPositions": "Ajuste cargos e jornadas em Empresa › Cargos",
+    "nextPunch": "Registre seu primeiro ponto",
+    "start": "Começar a usar",
+    "starting": "Abrindo o app…",
+    "error": "Não foi possível concluir agora. Tente de novo."
+  },
+  "forgot": {
+    "title": "Esqueci minha senha",
+    "lead": "Informe o email da sua conta. Se ela existir, enviaremos um link para criar uma nova senha.",
+    "email": "Email",
+    "submit": "Enviar instruções",
+    "submitting": "Enviando…",
+    "back": "Voltar para entrar",
+    "sentTitle": "Confira seu email",
+    "sentText": "Se houver uma conta com <strong>{{email}}</strong>, enviamos as instruções. O link vale por 1 hora.",
+    "spamTip": "Não chegou? Confira a caixa de spam ou lixo eletrônico.",
+    "resend": "Enviar de novo",
+    "resendIn": "Enviar de novo em {{time}}",
+    "resendInLabel": "Enviar de novo, disponível em {{seconds}} segundos",
+    "resent": "Enviamos as instruções de novo para {{email}}.",
+    "offline": "Disponível com conexão",
+    "errors": {
+      "email": "Informe um email válido.",
+      "tooManyTitle": "Muitas tentativas.",
+      "tooManyText": "Tente de novo em {{minutes}} min.",
+      "network": "Não foi possível enviar agora. Confira sua conexão e tente de novo."
+    }
+  },
+  "reset": {
+    "title": "Crie uma nova senha",
+    "password": "Nova senha",
+    "passwordHelp": "Mínimo de 8 caracteres.",
+    "passwordConfirmation": "Confirme a nova senha",
+    "sessionsNotice": "Depois de salvar, as sessões abertas com a senha antiga são encerradas em todos os aparelhos.",
+    "submit": "Salvar nova senha",
+    "submitting": "Salvando…",
+    "successTitle": "Senha alterada",
+    "successText": "Agora é só entrar com a nova senha.",
+    "signIn": "Entrar",
+    "invalidTitle": "Este link não vale mais",
+    "invalidText": "O link para criar uma nova senha expirou ou já foi usado. Peça outro: ele vale por 1 hora.",
+    "requestNew": "Pedir um novo link",
+    "back": "Voltar para entrar",
+    "offline": "Disponível com conexão",
+    "errors": {
+      "passwordLength": "A senha precisa ter pelo menos 8 caracteres.",
+      "mismatch": "As senhas não são iguais."
+    }
+  }
+}

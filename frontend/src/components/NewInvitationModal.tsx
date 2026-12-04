@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useTranslation } from "react-i18next";
-import { Check, Copy, Share2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+import { Check, CircleCheck, Copy, Link as LinkIcon, Mail, Share2 } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
 import { useInvitations } from "../hooks/useInvitations";
 import { useInviteSharing } from "../hooks/useInviteSharing";
@@ -13,6 +13,7 @@ import type { TeamRef } from "../types/team";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
 import { notifySuccess } from "../utils/notify";
 import { freeSeats, planOf } from "../utils/plan";
+import { isValidEmail } from "../utils/validation";
 import { Button } from "./Button";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 import { NoActivePositionsHelp } from "./NoActivePositionsHelp";
@@ -38,6 +39,7 @@ interface NewInviteErrors {
   teamId?: string;
   expiresInDays?: string;
   maxUses?: string;
+  inviteeEmail?: string;
 }
 
 export interface NewInvitationModalProps {
@@ -68,6 +70,7 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
   const [teamId, setTeamId] = useState("");
   const [days, setDays] = useState(String(DEFAULT_DAYS));
   const [uses, setUses] = useState(String(INVITE_MIN_USES));
+  const [inviteeEmail, setInviteeEmail] = useState("");
   const [errors, setErrors] = useState<NewInviteErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   /** Recusa por limite do plano (422 `plan_limit_members`) */
@@ -79,6 +82,10 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
   const teamRef = useRef<HTMLSelectElement>(null);
   const daysRef = useRef<HTMLInputElement>(null);
   const usesRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  // Feature 007 (§17.11): com email válido o botão vira "Gerar e enviar convite"
+  const trimmedEmail = inviteeEmail.trim();
+  const sendsEmail = trimmedEmail !== "" && isValidEmail(trimmedEmail);
 
   // Vagas livres do plano (feature 004): máximo do campo = min(500, vagas livres)
   const plan = planOf(activeCompany);
@@ -98,6 +105,7 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
     setDays(String(DEFAULT_DAYS));
     setPositionId("");
     setTeamId("");
+    setInviteeEmail("");
     void loadPositions();
   }, [open, loadPositions]);
 
@@ -123,6 +131,7 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
       next.expiresInDays = t("convites:errors.days", { min: INVITE_MIN_DAYS, max: INVITE_MAX_DAYS });
     if (uses.trim() === "" || !Number.isInteger(parsedUses) || parsedUses < INVITE_MIN_USES || parsedUses > maxUses)
       next.maxUses = t("convites:errors.maxUses", { count: maxUses });
+    if (trimmedEmail !== "" && !isValidEmail(trimmedEmail)) next.inviteeEmail = t("convites:inviteeEmailError");
     setErrors(next);
     if (next.positionId) {
       positionRef.current?.focus();
@@ -136,6 +145,10 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
       usesRef.current?.focus();
       return;
     }
+    if (next.inviteeEmail) {
+      emailRef.current?.focus();
+      return;
+    }
     setCreating(true);
     try {
       const invitation = await create({
@@ -143,6 +156,7 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
         ...(chosenTeam ? { teamId: chosenTeam.teamId } : {}),
         expiresInDays: parsedDays,
         maxUses: parsedUses,
+        ...(sendsEmail ? { inviteeEmail: trimmedEmail } : {}),
       });
       setCreated(invitation);
       notifySuccess(t("convites:created"));
@@ -160,12 +174,20 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
         teamId: fields.teamid,
         expiresInDays: fields.expiresindays,
         maxUses: fields.maxuses,
+        inviteeEmail: fields.inviteeemail,
       };
       setErrors(apiErrors);
       if (apiErrors.teamId && !team) teamRef.current?.focus();
       else if (apiErrors.maxUses) usesRef.current?.focus();
+      else if (apiErrors.inviteeEmail) emailRef.current?.focus();
       // Equipe fixa não tem campo editável: o erro dela vai para o aviso geral
-      if (!apiErrors.positionId && !apiErrors.expiresInDays && !apiErrors.maxUses && (!apiErrors.teamId || team)) {
+      if (
+        !apiErrors.positionId &&
+        !apiErrors.expiresInDays &&
+        !apiErrors.maxUses &&
+        !apiErrors.inviteeEmail &&
+        (!apiErrors.teamId || team)
+      ) {
         setFormError(apiErrors.teamId ?? toErrorMessage(err));
       }
     } finally {
@@ -203,6 +225,17 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
               </ModalDescription>
             </ModalHeader>
             <ModalBody>
+              {created.inviteeEmail && (
+                <Notice variant="success" icon={CircleCheck} role={null}>
+                  <span className="[overflow-wrap:anywhere]">
+                    <Trans
+                      i18nKey="convites:emailSentNotice"
+                      values={{ email: created.inviteeEmail }}
+                      components={{ strong: <strong className="font-bold" /> }}
+                    />
+                  </span>
+                </Notice>
+              )}
               <TextField
                 label={t("convites:link")}
                 readOnly
@@ -346,6 +379,23 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
                     )}
                   </div>
                 )}
+                <TextField
+                  ref={emailRef}
+                  label={t("convites:inviteeEmail")}
+                  optional
+                  type="email"
+                  name="inviteeEmail"
+                  autoComplete="off"
+                  inputMode="email"
+                  maxLength={254}
+                  help={t("convites:inviteeEmailHelp")}
+                  value={inviteeEmail}
+                  onChange={(event) => {
+                    setInviteeEmail(event.target.value);
+                    if (errors.inviteeEmail) setErrors((previous) => ({ ...previous, inviteeEmail: undefined }));
+                  }}
+                  error={errors.inviteeEmail}
+                />
                 {chosenTeam && chosenPosition && (
                   <Notice variant="info">
                     {t("convites:teamPreview", {
@@ -367,8 +417,15 @@ export const NewInvitationModal = ({ open, onOpenChange, team = null, teamOption
                   loadingText={t("convites:creating")}
                   aria-disabled={noSeats || undefined}
                   aria-describedby={noSeats ? "convite-sem-vagas" : undefined}
+                  icon={
+                    sendsEmail ? (
+                      <Mail aria-hidden="true" className="size-5" />
+                    ) : (
+                      <LinkIcon aria-hidden="true" className="size-5" />
+                    )
+                  }
                 >
-                  {t("convites:create")}
+                  {sendsEmail ? t("convites:createAndSend") : t("convites:createLink")}
                 </Button>
               </ModalFooter>
             </form>

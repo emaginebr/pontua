@@ -137,3 +137,113 @@ public class PaymentGatewayException : DomainException, ICodedException
 
     public string Code => PAYMENT_GATEWAY_UNAVAILABLE;
 }
+
+/// <summary>
+/// Conta com validação de email exigida e ainda não validada (007, R-05) → 403 <c>email_not_verified</c>. Lançada pelo
+/// <c>EmailVerificationFilter</c> (rotas fora de <c>api/auth/*</c>) e no aceite de convite com outro email.
+/// </summary>
+public class EmailNotVerifiedException : ForbiddenException, ICodedException
+{
+    public const string EMAIL_NOT_VERIFIED = "email_not_verified";
+    public const string DEFAULT_MESSAGE = "Valide seu email para continuar.";
+
+    public EmailNotVerifiedException() : base(DEFAULT_MESSAGE) { }
+
+    public string Code => EMAIL_NOT_VERIFIED;
+}
+
+/// <summary>Conflito (409) com <c>codigo</c> legível pelo app (007: <c>email_in_use</c>, <c>email_already_verified</c>).</summary>
+public class CodedConflictException : ConflictException, ICodedException
+{
+    public const string EMAIL_IN_USE = "email_in_use";
+    public const string EMAIL_ALREADY_VERIFIED = "email_already_verified";
+    public const string EMAIL_ALREADY_VERIFIED_MESSAGE = "Seu email já está validado.";
+
+    /// <summary>007 (R-09): reenvio pedido para convite sem email do convidado.</summary>
+    public const string INVITATION_WITHOUT_EMAIL = "invitation_without_email";
+
+    /// <summary>007 (R-09): reenvio de convite revogado, expirado ou esgotado.</summary>
+    public const string INVITATION_NOT_ACTIVE = "invitation_not_active";
+
+    public CodedConflictException(string code, string message) : base(message)
+    {
+        Code = code;
+    }
+
+    public string Code { get; }
+}
+
+/// <summary>
+/// Código de verificação recusado (007, FR-009) → 400 com <c>codigo</c>: <c>verification_code_invalid</c> (com
+/// <see cref="AttemptsLeft"/>), <c>verification_code_expired</c> ou <c>verification_code_locked</c> (5 erros).
+/// </summary>
+public class VerificationCodeException : ValidationException, ICodedException
+{
+    public const string INVALID = "verification_code_invalid";
+    public const string EXPIRED = "verification_code_expired";
+    public const string LOCKED = "verification_code_locked";
+
+    private VerificationCodeException(string code, string message, int? attemptsLeft) : base(message)
+    {
+        Code = code;
+        AttemptsLeft = attemptsLeft;
+    }
+
+    public string Code { get; }
+
+    /// <summary>Tentativas restantes (só em <see cref="INVALID"/>).</summary>
+    public int? AttemptsLeft { get; }
+
+    public static VerificationCodeException Invalid(int attemptsLeft) =>
+        new(INVALID, "Código incorreto. Confira e tente de novo.", attemptsLeft);
+
+    public static VerificationCodeException Expired() =>
+        new(EXPIRED, "Este código expirou. Peça um código novo.", null);
+
+    public static VerificationCodeException Locked() =>
+        new(LOCKED, "Muitas tentativas erradas. Peça um código novo.", null);
+}
+
+/// <summary>Link de redefinição expirado, usado, substituído ou inexistente — sempre a mesma resposta (007, R-06) → 400.</summary>
+public class PasswordResetInvalidException : ValidationException, ICodedException
+{
+    public const string PASSWORD_RESET_INVALID = "password_reset_invalid";
+    public const string DEFAULT_MESSAGE = "Este link de redefinição não vale mais. Peça um novo.";
+
+    public PasswordResetInvalidException() : base(DEFAULT_MESSAGE) { }
+
+    public string Code => PASSWORD_RESET_INVALID;
+}
+
+/// <summary>
+/// Limite de domínio contado no banco (007, R-07 camada 1) → 429 com <c>codigo</c> e <see cref="RetryAfterSeconds"/>:
+/// <c>verification_resend_too_soon</c>, <c>verification_hourly_limit</c>.
+/// </summary>
+public class TooManyRequestsException : DomainException, ICodedException
+{
+    public const string VERIFICATION_RESEND_TOO_SOON = "verification_resend_too_soon";
+    public const string VERIFICATION_HOURLY_LIMIT = "verification_hourly_limit";
+
+    /// <summary>007 (R-09): reenvio do email do convite antes de 60 s do envio anterior.</summary>
+    public const string INVITATION_EMAIL_TOO_SOON = "invitation_email_too_soon";
+
+    public TooManyRequestsException(string code, string message, int retryAfterSeconds) : base(message)
+    {
+        Code = code;
+        RetryAfterSeconds = Math.Max(1, retryAfterSeconds);
+    }
+
+    public string Code { get; }
+    public int RetryAfterSeconds { get; }
+}
+
+/// <summary>Provedor de email não entregou o código (007, R-03) → 503 <c>email_unavailable</c>.</summary>
+public class EmailUnavailableException : DomainException, ICodedException
+{
+    public const string EMAIL_UNAVAILABLE = "email_unavailable";
+    public const string DEFAULT_MESSAGE = "Não foi possível enviar o código agora. Tente de novo em instantes.";
+
+    public EmailUnavailableException() : base(DEFAULT_MESSAGE) { }
+
+    public string Code => EMAIL_UNAVAILABLE;
+}

@@ -21,4 +21,11 @@ public class InvitationPublicInfo
 
     [JsonPropertyName("expiresAt")]
     public DateTime ExpiresAt { get; set; }
+
+    /// <summary>
+    /// 007 (R-09): email do convidado mascarado (<c>b***@ex.com</c>) para a tela sugerir o email certo; nunca o email
+    /// completo. Nulo se o convite não tem email.
+    /// </summary>
+    [JsonPropertyName("inviteeEmailHint")]
+    public string? InviteeEmailHint { get; set; }
 }

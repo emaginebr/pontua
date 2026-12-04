@@ -29,4 +29,11 @@ public class InvitationInsertInfo
     /// <summary>Quantas pessoas podem usar o convite (1–500, padrão 1). As vagas não usadas contam no limite do plano.</summary>
     [JsonPropertyName("maxUses")]
     public int? MaxUses { get; set; }
+
+    /// <summary>
+    /// 007 (R-09): email do convidado (opcional, ≤ 254, normalizado em minúsculas). Com email, o Pontua envia o convite
+    /// (outbox <c>invitation</c>); sem email, continua só o link copiável.
+    /// </summary>
+    [JsonPropertyName("inviteeEmail")]
+    public string? InviteeEmail { get; set; }
 }

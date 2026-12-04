@@ -143,19 +143,25 @@ if (existsSync(swFile)) {
   const urls = [...sw.matchAll(/url:\s*"([^"]+)"/g)].map((match) => match[1]);
   check(urls.length > 0, "dist/sw.js sem entradas de precache");
   check(urls.includes("index.html"), "precache sem index.html");
-  for (const banned of ["og-image.png", "logo.png", "logo-symbol.png"]) {
+  for (const banned of ["og-image.png", "logo.png", "logo-symbol.png", "email-logo.png"]) {
     check(!urls.includes(banned), `precache não deve incluir ${banned}`);
   }
   // Feature 005: nada de pagamento no aparelho — o chunk da PlanPage (plano, pagamento e textos
   // `pagamento`) fica fora do precache, assim como o da landing
   // Feature 006: a contratação a partir do cadastro (`/contratar` e o cartão "Plano escolhido")
   // também só funciona com conexão, assim como o corpo do aviso de contratação (`PlanIntentNotice`)
+  // Feature 007: os passos do assistente de cadastro, a moldura e os textos `cadastro` também —
+  // além dos chunks compartilhados só entre telas com conexão (plugin `pontua-online-only-chunks`)
   for (const pattern of [
     /(^|\/)PlanPage-[^/]*\.js$/,
     /(^|\/)LandingPage-[^/]*\.js$/,
     /(^|\/)ContractPlanPage-[^/]*\.js$/,
     /(^|\/)ChosenPlanCard-[^/]*\.js$/,
     /(^|\/)PlanIntentNotice-[^/]*\.js$/,
+    /(^|\/)Step(Account|Verify|Company|Plan|Payment|Done)-[^/]*\.js$/,
+    /(^|\/)(SignupLayout|SignupStepper|cadastro)-[^/]*\.js$/,
+    /(^|\/)(ForgotPasswordPage|ResetPasswordPage)-[^/]*\.js$/,
+    /(^|\/)RegisterPage-[^/]*\.js$/,
   ]) {
     const found = urls.find((url) => pattern.test(url));
     check(!found, `precache não deve incluir ${found}`);

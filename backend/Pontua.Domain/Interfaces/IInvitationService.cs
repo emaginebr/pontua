@@ -23,6 +23,13 @@ public interface IInvitationService
     /// <summary>Revoga o convite (responsável: qualquer um; gerente: só os das suas equipes); já revogado → sem efeito.</summary>
     Task RevokeAsync(long companyId, long userId, long invitationId);
 
+    /// <summary>
+    /// 007 (R-09): reenvia o email do convite (mesmas permissões da revogação). Sem email → 409
+    /// <c>invitation_without_email</c>; revogado/expirado/esgotado → 409 <c>invitation_not_active</c>; menos de 60 s do
+    /// envio anterior → 429 <c>invitation_email_too_soon</c> com <c>retryAfterSeconds</c>.
+    /// </summary>
+    Task<InvitationInfo> SendEmailAsync(long companyId, long userId, long invitationId);
+
     /// <summary>Dados públicos do convite (nome da empresa, cargo, equipe, situação); token inexistente → 404.</summary>
     Task<InvitationPublicInfo> GetPublicAsync(string token);
 
@@ -31,5 +38,9 @@ public interface IInvitationService
     /// não estiver excluída). Membro ativo → 409; convite expirado ou
     /// revogado → 422; token inexistente → 404.
     /// </summary>
-    Task<CompanySummary> AcceptAsync(string token, long userId);
+    /// <remarks>
+    /// 007 (R-09): conta com email não validado e diferente do convite → 403 <c>email_not_verified</c>; igual → o email
+    /// passa a validado e o resultado traz <c>auth</c> (token novo sem a restrição); nos demais casos <c>auth</c> é nulo.
+    /// </remarks>
+    Task<InvitationAcceptResult> AcceptAsync(string token, long userId);
 }

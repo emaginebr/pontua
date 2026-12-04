@@ -28,13 +28,27 @@ import type { CompanyPlanSummary } from "../types/plan";
 
 type AxeResults = Awaited<ReturnType<typeof axe>>;
 
-/** Usuário padrão dos testes. */
+/**
+ * Usuário padrão dos testes: conta antiga (feature 007) — sem exigência de validação de email e
+ * assistente de cadastro encerrado.
+ */
 export const TEST_USER: UserInfo = {
   userId: 7,
   name: "Ana Silva",
   email: "ana@ex.com",
   hasPassword: true,
   hasGoogle: false,
+  emailVerified: true,
+  emailVerificationRequired: false,
+  onboarding: { pending: false, step: "done", companyId: null },
+};
+
+/** Conta nova da 007: email ainda não validado e assistente no passo de verificação. */
+export const UNVERIFIED_USER: UserInfo = {
+  ...TEST_USER,
+  emailVerified: false,
+  emailVerificationRequired: true,
+  onboarding: { pending: true, step: "verify", companyId: null },
 };
 
 /** Grava uma sessão válida (ou com a validade informada) em `pontua:auth`. */

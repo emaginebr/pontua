@@ -269,8 +269,9 @@ public partial class SubscriptionService
         subscription.PaymentMethod = null;
         subscription.UpdatedAt = now;
         await _subscriptionRepository.UpdateAsync(subscription);
+        // 007 (R-10): ação do responsável → email de downgrade "vale a partir de agora".
         await RecordAsync(subscription.CompanyId, PlanChangeKind.DowngradeApplied, fromPlan, fromPeriod,
-            PlanCode.Free, null, 0, PaymentResult.NotApplicable, null, userId, now);
+            PlanCode.Free, null, 0, PaymentResult.NotApplicable, null, userId, now, ownerDowngradeNow: true);
         await UnblockAsync(subscription, now);
 
         if (previous != null)

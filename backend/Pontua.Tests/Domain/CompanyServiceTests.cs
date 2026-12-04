@@ -40,6 +40,7 @@ public class CompanyServiceTests
     private readonly List<MemberPosition> _memberPositionStore = new();
     private readonly TeamStore _teams = new();
 
+    private readonly Dictionary<long, User> _userStore;
     private readonly CompanyService _sut;
 
     public CompanyServiceTests()
@@ -47,7 +48,7 @@ public class CompanyServiceTests
         _clock.Setup(c => c.UtcNow).Returns(NOW);
         var companyClock = new CompanyClock(_clock.Object);
 
-        var users = new Dictionary<long, User>
+        var users = _userStore = new Dictionary<long, User>
         {
             [ANA] = new() { UserId = ANA, Name = "Ana Silva", Email = "ana@ex.com" },
             [JOAO] = new() { UserId = JOAO, Name = "João Lima", Email = "joao@ex.com" }
@@ -155,6 +156,31 @@ public class CompanyServiceTests
         _unitOfWork.Verify(u => u.BeginTransactionAsync(), Times.Once);
         _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
         _unitOfWork.Verify(u => u.RollbackAsync(), Times.Never);
+    }
+
+    // ---------- 007 (R-08): empresa criada no assistente de cadastro ----------
+
+    [Fact]
+    public async Task CreateAsync_ShouldRecordOnboardingCompany_WhenUserIsInTheSignupWizard()
+    {
+        _userStore[ANA].OnboardingCompletedAt = null; // assistente em andamento
+
+        var info = await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+        await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Outra Padaria" });
+
+        _userStore[ANA].OnboardingCompanyId.Should().Be(info.CompanyId, "só a primeira empresa do assistente é registrada");
+        _users.Verify(r => r.UpdateAsync(It.Is<User>(u => u.UserId == ANA)), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldNotTouchOnboarding_WhenWizardIsAlreadyCompleted()
+    {
+        _userStore[ANA].OnboardingCompletedAt = NOW.AddDays(-30); // conta anterior à 007 ou assistente concluído
+
+        await _sut.CreateAsync(ANA, new CompanyInsertInfo { Name = "Padaria Sol" });
+
+        _userStore[ANA].OnboardingCompanyId.Should().BeNull();
+        _users.Verify(r => r.UpdateAsync(It.IsAny<User>()), Times.Never);
     }
 
     [Fact]

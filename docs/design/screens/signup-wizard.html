@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de cadastro e senha · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Assistente de cadastro, validação do email e recuperação de senha</h1><p class="lead">Feature 007 · US1, US2, US4 · FR-006 a FR-020, FR-025, FR-026. Cadastro de empresa em 6 passos com o stepper no painel navy (computador) ou "Passo X de 6" + barra (celular); código de 6 dígitos logo depois dos dados básicos; "Esqueci minha senha"; email do convidado nos convites. Especificação em <a href="../components.md#17-assistente-de-cadastro-e-emails--feature-007">components.md §17</a>; contraste e foco em <a href="../REVIEW.md#feature-007--revisão-de-contraste-e-foco-t004">REVIEW.md</a>; emails em <a href="../emails/README.md">emails/</a>. Nenhum token novo, nenhum ícone novo.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="landing.html">Landing</a><a href="login.html">Login</a><a href="invite.html">Convite</a><a href="signup-plan.html">Cadastro com plano</a><a href="payment.html">Pagamento</a><a href="signup-wizard.html" aria-current="page">Assistente de cadastro</a></nav>
+
+  <h2 style="font-size:1.375rem;margin-top:32px">A. Assistente de cadastro (<code>/cadastro/*</code>)</h2>
+
+  <section class="variant" data-tpl="t-s1" data-sizes="360x960,1280x860">
+    <h2>1. Passo 1 — Dados básicos</h2>
+    <p>Nome, email, senha e confirmação, com Google antes. No celular, faixa "Passo 1 de 6 · Dados básicos" + barra e "Entrar" na barra superior; no computador, o painel navy vira o trilho dos 6 passos (lista ordenada com <code>aria-current="step"</code>, situação escrita). Título alinhado à esquerda.</p>
+  </section>
+  <section class="variant" data-tpl="t-s1err" data-sizes="360x1080">
+    <h2>2. Passo 1 — email em uso e senhas diferentes</h2>
+    <p><code>409</code>: erro no email com atalhos "Entrar" e "Esqueci minha senha" (levam o email digitado). Confirmação diferente: erro no próprio campo de confirmação (FR-007).</p>
+  </section>
+  <section class="variant" data-tpl="t-s2" data-sizes="360x820,1280x820">
+    <h2>3. Passo 2 — código de 6 dígitos, reenvio em contagem</h2>
+    <p>Email completo (para a pessoa notar erro de digitação). Um campo só, <code>inputmode="numeric"</code>, <code>autocomplete="one-time-code"</code>; envio pelo botão. "Reenviar código em 0:42" fica <code>aria-disabled</code> com o motivo no próprio texto; a liberação é anunciada uma vez. "Sair" na barra superior (a conta fica salva).</p>
+  </section>
+  <section class="variant" data-tpl="t-s2err" data-sizes="360x860">
+    <h2>4. Passo 2 — código incorreto, reenvio liberado</h2>
+    <p>Mensagem com as tentativas restantes ligada ao campo; o foco volta ao campo com o texto selecionado. Depois de 60 s, "Reenviar código" volta a ficar disponível.</p>
+  </section>
+  <section class="variant" data-tpl="t-s2chg" data-sizes="360x940">
+    <h2>5. Passo 2 — alterar email</h2>
+    <p>"Alterar email" abre um bloco no lugar das ações, com foco no campo novo; o código vai para o novo endereço (FR-015). <code>409</code> mostra "Já existe uma conta com este email." no campo.</p>
+  </section>
+  <section class="variant" data-tpl="t-s2fail" data-sizes="360x860">
+    <h2>6. Passo 2 — falha de envio (<code>503</code>) e bloqueio por 5 erros</h2>
+    <p>Aviso <code>role="alert"</code> "Não foi possível enviar o código agora." com "Reenviar código" liberado. Com o código bloqueado, "Confirmar código" fica indisponível e o reenvio vira <code>secondary</code>.</p>
+  </section>
+  <section class="variant" data-tpl="t-s3" data-sizes="360x1240,1280x980">
+    <h2>7. Passo 3 — Empresa, com "Tenho um convite" aberto e link inválido</h2>
+    <p>Formulário atual de nova empresa. Abaixo, "Tenho um convite" (recolhido) aceita o link inteiro ou só o código; convite que não vale mais mostra o erro e a pessoa continua no passo 3. Válido → <code>/convite/:token</code>, encerrando o assistente.</p>
+  </section>
+  <section class="variant" data-tpl="t-s4" data-sizes="360x1260,1280x900">
+    <h2>8. Passo 4 — Plano, pré-selecionado pela landing (Empresa anual)</h2>
+    <p>Cartões de rádio num grupo, com o seletor Mensal/Anual. Marcado = borda 2 px <code>primary</code> + fundo <code>primary-soft</code> + selo "Selecionado". O botão diz o que vem: "Continuar para pagamento".</p>
+  </section>
+  <section class="variant" data-tpl="t-s4free" data-sizes="360x1260,1280x900">
+    <h2>9. Passo 4 — Grátis marcado: passo 5 "Não se aplica"</h2>
+    <p>Sem intenção, o Grátis vem marcado. O stepper troca o passo 5 na hora (anel tracejado + "Não se aplica no plano Grátis"; no celular, segmento tracejado). Botão "Continuar no Grátis" vai direto à conclusão. Foco demonstrado no cartão do Grátis.</p>
+  </section>
+  <section class="variant" data-tpl="t-s5" data-sizes="360x1080,1280x900">
+    <h2>10. Passo 5 — Pagamento: forma de pagamento</h2>
+    <p>As etapas da 005 viram seções com <code>h2</code>, sem "Passo X de Y" interno. Resumo do plano com "Trocar plano" (volta ao passo 4). "Pagar depois" sempre visível.</p>
+  </section>
+  <section class="variant" data-tpl="t-s5pix" data-sizes="360x1300,1280x1000">
+    <h2>11. Passo 5 — PIX aguardando pagamento</h2>
+    <p>Instruções iguais às da 005. A espera explica que dá para continuar; "Continuar" leva à conclusão com o pagamento pendente.</p>
+  </section>
+  <section class="variant" data-tpl="t-s6" data-sizes="360x980,1280x860">
+    <h2>12. Passo 6 — Concluir, pagamento confirmado</h2>
+    <p>Resumo (empresa, plano, pagamento com selo texto + ícone) e próximos passos no app. "Começar a usar" chama <code>onboarding/complete</code> e abre o app.</p>
+  </section>
+  <section class="variant" data-tpl="t-s6pend" data-sizes="360x1040">
+    <h2>13. Passo 6 — pagamento pendente ("Pagar depois")</h2>
+    <p>Selo "Pendente" em <code>warning</code> e aviso de que a empresa usa o Grátis até a confirmação.</p>
+  </section>
+  <section class="variant" data-tpl="t-s6free" data-sizes="360x960">
+    <h2>14. Passo 6 — plano Grátis</h2>
+    <p>"Pagamento: Não se aplica"; o passo 5 aparece como "Não se aplica" na barra.</p>
+  </section>
+  <section class="variant" data-tpl="t-inv" data-sizes="360x1060">
+    <h2>15. Cadastro vindo de um convite (<code>/cadastro?convite=…</code>)</h2>
+    <p>Sem stepper de empresa: cartão do convite e "Criar conta e aceitar". A dica do email (<code>inviteeEmailHint</code>) orienta a usar o mesmo email para entrar sem código (R-09).</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">B. Senha (<code>/entrar</code>, <code>/esqueci-senha</code>, <code>/redefinir-senha</code>)</h2>
+
+  <section class="variant" data-tpl="t-login" data-sizes="360x820">
+    <h2>16. Entrar — "Esqueci minha senha"</h2>
+    <p>Link de 44 px logo abaixo do campo Senha, à direita, depois dele na ordem de foco (foco demonstrado). Leva o email digitado.</p>
+  </section>
+  <section class="variant" data-tpl="t-forgot" data-sizes="360x720,1280x760">
+    <h2>17. Esqueci minha senha</h2>
+    <p>Um campo, um botão. A resposta é sempre a mesma, exista ou não a conta (FR-017).</p>
+  </section>
+  <section class="variant" data-tpl="t-forgot-sent" data-sizes="360x760">
+    <h2>18. Instruções enviadas</h2>
+    <p>Mensagem genérica com o email digitado, validade de 1 hora e dica de spam; "Enviar de novo" com contagem de 60 s.</p>
+  </section>
+  <section class="variant" data-tpl="t-reset" data-sizes="360x860,1280x800">
+    <h2>19. Redefinir senha — confirmação diferente</h2>
+    <p>Token lido do fragmento e removido da URL. Aviso de que as sessões abertas com a senha antiga serão encerradas (FR-019).</p>
+  </section>
+  <section class="variant" data-tpl="t-reset-ok" data-sizes="360x640">
+    <h2>20. Senha alterada</h2>
+    <p>Foco no título; "Entrar" leva a <code>/entrar</code>.</p>
+  </section>
+  <section class="variant" data-tpl="t-reset-bad" data-sizes="360x680,1280x720">
+    <h2>21. Link inválido (expirado, usado ou substituído)</h2>
+    <p>Mesma tela para todos os casos (<code>400 password_reset_invalid</code>), com "Pedir um novo link".</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">C. Convites com email (<code>/empresa/convites</code>)</h2>
+
+  <section class="variant" data-tpl="t-newinv" data-sizes="360x980,1280x860">
+    <h2>22. Gerar convite com "Email do convidado"</h2>
+    <p>Campo opcional; com email válido o botão vira "Gerar e enviar convite". Sem email, tudo como hoje ("Gerar link").</p>
+  </section>
+  <section class="variant" data-tpl="t-invsent" data-sizes="360x860">
+    <h2>23. Convite criado e enviado por email</h2>
+    <p>Confirmação do envio acima do link; copiar e compartilhar continuam iguais.</p>
+  </section>
+  <section class="variant" data-tpl="t-invlist" data-sizes="360x1000,1280x860">
+    <h2>24. Lista de convites — email enviado e "Reenviar email"</h2>
+    <p>Linha com o email e quando foi enviado; "Reenviar email" só em convite ativo com email. Toast de confirmação demonstrado.</p>
+  </section>
+</div>
+
+<!-- =========================================================================
+     A. ASSISTENTE. Os templates com data-wz recebem (pelo script no fim da página)
+     a barra superior, o progresso compacto, o trilho navy e o pub-card.
+     data-wz = passo atual · data-wzfree = Grátis escolhido · data-wzauth = "0" no passo 1
+     data-wzwide = pub-card de 720 px (passo 4) · data-wztop = conteúdo alinhado ao topo
+     ========================================================================= -->
+
+<template id="t-s1" data-shell="public" data-wz="1" data-wzauth="0">
+  <h1 tabindex="-1">Crie sua conta</h1>
+  <button class="btn btn-google btn-block"><svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.8z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77z"/></svg>Continuar com Google</button>
+  <div class="divider">ou</div>
+  <form class="stack" novalidate>
+    <div class="field"><label for="a1n">Nome</label><input class="input" id="a1n" autocomplete="name" value="Ana Souza"></div>
+    <div class="field"><label for="a1e">Email</label><input class="input" id="a1e" type="email" inputmode="email" autocomplete="email" value="ana.souza@gmail.com"></div>
+    <div class="field"><label for="a1p">Senha</label><div class="input-wrap"><input class="input" id="a1p" type="password" autocomplete="new-password" value="padaria2026" aria-describedby="a1p-h"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="help" id="a1p-h">Mínimo de 8 caracteres.</p></div>
+    <div class="field"><label for="a1c">Confirme a senha</label><div class="input-wrap"><input class="input" id="a1c" type="password" autocomplete="new-password" value="padaria2026"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div></div>
+    <button class="btn btn-primary btn-block">Criar conta e continuar</button>
+  </form>
+  <p class="sm hide-d" style="text-align:center">Já tem conta? <a href="#/entrar"><strong>Entrar</strong></a></p>
+</template>
+
+<template id="t-s1err" data-shell="public" data-wz="1" data-wzauth="0">
+  <h1 tabindex="-1">Crie sua conta</h1>
+  <form class="stack" novalidate>
+    <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span>Corrija 2 campos para continuar.</span></div>
+    <div class="field"><label for="b1n">Nome</label><input class="input" id="b1n" autocomplete="name" value="Ana Souza"></div>
+    <div class="field invalid"><label for="b1e">Email</label><input class="input" id="b1e" type="email" autocomplete="email" value="ana.souza@gmail.com" aria-invalid="true" aria-describedby="b1e-err"><p class="err" id="b1e-err"><i data-i="circle-alert" class="s16"></i>Já existe uma conta com este email.</p>
+      <div class="wz-acts" style="margin-left:0;gap:8px"><a class="btn btn-secondary btn-sm" href="#/entrar"><i data-i="log-in" class="s16"></i>Entrar</a><a class="btn btn-tertiary btn-sm" href="#/esqueci-senha">Esqueci minha senha</a></div></div>
+    <div class="field"><label for="b1p">Senha</label><div class="input-wrap"><input class="input" id="b1p" type="password" autocomplete="new-password" value="padaria2026" aria-describedby="b1p-h"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="help" id="b1p-h">Mínimo de 8 caracteres.</p></div>
+    <div class="field invalid"><label for="b1c">Confirme a senha</label><div class="input-wrap"><input class="input" id="b1c" type="password" autocomplete="new-password" value="padaria2025" aria-invalid="true" aria-describedby="b1c-err"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="err" id="b1c-err"><i data-i="circle-alert" class="s16"></i>As senhas não são iguais.</p></div>
+    <button class="btn btn-primary btn-block">Criar conta e continuar</button>
+  </form>
+</template>
+
+<template id="t-s2" data-shell="public" data-wz="2">
+  <h1 tabindex="-1">Confirme seu email</h1>
+  <p>Enviamos um código de 6 dígitos para <strong style="overflow-wrap:anywhere">ana.souza@gmail.com</strong>.</p>
+  <form class="stack" novalidate>
+    <div class="field"><label for="c2">Código de verificação</label><input class="input code-in demo-focus" id="c2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" value="4829" aria-describedby="c2-h"><p class="help" id="c2-h">O código vale por 15 minutos.</p></div>
+    <button class="btn btn-primary btn-block">Confirmar código</button>
+  </form>
+  <div class="wz-acts"><button class="btn btn-tertiary btn-sm" aria-disabled="true" aria-label="Reenviar código, disponível em 42 segundos"><i data-i="refresh-cw" class="s16"></i>Reenviar código em 0:42</button><button class="btn btn-tertiary btn-sm" aria-expanded="false"><i data-i="mail" class="s16"></i>Alterar email</button></div>
+  <p class="wz-tip"><i data-i="mail"></i>Não chegou? Confira a caixa de spam ou lixo eletrônico.</p>
+  <p class="sr" role="status"></p>
+</template>
+
+<template id="t-s2err" data-shell="public" data-wz="2">
+  <h1 tabindex="-1">Confirme seu email</h1>
+  <p>Enviamos um código de 6 dígitos para <strong>ana.souza@gmail.com</strong>.</p>
+  <form class="stack" novalidate>
+    <div class="field invalid"><label for="d2">Código de verificação</label><input class="input code-in" id="d2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="482931" aria-invalid="true" aria-describedby="d2-h d2-err"><p class="help" id="d2-h">O código vale por 15 minutos.</p><p class="err" id="d2-err"><i data-i="circle-alert" class="s16"></i>Código incorreto. Você tem mais 2 tentativas.</p></div>
+    <button class="btn btn-primary btn-block">Confirmar código</button>
+  </form>
+  <div class="wz-acts"><button class="btn btn-tertiary btn-sm"><i data-i="refresh-cw" class="s16"></i>Reenviar código</button><button class="btn btn-tertiary btn-sm" aria-expanded="false"><i data-i="mail" class="s16"></i>Alterar email</button></div>
+  <p class="wz-tip"><i data-i="mail"></i>Não chegou? Confira a caixa de spam ou lixo eletrônico.</p>
+</template>
+
+<template id="t-s2chg" data-shell="public" data-wz="2">
+  <h1 tabindex="-1">Confirme seu email</h1>
+  <p>Enviamos um código de 6 dígitos para <strong>ana.souza@gmial.com</strong>.</p>
+  <form class="stack" novalidate>
+    <div class="field"><label for="e2">Código de verificação</label><input class="input code-in" id="e2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="e2-h"><p class="help" id="e2-h">O código vale por 15 minutos.</p></div>
+    <button class="btn btn-primary btn-block">Confirmar código</button>
+  </form>
+  <div class="wz-box" id="chg-box">
+    <div class="field"><label for="e2n">Novo email</label><input class="input demo-focus" id="e2n" type="email" inputmode="email" autocomplete="email" value="ana.souza@gmail.com"></div>
+    <div class="row wrap" style="gap:8px"><button class="btn btn-primary btn-sm">Enviar código</button><button class="btn btn-tertiary btn-sm">Cancelar</button></div>
+  </div>
+  <p class="wz-tip"><i data-i="mail"></i>Não chegou? Confira a caixa de spam ou lixo eletrônico.</p>
+</template>
+
+<template id="t-s2fail" data-shell="public" data-wz="2">
+  <h1 tabindex="-1">Confirme seu email</h1>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Não foi possível enviar o código agora.</strong> Tente reenviar em instantes.</span></div>
+  <p>Enviamos um código de 6 dígitos para <strong>ana.souza@gmail.com</strong>.</p>
+  <form class="stack" novalidate>
+    <div class="field invalid"><label for="f2">Código de verificação</label><input class="input code-in" id="f2" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="111111" aria-invalid="true" aria-describedby="f2-err"><p class="err" id="f2-err"><i data-i="circle-alert" class="s16"></i>Você errou o código 5 vezes. Peça um novo código para continuar.</p></div>
+    <button class="btn btn-primary btn-block" disabled aria-describedby="f2-err">Confirmar código</button>
+  </form>
+  <div class="wz-acts" style="margin-left:0"><button class="btn btn-secondary btn-sm"><i data-i="refresh-cw" class="s16"></i>Reenviar código</button><button class="btn btn-tertiary btn-sm" aria-expanded="false"><i data-i="mail" class="s16"></i>Alterar email</button></div>
+</template>
+
+<template id="t-s3" data-shell="public" data-wz="3">
+  <h1 tabindex="-1">Dados da empresa</h1>
+  <form class="stack" novalidate>
+    <div class="field"><label for="g3n">Nome da empresa</label><input class="input" id="g3n" autocomplete="organization" value="Padaria Sol"></div>
+    <div class="field"><label for="g3d">CNPJ ou CPF <span class="opt">(opcional)</span></label><input class="input" id="g3d" inputmode="numeric" placeholder="00.000.000/0000-00"></div>
+    <div class="field"><label for="g3t">Fuso horário</label><select class="input" id="g3t" aria-describedby="g3t-h"><option>Horário de Brasília (GMT−3)</option></select><p class="help" id="g3t-h">Define o "hoje" e os horários de todas as marcações da empresa.</p></div>
+    <div class="notice n-info"><i data-i="crown"></i><span>Você será o <strong>responsável</strong> e já poderá registrar o ponto com o cargo "Responsável".</span></div>
+    <button class="btn btn-primary btn-block">Criar empresa e continuar</button>
+  </form>
+  <div class="divider">ou</div>
+  <div><button class="btn btn-tertiary" style="margin-left:-12px" aria-expanded="true" aria-controls="inv-box"><i data-i="link"></i>Tenho um convite</button></div>
+  <section class="wz-box" id="inv-box" aria-labelledby="inv-t">
+    <h2 id="inv-t">Entrar por um convite</h2>
+    <p class="sm">Se a sua empresa já usa o Pontua, peça o link a quem cuida do ponto. Ao usar o convite, você não cria empresa nem escolhe plano.</p>
+    <div class="field invalid"><label for="g3i">Link ou código do convite</label><input class="input wz-mono" id="g3i" autocomplete="off" spellcheck="false" value="https://pontua.app/convite/x9Lm3qT2" aria-invalid="true" aria-describedby="g3i-h g3i-err"><p class="help" id="g3i-h">Cole o link inteiro, como pontua.app/convite/k7Qm2xR9vLp4, ou só o código.</p><p class="err" id="g3i-err"><i data-i="circle-alert" class="s16"></i>Este convite não vale mais. Peça um novo link a quem convidou você ou crie sua empresa acima.</p></div>
+    <button class="btn btn-secondary btn-block">Usar convite</button>
+  </section>
+</template>
+
+<template id="t-s4" data-shell="public" data-wz="4" data-wzwide="1" data-wztop="1">
+  <h1 tabindex="-1">Escolha o plano</h1>
+  <p class="sm muted" style="margin-top:-8px">Toda empresa pode trocar de plano depois, em Empresa › Plano.</p>
+  <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade">
+    <label role="radio" aria-checked="false" tabindex="-1">Mensal</label>
+    <label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label>
+  </div>
+  <fieldset class="wz-plans"><legend class="sr">Plano da empresa</legend>
+    <label class="wz-plan"><input type="radio" name="p4"><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Grátis</span><span class="pp">R$&nbsp;0 · sem cobrança</span></span><span class="pl">Até 10 colaboradores · Sem equipes · Até 3 cargos</span></label>
+    <label class="wz-plan"><input type="radio" name="p4"><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Equipe</span><span class="pp">R$&nbsp;399,00/ano</span></span><span class="pe">equivale a R$&nbsp;33,25/mês</span><span class="pl" style="grid-column:2">Até 30 colaboradores · Até 5 equipes · Até 10 cargos</span></label>
+    <label class="wz-plan on"><input type="radio" name="p4" checked><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Empresa <span class="badge sel"><i data-i="check"></i>Selecionado</span></span><span class="pp">R$&nbsp;959,00/ano</span></span><span class="pe">equivale a R$&nbsp;79,92/mês</span><span class="pl" style="grid-column:2">Até 100 colaboradores · Até 15 equipes · Até 25 cargos</span></label>
+    <label class="wz-plan"><input type="radio" name="p4"><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Ilimitado</span><span class="pp">R$&nbsp;2.249,00/ano</span></span><span class="pe">equivale a R$&nbsp;187,42/mês</span><span class="pl" style="grid-column:2">Colaboradores, equipes e cargos ilimitados</span></label>
+  </fieldset>
+  <button class="btn btn-primary btn-block">Continuar para pagamento</button>
+</template>
+
+<template id="t-s4free" data-shell="public" data-wz="4" data-wzfree="1" data-wzwide="1" data-wztop="1">
+  <h1 tabindex="-1">Escolha o plano</h1>
+  <p class="sm muted" style="margin-top:-8px">Toda empresa pode trocar de plano depois, em Empresa › Plano.</p>
+  <div class="seg bptoggle" role="radiogroup" aria-label="Periodicidade">
+    <label class="on" role="radio" aria-checked="true" tabindex="0"><i data-i="check"></i>Mensal</label>
+    <label role="radio" aria-checked="false" tabindex="-1">Anual <span class="badge bg-save"><i data-i="percent"></i>economize até 25%</span></label>
+  </div>
+  <fieldset class="wz-plans"><legend class="sr">Plano da empresa</legend>
+    <label class="wz-plan on demo-focus"><input type="radio" name="p5" checked><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Grátis <span class="badge sel"><i data-i="check"></i>Selecionado</span></span><span class="pp">R$&nbsp;0 · sem cobrança</span></span><span class="pl">Até 10 colaboradores · Sem equipes · Até 3 cargos</span></label>
+    <label class="wz-plan"><input type="radio" name="p5"><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Equipe</span><span class="pp">R$&nbsp;39,90/mês</span></span><span class="pl">Até 30 colaboradores · Até 5 equipes · Até 10 cargos</span></label>
+    <label class="wz-plan"><input type="radio" name="p5"><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Empresa</span><span class="pp">R$&nbsp;99,90/mês</span></span><span class="pl">Até 100 colaboradores · Até 15 equipes · Até 25 cargos</span></label>
+    <label class="wz-plan"><input type="radio" name="p5"><span class="rd" aria-hidden="true"></span><span class="ph"><span class="pn">Ilimitado</span><span class="pp">R$&nbsp;249,90/mês</span></span><span class="pl">Colaboradores, equipes e cargos ilimitados</span></label>
+  </fieldset>
+  <button class="btn btn-primary btn-block">Continuar no Grátis</button>
+  <p class="cap muted" style="margin-top:-8px">No Grátis não há pagamento: você vai direto para a conclusão.</p>
+</template>
+
+<template id="t-s5" data-shell="public" data-wz="5" data-wztop="1">
+  <h1 tabindex="-1">Pagamento</h1>
+  <p class="wz-sum"><span><strong>Empresa anual</strong> · R$&nbsp;959,00/ano</span><a class="btn btn-tertiary btn-sm" href="#/cadastro/plano"><i data-i="chevron-left" class="s16"></i>Trocar plano</a></p>
+  <div class="notice n-info"><i data-i="info"></i><span>Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.</span></div>
+  <h2 class="t" tabindex="-1" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Como você quer pagar?</h2>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method on"><input type="radio" name="pm5" checked><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm5"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm5"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <p class="cap muted">O mesmo meio será usado nas renovações. Dá para trocar depois em Plano.</p>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <button class="btn btn-primary btn-block">Continuar para pagamento</button>
+  <button class="btn btn-tertiary btn-block" style="margin-top:-8px">Pagar depois</button>
+</template>
+
+<template id="t-s5pix" data-shell="public" data-wz="5" data-wztop="1">
+  <h1 tabindex="-1">Pagamento</h1>
+  <p class="wz-sum"><span><strong>Empresa anual</strong> · R$&nbsp;959,00/ano</span></p>
+  <h2 class="t" tabindex="-1" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Pague com PIX</h2>
+  <div class="pix">
+    <div class="payamt"><span class="v">R$&nbsp;959,00</span><span class="cap muted">Empresa anual · vence em 05/12/2026</span></div>
+    <button class="btn btn-primary btn-block"><i data-i="copy"></i>Copiar código PIX</button>
+    <div class="field"><span class="lbl" id="px5">Código PIX (Copia e Cola)</span><p class="paycode" aria-labelledby="px5">00020126580014br.gov.bcb.pix0136a3f1c2d4-7e8b-4c19-9a0f-2b6d5e8c1f475204000053039865406959.005802BR5913PADARIA SOL6009SAO PAULO62070503***6304B1C2</p></div>
+    <div class="qrwrap"><svg class="qr" role="img" aria-label="QR code PIX para pagar R$ 959,00" viewBox="0 0 25 25" shape-rendering="crispEdges"></svg><p class="cap muted hide-d">Para pagar de outro aparelho, escaneie o QR code.</p></div>
+  </div>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Se preferir, continue: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.</div></div>
+  <p class="simnote" role="note"><i data-i="flask-conical"></i><span><strong>Ambiente de testes:</strong> nenhuma cobrança real é feita.</span></p>
+  <button class="btn btn-secondary btn-block">Continuar</button>
+</template>
+
+<template id="t-s6" data-shell="public" data-wz="6">
+  <span class="wz-circ ok" aria-hidden="true"><i data-i="circle-check"></i></span>
+  <h1 tabindex="-1" style="margin-top:-4px">Tudo pronto</h1>
+  <p>Sua conta e a empresa Padaria Sol estão criadas.</p>
+  <dl class="sumdl"><dt>Empresa</dt><dd>Padaria Sol</dd><dt>Plano</dt><dd>Empresa anual</dd><dt>Pagamento</dt><dd><span class="badge bg-approved"><i data-i="circle-check"></i>Confirmado</span></dd></dl>
+  <h2 class="t">No app, comece por aqui</h2>
+  <ul class="wz-next"><li><i data-i="user-plus"></i>Convide sua equipe em Empresa › Convites</li><li><i data-i="briefcase"></i>Ajuste cargos e jornadas em Empresa › Cargos</li><li><i data-i="clock"></i>Registre seu primeiro ponto</li></ul>
+  <button class="btn btn-primary btn-block">Começar a usar</button>
+</template>
+
+<template id="t-s6pend" data-shell="public" data-wz="6">
+  <span class="wz-circ ok" aria-hidden="true"><i data-i="circle-check"></i></span>
+  <h1 tabindex="-1" style="margin-top:-4px">Tudo pronto</h1>
+  <p>Sua conta e a empresa Padaria Sol estão criadas.</p>
+  <dl class="sumdl"><dt>Empresa</dt><dd>Padaria Sol</dd><dt>Plano</dt><dd>Empresa anual</dd><dt>Pagamento</dt><dd><span class="badge bg-pending"><i data-i="hourglass"></i>Pendente</span></dd></dl>
+  <div class="notice n-warning"><i data-i="hourglass"></i><span>Até a confirmação, a empresa usa o plano Grátis. O aviso na tela inicial leva você de volta à cobrança.</span></div>
+  <h2 class="t">No app, comece por aqui</h2>
+  <ul class="wz-next"><li><i data-i="user-plus"></i>Convide sua equipe em Empresa › Convites</li><li><i data-i="briefcase"></i>Ajuste cargos e jornadas em Empresa › Cargos</li><li><i data-i="clock"></i>Registre seu primeiro ponto</li></ul>
+  <button class="btn btn-primary btn-block">Começar a usar</button>
+</template>
+
+<template id="t-s6free" data-shell="public" data-wz="6" data-wzfree="1">
+  <span class="wz-circ ok" aria-hidden="true"><i data-i="circle-check"></i></span>
+  <h1 tabindex="-1" style="margin-top:-4px">Tudo pronto</h1>
+  <p>Sua conta e a empresa Padaria Sol estão criadas.</p>
+  <dl class="sumdl"><dt>Empresa</dt><dd>Padaria Sol</dd><dt>Plano</dt><dd>Grátis</dd><dt>Pagamento</dt><dd><span class="muted" style="font-weight:550">Não se aplica</span></dd></dl>
+  <h2 class="t">No app, comece por aqui</h2>
+  <ul class="wz-next"><li><i data-i="user-plus"></i>Convide sua equipe em Empresa › Convites</li><li><i data-i="briefcase"></i>Ajuste cargos e jornadas em Empresa › Cargos</li><li><i data-i="clock"></i>Registre seu primeiro ponto</li></ul>
+  <button class="btn btn-primary btn-block demo-focus">Começar a usar</button>
+</template>
+
+<template id="t-inv" data-shell="public">
+  <aside class="pub-brand on-dark" aria-hidden="true">
+    <div class="chip-logo"><img src="../assets/logo.png" alt=""></div>
+    <div><h2>Sua equipe registra o ponto pelo celular.</h2><p>Depois de aceitar, você já pode registrar sua primeira marcação.</p></div>
+    <ul><li><i data-i="circle-check"></i>Funciona mesmo sem internet</li><li><i data-i="circle-check"></i>Seu histórico sempre à mão</li></ul>
+  </aside>
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo hide-d" src="../assets/logo.png" alt="Pontua" style="height:40px">
+    <div class="card pad" style="text-align:center;background:var(--pt-primary-soft);border-color:transparent">
+      <span class="avatar lg" style="margin:0 auto 8px;background:var(--pt-surface)"><i data-i="building-2" class="s24"></i></span>
+      <p style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Você foi convidado para <span style="white-space:nowrap">Padaria Sol</span> como <strong>Atendente</strong></p>
+      <p class="cap muted" style="margin-top:4px">Convite de Mariana Costa · vale até 11/12/2026</p>
+    </div>
+    <h1 style="font-size:1.25rem;line-height:1.75rem;text-align:left">Crie sua conta para aceitar</h1>
+    <form class="stack" novalidate>
+      <div class="field"><label for="i1n">Nome</label><input class="input" id="i1n" autocomplete="name" value="Bianca Lima"></div>
+      <div class="field"><label for="i1e">Email</label><input class="input" id="i1e" type="email" autocomplete="email" aria-describedby="i1e-h"><p class="help" id="i1e-h">O convite foi enviado para b***@gmail.com. Use esse email para entrar direto, sem código.</p></div>
+      <div class="field"><label for="i1p">Senha</label><div class="input-wrap"><input class="input" id="i1p" type="password" autocomplete="new-password" aria-describedby="i1p-h"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="help" id="i1p-h">Mínimo de 8 caracteres.</p></div>
+      <div class="field"><label for="i1c">Confirme a senha</label><div class="input-wrap"><input class="input" id="i1c" type="password" autocomplete="new-password"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div></div>
+      <button class="btn btn-primary btn-block">Criar conta e aceitar</button>
+    </form>
+    <p class="sm" style="text-align:center">Já tem conta? <a href="#"><strong>Entrar e aceitar</strong></a></p>
+  </div></main>
+</template>
+
+<!-- ======================= B. SENHA ======================= -->
+<template id="t-login" data-shell="public">
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo" src="../assets/logo.png" alt="Pontua">
+    <h1>Entrar</h1>
+    <p class="lead">Use sua conta para registrar o ponto.</p>
+    <form class="stack" novalidate>
+      <div class="field"><label for="l1e">Email</label><input class="input" id="l1e" type="email" autocomplete="email" value="ana.souza@gmail.com"></div>
+      <div class="field"><label for="l1p">Senha</label><div class="input-wrap"><input class="input" id="l1p" type="password" autocomplete="current-password"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div></div>
+      <div class="pwrow"><a class="btn btn-tertiary btn-sm demo-focus" href="#/esqueci-senha">Esqueci minha senha</a></div>
+      <button class="btn btn-primary btn-block"><i data-i="log-in"></i>Entrar</button>
+    </form>
+    <div class="divider">ou</div>
+    <button class="btn btn-google btn-block"><svg class="gicon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.8z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.01-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77z"/></svg>Continuar com Google</button>
+    <p class="sm" style="text-align:center">Não tem conta? <a href="#/cadastro"><strong>Criar conta</strong></a></p>
+  </div></main>
+</template>
+
+<template id="t-forgot" data-shell="public">
+  <aside class="pub-brand on-dark" aria-hidden="true">
+    <div class="chip-logo"><img src="../assets/logo.png" alt=""></div>
+    <div><h2>Seu ponto, do celular, em dois toques.</h2><p>Registre entradas e saídas, acompanhe suas horas e resolva marcações esquecidas sem papel.</p></div>
+    <ul><li><i data-i="circle-check"></i>Funciona mesmo sem internet</li><li><i data-i="circle-check"></i>Marcação manual com aprovação</li></ul>
+  </aside>
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo hide-d" src="../assets/logo.png" alt="Pontua">
+    <h1>Esqueci minha senha</h1>
+    <p class="lead">Informe o email da sua conta. Se ela existir, enviaremos um link para criar uma nova senha.</p>
+    <form class="stack" novalidate>
+      <div class="field"><label for="fg1">Email</label><input class="input demo-focus" id="fg1" type="email" inputmode="email" autocomplete="email" value="ana.souza@gmail.com"></div>
+      <button class="btn btn-primary btn-block"><i data-i="mail"></i>Enviar instruções</button>
+    </form>
+    <a class="btn btn-tertiary btn-block" href="#/entrar"><i data-i="chevron-left"></i>Voltar para entrar</a>
+  </div></main>
+</template>
+
+<template id="t-forgot-sent" data-shell="public">
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo" src="../assets/logo.png" alt="Pontua">
+    <span class="wz-circ info" aria-hidden="true" style="align-self:center"><i data-i="mail"></i></span>
+    <h1 tabindex="-1">Confira seu email</h1>
+    <p style="text-align:center">Se houver uma conta com <strong>ana.souza@gmail.com</strong>, enviamos as instruções. O link vale por 1 hora.</p>
+    <p class="cap muted" style="text-align:center">Não chegou? Confira a caixa de spam ou lixo eletrônico.</p>
+    <div style="display:flex;justify-content:center"><button class="btn btn-tertiary btn-sm" aria-disabled="true" style="color:var(--pt-text-muted);font-variant-numeric:tabular-nums"><i data-i="refresh-cw" class="s16"></i>Enviar de novo em 0:51</button></div>
+    <a class="btn btn-secondary btn-block" href="#/entrar">Voltar para entrar</a>
+  </div></main>
+</template>
+
+<template id="t-reset" data-shell="public">
+  <aside class="pub-brand on-dark" aria-hidden="true">
+    <div class="chip-logo"><img src="../assets/logo.png" alt=""></div>
+    <div><h2>Seu ponto, do celular, em dois toques.</h2><p>Registre entradas e saídas, acompanhe suas horas e resolva marcações esquecidas sem papel.</p></div>
+    <ul><li><i data-i="circle-check"></i>Funciona mesmo sem internet</li><li><i data-i="circle-check"></i>Marcação manual com aprovação</li></ul>
+  </aside>
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo hide-d" src="../assets/logo.png" alt="Pontua">
+    <h1>Crie uma nova senha</h1>
+    <form class="stack" novalidate>
+      <div class="field"><label for="r1p">Nova senha</label><div class="input-wrap"><input class="input" id="r1p" type="password" autocomplete="new-password" value="solnascente26" aria-describedby="r1p-h"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="help" id="r1p-h">Mínimo de 8 caracteres.</p></div>
+      <div class="field invalid"><label for="r1c">Confirme a nova senha</label><div class="input-wrap"><input class="input" id="r1c" type="password" autocomplete="new-password" value="solnascente2" aria-invalid="true" aria-describedby="r1c-err"><button type="button" class="iconbtn" aria-label="Mostrar senha"><i data-i="eye"></i></button></div><p class="err" id="r1c-err"><i data-i="circle-alert" class="s16"></i>As senhas não são iguais.</p></div>
+      <div class="notice n-info"><i data-i="lock"></i><span>Depois de salvar, as sessões abertas com a senha antiga são encerradas em todos os aparelhos.</span></div>
+      <button class="btn btn-primary btn-block">Salvar nova senha</button>
+    </form>
+  </div></main>
+</template>
+
+<template id="t-reset-ok" data-shell="public">
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo" src="../assets/logo.png" alt="Pontua">
+    <span class="wz-circ ok" aria-hidden="true" style="align-self:center"><i data-i="circle-check"></i></span>
+    <h1 tabindex="-1">Senha alterada</h1>
+    <p class="lead">Agora é só entrar com a nova senha.</p>
+    <a class="btn btn-primary btn-block" href="#/entrar"><i data-i="log-in"></i>Entrar</a>
+  </div></main>
+</template>
+
+<template id="t-reset-bad" data-shell="public">
+  <aside class="pub-brand on-dark" aria-hidden="true">
+    <div class="chip-logo"><img src="../assets/logo.png" alt=""></div>
+    <div><h2>Seu ponto, do celular, em dois toques.</h2><p>Registre entradas e saídas, acompanhe suas horas e resolva marcações esquecidas sem papel.</p></div>
+    <ul><li><i data-i="circle-check"></i>Funciona mesmo sem internet</li><li><i data-i="circle-check"></i>Marcação manual com aprovação</li></ul>
+  </aside>
+  <main class="pub-main" id="conteudo"><div class="pub-card">
+    <img class="logo hide-d" src="../assets/logo.png" alt="Pontua">
+    <span class="wz-circ bad" aria-hidden="true" style="align-self:center"><i data-i="calendar-x"></i></span>
+    <h1 tabindex="-1">Este link não vale mais</h1>
+    <p class="lead">O link para criar uma nova senha expirou ou já foi usado. Peça outro: ele vale por 1 hora.</p>
+    <a class="btn btn-primary btn-block" href="#/esqueci-senha"><i data-i="mail"></i>Pedir um novo link</a>
+    <a class="btn btn-tertiary btn-block" href="#/entrar">Voltar para entrar</a>
+  </div></main>
+</template>
+
+<!-- ======================= C. CONVITES ======================= -->
+<template id="t-newinv" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-newinv">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Convites</h1></div></div>
+</template>
+<template id="o-newinv">
+  <div class="sheet-h"><h2 id="{T}">Gerar convite</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="field"><label for="ni-c">Cargo</label><select class="input" id="ni-c"><option>Atendente</option><option>Caixa</option></select></div>
+  <div class="field"><label for="ni-v">Validade</label><select class="input" id="ni-v"><option>7 dias</option><option>15 dias</option><option>30 dias</option></select></div>
+  <div class="field"><label for="ni-q">Quantas pessoas podem usar este convite</label>
+    <div class="stepper"><button class="sbtn" type="button" aria-label="Diminuir" aria-controls="ni-q" disabled><i data-i="minus"></i></button><input class="input" id="ni-q" inputmode="numeric" value="1" aria-describedby="ni-q-h"><button class="sbtn" type="button" aria-label="Aumentar" aria-controls="ni-q"><i data-i="plus"></i></button></div>
+    <p class="help" id="ni-q-h">De 1 a 3. Cada pessoa ocupa uma vaga do plano até aceitar ou o convite vencer.</p></div>
+  <div class="field"><label for="ni-e">Email do convidado <span class="opt">(opcional)</span></label><input class="input demo-focus" id="ni-e" type="email" inputmode="email" autocomplete="off" value="bianca.lima@gmail.com" aria-describedby="ni-e-h"><p class="help" id="ni-e-h">Com email, o Pontua envia o convite para a pessoa. Sem email, você compartilha o link.</p></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="mail"></i>Gerar e enviar convite</button></div>
+</template>
+
+<template id="t-invsent" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-invsent">
+  <div class="page-head"><h1>Convites</h1></div>
+</template>
+<template id="o-invsent">
+  <div class="sheet-h"><h2 id="{T}">Convite criado</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="notice n-success" role="status"><i data-i="circle-check"></i><span>Convite enviado por email para <strong style="overflow-wrap:anywhere">bianca.lima@gmail.com</strong>.</span></div>
+  <p class="sm">Quem abrir este link entra na <strong>Padaria Sol</strong> como <strong>Atendente</strong>. Vale até 11/12/2026.</p>
+  <div class="field"><label for="lk7">Link do convite</label><input class="input linkbox" id="lk7" readonly value="https://pontua.app/convite/k7Qm2xR9vLp4"></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block"><i data-i="copy"></i>Copiar link</button><button class="btn btn-primary btn-block"><i data-i="share-2"></i>Compartilhar</button></div>
+</template>
+
+<template id="t-invlist" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-toast="success|Email reenviado para bianca.lima@gmail.com.">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Convites</h1><button class="btn btn-primary btn-sm"><i data-i="user-plus"></i>Gerar convite</button></div></div>
+  <ul class="stack">
+    <li class="card">
+      <div class="mhead" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Atendente</span><span class="badge bg-approved"><i data-i="circle-check"></i>Ativo</span></div><p class="sm muted tnum" style="margin-top:2px">Vale até 11/12 · 0 de 1 uso · criado em 04/12</p><p class="inv-mail"><i data-i="mail"></i>bianca.lima@gmail.com · email enviado em 04/12 às 14:32</p></div></div>
+      <div class="day-f"><button class="btn btn-tertiary btn-sm demo-focus" aria-label="Reenviar o email do convite de Atendente para bianca.lima@gmail.com"><i data-i="mail" class="s16"></i>Reenviar email</button><button class="btn btn-tertiary btn-sm"><i data-i="copy" class="s16"></i>Copiar link</button><button class="btn btn-danger-ghost btn-sm" style="margin-left:auto">Revogar</button></div>
+    </li>
+    <li class="card">
+      <div class="mhead" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Caixa</span><span class="badge bg-approved"><i data-i="circle-check"></i>Ativo</span></div><p class="sm muted tnum" style="margin-top:2px">Vale até 18/12 · 1 de 3 usos · criado em 04/12</p></div></div>
+      <div class="day-f"><button class="btn btn-tertiary btn-sm"><i data-i="share-2" class="s16"></i>Compartilhar</button><button class="btn btn-tertiary btn-sm"><i data-i="copy" class="s16"></i>Copiar link</button><button class="btn btn-danger-ghost btn-sm" style="margin-left:auto">Revogar</button></div>
+    </li>
+    <li class="card">
+      <div class="mhead"><div class="grow"><div class="row wrap" style="gap:8px"><span class="b">Padeiro</span><span class="badge bg-neutral"><i data-i="clock"></i>Expirado</span></div><p class="sm muted" style="margin-top:2px">Venceu em 18/11 · 0 de 1 uso</p><p class="inv-mail"><i data-i="mail"></i>joao.pereira@gmail.com · email enviado em 11/11 às 09:05</p></div></div>
+    </li>
+  </ul>
+</template>
+
+<script>
+/* Só para o mockup: monta a casca do assistente (barra superior, progresso compacto, trilho navy
+   e pub-card) nos templates com data-wz, ANTES do mockup.js copiar os templates. */
+(function () {
+  const STEPS = ["Dados básicos", "Validação do email", "Empresa", "Plano", "Pagamento", "Concluir"];
+  document.querySelectorAll("template[data-wz]").forEach((t) => {
+    const cur = +t.dataset.wz, free = t.dataset.wzfree === "1", auth = t.dataset.wzauth !== "0";
+    const state = (i) => (free && i === 5 && (cur >= 4)) ? "na" : i < cur ? "done" : i === cur ? "cur" : "todo";
+    const li = STEPS.map((n, k) => {
+      const i = k + 1, s = state(i);
+      const dot = s === "done" ? '<i data-i="check"></i>' : s === "na" ? '<i data-i="minus"></i>' : i;
+      const st = s === "done" ? '<span class="st">Concluído</span>' : s === "cur" ? '<span class="st">Agora</span>' : s === "na" ? '<span class="st">Não se aplica no plano Grátis</span>' : "";
+      return `<li class="${s}"${s === "cur" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${dot}</span><span class="nm">${n}</span>${st}</li>`;
+    }).join("");
+    const bar = STEPS.map((_, k) => { const s = state(k + 1); return `<span class="${s === "done" || s === "cur" ? "on" : s === "na" ? "na" : ""}"></span>`; }).join("");
+    const topBtn = auth ? '<button class="btn btn-tertiary btn-sm"><i data-i="log-out" class="s16"></i>Sair</button>' : '<a class="btn btn-tertiary btn-sm" href="#/entrar"><i data-i="log-in" class="s16"></i>Entrar</a>';
+    const foot = auth ? '<p class="foot"><a href="#/sair"><i data-i="log-out" class="s16" style="vertical-align:-3px;margin-right:6px"></i>Sair</a></p>' : '<p class="foot">Já tem conta? <a href="#/entrar">Entrar</a></p>';
+    t.innerHTML = `
+      <header class="wz-top"><img src="../assets/logo-symbol.png" alt=""><span class="nm">Pontua</span>${topBtn}</header>
+      <div class="wz-prog" aria-hidden="true"><span class="c">Passo ${cur} de 6</span><span class="n">${STEPS[cur - 1]}</span><div class="wz-bar">${bar}</div></div>
+      <aside class="pub-brand on-dark wz-rail">
+        <div class="chip-logo"><img src="../assets/logo.png" alt="Pontua"></div>
+        <div><h2>Cadastre sua empresa</h2><p class="lead2">Leva uns 3 minutos.</p></div>
+        <nav aria-label="Etapas do cadastro"><ol class="wz-steps">${li}</ol></nav>
+        ${foot}
+      </aside>
+      <main class="pub-main${t.dataset.wztop ? " top" : ""}" id="conteudo"><div class="pub-card wz${t.dataset.wzwide ? " wide" : ""}">${t.innerHTML}</div></main>`;
+  });
+})();
+</script>
+<script src="mockup.js"></script>
+<script>
+/* Só para o mockup: desenha um QR fictício (não decodificável) nos <svg class="qr">. */
+(function () {
+  const N = 25; let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const finder = (x, y, r, c) => (r >= y && r < y + 7 && c >= x && c < x + 7);
+  const zone = (x, y, r, c) => (r >= y - 1 && r <= y + 7 && c >= x - 1 && c <= x + 7);
+  const inFinder = (r, c) => zone(0, 0, r, c) || zone(N - 7, 0, r, c) || zone(0, N - 7, r, c);
+  const finderOn = (r, c) => { for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) { if (finder(x, y, r, c)) { const a = r - y, b = c - x; return a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4); } } return false; };
+  let rects = "";
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const on = inFinder(r, c) ? finderOn(r, c) : (r === 6 || c === 6) ? (r + c) % 2 === 0 : rnd() > 0.52;
+    if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+  }
+  document.querySelectorAll("svg.qr").forEach((s) => { s.innerHTML = rects; });
+})();
+</script>
+</body>
+</html>

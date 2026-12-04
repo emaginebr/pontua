@@ -144,14 +144,14 @@ describe("InvitationsPage", () => {
     await user.click(screen.getByRole("button", { name: "Gerar convite" }));
     const dialog = await screen.findByRole("dialog", { name: "Novo convite" });
     await within(dialog).findByRole("option", { name: "Padeiro" });
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
     expect(within(dialog).getByLabelText("Cargo")).toHaveAccessibleDescription("Escolha o cargo do convite.");
 
     await user.selectOptions(within(dialog).getByLabelText("Cargo"), "6");
     const days = within(dialog).getByLabelText("Validade (dias)");
     await user.clear(days);
     await user.type(days, "15");
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
 
     const done = await screen.findByRole("dialog", { name: "Convite criado" });
     expect(api.requestsTo("/api/companies/3/invitations", "POST")[0]?.body).toEqual({ positionId: 6, expiresInDays: 15, maxUses: 1 });
@@ -213,13 +213,13 @@ describe("InvitationsPage", () => {
     // Acima do máximo: erro no campo, sem chamar a API
     await user.clear(field);
     await user.type(field, "5");
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
     expect(field).toHaveAccessibleDescription(expect.stringContaining("Escolha de 1 a 2 pessoas."));
     expect(api.requestsTo("/api/companies/3/invitations", "POST")).toHaveLength(0);
 
     await user.clear(field);
     await user.type(field, "2");
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
     expect(await screen.findByRole("dialog", { name: "Convite criado" })).toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/invitations", "POST")[0]?.body).toEqual({
       positionId: 6,
@@ -271,10 +271,122 @@ describe("InvitationsPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "Novo convite" });
     await within(dialog).findByRole("option", { name: "Padeiro" });
     await user.selectOptions(within(dialog).getByLabelText("Cargo"), "6");
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Seu plano permite até 10 colaboradores.");
     expect(within(dialog).getByRole("link", { name: "Fazer upgrade" })).toBeInTheDocument();
+  });
+
+  describe("convites com email (feature 007)", () => {
+    const SEND_URL = "/api/companies/3/invitations/5/send-email";
+    const withEmail = [
+      invitation({ inviteeEmail: "bia@ex.com", emailSentAt: "2026-12-04T17:32:00Z" }),
+      invitation({
+        invitationId: 6,
+        status: "revoked",
+        position: { positionId: 6, name: "Padeiro" },
+        inviteeEmail: "caio@ex.com",
+        emailSentAt: "2026-12-01T12:00:00Z",
+      }),
+      invitation({ invitationId: 7, position: { positionId: 8, name: "Caixa" }, inviteeEmail: "duda@ex.com", emailSentAt: null }),
+      invitation({ invitationId: 8, position: { positionId: 9, name: "Gerente" }, inviteeEmail: null }),
+    ];
+    const rowOf = (position: string) =>
+      screen.getByRole("heading", { level: 2, name: position }).closest("li") as HTMLElement;
+
+    it("mostra o envio do email e 'Reenviar email' só em convite ativo com email, sem violações", async () => {
+      const { view } = await setup([], withEmail);
+      await screen.findByRole("heading", { level: 2, name: "Atendente" });
+
+      expect(within(rowOf("Atendente")).getByText("bia@ex.com · email enviado em 04/12 às 14:32")).toBeInTheDocument();
+      expect(within(rowOf("Caixa")).getByText("duda@ex.com · envio em andamento")).toBeInTheDocument();
+      expect(within(rowOf("Padeiro")).getByText(/^caio@ex\.com · email enviado em/)).toBeInTheDocument();
+      expect(within(rowOf("Gerente")).queryByText(/@/)).not.toBeInTheDocument();
+
+      expect(
+        within(rowOf("Atendente")).getByRole("button", { name: "Reenviar o email do convite de Atendente para bia@ex.com" }),
+      ).toBeInTheDocument();
+      expect(within(rowOf("Caixa")).getByRole("button", { name: /^Reenviar o email/ })).toBeInTheDocument();
+      // Revogado (inativo) e convite sem email: sem "Reenviar email"
+      expect(within(rowOf("Padeiro")).queryByRole("button", { name: /Reenviar/ })).not.toBeInTheDocument();
+      expect(within(rowOf("Gerente")).queryByRole("button", { name: /Reenviar/ })).not.toBeInTheDocument();
+      expect(await axeInAct(view.container)).toHaveNoViolations();
+    });
+
+    it("202 avisa e atualiza a data do envio na linha", async () => {
+      const { api, user } = await setup(
+        [
+          {
+            method: "POST",
+            url: SEND_URL,
+            response: jsonResponse(
+              invitation({ inviteeEmail: "bia@ex.com", emailSentAt: "2026-12-04T18:05:00Z" }),
+              { status: 202 },
+            ),
+          },
+        ],
+        withEmail,
+      );
+
+      await user.click(
+        await screen.findByRole("button", { name: "Reenviar o email do convite de Atendente para bia@ex.com" }),
+      );
+
+      expect(await screen.findByText("Email reenviado para bia@ex.com.")).toBeInTheDocument();
+      expect(api.requestsTo(SEND_URL, "POST")).toHaveLength(1);
+      expect(within(rowOf("Atendente")).getByText("bia@ex.com · email enviado em 04/12 às 15:05")).toBeInTheDocument();
+    });
+
+    it("429 avisa quantos segundos faltam para reenviar", async () => {
+      const { user } = await setup(
+        [
+          {
+            method: "POST",
+            url: SEND_URL,
+            response: jsonResponse(
+              {
+                sucesso: false,
+                mensagem: "Aguarde para reenviar.",
+                erros: [],
+                codigo: "invitation_email_too_soon",
+                retryAfterSeconds: 42,
+              },
+              { status: 429 },
+            ),
+          },
+        ],
+        withEmail,
+      );
+
+      await user.click(
+        await screen.findByRole("button", { name: "Reenviar o email do convite de Atendente para bia@ex.com" }),
+      );
+
+      expect(await screen.findByText("Aguarde 42 s para reenviar este email.")).toBeInTheDocument();
+      expect(within(rowOf("Atendente")).getByText("bia@ex.com · email enviado em 04/12 às 14:32")).toBeInTheDocument();
+    });
+
+    it("409 invitation_not_active avisa e recarrega a lista", async () => {
+      const { api, user } = await setup(
+        [
+          {
+            method: "POST",
+            url: SEND_URL,
+            response: codedErrorResponse(409, "Convite inativo.", "invitation_not_active"),
+          },
+        ],
+        withEmail,
+      );
+      await screen.findByRole("heading", { level: 2, name: "Atendente" });
+      const loads = api.requestsTo("/api/companies/3/invitations", "GET").length;
+
+      await user.click(screen.getByRole("button", { name: "Reenviar o email do convite de Atendente para bia@ex.com" }));
+
+      expect(await screen.findByText("Este convite não está mais ativo.")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(api.requestsTo("/api/companies/3/invitations", "GET").length).toBeGreaterThan(loads),
+      );
+    });
   });
 
   it("responsável escolhe uma equipe opcional para o convite e a lista mostra a equipe", async () => {
@@ -294,7 +406,7 @@ describe("InvitationsPage", () => {
     await user.selectOptions(teamSelect, "3");
     await user.selectOptions(within(dialog).getByLabelText("Cargo"), "4");
     expect(within(dialog).getByText(/já na equipe Loja Centro/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Gerar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gerar link" }));
 
     expect(await screen.findByRole("dialog", { name: "Convite criado" })).toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/invitations", "POST")[0]?.body).toEqual({ positionId: 4, teamId: 3, expiresInDays: 7, maxUses: 1 });

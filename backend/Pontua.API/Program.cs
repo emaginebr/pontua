@@ -15,6 +15,8 @@ builder.Services.AddControllers(options =>
         options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
         // 005 (R-06): empresa bloqueada recusa ações mutáveis fora da lista de permitidas ([AllowWhenCompanyBlocked]).
         options.Filters.Add<Pontua.API.Filters.CompanyBlockFilter>();
+        // 007 (R-05): conta com email não validado só acessa api/auth/* (403 email_not_verified).
+        options.Filters.Add<Pontua.API.Filters.EmailVerificationFilter>();
     })
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -63,6 +65,10 @@ var app = builder.Build();
 // Homologação (Docker) aplica as migrações no startup; Development e Production não (Database:MigrateOnStartup).
 await app.Services.MigratePontuaDatabaseIfEnabledAsync(app.Configuration);
 app.Services.LogPaymentProvider();
+app.Services.LogEmailProvider();
+
+// 007 (R-07): IP real do cliente atrás do ingress, antes de qualquer uso do IP (rate limit).
+app.UseForwardedHeaders();
 
 // Swagger em Development e em homologação (Docker), que precisa ser testável sem o frontend.
 var isHomolog = app.Environment.IsEnvironment(DOCKER_ENVIRONMENT);
@@ -78,6 +84,8 @@ if (!isHomolog)
 app.UseCors(Startup.CORS_POLICY);
 app.UseAuthentication();
 app.UseAuthorization();
+// 007 (R-07): depois da autenticação, para a política auth-verify particionar pelo usuário.
+app.UseRateLimiter();
 app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
 

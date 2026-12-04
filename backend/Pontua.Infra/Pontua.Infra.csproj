@@ -12,6 +12,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 007 (R-04): templates de email embutidos no assembly, com nome lógico estável
+         Pontua.Infra.EmailTemplates.<arquivo> (lido pelo EmailTemplateRenderer). -->
+    <EmbeddedResource Include="EmailTemplates\*.html;EmailTemplates\*.txt" LogicalName="Pontua.Infra.EmailTemplates.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Pontua.Domain\Pontua.Domain.csproj" />
     <ProjectReference Include="..\Pontua.Infra.Interfaces\Pontua.Infra.Interfaces.csproj" />
   </ItemGroup>

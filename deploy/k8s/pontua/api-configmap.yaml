@@ -11,6 +11,9 @@
 #   configurado, e a pipeline confere o prefixo da chave contra este valor. Asaas__ApiKey e
 #   Asaas__WebhookToken vão para o Secret pontua-api-secrets, criado pela pipeline a partir de
 #   PONTUA_ASAAS_API_KEY e PONTUA_ASAAS_WEBHOOK_TOKEN (ver deploy/k8s/README.md).
+# - Email__Provider / MailerSend__* (007): envio real de emails pela MailerSend. Com "mailersend" a
+#   pipeline exige o secret PONTUA_MAILERSEND_API_TOKEN, que vira MailerSend__ApiToken no Secret
+#   pontua-api-secrets. MailerSend__FromEmail precisa ser de um domínio verificado na MailerSend.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -21,3 +24,7 @@ data:
   Database__MigrateOnStartup: "true"
   Payment__Provider: "asaas"
   Asaas__Environment: "Sandbox"
+  Email__Provider: "mailersend"
+  # PLACEHOLDER a confirmar: o remetente definitivo depende do domínio verificado na MailerSend.
+  MailerSend__FromEmail: "noreply@pontua.site"
+  MailerSend__FromName: "Equipe Pontua"

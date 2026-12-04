@@ -4,7 +4,7 @@ import { axe } from "vitest-axe";
 import AccountPage from "../AccountPage";
 import { AUTH_STORAGE_KEY } from "../../Services/authSession";
 import { punchQueue } from "../../Services/punchQueue";
-import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
+import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { TEST_USER, renderRouteReady, seedSession } from "../../test/renderWithProviders";
 import type { UserInfo } from "../../types/auth";
@@ -111,7 +111,17 @@ describe("AccountPage", () => {
 
   it("conta só-Google define a primeira senha sem a senha atual", async () => {
     const { api } = await renderAccount({ hasPassword: false, hasGoogle: true });
-    api.use({ method: "PUT", url: "/api/auth/me/password", response: emptyResponse() });
+    // 007: a troca devolve `200 AuthResult` com token novo (as outras sessões são encerradas)
+    api.use({
+      method: "PUT",
+      url: "/api/auth/me/password",
+      response: jsonResponse({
+        token: "token-novo",
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        isNewUser: false,
+        user: { ...TEST_USER, hasPassword: true, hasGoogle: true },
+      }),
+    });
     const user = userEvent.setup();
 
     expect(screen.getByRole("heading", { name: "Definir senha" })).toBeInTheDocument();
@@ -123,6 +133,9 @@ describe("AccountPage", () => {
 
     expect(await screen.findByText("Senha atualizada")).toBeInTheDocument();
     expect(api.requestsTo("/api/auth/me/password")[0]?.body).toEqual({ currentPassword: null, newPassword: "novasenha1" });
+    const stored = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? "{}") as { token?: string; user?: UserInfo };
+    expect(stored.token).toBe("token-novo");
+    expect(stored.user?.hasPassword).toBe(true);
   });
 
   it("sai da conta só depois de confirmar", async () => {

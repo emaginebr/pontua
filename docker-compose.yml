@@ -49,6 +49,10 @@ services:
       Asaas__Environment: ${ASAAS_ENVIRONMENT:-Sandbox}
       Asaas__ApiKey: ${PONTUA_ASAAS_API_KEY:-}
       Asaas__WebhookToken: ${PONTUA_ASAAS_WEBHOOK_TOKEN:-}
+      Email__Provider: ${EMAIL_PROVIDER:-log}
+      MailerSend__ApiToken: ${PONTUA_MAILERSEND_API_TOKEN:-}
+      MailerSend__FromEmail: ${MAILERSEND_FROM_EMAIL:-}
+      MailerSend__FromName: ${MAILERSEND_FROM_NAME:-Pontua}
       # Link do convite e CORS apontam para o frontend de homologação (pontua-frontend, porta 8081).
       # O frontend chama a API pela mesma origem (proxy do nginx); CORS fica para o dev (Vite 5173)
       # e para quem chamar a API direto na 5080.

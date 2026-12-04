@@ -10,10 +10,13 @@ import {
   RequireAuth,
   RequireCompany,
   RequireRole,
+  RequireSignupStep,
+  SignupUnavailable,
 } from "./components/RouteGuards";
 // Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e login.
-// Cadastro e boas-vindas (uso único) são sob demanda para o chunk inicial ficar abaixo de
-// 500 kB (feature 004); todos os chunks continuam no precache, então abrem offline.
+// Boas-vindas (uso único) é sob demanda para o chunk inicial ficar abaixo de 500 kB (feature
+// 004); os chunks continuam no precache, então abrem offline (menos os de uso só com conexão:
+// landing, plano/pagamento, contratação e o assistente de cadastro — ver `vite.config.ts`).
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 
@@ -124,8 +127,46 @@ const ContractPlanPage = lazy(async () => {
 });
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
-const RegisterPage = lazyPage(() => import("./pages/RegisterPage"));
 const WelcomePage = lazyPage(() => import("./pages/WelcomePage"));
+
+/**
+ * Assistente de cadastro (feature 007, research R-08): cada passo é um chunk **fora do precache**
+ * (`vite.config.ts`, plugin `pontua-online-only`), assim como os textos `cadastro` — cadastrar só
+ * funciona com conexão e o precache está no teto de 900 KiB. Falhou o download: com conexão,
+ * recarrega uma vez (deploy novo); sem conexão (ou na segunda falha), aviso com "Tentar de novo".
+ */
+const lazySignupStep = (load: () => Promise<{ default: ComponentType }>): LazyExoticComponent<ComponentType> =>
+  lazy(async () => {
+    try {
+      const module = await load();
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      return module;
+    } catch {
+      if (navigator.onLine && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+        window.location.reload();
+        return new Promise<never>(() => undefined);
+      }
+      return { default: SignupUnavailable };
+    }
+  });
+const StepAccount = lazySignupStep(() => import("./pages/signup/StepAccount"));
+const StepVerify = lazySignupStep(() => import("./pages/signup/StepVerify"));
+const StepCompany = lazySignupStep(() => import("./pages/signup/StepCompany"));
+const StepPlan = lazySignupStep(() => import("./pages/signup/StepPlan"));
+const StepPayment = lazySignupStep(() => import("./pages/signup/StepPayment"));
+const StepDone = lazySignupStep(() => import("./pages/signup/StepDone"));
+// Recuperação de senha (feature 007, US2): mesmas regras do assistente — fora do precache, com
+// os textos `cadastro`; só funcionam com conexão
+const ForgotPasswordPage = lazySignupStep(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazySignupStep(() => import("./pages/ResetPasswordPage"));
+
+/** Passo do assistente: tela cheia (moldura própria), então o fallback também. */
+const signupPage = (Page: LazyExoticComponent<ComponentType>) => (
+  <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
+    <Page />
+  </Suspense>
+);
 const TeamDetailPage = lazyPage(() => import("./pages/TeamDetailPage"));
 const TeamsPage = lazyPage(() => import("./pages/TeamsPage"));
 
@@ -140,7 +181,22 @@ const page = (Page: LazyExoticComponent<ComponentType>) => (
 export const routes: RouteObject[] = [
   // Públicas
   { path: "/entrar", element: <LoginPage /> },
-  { path: "/cadastro", element: page(RegisterPage) },
+  // Feature 007: recuperação de senha (o token chega no fragmento `#token=…`)
+  { path: "/esqueci-senha", element: signupPage(ForgotPasswordPage) },
+  { path: "/redefinir-senha", element: signupPage(ResetPasswordPage) },
+  // Feature 007: assistente de cadastro — passo 1 público (`?plano&periodo`, `?convite`); 2–6 com
+  // sessão e guarda do passo pendente
+  { path: "/cadastro", element: signupPage(StepAccount) },
+  {
+    element: <RequireSignupStep />,
+    children: [
+      { path: "/cadastro/verificar", element: signupPage(StepVerify) },
+      { path: "/cadastro/empresa", element: signupPage(StepCompany) },
+      { path: "/cadastro/plano", element: signupPage(StepPlan) },
+      { path: "/cadastro/pagamento", element: signupPage(StepPayment) },
+      { path: "/cadastro/concluir", element: signupPage(StepDone) },
+    ],
+  },
   { path: "/convite/:token", element: page(InvitePage) },
 
   {

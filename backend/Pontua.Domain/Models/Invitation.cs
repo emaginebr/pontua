@@ -26,6 +26,12 @@ public class Invitation
     /// <summary>Todas as vagas foram usadas (status <c>used</c>).</summary>
     public bool IsExhausted => AcceptedCount >= MaxUses;
 
+    /// <summary>007 (R-09): email do convidado (minúsculas), opcional.</summary>
+    public string? InviteeEmail { get; set; }
+
+    /// <summary>007 (R-09): último envio do email do convite (reenvio ≥ 60 s).</summary>
+    public DateTime? EmailSentAt { get; set; }
+
     public long CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }
 }

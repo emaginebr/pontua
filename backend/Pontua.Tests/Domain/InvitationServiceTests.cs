@@ -150,6 +150,8 @@ public class InvitationServiceTests
             new InvitationInsertInfoValidator(),
             Options.Create(new AppSettings { FrontendBaseUrl = BASE_URL }),
             _subscriptions.Object,
+            new Mock<IEmailOutbox>().Object,
+            new Mock<IAuthService>().Object,
             NullLogger<InvitationService>.Instance);
     }
 

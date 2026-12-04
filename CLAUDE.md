@@ -48,6 +48,12 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
 - Sem dependências nem migrations novas; intenção de compra da landing em `localStorage`
   `pontua:planIntent` (24 h), rota `/contratar` e `CompanyPlanSummary.pendingPayment` (só para o
   responsável) (006-cadastro-plano-pago)
+- MailerSend (API REST v1, skill `dotnet-mailersend`) via `HttpClient`, sem pacote novo; templates
+  HTML/texto em `backend/Pontua.Infra/EmailTemplates/`; outbox `email_messages` + primeiro
+  `BackgroundService` (`EmailDispatcherService`, `FOR UPDATE SKIP LOCKED`); PostgreSQL ganha
+  `email_verifications`, `password_resets` e colunas de verificação/onboarding/`session_version` em
+  `users`; rate limiter nativo; `Email__Provider` (`mailersend`|`log`), `MailerSend__*`
+  (007-emails-cadastro-assistente)
 
 ## Commits e versionamento
 

@@ -38,6 +38,12 @@ public class InvitationService : IInvitationService
     public const string TEAM_REQUIRED_MESSAGE = "Informe a equipe do convite.";
     public const string NOT_TEAM_INVITATION_MESSAGE = "Este convite não é de uma equipe que você gerencia.";
 
+    /// <summary>007 (R-09): intervalo mínimo entre envios do email do mesmo convite.</summary>
+    public static readonly TimeSpan EMAIL_RESEND_INTERVAL = TimeSpan.FromSeconds(60);
+    public const string WITHOUT_EMAIL_MESSAGE = "Este convite não tem email do convidado.";
+    public const string NOT_ACTIVE_MESSAGE = "Este convite não está mais ativo. Gere um novo convite.";
+    public const string EMAIL_TOO_SOON_MESSAGE = "Aguarde um pouco para reenviar o email do convite.";
+
     private readonly IInvitationRepository<Invitation> _invitationRepository;
     private readonly ICompanyRepository<Company> _companyRepository;
     private readonly IPositionRepository<Position> _positionRepository;
@@ -54,6 +60,8 @@ public class InvitationService : IInvitationService
     private readonly ILogger<InvitationService> _logger;
 
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IEmailOutbox _emailOutbox;
+    private readonly IAuthService _authService;
 
     public InvitationService(
         IInvitationRepository<Invitation> invitationRepository,
@@ -70,9 +78,13 @@ public class InvitationService : IInvitationService
         IValidator<InvitationInsertInfo> insertValidator,
         IOptions<AppSettings> appSettings,
         ISubscriptionService subscriptionService,
+        IEmailOutbox emailOutbox,
+        IAuthService authService,
         ILogger<InvitationService> logger)
     {
         _subscriptionService = subscriptionService;
+        _emailOutbox = emailOutbox;
+        _authService = authService;
         _invitationRepository = invitationRepository;
         _companyRepository = companyRepository;
         _positionRepository = positionRepository;
@@ -147,6 +159,10 @@ public class InvitationService : IInvitationService
 
         var now = _clock.UtcNow;
         var maxUses = info.MaxUses ?? InvitationInsertInfo.DEFAULT_MAX_USES;
+        // 007 (R-09): email opcional do convidado, em minúsculas.
+        var inviteeEmail = string.IsNullOrWhiteSpace(info.InviteeEmail) ? null : User.NormalizeEmail(info.InviteeEmail);
+        var creator = await _userRepository.GetByIdAsync(userId);
+        var company = inviteeEmail == null ? null : await RequireCompanyAsync(companyId);
         Invitation invitation;
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -164,9 +180,15 @@ public class InvitationService : IInvitationService
                 RevokedAt = null,
                 AcceptedCount = 0,
                 MaxUses = maxUses,
+                InviteeEmail = inviteeEmail,
+                EmailSentAt = inviteeEmail == null ? null : now,
                 CreatedByUserId = userId,
                 CreatedAt = now
             });
+
+            // Com email: convite no outbox na mesma transação (o envio acontece depois do commit, com novas tentativas).
+            if (inviteeEmail != null)
+                await EnqueueInvitationEmailAsync(invitation, company!, position, team, creator?.Name, dedupeKey: $"invitation:{invitation.InvitationId}");
 
             await _unitOfWork.CommitAsync();
         }
@@ -176,9 +198,8 @@ public class InvitationService : IInvitationService
             throw;
         }
 
-        var creator = await _userRepository.GetByIdAsync(userId);
-        _logger.LogInformation("Convite {InvitationId} para o cargo {PositionId} e a equipe {TeamId} criado na empresa {CompanyId} pelo usuário {UserId}.",
-            invitation.InvitationId, position.PositionId, team?.TeamId, companyId, userId);
+        _logger.LogInformation("Convite {InvitationId} para o cargo {PositionId} e a equipe {TeamId} criado na empresa {CompanyId} pelo usuário {UserId} (com email: {WithEmail}).",
+            invitation.InvitationId, position.PositionId, team?.TeamId, companyId, userId, inviteeEmail != null);
         return ToInfo(invitation, position, team, creator?.Name, now);
     }
 
@@ -199,6 +220,48 @@ public class InvitationService : IInvitationService
             invitationId, companyId, userId);
     }
 
+    public async Task<InvitationInfo> SendEmailAsync(long companyId, long userId, long invitationId)
+    {
+        var access = await RequireInvitationManagerAsync(companyId, userId);
+        var invitation = await _invitationRepository.GetByIdAsync(companyId, invitationId)
+            ?? throw new NotFoundException(INVITATION_NOT_FOUND_MESSAGE);
+        if (!access.IsOwner && (invitation.TeamId == null || !access.ManagedTeamIds.Contains(invitation.TeamId.Value)))
+            throw new ForbiddenException(NOT_TEAM_INVITATION_MESSAGE);
+
+        if (string.IsNullOrWhiteSpace(invitation.InviteeEmail))
+            throw new CodedConflictException(CodedConflictException.INVITATION_WITHOUT_EMAIL, WITHOUT_EMAIL_MESSAGE);
+        var now = _clock.UtcNow;
+        if (StatusOf(invitation, now) != InvitationStatuses.ACTIVE)
+            throw new CodedConflictException(CodedConflictException.INVITATION_NOT_ACTIVE, NOT_ACTIVE_MESSAGE);
+        if (invitation.EmailSentAt is { } lastSent && now - lastSent < EMAIL_RESEND_INTERVAL)
+            throw new TooManyRequestsException(TooManyRequestsException.INVITATION_EMAIL_TOO_SOON, EMAIL_TOO_SOON_MESSAGE,
+                (int)Math.Ceiling((lastSent + EMAIL_RESEND_INTERVAL - now).TotalSeconds));
+
+        var company = await RequireCompanyAsync(companyId);
+        var position = await _positionRepository.GetByIdAsync(companyId, invitation.PositionId);
+        var team = invitation.TeamId == null ? null : await _teamRepository.GetByIdAsync(companyId, invitation.TeamId.Value);
+        var creator = await _userRepository.GetByIdAsync(invitation.CreatedByUserId);
+
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            invitation.EmailSentAt = now;
+            invitation = await _invitationRepository.UpdateAsync(invitation);
+            await EnqueueInvitationEmailAsync(invitation, company, position, team, creator?.Name,
+                dedupeKey: $"invitation:{invitation.InvitationId}:{now.Ticks}");
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
+
+        _logger.LogInformation("Email do convite {InvitationId} reenviado na empresa {CompanyId} pelo usuário {UserId}.",
+            invitationId, companyId, userId);
+        return ToInfo(invitation, position, team, creator?.Name, now);
+    }
+
     public async Task<InvitationPublicInfo> GetPublicAsync(string token)
     {
         var invitation = await RequireByTokenAsync(token);
@@ -212,11 +275,12 @@ public class InvitationService : IInvitationService
             PositionName = position?.Name ?? string.Empty,
             TeamName = team?.Name,
             Status = StatusOf(invitation, _clock.UtcNow),
-            ExpiresAt = invitation.ExpiresAt
+            ExpiresAt = invitation.ExpiresAt,
+            InviteeEmailHint = string.IsNullOrWhiteSpace(invitation.InviteeEmail) ? null : EmailMask.Mask(invitation.InviteeEmail)
         };
     }
 
-    public async Task<CompanySummary> AcceptAsync(string token, long userId)
+    public async Task<InvitationAcceptResult> AcceptAsync(string token, long userId)
     {
         var invitation = await RequireByTokenAsync(token);
         var now = _clock.UtcNow;
@@ -228,6 +292,18 @@ public class InvitationService : IInvitationService
                 throw new BusinessRuleException(REVOKED_MESSAGE);
             case InvitationStatuses.EXPIRED:
                 throw new BusinessRuleException(EXPIRED_MESSAGE);
+        }
+
+        // 007 (R-09): conta com validação pendente só aceita se o email for o do convite (recebeu o convite naquela
+        // caixa) — e aí passa a validada; outro email → 403 email_not_verified até validar pelo código.
+        var user = await _userRepository.GetByIdAsync(userId);
+        var verifiesEmail = false;
+        if (user is { IsEmailVerificationPending: true })
+        {
+            if (string.IsNullOrWhiteSpace(invitation.InviteeEmail)
+                || User.NormalizeEmail(invitation.InviteeEmail) != User.NormalizeEmail(user.Email))
+                throw new EmailNotVerifiedException();
+            verifiesEmail = true;
         }
 
         var company = await RequireCompanyAsync(invitation.CompanyId);
@@ -304,6 +380,15 @@ public class InvitationService : IInvitationService
             // Incremento atômico no banco: aceites simultâneos (de usuários diferentes) não perdem contagem.
             await _invitationRepository.IncrementAcceptedCountAsync(invitation.InvitationId);
 
+            if (verifiesEmail)
+            {
+                user!.EmailVerifiedAt = now;
+                user.UpdatedAt = now;
+                await AccountEmails.EnqueueWelcomeAsync(_emailOutbox, user, now); // boas-vindas uma única vez (T027)
+                await _userRepository.UpdateAsync(user);
+                _logger.LogInformation("Email validado pelo convite {InvitationId}: usuário {UserId}.", invitation.InvitationId, userId);
+            }
+
             await _unitOfWork.CommitAsync();
         }
         catch (UniqueConstraintViolationException ex)
@@ -326,8 +411,10 @@ public class InvitationService : IInvitationService
             "Convite {InvitationId} aceito pelo usuário {UserId}: membro {MemberId} {Action} na empresa {CompanyId} com o cargo {PositionId} e a equipe {TeamId}.",
             invitation.InvitationId, userId, member.MemberId, reactivated ? "reativado" : "criado", company.CompanyId, position.PositionId, team?.TeamId);
 
-        return new CompanySummary
+        return new InvitationAcceptResult
         {
+            // 007 (R-09): o token atual ainda tem email_verified=false; com o email validado aqui, devolve um novo.
+            Auth = verifiesEmail ? await _authService.IssueTokenAsync(userId) : null,
             CompanyId = company.CompanyId,
             Name = company.Name,
             IsOwner = company.OwnerUserId == userId,
@@ -369,8 +456,32 @@ public class InvitationService : IInvitationService
         AcceptedCount = invitation.AcceptedCount,
         MaxUses = invitation.MaxUses,
         CreatedBy = createdBy ?? string.Empty,
-        CreatedAt = invitation.CreatedAt
+        CreatedAt = invitation.CreatedAt,
+        InviteeEmail = invitation.InviteeEmail,
+        EmailSentAt = invitation.EmailSentAt
     };
+
+    /// <summary>
+    /// Email <c>invitation</c> (007, R-09) no outbox: quem convidou, empresa, cargo, equipe (se houver), link e validade
+    /// (data no fuso da empresa). Sem CPF/CNPJ (FR-029). O link já é o que o gestor copia (token gravado em claro).
+    /// </summary>
+    private async Task EnqueueInvitationEmailAsync(
+        Invitation invitation, Company company, Position? position, Team? team, string? inviterName, string dedupeKey)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["inviterName"] = string.IsNullOrWhiteSpace(inviterName) ? company.Name : inviterName.Trim(),
+            ["companyName"] = company.Name,
+            ["positionName"] = position?.Name ?? string.Empty,
+            ["inviteUrl"] = BuildUrl(invitation.Token),
+            ["expiresAt"] = EmailValues.Date(_companyClock, invitation.ExpiresAt, company.TimeZone)
+        };
+        if (team != null)
+            values["teamName"] = team.Name;
+
+        await _emailOutbox.EnqueueAsync(EmailType.Invitation, invitation.InviteeEmail!, null, values,
+            dedupeKey: dedupeKey, companyId: company.CompanyId);
+    }
 
     /// <summary>Responsável ou gerente de ao menos uma equipe (🧭); membro comum → 403; sem vínculo → 404.</summary>
     private async Task<AccessContext> RequireInvitationManagerAsync(long companyId, long userId)

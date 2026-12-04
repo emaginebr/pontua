@@ -68,6 +68,20 @@ Nenhum token novo.
 
 Nenhum token novo, nenhum ícone novo.
 
+## Feature `007-emails-cadastro-assistente` (Fase 1, T003–T005)
+
+| Artefato | Finalidade | Tarefa | Origem |
+|---|---|---|---|
+| [`components.md` §17](./components.md#17-assistente-de-cadastro-e-emails--feature-007) | SignupLayout e SignupStepper (trilho navy ≥ 1024, "Passo X de 6" + barra < 1024), passos 1–6, CodeField com reenvio/contagem/alterar email/erros, "Tenho um convite", cadastro por convite, "Esqueci minha senha", Redefinir senha (sucesso, link inválido), convites com "Email do convidado" e "Reenviar email" — textos finais PT-BR e chaves i18n sugeridas (namespace `cadastro`) | T003 | ux-designer (`ui-styling`) |
+| [`screens/signup-wizard.html`](./screens/signup-wizard.html) | 24 variantes em 360 e 1280 px: assistente completo, telas de senha e convites com email | T004 | ux-designer |
+| [`screens/index.html`](./screens/index.html), [`REVIEW.md`](./REVIEW.md#feature-007--revisão-de-contraste-e-foco-t004) | Link da tela nova; revisão de contraste e foco (app e emails) | T004 | ux-designer (`ui-ux-pro-max`) |
+| `screens/mockup.css` | Classes da 007 (`.wz-*`, `.code-in`, `.inv-mail`, `.pwrow`; só mockup) | T004 | ux-designer |
+| [`emails/`](./emails/README.md) | `_layout.html`/`.txt` + 9 pares `<tipo>.html`/`.txt` (assunto, pré-cabeçalho, placeholders `{{chave}}` e seções opcionais), regras do renderizador, chaves por tipo, contraste claro/escuro; sem imagens (cabeçalho só com o wordmark em texto, porque a imagem quebrava em clientes de email) | T005 | ux-designer (`design-system`) |
+
+Nenhum token novo, nenhum ícone novo. Os templates são copiados sem alterar o texto para
+`backend/Pontua.Infra/EmailTemplates/` (T007). Os emails não usam imagem: o cabeçalho é só o
+wordmark "Pontua" em texto (a logo em PNG quebrava no Gmail e foi retirada).
+
 ## Landing pública (proposta, sem feature associada)
 
 | Artefato | Finalidade | Origem |

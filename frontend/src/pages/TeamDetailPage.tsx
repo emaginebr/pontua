@@ -517,6 +517,7 @@ const TeamDetailPage = () => {
                     invitation={invitation}
                     offline={offline}
                     onRevoke={setRevokeTarget}
+                    onNotActive={() => void loadInvitations()}
                     headingLevel={3}
                     appearance="row"
                   />

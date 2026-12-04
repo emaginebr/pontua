@@ -251,6 +251,164 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("company_subscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.EmailMessage", b =>
+                {
+                    b.Property<long>("EmailMessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("email_message_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("EmailMessageId"));
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<long?>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<string>("DedupeKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("dedupe_key");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("provider_message_id");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("status");
+
+                    b.Property<string>("ToEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("to_email");
+
+                    b.Property<string>("ToName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("to_name");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.Property<long?>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("EmailMessageId")
+                        .HasName("email_messages_pkey");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_email_messages_company_id")
+                        .HasFilter("company_id IS NOT NULL");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_messages_dedupe_key");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("ix_email_messages_pending")
+                        .HasFilter("status IN (1, 2)");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_email_messages_user_id")
+                        .HasFilter("user_id IS NOT NULL");
+
+                    b.ToTable("email_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.EmailVerification", b =>
+                {
+                    b.Property<long>("EmailVerificationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("email_verification_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("EmailVerificationId"));
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("EmailVerificationId")
+                        .HasName("email_verifications_pkey");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_email_verifications_user_created");
+
+                    b.ToTable("email_verifications", (string)null);
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.Invitation", b =>
                 {
                     b.Property<long>("InvitationId")
@@ -280,9 +438,18 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by_user_id");
 
+                    b.Property<DateTime?>("EmailSentAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("email_sent_at");
+
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("expires_at");
+
+                    b.Property<string>("InviteeEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("invitee_email");
 
                     b.Property<int>("MaxUses")
                         .ValueGeneratedOnAdd()
@@ -439,6 +606,57 @@ namespace Pontua.Infra.Migrations
                         .HasDatabaseName("ix_member_positions_member_effective_from");
 
                     b.ToTable("member_positions", (string)null);
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.PasswordReset", b =>
+                {
+                    b.Property<long>("PasswordResetId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("password_reset_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PasswordResetId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("PasswordResetId")
+                        .HasName("password_resets_pkey");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_password_resets_token_hash");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_password_resets_user_created");
+
+                    b.ToTable("password_resets", (string)null);
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Payment", b =>
@@ -1254,6 +1472,16 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EmailVerificationRequired")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("email_verification_required");
+
+                    b.Property<DateTime?>("EmailVerifiedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("email_verified_at");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -1265,16 +1493,34 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
+                    b.Property<long?>("OnboardingCompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("onboarding_company_id");
+
+                    b.Property<DateTime?>("OnboardingCompletedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("onboarding_completed_at");
+
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("password_hash");
+
+                    b.Property<int>("SessionVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("session_version");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<DateTime?>("WelcomeEmailSentAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("welcome_email_sent_at");
 
                     b.HasKey("UserId")
                         .HasName("users_pkey");
@@ -1287,6 +1533,10 @@ namespace Pontua.Infra.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_google_subject")
                         .HasFilter("google_subject IS NOT NULL");
+
+                    b.HasIndex("OnboardingCompanyId")
+                        .HasDatabaseName("ix_users_onboarding_company_id")
+                        .HasFilter("onboarding_company_id IS NOT NULL");
 
                     b.ToTable("users", (string)null);
                 });
@@ -1331,6 +1581,28 @@ namespace Pontua.Infra.Migrations
                         .WithMany()
                         .HasForeignKey("ScheduledByUserId")
                         .HasConstraintName("fk_user_company_subscription_scheduled");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.EmailMessage", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .HasConstraintName("fk_company_email_message");
+
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .HasConstraintName("fk_user_email_message");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.EmailVerification", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_email_verification");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Invitation", b =>
@@ -1397,6 +1669,15 @@ namespace Pontua.Infra.Migrations
                         .HasConstraintName("fk_position_member_position");
 
                     b.Navigation("Position");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.PasswordReset", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_password_reset");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Payment", b =>
@@ -1604,6 +1885,14 @@ namespace Pontua.Infra.Migrations
                         .HasConstraintName("fk_team_team_member");
 
                     b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.User", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("OnboardingCompanyId")
+                        .HasConstraintName("fk_company_user_onboarding");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.Schedule", b =>

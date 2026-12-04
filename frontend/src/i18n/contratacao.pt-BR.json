@@ -5,7 +5,7 @@
       "priceMonthly": "Mensal · {{value}}/mês",
       "priceYearly": "Anual · {{value}}/ano",
       "equivalent": "equivale a {{value}}/mês",
-      "nextRegister": "Depois de criar a conta, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado.",
+      "nextRegisterWizard": "Depois de confirmar o email, você cria a empresa e escolhe como pagar. O plano vale assim que o pagamento for confirmado.",
       "nextLogin": "Depois de entrar, você escolhe a empresa e como pagar.",
       "change": "Trocar plano",
       "changeLabel": "Trocar plano (volta para a lista de planos)",
