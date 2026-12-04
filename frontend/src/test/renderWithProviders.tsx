@@ -80,6 +80,7 @@ export const planSummary = (overrides: Partial<CompanyPlanSummary> = {}): Compan
   usage: { members: 2, reservedSeats: 0, teams: 0 },
   overLimit: false,
   scheduledChange: null,
+  pendingPayment: null,
   ...overrides,
 });
 

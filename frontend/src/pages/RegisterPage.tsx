@@ -5,11 +5,13 @@ import { useTranslation } from "react-i18next";
 import { UserPlus } from "lucide-react";
 import { Button } from "../components/Button";
 import { GoogleSignInButton } from "../components/GoogleSignInButton";
+import { LazyChosenPlanCard } from "../components/LazyChosenPlanCard";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { PublicLayout } from "../components/PublicLayout";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
+import { useChosenPlanFromUrl } from "../hooks/useChosenPlanFromUrl";
 import { fieldErrorsOf, isApiError, toErrorMessage } from "../Services/apiClient";
 import { resolvePostLoginPath } from "../Services/authSession";
 import { isGoogleSignInEnabled } from "../utils/google";
@@ -48,6 +50,8 @@ const RegisterPage = () => {
   };
   const formErrorRef = useRef<HTMLDivElement>(null);
   const from = readFrom(location.state);
+  // Feature 006: plano escolhido na landing (`?plano&periodo` ou intenção gravada)
+  const { choice, search, changeHref, keepFree, announcement } = useChosenPlanFromUrl();
 
   useEffect(() => {
     if (formError) formErrorRef.current?.focus();
@@ -112,14 +116,33 @@ const RegisterPage = () => {
   };
 
   const errorCount = invalidFields(errors, FIELD_ORDER).length;
+  const planName = choice ? t(`plano:names.${choice.plan}`) : "";
 
   return (
     <PublicLayout
-      headline={t("auth:brand.registerHeadline")}
+      headline={choice ? t("auth:brand.planHeadline", { plan: planName }) : t("auth:brand.registerHeadline")}
       text={t("auth:brand.registerText")}
-      bullets={[t("auth:brand.devices"), t("auth:brand.noInstall")]}
+      bullets={
+        choice
+          ? [t("auth:brand.planStep1"), t("auth:brand.planStep2"), t("auth:brand.planStep3")]
+          : [t("auth:brand.devices"), t("auth:brand.noInstall")]
+      }
     >
       <PageHeader title={t("auth:register.title")} centered className="mb-0" />
+
+      {choice && (
+        <LazyChosenPlanCard
+          plan={choice.plan}
+          period={choice.period}
+          context="register"
+          changeHref={changeHref}
+          onKeepFree={keepFree}
+          busy={loading}
+        />
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
 
       {formError && (
         <Notice ref={formErrorRef} variant="danger" role="alert" tabIndex={-1}>
@@ -185,7 +208,7 @@ const RegisterPage = () => {
 
       <p className="text-center text-body-sm">
         {t("auth:register.haveAccount")}{" "}
-        <Link to="/entrar" state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
+        <Link to={{ pathname: "/entrar", search }} state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
           {t("auth:register.login")}
         </Link>
       </p>

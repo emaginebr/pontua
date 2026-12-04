@@ -15,6 +15,7 @@ import {
   seedSession,
 } from "../../test/renderWithProviders";
 import type { InvitationPublicInfo } from "../../types/invitation";
+import { readPlanIntent, savePlanIntent } from "../../utils/planIntent";
 
 const TOKEN = "q3Xy_8-abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -58,6 +59,15 @@ describe("InvitePage", () => {
 
     expect(await screen.findByText("Equipe: Loja Centro")).toBeInTheDocument();
     expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("abrir o convite descarta o plano escolhido na landing (feature 006, FR-013)", async () => {
+    savePlanIntent({ plan: "business", period: "yearly" });
+    mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo()) }]);
+    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+
+    await screen.findByRole("heading", { level: 1, name: "Você foi convidado para Padaria Sol como Atendente" });
+    expect(readPlanIntent()).toBeNull();
   });
 
   it("convite sem equipe não mostra a linha de equipe", async () => {

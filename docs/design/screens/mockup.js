@@ -12,7 +12,7 @@
      data-queue   número de marcações aguardando envio (ponto índigo na aba Ponto)
      data-offline "1" mostra o OfflineBanner
      data-overlay id de outro <template> renderizado como modal/folha por cima
-     data-toast   "tipo|Título|Descrição" (tipo: success, offline, danger, warning)
+     data-toast   "tipo|Título|Descrição" (tipo: success, offline, danger, warning, info)
      data-update  "1" mostra o UpdatePrompt
      data-scroll  px de rolagem inicial do conteúdo (para mostrar a parte de baixo)
    Ícones: <i data-i="clock" class="s16"></i> vira <svg class="ic s16"> do sprite (lucide, ISC). */
@@ -167,7 +167,7 @@
         over = `<div class="ov"><div class="sheet ${o.dataset.wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="${d.overlay}-t-${w}"><div class="grab" aria-hidden="true"></div>${o.innerHTML.replaceAll("{T}", `${d.overlay}-t-${w}`)}</div></div>`;
       }
       let toast = "";
-      if (d.toast) { const [k, t, s2] = d.toast.split("|"); const icn = { success: "circle-check", offline: "cloud-off", danger: "circle-alert", warning: "triangle-alert" }[k]; toast = `<div class="toast t-${k}" role="status">${ic(icn)}<div class="grow"><strong>${t}</strong>${s2 ? `<span>${s2}</span>` : ""}</div><button class="iconbtn" style="width:44px;height:44px;margin:-10px -6px -10px 0" aria-label="Fechar aviso">${ic("x", "s16")}</button></div>`; }
+      if (d.toast) { const [k, t, s2] = d.toast.split("|"); const icn = { success: "circle-check", offline: "cloud-off", danger: "circle-alert", warning: "triangle-alert", info: "info" }[k]; toast = `<div class="toast t-${k}" role="status">${ic(icn)}<div class="grow"><strong>${t}</strong>${s2 ? `<span>${s2}</span>` : ""}</div><button class="iconbtn" style="width:44px;height:44px;margin:-10px -6px -10px 0" aria-label="Fechar aviso">${ic("x", "s16")}</button></div>`; }
       const upd = d.update === "1" ? `<div class="update" role="status">${ic("refresh-cw")}<strong class="grow sm">Nova versão disponível</strong><button class="btn btn-tertiary btn-sm">Depois</button><button class="btn btn-primary btn-sm">Atualizar</button></div>` : "";
       fig.innerHTML = `<figcaption>${label}</figcaption><div class="fi" style="width:${w}px;height:${h}px;--frame-h:${h}px"><div class="vp">${shell(d, tpl.innerHTML)}</div>${upd}${toast}${over}</div>`;
       icons(fig);

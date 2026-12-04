@@ -859,3 +859,59 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* Botão de ponto bloqueado (sobre .punch.wait) */
 .punch.locked .pl { font-size: 1.125rem; }
 .punchhint.why { color: var(--pt-text); max-width: 34ch; }
+
+/* =============================================================================
+   Feature 006 — cadastro com plano (screens/signup-plan.html)
+   Especificação: components.md §16. Classes só para os mockups; nenhum token novo.
+   ============================================================================= */
+/* ChosenPlanCard */
+.chosen { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--pt-surface); border: 2px solid var(--pt-primary); border-radius: var(--pt-radius-lg); text-align: left; }
+.chosen .cm { display: flex; gap: 12px; align-items: flex-start; }
+.chosen .ci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--pt-primary-soft); color: var(--pt-primary); flex: none; }
+.chosen h2 { font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); font-weight: 650; color: var(--pt-text-muted); }
+.chosen .nm { font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; color: var(--pt-text); }
+.chosen .pr { font-size: .875rem; line-height: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chosen .eqv { display: block; font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); font-weight: 400; color: var(--pt-text-muted); }
+.chosen .nx { font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); color: var(--pt-text-muted); padding-top: 10px; border-top: 1px solid var(--pt-separator); }
+.chosen .acts { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: -4px 0 -4px -12px; }
+.pub-brand ol.planflow { display: flex; flex-direction: column; gap: 12px; color: var(--pt-text-on-dark-muted); font-size: .9375rem; list-style: none; }
+.pub-brand ol.planflow li { display: flex; gap: 10px; align-items: center; }
+.pub-brand ol.planflow .ic { color: var(--pt-brand-leaf); }
+
+/* /contratar */
+.pickco { display: flex; flex-direction: column; gap: 10px; }
+.pickco .option { align-items: center; }
+.pickco .option .st { display: flex; gap: 6px; align-items: center; font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); color: var(--pt-text-muted); margin-top: 4px; }
+.pickco .option .st .ic { width: 16px; height: 16px; }
+.pickco .option .st.ok .ic { color: var(--pt-success); }
+.pickco .option .st.bad .ic { color: var(--pt-danger); }
+.pickco .option[aria-disabled="true"] h2, .pickco .option[aria-disabled="true"] p { color: var(--pt-text-muted); }
+.linkstack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-left: -12px; }
+.loadcard { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 64px 16px; text-align: center; }
+.loadcard .ic { width: 32px; height: 32px; color: var(--pt-primary); }
+
+/* Modo boas-vindas do PlanChangeModal */
+.welcomedone { display: flex; gap: 6px; align-items: center; font-size: .875rem; line-height: 1.25rem; font-weight: 650; color: var(--pt-success); margin-bottom: -8px; }
+.welcomedone .ic { width: 16px; height: 16px; }
+
+/* PlanIntentNotice */
+.intentban { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--pt-radius-lg); color: var(--pt-text); }
+.intentban.warn { background: var(--pt-warning-soft); }
+.intentban.warn > .ic { color: var(--pt-warning); }
+.intentban.info { background: var(--pt-primary-soft); }
+.intentban.info > .ic { color: var(--pt-primary); }
+.intentban > .ic { width: 24px; height: 24px; flex: none; }
+.intentban .t { font-weight: 700; line-height: 1.5rem; }
+.intentban .d { font-size: .875rem; line-height: 1.25rem; margin-top: 2px; }
+.intentban .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.intentban .acts .btn-primary { flex: 1 1 100%; }
+.intentban .why { font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); color: var(--pt-text-muted); flex-basis: 100%; }
+.intentban + .htabs { margin-top: 0; }
+@container app (min-width: 1024px) {
+  .intentban { align-items: center; }
+  .intentban .grow { display: flex; align-items: center; gap: 16px; }
+  .intentban .acts { margin-top: 0; flex-wrap: nowrap; flex: none; }
+  .intentban .acts .btn-primary { flex: none; }
+}
+.toast.t-info { border-left-color: var(--pt-primary); } .toast.t-info .ic { color: var(--pt-primary); }
+.intentban .tx { flex: 1; min-width: 0; }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import "../i18n/pagamento";
 import { useAuth } from "../hooks/useAuth";
+import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePaymentPolling } from "../hooks/usePaymentPolling";
 import { usePlan } from "../hooks/usePlan";
@@ -29,6 +30,7 @@ import type { PaymentDetailInfo, PaymentInfo, PaymentMethod } from "../types/pay
 import type { BillingPeriod, DowngradeGap, PlanCatalogItem, PlanChangeResult, PlanCode, PlanOverview } from "../types/plan";
 import { formatYmdNumeric, todayInZone } from "../utils/dateTime";
 import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
+import { clearPlanIntent, markDeferred, readPlanIntent } from "../utils/planIntent";
 import {
   addMonthsYmd,
   classifyChange,
@@ -77,6 +79,12 @@ export interface PlanChangeModalProps {
    * limites, "Pagar agora" leva às instruções da cobrança vencida no mesmo modal
    */
   companyBlocked?: boolean;
+  /**
+   * Modo boas-vindas (feature 006, components.md §16.5 — `origem=cadastro`): fim do cadastro com
+   * plano escolhido. Título "Contratar o plano X", "Pagar depois" no lugar de "Cancelar", "Ir para
+   * o app" na espera e "Começar a usar" no confirmado; toda saída leva a `/`
+   */
+  welcome?: boolean;
 }
 
 interface BlockedState {
@@ -124,9 +132,12 @@ export const PlanChangeModal = ({
   payment = null,
   renewal = false,
   companyBlocked = false,
+  welcome = false,
 }: PlanChangeModalProps) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { user } = useAuth();
+  const { activeCompany } = useCompany();
   const { isOnline } = useConnectivity();
   const { change, loadOverview, refreshAfterPayment } = usePlan();
   const [submitting, setSubmitting] = useState(false);
@@ -249,12 +260,28 @@ export const PlanChangeModal = ({
     if (serverBlocked) closeRef.current?.focus();
   }, [serverBlocked]);
 
+  /** Feature 006 (FR-013): contratação concluída ou com cobrança gerada — a escolha de plano sai. */
+  const discardIntent = () => {
+    if (readPlanIntent()) clearPlanIntent();
+  };
+
   const close = (next: boolean) => {
     if (next) {
       onOpenChange(true);
       return;
     }
     if (submitting) return;
+    if (welcome) {
+      // Modo boas-vindas (§16.5): toda saída vai para o app, sem toast. Com cobrança gerada ou
+      // confirmada a intenção sai (o aviso de pagamento pendente assume); antes disso, fica adiada
+      // (o aviso "Continue a contratação" traz a pessoa de volta)
+      const settled = step === "confirmed" || (step === "payment" && !invalid);
+      if (settled) discardIntent();
+      else markDeferred();
+      onOpenChange(false);
+      navigate("/", { replace: true, state: step === "confirmed" ? undefined : { focusPlanNotice: true } });
+      return;
+    }
     if (step === "payment" && !invalid) {
       // A cobrança continua pendente e aparece no bloco "Cobrança pendente"
       notifyInfo(t("pagamento:change.stillPending"));
@@ -272,6 +299,12 @@ export const PlanChangeModal = ({
     setFormError(null);
     try {
       const result = await change({ plan: target.plan.code, billingPeriod: target.billingPeriod });
+      if (result.result !== "scheduled") discardIntent();
+      if (welcome && result.result === "applied") {
+        // Simulado: vale na hora — mostra a conclusão com "Começar a usar" (sem toast)
+        setStep("confirmed");
+        return;
+      }
       if (result.result === "scheduled") {
         const effectiveAt = result.overview.subscription.scheduledChange?.effectiveAt ?? subscription.currentPeriodEnd;
         notifySuccess(t("plano:toasts.scheduled", { date: effectiveAt ? formatYmdNumeric(effectiveAt) : "" }));
@@ -304,9 +337,11 @@ export const PlanChangeModal = ({
     try {
       const result = await change({ plan: target.plan.code, billingPeriod: target.billingPeriod, paymentMethod: method });
       if (result.result === "pending" && result.payment) {
+        discardIntent();
         setCurrentPayment(result.payment);
         setStep("payment");
       } else if (result.result === "applied") {
+        discardIntent();
         setStep("confirmed");
       } else {
         const effectiveAt = result.overview.subscription.scheduledChange?.effectiveAt ?? subscription.currentPeriodEnd;
@@ -322,11 +357,17 @@ export const PlanChangeModal = ({
       } else if (isApiError(err) && err.codigo === PAYMENT_DECLINED) {
         setChangeError({
           message: t("plano:modal.declined"),
-          detail: t("pagamento:change.declinedDetail", { plan: currentName }),
+          detail: welcome
+            ? t("pagamento:welcome.declinedDetail")
+            : t("pagamento:change.declinedDetail", { plan: currentName }),
           retry: true,
         });
       } else if (isPaymentGatewayError(err)) {
-        setChangeError({ message: err.mensagem, detail: t("pagamento:change.gatewayDetail"), retry: true });
+        setChangeError({
+          message: err.mensagem,
+          detail: welcome ? t("pagamento:welcome.gatewayDetail") : t("pagamento:change.gatewayDetail"),
+          retry: true,
+        });
       } else if (isApiError(err) && err.status === 409) {
         // O plano mudou enquanto a cobrança era criada: tentar de novo resolve
         setChangeError({ message: err.mensagem, retry: true });
@@ -526,6 +567,8 @@ export const PlanChangeModal = ({
           </p>
         )}
 
+        {welcome && charge && <Notice variant="info" role={null}>{t("pagamento:welcome.freeMeanwhile")}</Notice>}
+
         {cancelsPending && pending && (
           <Notice variant="warning" icon={TriangleAlert} role={null}>
             <strong className="font-bold">
@@ -658,7 +701,7 @@ export const PlanChangeModal = ({
             <Hourglass aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
             <p>
               <strong className="block font-bold">{t("pagamento:wait.title")}</strong>
-              {t("pagamento:wait.text")}
+              {welcome ? t("pagamento:welcome.waitText") : t("pagamento:wait.text")}
             </p>
           </div>
         )}
@@ -671,8 +714,10 @@ export const PlanChangeModal = ({
     const code = currentPayment?.plan ?? target?.plan.code ?? subscription.plan;
     const catalogPlan = plans.find((plan) => plan.code === code) ?? null;
     const name = nameOf(code);
-    const headline =
-      currentPayment?.kind === "renewal"
+    const company = activeCompany?.name ?? "";
+    const headline = welcome
+      ? t("pagamento:welcome.confirmed", { company, plan: name })
+      : currentPayment?.kind === "renewal"
         ? t("pagamento:confirmed.renewalPaid", { plan: name })
         : t("pagamento:confirmed.planChanged", { plan: name });
     const periodEnd = detail?.periodEnd ?? overview.subscription.currentPeriodEnd;
@@ -682,7 +727,9 @@ export const PlanChangeModal = ({
         <span className="grid size-[72px] place-items-center rounded-full bg-success-soft text-success">
           <CircleCheck aria-hidden="true" className="size-10" />
         </span>
-        <span className="sr-only">{t("pagamento:confirmed.announce")}</span>
+        <span className="sr-only">
+          {welcome ? t("pagamento:welcome.confirmedAnnounce", { company, plan: name }) : t("pagamento:confirmed.announce")}
+        </span>
         <p className="text-[1.0625rem] font-bold text-text">{headline}</p>
         {gain && currentPayment?.kind !== "renewal" && (
           <p className="text-body-sm text-muted">
@@ -713,7 +760,9 @@ export const PlanChangeModal = ({
               ? ""
               : blocked
                 ? t("plano:modal.blockedTitle", { plan: planName })
-                : blockedFree
+                : welcome
+                  ? t("pagamento:welcome.title", { plan: planName })
+                  : blockedFree
                   ? t("pagamento:blocked.freeTitle")
                   : direction === "upgrade"
                   ? t("plano:modal.upgradeTitle", { plan: planName })
@@ -732,6 +781,9 @@ export const PlanChangeModal = ({
         ? t("plano:modal.chargeDescription")
         : t("plano:modal.scheduleDescription")
       : null);
+  /** Modo boas-vindas: "Conta e empresa criadas" só no passo 1, junto da descrição (§16.5) */
+  const welcomeLine = welcome && step === "summary" && !blocked ? t("pagamento:welcome.done") : null;
+  const fullDescription = welcomeLine ? [welcomeLine, description].filter(Boolean).join(". ") : description;
 
   const offlineHint = offline && (
     <p id="plano-modal-offline" className="text-caption text-muted">
@@ -752,12 +804,21 @@ export const PlanChangeModal = ({
     </Button>
   );
 
+  /** "Pagar depois" (modo boas-vindas): sai para o app com a contratação adiada (§16.5). */
+  const payLaterButton = (
+    <ModalClose asChild>
+      <Button variant="tertiary" disabled={submitting}>
+        {t("pagamento:welcome.payLater")}
+      </Button>
+    </ModalClose>
+  );
+
   const renderFooter = (): ReactNode => {
     if (step === "confirmed") {
       return (
         <ModalFooter>
           <ModalClose asChild>
-            <Button ref={doneRef}>{t("pagamento:confirmed.done")}</Button>
+            <Button ref={doneRef}>{welcome ? t("pagamento:welcome.start") : t("pagamento:confirmed.done")}</Button>
           </ModalClose>
         </ModalFooter>
       );
@@ -766,7 +827,7 @@ export const PlanChangeModal = ({
       return (
         <ModalFooter>
           <ModalClose asChild>
-            <Button variant="secondary">{t("plano:modal.close")}</Button>
+            <Button variant="secondary">{welcome ? t("pagamento:welcome.goToApp") : t("plano:modal.close")}</Button>
           </ModalClose>
         </ModalFooter>
       );
@@ -774,7 +835,10 @@ export const PlanChangeModal = ({
     if (step === "method") {
       return (
         <ModalFooter>
-          {!renewal || needsProfile ? (
+          {welcome && changeError?.retry ? (
+            // Recusa ou serviço indisponível: ninguém fica preso no pagamento (US2-4)
+            payLaterButton
+          ) : !renewal || needsProfile ? (
             backButton(() => setStep(needsProfile ? "profile" : "summary"), submitting)
           ) : (
             <ModalClose asChild>
@@ -813,11 +877,15 @@ export const PlanChangeModal = ({
     }
     return (
       <ModalFooter>
-        <ModalClose asChild>
-          <Button variant="tertiary" disabled={submitting}>
-            {t("comum:cancel")}
-          </Button>
-        </ModalClose>
+        {welcome ? (
+          payLaterButton
+        ) : (
+          <ModalClose asChild>
+            <Button variant="tertiary" disabled={submitting}>
+              {t("comum:cancel")}
+            </Button>
+          </ModalClose>
+        )}
         <div className="flex flex-col gap-1">
           {stepped ? (
             <Button
@@ -927,7 +995,7 @@ export const PlanChangeModal = ({
       <ModalContent
         size={wide ? "lg" : "md"}
         closeDisabled={submitting}
-        {...(description ? {} : { "aria-describedby": undefined })}
+        {...(fullDescription ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (blocked ? closeRef : step === "summary" ? confirmRef : titleRef).current?.focus();
@@ -940,21 +1008,25 @@ export const PlanChangeModal = ({
         }}
       >
         <ModalHeader>
+          {welcomeLine && (
+            // Conclusão do cadastro acima do "Passo 1 de 4"; o leitor de tela ouve pela descrição
+            <p aria-hidden="true" className="order-first flex items-center gap-1.5 text-body-sm font-[650] text-success">
+              <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+              {welcomeLine}
+            </p>
+          )}
           {indicator && (
-            <>
-              {/* "Passo 2 de 4" visível acima do título; o leitor de tela ouve pela descrição */}
-              <p aria-hidden="true" className="order-first text-caption text-muted">
-                {indicator}
-              </p>
-              <ModalDescription className="sr-only">{indicator}</ModalDescription>
-            </>
+            // "Passo 2 de 4" visível acima do título; o leitor de tela ouve pela descrição
+            <p aria-hidden="true" className="order-first text-caption text-muted">
+              {indicator}
+            </p>
           )}
           <ModalTitle ref={titleRef} tabIndex={-1}>
             {title}
           </ModalTitle>
           {/* Só para leitores de tela (descrição acessível do Radix): o "Quando vale" do resumo já
               mostra a informação (REVIEW T050, A-8) */}
-          {!indicator && description && <ModalDescription className="sr-only">{description}</ModalDescription>}
+          {fullDescription && <ModalDescription className="sr-only">{fullDescription}</ModalDescription>}
         </ModalHeader>
         {renderContent()}
       </ModalContent>

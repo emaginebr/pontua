@@ -196,7 +196,7 @@ public class CompanyService : ICompanyService
             IsOwner = true
         };
         var created = ToInfo(company, owner.MemberId, user, access, new List<TeamRef>());
-        created.Plan = await _subscriptionService.GetSummaryAsync(company.CompanyId);
+        created.Plan = await _subscriptionService.GetSummaryAsync(company.CompanyId, isOwner: true);
         return created;
     }
 
@@ -295,8 +295,9 @@ public class CompanyService : ICompanyService
                 .ThenBy(t => t.TeamId)
                 .ToList();
         var info = ToInfo(company, owner?.MemberId ?? 0, ownerUser, access, managedTeams);
-        // Resumo do plano para todos os membros (R-10); aplica a virada de período pendente (R-03).
-        info.Plan = await _subscriptionService.GetSummaryAsync(companyId);
+        // Resumo do plano para todos os membros (R-10); aplica a virada de período pendente (R-03). A cobrança pendente
+        // da contratação/troca só vai para o responsável (006).
+        info.Plan = await _subscriptionService.GetSummaryAsync(companyId, access.IsOwner);
         return info;
     }
 

@@ -57,6 +57,17 @@ Nenhum token novo nesta feature (`tokens.css` e `tailwind-theme.css` sem mudanç
 
 Nenhum token novo.
 
+## Feature `006-cadastro-plano-pago` (Fase 2a, T001–T002)
+
+| Artefato | Finalidade | Tarefa | Origem |
+|---|---|---|---|
+| [`components.md` §16](./components.md#16-cadastro-com-plano--feature-006) | Botões "Contratar" da landing, ChosenPlanCard (cadastro, login, nova empresa), `/contratar`, modo boas-vindas do PlanChangeModal, PlanIntentNotice (pendente, vencido, adiado) — com todos os textos finais em PT-BR e chaves i18n sugeridas | T001 | ux-designer (`ui-styling`) |
+| [`screens/signup-plan.html`](./screens/signup-plan.html) | 20 variantes em 360 e 1280 px: landing → cadastro/login com plano → nova empresa → `/contratar` → modal boas-vindas (PIX, boleto, cartão, confirmado, recusado) → avisos na tela inicial e em `/empresa` | T002 | ux-designer |
+| [`screens/index.html`](./screens/index.html), [`REVIEW.md`](./REVIEW.md#feature-006--revisão-de-contraste-e-foco-t002) | Link da tela nova; revisão de contraste e foco | T002 | ux-designer (`ui-ux-pro-max`) |
+| `screens/mockup.css`, `screens/mockup.js` | Classes da 006 (`.chosen`, `.pickco`, `.intentban`, `.welcomedone`; só mockup) e toast `info` no montador | T002 | ux-designer |
+
+Nenhum token novo, nenhum ícone novo.
+
 ## Landing pública (proposta, sem feature associada)
 
 | Artefato | Finalidade | Origem |

@@ -70,6 +70,31 @@ export default defineConfig(({ mode }) => {
             // `pagamento` (src/i18n/pagamento.pt-BR.json). Sem rede e sem o chunk, a rota mostra
             // `PlanPageUnavailable` (routes.tsx); com rede, baixada e guardada pelo cache HTTP.
             "assets/PlanPage-*.js",
+            // Contratação a partir do cadastro (feature 006): `/contratar` e o cartão "Plano escolhido"
+            // (cadastro, login, nova empresa) com os textos `contratacao` (src/i18n/contratacao.pt-BR.json).
+            // Só servem a quem chegou pela landing, com conexão; sem o chunk, o cartão não aparece
+            // (LazyChosenPlanCard) e `/contratar` mostra o aviso offline do plano.
+            "assets/ContractPlanPage-*.js",
+            "assets/ChosenPlanCard-*.js",
+            "assets/contratacao-*.js",
+            // Aviso de contratação pendente/adiada (Home e /empresa, só o responsável). Só o corpo e
+            // os textos ficam de fora; a decisão de exibir (PlanIntentNoticeSlot) está na casca.
+            // Offline sem o chunk no cache HTTP, o aviso não aparece (a PlanPage exige conexão).
+            "assets/PlanIntentNotice-*.js",
+          ],
+          // Chunks da contratação (feature 006, REVIEW S1): fora do precache (teto de 900 KiB), mas
+          // guardados no primeiro uso para que o aviso de contratação e o cartão "Plano escolhido"
+          // continuem disponíveis offline. Nome com hash: a entrada nova substitui a antiga pelo
+          // limite de entradas. A `ContractPlanPage` e a `PlanPage` continuam só com conexão.
+          runtimeCaching: [
+            {
+              urlPattern: /\/assets\/(?:PlanIntentNotice|ChosenPlanCard|contratacao)-[^/]+\.js$/,
+              handler: "StaleWhileRevalidate",
+              options: {
+                cacheName: "pontua-contratacao",
+                expiration: { maxEntries: 12 },
+              },
+            },
           ],
           navigateFallback: "/index.html",
           // Rotas do backend na mesma origem nunca são servidas pelo SW

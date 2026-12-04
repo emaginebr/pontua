@@ -5,11 +5,13 @@ import { useTranslation } from "react-i18next";
 import { LogIn } from "lucide-react";
 import { Button } from "../components/Button";
 import { GoogleSignInButton } from "../components/GoogleSignInButton";
+import { LazyChosenPlanCard } from "../components/LazyChosenPlanCard";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { PublicLayout } from "../components/PublicLayout";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
+import { useChosenPlanFromUrl } from "../hooks/useChosenPlanFromUrl";
 import { fieldErrorsOf, isApiError, toErrorMessage } from "../Services/apiClient";
 import { resolvePostLoginPath } from "../Services/authSession";
 import { isGoogleSignInEnabled } from "../utils/google";
@@ -49,6 +51,8 @@ const LoginPage = () => {
   const passwordRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
   const from = readFrom(location.state);
+  // Feature 006: plano escolhido na landing (`?plano&periodo` ou intenção gravada, R-08)
+  const { choice, search, changeHref, keepFree, announcement } = useChosenPlanFromUrl();
 
   useEffect(() => {
     if (formError) formErrorRef.current?.focus();
@@ -108,19 +112,43 @@ const LoginPage = () => {
 
   const errorCount = invalidFields(errors, FIELD_ORDER).length;
   const googleEnabled = isGoogleSignInEnabled();
+  const planName = choice ? t(`plano:names.${choice.plan}`) : "";
 
   return (
     <PublicLayout
-      headline={t("auth:brand.loginHeadline")}
+      headline={choice ? t("auth:brand.planHeadline", { plan: planName }) : t("auth:brand.loginHeadline")}
       text={t("auth:brand.loginText")}
-      bullets={[t("auth:brand.offline"), t("auth:brand.manual"), t("auth:brand.install")]}
+      bullets={
+        choice
+          ? [t("auth:brand.planStep1"), t("auth:brand.planStep2"), t("auth:brand.planStep3")]
+          : [t("auth:brand.offline"), t("auth:brand.manual"), t("auth:brand.install")]
+      }
     >
       {sessionExpired && (
         <Notice variant="info">
           <strong className="font-bold">{t("auth:login.sessionExpiredStrong")}</strong> {t("auth:login.sessionExpiredText")}
         </Notice>
       )}
-      <PageHeader title={t("auth:login.title")} subtitle={t("auth:login.lead")} centered className="mb-0" />
+      <PageHeader
+        title={t("auth:login.title")}
+        subtitle={choice ? t("auth:login.leadWithPlan") : t("auth:login.lead")}
+        centered
+        className="mb-0"
+      />
+
+      {choice && (
+        <LazyChosenPlanCard
+          plan={choice.plan}
+          period={choice.period}
+          context="login"
+          changeHref={changeHref}
+          onKeepFree={keepFree}
+          busy={loading}
+        />
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
 
       {formError && (
         <Notice ref={formErrorRef} variant="danger" role="alert" tabIndex={-1}>
@@ -176,7 +204,7 @@ const LoginPage = () => {
 
       <p className="text-center text-body-sm">
         {t("auth:login.noAccount")}{" "}
-        <Link to="/cadastro" state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
+        <Link to={{ pathname: "/cadastro", search }} state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
           {t("auth:login.createAccount")}
         </Link>
       </p>

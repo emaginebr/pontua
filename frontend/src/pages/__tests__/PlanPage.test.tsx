@@ -14,6 +14,7 @@ import {
   seedSession,
 } from "../../test/renderWithProviders";
 import type { PlanCatalogItem, PlanChangeInfo, PlanOverview, SubscriptionInfo } from "../../types/plan";
+import { attachCompany, readPlanIntent, savePlanIntent } from "../../utils/planIntent";
 
 const PLANS: PlanCatalogItem[] = [
   { code: "free", name: "Grátis", order: 0, maxTeams: 0, maxMembers: 10, monthlyCents: 0, yearlyCents: 0, yearlyDiscountPercent: 0 },
@@ -80,7 +81,8 @@ const setup = async (data: PlanOverview, routes: MockRoute[] = [], isOwner = tru
   ]);
   const user = userEvent.setup();
   const view = await renderRouteReady(<PlanPage />, { path: "/empresa/plano", initialEntry: `/empresa/plano${search}` });
-  await screen.findByRole("heading", { level: 2, name: isOwner ? "Seu plano" : "Plano da empresa" });
+  // `hidden`: com `?contratar` o modal pode abrir junto e esconder a página dos leitores de tela
+  await screen.findByRole("heading", { level: 2, name: isOwner ? "Seu plano" : "Plano da empresa", hidden: true });
   return { api, user, view };
 };
 
@@ -390,6 +392,96 @@ describe("PlanPage", () => {
       .getAllByRole("listitem")
       .map((item) => item.querySelector("p")?.textContent);
     expect(titles).toEqual(["Excluir 2 equipes", "Excluir ou arquivar 2 cargos", "Desativar 1 colaborador"]);
+  });
+
+  describe("contratação vinda do cadastro (?contratar, feature 006)", () => {
+    const TEAM_YEARLY = overview({
+      subscription: {
+        plan: "team",
+        billingPeriod: "yearly",
+        currentPeriodStart: "2026-12-03",
+        currentPeriodEnd: "2027-12-03",
+        paymentMethod: "pix",
+        renewalPaymentRequired: false,
+        blocked: null,
+        scheduledChange: null,
+      },
+      limits: { maxTeams: 5, maxMembers: 30 },
+    });
+
+    it("origem=cadastro: abre o modal de boas-vindas no plano e periodicidade e tira os parâmetros da URL", async () => {
+      savePlanIntent({ plan: "team", period: "yearly" });
+      attachCompany(3);
+      await setup(overview(), [], true, "?contratar=team&periodo=anual&origem=cadastro");
+
+      const dialog = await screen.findByRole("dialog", { name: "Contratar o plano Equipe" });
+      expect(dialog).toHaveAccessibleDescription(
+        "Conta e empresa criadas. O pagamento é feito agora e o novo plano vale na hora.",
+      );
+      expect(within(dialog).getByText("Conta e empresa criadas")).toBeInTheDocument();
+      expect(within(dialog).getByText("R$ 399,00 por ano")).toBeInTheDocument();
+      expect(within(dialog).getByText("Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.")).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Pagar depois" })).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: "Cancelar" })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa\/plano$/));
+      expect(await axeInAct(dialog)).toHaveNoViolations();
+    });
+
+    it("confirmado (simulado): \"Tudo pronto\", a intenção sai e \"Começar a usar\" leva ao app", async () => {
+      savePlanIntent({ plan: "team", period: "yearly" });
+      attachCompany(3);
+      const { api, user } = await setup(
+        overview(),
+        [{ method: "POST", url: "/api/companies/3/plan/change", response: jsonResponse({ result: "applied", overview: TEAM_YEARLY }) }],
+        true,
+        "?contratar=team&periodo=anual&origem=cadastro",
+      );
+
+      const dialog = await screen.findByRole("dialog", { name: "Contratar o plano Equipe" });
+      await user.click(within(dialog).getByRole("button", { name: "Confirmar" }));
+
+      const done = await screen.findByRole("dialog", { name: "Pagamento confirmado" });
+      expect(within(done).getByText("Tudo pronto: Padaria Sol já está no plano Equipe.")).toBeInTheDocument();
+      expect(api.requestsTo("/api/companies/3/plan/change", "POST")[0]?.body).toEqual({ plan: "team", billingPeriod: "yearly" });
+      expect(readPlanIntent()).toBeNull();
+      const start = within(done).getByRole("button", { name: "Começar a usar" });
+      await waitFor(() => expect(start).toHaveFocus());
+
+      await user.click(start);
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/));
+    });
+
+    it("plano igual ou inferior ao atual: não abre o modal, avisa e descarta a intenção (FR-012)", async () => {
+      savePlanIntent({ plan: "team", period: "monthly" });
+      attachCompany(3);
+      const { api } = await setup(
+        overview({ subscription: BUSINESS_MONTHLY, limits: { maxTeams: 15, maxMembers: 100 } }),
+        [],
+        true,
+        "?contratar=team&periodo=mensal&origem=cadastro",
+      );
+
+      expect(await screen.findByText("Padaria Sol já está no plano Equipe ou acima. Nada foi cobrado.")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(readPlanIntent()).toBeNull();
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa\/plano$/));
+      expect(api.requestsTo("/api/companies/3/plan/change", "POST")).toHaveLength(0);
+    });
+
+    it("sem origem (aviso de contratação adiada): modal normal, com \"Cancelar\"", async () => {
+      await setup(overview(), [], true, "?contratar=business&periodo=mensal");
+
+      const dialog = await screen.findByRole("dialog", { name: "Fazer upgrade para o plano Empresa" });
+      expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: "Pagar depois" })).not.toBeInTheDocument();
+    });
+
+    it("não responsável: só mostra a página e limpa a URL", async () => {
+      await setup(overview({ canManage: false }), [], false, "?contratar=business&periodo=mensal&origem=cadastro");
+
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa\/plano$/));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("histórico de trocas abre sob demanda com o resultado do pagamento", async () => {

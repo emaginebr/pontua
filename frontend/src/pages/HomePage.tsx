@@ -8,6 +8,7 @@ import { HomeTabs } from "../components/HomeTabs";
 import { LoadingState } from "../components/LoadingState";
 import { NoPunchNotice } from "../components/NoPunchNotice";
 import { PageHeader } from "../components/PageHeader";
+import { PlanIntentNoticeSlot } from "../components/PlanIntentNoticeSlot";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
 import { useTeamsPending } from "../hooks/useTeamsPending";
@@ -54,6 +55,9 @@ const HomeSkeleton = () => {
  * Com abas, os dois painéis ficam montados (o inativo com `hidden`), preservando filtros, busca e
  * equipe aberta. `?acao=registrar` só tem efeito quando há ponto (o `ClockTabContent` o trata);
  * sem ponto o parâmetro é ignorado em silêncio.
+ *
+ * Feature 006: o `PlanIntentNoticeSlot` (pagamento pendente / contratação adiada, só o
+ * responsável) é o primeiro bloco do conteúdo, acima das abas/`h1`.
  */
 const HomePage = () => {
   const { t } = useTranslation();
@@ -82,12 +86,20 @@ const HomePage = () => {
   if (!initialized) return <HomeSkeleton />;
 
   // Não registra ponto e não gerencia: aviso com atalhos (tem o próprio `h1`)
-  if (!hasClock && !hasTeamsView) return <NoPunchNotice />;
+  if (!hasClock && !hasTeamsView) {
+    return (
+      <>
+        <PlanIntentNoticeSlot />
+        <NoPunchNotice />
+      </>
+    );
+  }
 
   // Membro que registra ponto: tela de ponto de sempre, sem abas
   if (hasClock && !hasTeamsView) {
     return (
       <>
+        <PlanIntentNoticeSlot />
         <PageHeader title={t("ponto:title")} hideTitle className="mb-0" />
         <ClockTabContent />
       </>
@@ -98,6 +110,7 @@ const HomePage = () => {
   if (!hasClock) {
     return (
       <>
+        <PlanIntentNoticeSlot />
         <PageHeader title={t("inicio:title")} hideTitle className="mb-0" />
         <TeamsPanel />
       </>
@@ -107,8 +120,16 @@ const HomePage = () => {
   // Abas "Meu ponto" e "Equipes"
   return (
     <>
+      <PlanIntentNoticeSlot />
       <PageHeader title={t("inicio:title")} hideTitle className="mb-0" />
-      <HomeTabs value={tab} onChange={changeTab} teamsPending={teamsPending} className="-mt-4 mb-4 lg:mt-0 lg:mb-6" />
+      {/* `-mt-4` anula o `pt-4` do `main` quando as abas abrem a tela; depois do aviso de
+          contratação (`data-plan-notice`, com `mb-4`) fica 0 → 16 px entre os dois (REVIEW O2) */}
+      <HomeTabs
+        value={tab}
+        onChange={changeTab}
+        teamsPending={teamsPending}
+        className="-mt-4 mb-4 lg:mt-0 lg:mb-6 [[data-plan-notice]~&]:mt-0"
+      />
       {HOME_TABS.map((item) => (
         <div
           key={item}

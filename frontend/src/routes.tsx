@@ -103,6 +103,25 @@ const PlanPage = lazy(async () => {
     return { default: PlanPageUnavailable };
   }
 });
+/**
+ * `/contratar` (feature 006, R-03): resolve a contratação do plano escolhido na landing. Chunk
+ * **fora do precache** (`vite.config.ts`) — só existe com conexão (a contratação segue para a
+ * `PlanPage`, também fora do precache). Sem rede e sem o chunk, mostra o aviso offline do plano.
+ */
+const ContractPlanPage = lazy(async () => {
+  try {
+    const module = await import("./pages/ContractPlanPage");
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    return module;
+  } catch {
+    if (navigator.onLine && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+      window.location.reload();
+      return new Promise<never>(() => undefined);
+    }
+    return { default: PlanPageUnavailable };
+  }
+});
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
 const RegisterPage = lazyPage(() => import("./pages/RegisterPage"));
@@ -135,6 +154,8 @@ export const routes: RouteObject[] = [
         children: [
           { path: "/bem-vindo", element: page(WelcomePage) },
           { path: "/empresas/nova", element: page(NewCompanyPage) },
+          // Feature 006: plano escolhido na landing → criar empresa, escolher empresa ou contratar
+          { path: "/contratar", element: page(ContractPlanPage) },
         ],
       },
       { element: <AccountLayout />, children: [{ path: "/conta", element: page(AccountPage) }] },

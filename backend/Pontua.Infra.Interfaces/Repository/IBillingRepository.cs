@@ -48,6 +48,12 @@ public interface IBillingRepository<TProfile, TPayment, TEvent>
     /// <summary>Cobrança pendente ou vencida mais recente (troca ou renovação), sem rastreamento, ou nula.</summary>
     Task<TPayment?> GetOpenPaymentAsync(long companyId);
 
+    /// <summary>
+    /// Tentativa de troca (<c>contract</c>/<c>change</c>) pendente ou vencida mais recente, sem rastreamento, ou nula
+    /// (006, resumo do plano do responsável). Uma consulta indexada, sem chamar o provedor.
+    /// </summary>
+    Task<TPayment?> GetOpenChangeAttemptAsync(long companyId);
+
     /// <summary>Cobranças pendentes ou vencidas com id no provedor, sem rastreamento (reconciliação, R-05).</summary>
     Task<List<TPayment>> ListOpenPaymentsAsync(long companyId);
 

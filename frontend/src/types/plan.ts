@@ -131,6 +131,19 @@ export interface CompanyPlanSummary {
    */
   blocked?: boolean;
   scheduledChange: ScheduledChangeInfo | null;
+  /**
+   * Cobrança de contratação/troca `pending`/`overdue` (006, R-06): só para o responsável; `null`
+   * para os demais e para renovação. Opcional no tipo pelo mesmo motivo de `blocked` (cache
+   * offline anterior ao campo) — ausência = sem pendência.
+   */
+  pendingPayment?: CompanyPendingPayment | null;
+}
+
+/** Resumo da cobrança pendente em `CompanyPlanSummary.pendingPayment` (006). */
+export interface CompanyPendingPayment {
+  plan: PlanCode;
+  billingPeriod: BillingPeriod;
+  status: "pending" | "overdue";
 }
 
 /** `POST /api/companies/{id}/plan/change` (`billingPeriod` nulo só para `free`). */

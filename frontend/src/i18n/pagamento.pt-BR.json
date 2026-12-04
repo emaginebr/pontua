@@ -118,6 +118,20 @@
     "profileRequired": "Informe os dados de cobrança antes de contratar.",
     "stillPending": "A cobrança continua pendente. Você pode pagar em Plano › Cobrança pendente."
   },
+  "welcome": {
+    "done": "Conta e empresa criadas",
+    "title": "Contratar o plano {{plan}}",
+    "freeMeanwhile": "Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.",
+    "payLater": "Pagar depois",
+    "declinedDetail": "A empresa continua no plano Grátis. Tente outro cartão, outro meio ou pague depois.",
+    "gatewayDetail": "Nada foi cobrado. Você pode começar no plano Grátis e pagar depois.",
+    "waitText": "Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.",
+    "goToApp": "Ir para o app",
+    "confirmed": "Tudo pronto: {{company}} já está no plano {{plan}}.",
+    "confirmedAnnounce": "Pagamento confirmado. {{company}} já está no plano {{plan}}.",
+    "start": "Começar a usar",
+    "alreadyOnPlan": "{{company}} já está no plano {{plan}} ou acima. Nada foi cobrado."
+  },
   "renewalRequired": {
     "text": "Para continuar no plano {{plan}} depois de {{date}}, pague a renovação. Escolha a forma de pagamento: as próximas renovações seguem no mesmo meio.",
     "pay": "Pagar a renovação"

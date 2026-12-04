@@ -4,14 +4,18 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Building2 } from "lucide-react";
 import { Button } from "../components/Button";
+import { LazyChosenPlanCard } from "../components/LazyChosenPlanCard";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { Select } from "../components/Select";
 import { TextField } from "../components/TextField";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
+import { useKeepFree } from "../hooks/useKeepFree";
+import { usePlanIntent } from "../hooks/usePlanIntent";
 import { fieldErrorsOf, toErrorMessage } from "../Services/apiClient";
 import { notifySuccess } from "../utils/notify";
+import { attachCompany, contractPathFor, isLeadingIntent, readPlanIntent } from "../utils/planIntent";
 import { BRAZIL_TIME_ZONES, DEFAULT_COMPANY_TIME_ZONE, timeZoneHelp } from "../utils/timeZones";
 import { invalidFields } from "../utils/validation";
 import type { FieldErrors } from "../utils/validation";
@@ -26,7 +30,8 @@ const FIELD_ORDER: readonly CompanyField[] = ["name", "document", "timeZone"];
 /**
  * Criar empresa (`/empresas/nova`; US3-1): nome, documento opcional (só dígitos) e fuso do
  * Brasil (padrão `America/Sao_Paulo`). O criador vira responsável; a empresa é selecionada e o
- * app abre a tela de ponto.
+ * app abre a tela de ponto. Com plano pago escolhido na landing (feature 006, §16.3): mostra o
+ * plano, "Criar empresa e continuar" e segue para o pagamento na `PlanPage` (`?contratar…`).
  */
 const NewCompanyPage = () => {
   const { t } = useTranslation();
@@ -45,6 +50,11 @@ const NewCompanyPage = () => {
     timeZone: useRef<HTMLSelectElement>(null),
   };
   const formErrorRef = useRef<HTMLDivElement>(null);
+  // Feature 006: plano pago escolhido na landing (components.md §16.3)
+  // (adiada fica com a empresa dela e com o aviso da tela inicial)
+  const storedIntent = usePlanIntent();
+  const intent = isLeadingIntent(storedIntent) ? storedIntent : null;
+  const { announcement, keepFree } = useKeepFree();
 
   useEffect(() => {
     if (formError) formErrorRef.current?.focus();
@@ -77,6 +87,15 @@ const NewCompanyPage = () => {
     setSaving(true);
     try {
       const info = await createCompany({ name: name.trim(), document: digits || null, timeZone });
+      // `createCompany` já seleciona a empresa nova
+      const chosen = readPlanIntent();
+      if (isLeadingIntent(chosen)) {
+        // Feature 006 (R-04): segue para o pagamento do plano escolhido, sem toast (o modal de
+        // boas-vindas anuncia a conclusão do cadastro)
+        attachCompany(info.companyId);
+        navigate(contractPathFor(chosen), { replace: true });
+        return;
+      }
       notifySuccess(t("empresa:new.created", { name: info.name }));
       navigate("/", { replace: true });
     } catch (err) {
@@ -99,9 +118,22 @@ const NewCompanyPage = () => {
       <PageHeader
         title={t("empresa:newTitle")}
         subtitle={t("empresa:new.lead")}
-        backTo={companies.length > 0 ? "/" : "/bem-vindo"}
+        // Com plano escolhido não há "Voltar": `/bem-vindo` levaria de novo à contratação (§16.3)
+        backTo={intent ? undefined : companies.length > 0 ? "/" : "/bem-vindo"}
         className="mb-2"
       />
+      {intent && (
+        <LazyChosenPlanCard
+          plan={intent.plan}
+          period={intent.period}
+          context="company"
+          onKeepFree={keepFree}
+          busy={saving}
+        />
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
       {formError && (
         <Notice ref={formErrorRef} variant="danger" role="alert" tabIndex={-1}>
           {formError}
@@ -149,12 +181,12 @@ const NewCompanyPage = () => {
           type="submit"
           fullWidth
           loading={saving}
-          loadingText={t("empresa:new.submitting")}
+          loadingText={intent ? t("empresa:newWithPlan.submitting") : t("empresa:new.submitting")}
           disabled={!isOnline}
           aria-describedby={!isOnline ? "empresa-offline" : undefined}
           icon={<Building2 aria-hidden="true" className="size-5" />}
         >
-          {t("empresa:new.submit")}
+          {intent ? t("empresa:newWithPlan.submit") : t("empresa:new.submit")}
         </Button>
         {!isOnline && (
           <p id="empresa-offline" className="text-caption text-muted">

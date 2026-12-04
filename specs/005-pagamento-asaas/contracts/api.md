@@ -124,6 +124,10 @@ Muda o meio das próximas renovações (e da cobrança pendente/vencida de renov
 `GET /api/companies/{id}` e `GET /api/companies` — `plan` (`CompanyPlanSummary`) ganha
 `"blocked": true|false` para **todos** os membros (o app mostra o aviso e desabilita o ponto).
 
+A feature 006 acrescenta em `GET /api/companies/{id}` o campo `pendingPayment` (`{ plan, billingPeriod, status }` | `null`), só para o
+responsável: cobrança de contratação/troca pendente ou vencida — ver
+[006 contracts/api.md](../../006-cadastro-plano-pago/contracts/api.md).
+
 ## Marcações *(alterado)*
 
 `POST punches/offline` (permitido no bloqueio): itens com horário ≥ início do bloqueio voltam no

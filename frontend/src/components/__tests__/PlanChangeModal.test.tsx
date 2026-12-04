@@ -15,6 +15,7 @@ import {
 } from "../../test/renderWithProviders";
 import type { BillingProfileInfo } from "../../types/billing";
 import type { CompanyPlanSummary, PlanCatalogItem, PlanOverview } from "../../types/plan";
+import { attachCompany, readPlanIntent, savePlanIntent } from "../../utils/planIntent";
 
 const PLANS: PlanCatalogItem[] = [
   { code: "free", name: "Grátis", order: 0, maxTeams: 0, maxMembers: 10, monthlyCents: 0, yearlyCents: 0, yearlyDiscountPercent: 0 },
@@ -311,6 +312,175 @@ describe("PlanChangeModal — pagamento pelo Asaas", () => {
     expect(await screen.findByText("Cobrança cancelada.")).toBeInTheDocument();
     expect(api.requestsTo(`${PAYMENT_URL}/cancel`, "POST")).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Cobrança pendente" })).not.toBeInTheDocument());
+  });
+});
+
+describe("PlanChangeModal — modo boas-vindas (feature 006, §16.5)", () => {
+  const FREE_SANDBOX = overview({
+    subscription: {
+      plan: "free",
+      billingPeriod: null,
+      currentPeriodStart: "2026-12-03",
+      currentPeriodEnd: null,
+      paymentMethod: null,
+      renewalPaymentRequired: false,
+      blocked: null,
+      scheduledChange: null,
+    },
+    usage: { members: 1, reservedSeats: 0, teams: 0 },
+    limits: { maxTeams: 0, maxMembers: 10 },
+  });
+  const CONTRACT = paymentInfo({ kind: "contract" });
+
+  /** Empresa recém-criada no Grátis, vinda do cadastro com "Empresa mensal" escolhido. */
+  const setupWelcome = async (routes: MockRoute[] = []) => {
+    savePlanIntent({ plan: "business", period: "monthly" });
+    attachCompany(3);
+    seedSession();
+    const api = mockFetch([
+      ...routes,
+      { method: "GET", url: "/api/companies", response: jsonResponse([companySummary()]) },
+      { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ plan: planSummary({ code: "free", name: "Grátis" }) })) },
+      { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
+      { method: "GET", url: PROFILE_URL, response: jsonResponse(PROFILE) },
+      { method: "GET", url: PLAN_URL, response: jsonResponse(FREE_SANDBOX) },
+    ]);
+    const user = userEvent.setup();
+    const view = await renderRouteReady(<PlanPage />, {
+      path: "/empresa/plano",
+      initialEntry: "/empresa/plano?contratar=business&periodo=mensal&origem=cadastro",
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Contratar o plano Empresa" });
+    return { api, user, view, dialog };
+  };
+
+  const toMethod = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) => {
+    await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    return screen.findByRole("dialog", { name: "Como você quer pagar?" });
+  };
+
+  const expectAtHome = async () => {
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/));
+  };
+
+  it("\"Pagar depois\" antes de gerar a cobrança: adia a contratação e vai para o app", async () => {
+    const { api, user, dialog } = await setupWelcome();
+
+    expect(dialog).toHaveAccessibleDescription("Conta e empresa criadas. Passo 1 de 3");
+    expect(within(dialog).getByText("Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Continuar" })).toHaveFocus());
+    expect(await axeInAct(dialog)).toHaveNoViolations();
+
+    await user.click(within(dialog).getByRole("button", { name: "Pagar depois" }));
+
+    await expectAtHome();
+    expect(readPlanIntent()).toMatchObject({ plan: "business", companyId: 3 });
+    expect(readPlanIntent()?.deferredAt).toBeDefined();
+    expect(api.requestsTo(CHANGE_URL, "POST")).toHaveLength(0);
+  });
+
+  it("cobrança gerada: a intenção sai, a espera explica o aviso da tela inicial e \"Ir para o app\" sai", async () => {
+    const { user, dialog } = await setupWelcome([
+      {
+        method: "POST",
+        url: CHANGE_URL,
+        response: jsonResponse({ result: "pending", payment: CONTRACT, overview: FREE_SANDBOX }, { status: 202 }),
+      },
+      { method: "GET", url: PAYMENT_URL, response: jsonResponse(paymentDetail({ kind: "contract" })) },
+    ]);
+
+    const method = await toMethod(user, dialog);
+    await user.click(within(method).getByRole("button", { name: "Continuar para pagamento" }));
+
+    const pix = await screen.findByRole("dialog", { name: "Pague com PIX" });
+    expect(readPlanIntent()).toBeNull();
+    expect(within(pix).getByRole("status")).toHaveTextContent(
+      "Esta tela se atualiza sozinha. Se preferir, vá para o app: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.",
+    );
+    // "Ir para o app" no lugar do "Fechar" do rodapé (só o X do canto continua "Fechar")
+    expect(within(pix).getAllByRole("button", { name: "Fechar" })).toHaveLength(1);
+    await user.click(within(pix).getByRole("button", { name: "Ir para o app" }));
+
+    await expectAtHome();
+    expect(readPlanIntent()).toBeNull();
+  });
+
+  it("pagamento confirmado na espera: \"Tudo pronto\" e \"Começar a usar\" leva ao app", async () => {
+    const { api, user, dialog } = await setupWelcome([
+      {
+        method: "POST",
+        url: CHANGE_URL,
+        response: jsonResponse({ result: "pending", payment: CONTRACT, overview: FREE_SANDBOX }, { status: 202 }),
+      },
+      { method: "GET", url: PAYMENT_URL, response: jsonResponse(paymentDetail({ kind: "contract" })) },
+    ]);
+    const method = await toMethod(user, dialog);
+    await user.click(within(method).getByRole("button", { name: "Continuar para pagamento" }));
+    await screen.findByRole("dialog", { name: "Pague com PIX" });
+
+    api.use(
+      {
+        method: "GET",
+        url: PAYMENT_URL,
+        response: jsonResponse(
+          paymentDetail({ kind: "contract", status: "confirmed", confirmedAt: "2026-12-04T13:00:00Z", periodStart: "2026-12-04", periodEnd: "2027-01-04" }),
+        ),
+      },
+      { method: "GET", url: PLAN_URL, response: jsonResponse(UPGRADED) },
+    );
+    await returnToTab();
+
+    const done = await screen.findByRole("dialog", { name: "Pagamento confirmado" });
+    expect(within(done).getByText("Tudo pronto: Padaria Sol já está no plano Empresa.")).toBeInTheDocument();
+    expect(within(done).getByText("Pagamento confirmado. Padaria Sol já está no plano Empresa.")).toHaveClass("sr-only");
+    const start = within(done).getByRole("button", { name: "Começar a usar" });
+    await waitFor(() => expect(start).toHaveFocus());
+    expect(await axeInAct(done)).toHaveNoViolations();
+
+    await user.click(start);
+    await expectAtHome();
+  });
+
+  it("cartão recusado: motivo, nova tentativa e \"Pagar depois\" (a empresa segue no Grátis)", async () => {
+    const { user, dialog } = await setupWelcome([
+      {
+        method: "POST",
+        url: CHANGE_URL,
+        response: codedErrorResponse(422, "Pagamento não aprovado. Tente novamente.", "payment_declined"),
+      },
+    ]);
+    const method = await toMethod(user, dialog);
+    await user.click(within(method).getByRole("radio", { name: /^Cartão de crédito/ }));
+    await user.click(within(method).getByRole("button", { name: "Continuar para pagamento" }));
+
+    const alert = await within(method).findByRole("alert");
+    expect(alert).toHaveTextContent("Pagamento não aprovado. Tente novamente.");
+    expect(alert).toHaveTextContent("A empresa continua no plano Grátis. Tente outro cartão, outro meio ou pague depois.");
+    expect(within(method).getByRole("radiogroup", { name: "Forma de pagamento" })).toBeInTheDocument();
+    expect(within(method).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(readPlanIntent()).not.toBeNull();
+
+    await user.click(within(method).getByRole("button", { name: "Pagar depois" }));
+
+    await expectAtHome();
+    expect(readPlanIntent()?.deferredAt).toBeDefined();
+  });
+
+  it("serviço de pagamento indisponível: nada foi cobrado e \"Pagar depois\" continua disponível", async () => {
+    const { user, dialog } = await setupWelcome([
+      {
+        method: "POST",
+        url: CHANGE_URL,
+        response: codedErrorResponse(503, "Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.", "payment_gateway_unavailable"),
+      },
+    ]);
+    const method = await toMethod(user, dialog);
+    await user.click(within(method).getByRole("button", { name: "Continuar para pagamento" }));
+
+    const alert = await within(method).findByRole("alert");
+    expect(alert).toHaveTextContent("Nada foi cobrado. Você pode começar no plano Grátis e pagar depois.");
+    expect(within(method).getByRole("button", { name: "Pagar depois" })).toBeEnabled();
+    expect(within(method).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 });
 

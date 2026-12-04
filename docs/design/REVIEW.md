@@ -10,6 +10,7 @@ Destino: `react-developer` aplica em T071. Nada em `frontend/src` foi alterado a
 > Feature 003: a revisão de contraste das cores novas (selos de situação do dia e "Não registra
 > ponto") está no fim deste arquivo, em [Feature 003 — revisão de contraste (T006)](#feature-003--revisão-de-contraste-t006).
 > Feature 004: contraste e foco das peças de planos em [Feature 004 — revisão de contraste e foco (T004)](#feature-004--revisão-de-contraste-e-foco-t004).
+> Feature 006: contraste e foco do cadastro com plano em [Feature 006 — revisão de contraste e foco (T002)](#feature-006--revisão-de-contraste-e-foco-t002).
 
 ## Resumo
 
@@ -1823,3 +1824,165 @@ contraste novo; as combinações são as já aprovadas na T005.
 
 Nenhum ajuste muda tokens nem textos já aprovados além das quatro chaves novas citadas (A-6, A-7, A-8,
 A-10).
+
+---
+
+## Feature 006 — revisão de contraste e foco (T002)
+
+Tarefa T002 de [`specs/006-cadastro-plano-pago/tasks.md`](../../specs/006-cadastro-plano-pago/tasks.md).
+Revisão **dos mockups** de [`signup-plan.html`](./screens/signup-plan.html) (var. 1–20; o app ainda
+não implementa a 006), feita em 03/12/2026 com Chrome headless (molduras de 360 px e 1280 px) e o
+mesmo cálculo de luminância relativa da WCAG 2.1 de `tokens.css`. Especificação em
+[`components.md` §16](./components.md#16-cadastro-com-plano--feature-006). Mínimos: 4,5:1 texto
+normal; 3:1 ícones, bordas de controle e anel de foco. **Nenhum token novo, nenhum ícone novo**
+(todos já estão no sprite).
+
+### Combinações novas
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| `ChosenPlanCard` — borda 2 px (pista de "escolhido") | `primary` / `bg` · / `surface` | 7,23 · 7,84 | ✓ (≥ 3:1) |
+| `ChosenPlanCard` — "Plano escolhido", "equivale a", próxima etapa | `text-muted` / `surface` | 7,35 | ✓ AA |
+| `ChosenPlanCard` — nome e preço | `text` / `surface` | 15,54 | ✓ AAA |
+| `ChosenPlanCard` — ícone `CreditCard` no quadrado | `primary` / `primary-soft` | 6,67 | ✓ |
+| "Trocar plano" · "Seguir no Grátis" (`tertiary`) | `primary` / `surface` | 7,84 | ✓ AA |
+| "Seguir no Grátis" desabilitado (criando a empresa) | `text-disabled` / `surface-2` | 2,64 | ✓ isento (1.4.3); o motivo é o botão "Criando empresa…" ao lado |
+| Painel navy com intenção — passos | `text-on-dark-muted` / `brand-navy` · `brand-leaf` (ícone) | 9,52 · 8,21 | ✓ (herdado da §14.9) |
+| Landing — "Contratar" (`secondary`) | `primary` / `surface` · borda `border` / `bg` | 7,84 · 3,66 | ✓ |
+| Modal — "Conta e empresa criadas" + `CircleCheck` | `success` / `surface` | 6,26 | ✓ AA |
+| Modal — "Enquanto o pagamento não é confirmado…" | `text` / `primary-soft` · `Info` `primary` | 13,21 · 6,67 | ✓ AA |
+| Modal — "Pagar depois" (`tertiary`) | `primary` / `surface` | 7,84 | ✓ AA |
+| `/contratar` — linha da empresa (nome · plano atual) | `text` / `surface` · `text-muted` / `surface` | 15,54 · 7,35 | ✓ AA |
+| `/contratar` — "Já está no plano … ou acima" (`CircleCheck`) · "Bloqueada…" (`Lock`) | `text-muted` / `surface` + ícone `success` 6,26 · ícone `danger` 6,57 | 7,35 | ✓ AA (situação escrita, ícone é reforço) |
+| `/contratar` — carregando (`LoaderCircle` · texto) | `primary` / `bg` · `text` / `bg` | 7,23 · 14,32 | ✓ |
+| `/contratar` offline — linhas `aria-disabled` | `text-muted` / `surface` | 7,35 | ✓ (desabilitado é isento; o texto continua AA) |
+| `PlanIntentNotice` pendente/vencido — título e detalhe | `text` / `warning-soft` | 13,91 | ✓ AAA |
+| `PlanIntentNotice` pendente/vencido — `Hourglass` · `TriangleAlert` | `warning` / `warning-soft` | 6,09 | ✓ |
+| "Ver pagamento" (`primary`) sobre o aviso | branco / `primary` · contorno `primary` / `warning-soft` | 7,84 · 7,02 | ✓ |
+| `PlanIntentNotice` adiado — título e detalhe · `CircleArrowUp` | `text` / `primary-soft` · `primary` / `primary-soft` | 13,21 · 6,67 | ✓ AA |
+| "Continuar contratação" (`primary`) sobre o aviso adiado | branco / `primary` · contorno `primary` / `primary-soft` | 7,84 · 6,67 | ✓ |
+| "Dispensar" (`tertiary`) sobre o aviso adiado | `primary` / `primary-soft` | 6,67 | ✓ AA |
+| Aviso adiado offline — "Disponível com conexão" | `text-muted` / `primary-soft` | 6,25 | ✓ AA |
+| "Continuar contratação" desabilitado (offline) | `text-disabled` / `surface-2` | 2,64 | ✓ isento; o motivo ao lado é AA |
+| Toast `info` ("Aviso dispensado…") — faixa e ícone | `primary` / `surface` | 7,84 | ✓ (variante nova só no mockup; o sonner já tem `info` na §8.3) |
+
+### Foco
+
+| Onde | Combinação | Razão | Demonstrado em |
+|---|---|---|---|
+| "Contratar" do plano Empresa na landing | `focus` / `bg` | 4,77 | var. 1 |
+| "Trocar plano" no `ChosenPlanCard` | `focus` / `surface` (o anel fica dentro do cartão) | 5,18 | var. 3 |
+| Campo "Nome da empresa" | `focus` / `bg` | 4,77 | var. 5 |
+| Linha "Café Aurora" em `/contratar` | `focus` / `bg` | 4,77 | var. 7 |
+| "Continuar" (passo 1) · "Ir para o app" · "Começar a usar" · "Tentar de novo" | `focus` / `surface` | 5,18 | var. 10, 12, 14, 15 |
+| "Ver pagamento" no aviso vencido | `focus` / `warning-soft` | 4,64 | var. 17 |
+| "Dispensar" no aviso adiado | `focus` / `primary-soft` | 4,40 | var. 18 |
+
+Todos ≥ 3:1. O anel continua `outline` com recuo de 2 px.
+
+### Outros pontos verificados
+
+- **Nada só por cor (1.4.1)**: plano escolhido = título "Plano escolhido" + borda; variantes do aviso
+  = título diferente ("pendente", "venceu", "Continue…") + ícone diferente; situação das empresas em
+  `/contratar` sempre escrita.
+- **Alvos ≥ 44 px**: "Trocar plano", "Seguir no Grátis", "Dispensar", "Ver pagamento" e "Continuar
+  contratação" são `sm` (44 px); linhas de `/contratar` ≥ 88 px; botões do modal 48 px.
+- **360 px**: nada rola na horizontal; o cartão do plano cabe com as duas ações na mesma linha;
+  no aviso adiado, "Continuar contratação" ocupa a linha e "Dispensar" quebra embaixo; no
+  computador, texto à esquerda e ações à direita.
+- **Toasts**: a revisão no 360 px mostrou que um toast no topo (posição da §8.3) cobriria o próprio
+  `PlanIntentNotice` logo depois de sair do modal. Decisão registrada na §16.5: **sem toast** ao sair
+  do modo boas-vindas; o foco vai para o título do aviso. Toast só depois de **remover** o aviso
+  ("Dispensar").
+- **Textos com o nome da empresa** não usam artigo antes de `{company}` ("Tudo pronto: Mercado Bom
+  Preço já está no plano Empresa."), porque o gênero do nome varia.
+- **Anúncios**: `role="status"` no aviso (nunca `alert`), em "Preparando a contratação…" e em
+  "Plano Grátis selecionado…"; `role="alert"` só na recusa/503 do modal e no erro de `/contratar`.
+- **Pendências para o app**: conferir com leitor de tela que o foco no título do aviso, ao chegar do
+  modal, é lido uma vez (NVDA + Chrome, TalkBack); que "Seguir no Grátis" não deixa o foco no
+  `body`; e que o `aria-label` de "Contratar" acompanha a periodicidade na landing.
+
+Totais: **0 combinações reprovadas**. Nenhuma cor existente mudou.
+
+## Feature 006 — revisão da implementação (T027)
+
+Tarefa T027 de [`specs/006-cadastro-plano-pago/tasks.md`](../../specs/006-cadastro-plano-pago/tasks.md).
+Revisão **do código** em `frontend/` (sem commit, branch `006-cadastro-plano-pago`), feita em
+03/12/2026, contra [`components.md` §16](./components.md#16-cadastro-com-plano--feature-006) e
+[`signup-plan.html`](./screens/signup-plan.html) (incluindo `mockup.css` da §16). Arquivos lidos:
+`ChosenPlanCard`, `LazyChosenPlanCard`, `PlanIntentNotice`, `PlanIntentNoticeSlot`,
+`PlanChangeModal` (prop `welcome`), `PlanCard`, `landing/PricingSection`, as páginas `RegisterPage`,
+`LoginPage`, `NewCompanyPage`, `ContractPlanPage`, `PlanPage`, `HomePage`, `CompanyPage`, os hooks
+`useChosenPlanFromUrl`/`useKeepFree`, `utils/planIntent.ts` e os i18n `contratacao`, `pagamento`,
+`landing` e `pt-BR`. Não houve renderização com dados reais (exige sessão e empresa no backend):
+espaçamentos foram conferidos pelas classes Tailwind contra o CSS do mockup. Contraste: nenhuma
+combinação nova além das já aprovadas na T002 (mesmos tokens).
+
+### Conferido e aprovado
+
+- **Textos**: todos os textos finais da §16 estão no i18n exatamente como especificados
+  (`auth.chosenPlan`, `auth.login.leadWithPlan`, `auth.brand.plan*`, `empresa.newWithPlan`,
+  `plano.contract`, `plano.intent`, `pagamento.welcome`, `landing.planCard.contract*`,
+  `landing.pricing.note`).
+- **Landing (§16.1)**: pagos com `secondary` "Contratar" e `href` que acompanha o toggle; nome
+  acessível "Contratar o plano {plan}, {period}" começa pelo texto visível (2.5.3); volta de
+  "Trocar plano" lê `?periodo` e foca a seção `#planos` (`tabIndex=-1`) só na chegada.
+- **`ChosenPlanCard` (§16.2/§16.3)**: borda 2 px `primary`, padding 12/14, quadrado 40 px
+  `primary-soft` com `CreditCard`, `h2` caption 650 muted, nome `title-sm`, preço `tabular-nums`
+  com "equivale a" no anual, próxima etapa com `border-t separator`, ações `tertiary sm` (44 px)
+  com `-ml-3`; `aria-disabled` durante o envio; `company` sem "Trocar plano". "Seguir no Grátis":
+  `status` sempre montado fora do cartão, foco no `h1` de `#conteudo` (nunca no `body`); painel
+  navy troca título e lista (continua `aria-hidden`); links cadastro↔login preservam
+  `?plano&periodo`; lead do login troca com intenção.
+- **`/empresas/nova` (§16.3)**: ordem `h1` → cartão → formulário; "Voltar" omitido com intenção;
+  "Criar empresa e continuar"/"Criando empresa…"; sem toast no sucesso; segue para
+  `?contratar…&origem=cadastro`.
+- **`/contratar` (§16.4)**: carregando com `role="status"` e spinner parado com reduced-motion;
+  `h1` "Para qual empresa?" recebe foco; só `isOwner`, ordem alfabética (`pt-BR`); linhas ≥ 88 px
+  com `Building2`/`ChevronRight`; offline com `Notice` + linhas `aria-disabled` +
+  `aria-describedby`, "Seguir no Grátis" habilitado com toast `info`; erro com `role="alert"`.
+- **Modal boas-vindas (§16.5)**: linha "Conta e empresa criadas" acima de "Passo 1 de 4" (só no
+  passo 1, lida pela descrição); título "Contratar o plano {plan}"; `Notice info` "Enquanto o
+  pagamento…"; "Pagar depois" `tertiary` no passo 1 e na recusa/503; "Ir para o app" `secondary`;
+  confirmado com "Começar a usar"; todas as saídas vão para `/` com `replace`, sem toast, e
+  `focusPlanNotice` quando há aviso; FR-012 com toast `info` e sem modal.
+- **`PlanIntentNotice` (§16.6)**: variantes `warning-soft`+`Hourglass`/`TriangleAlert` e
+  `primary-soft`+`CircleArrowUp`; padding 16/14; `role="status"` (nunca `alert`); título
+  `tabIndex=-1` focado uma vez ao voltar do modal (flag consumida); prioridade bloqueio > pendente
+  > adiado; não "pisca" (espera a recarga do resumo); nomes acessíveis com `{planWithPeriod}`;
+  "Dispensar" com toast `info` e foco no `h1`; offline com ação `aria-disabled` +
+  `aria-describedby` → "Disponível com conexão"; < 1024 ação principal em largura total e
+  "Dispensar" embaixo, ≥ 1024 ações à direita. Posição: acima do `PageHeader` em `/empresa` e
+  primeiro bloco da Home.
+
+### Desvios relatados pelo react-developer
+
+| # | Desvio | Decisão |
+|---|---|---|
+| D1 | `/contratar` sem "Plano atual: …" e sem as situações "Já está no plano…"/"Bloqueada…" (a listagem `myCompanies` não traz plano); linhas como `button` | **Aceito.** `button` é a semântica certa (a linha seleciona a empresa e grava a intenção antes de navegar; não é um destino de link). Sem o dado na listagem, não se inventa situação: a `PlanPage` já resolve FR-012 e o bloqueio da 005. §16.4 atualizada. Se a API passar a trazer o plano no resumo da listagem, as linhas voltam a ter a situação escrita |
+| D2 | Corpo do `PlanIntentNotice` fora do precache (offline sem cache HTTP, o aviso não aparece) | **Aceito** pelo teto de 900 KiB: offline a ação principal já ficaria indisponível e a `PlanPage` exige conexão; nada se perde além do lembrete. Ver sugestão S1 |
+| D3 | Depois de "Dispensar" em `/empresa`, o foco vai para o `h1` "Empresa" | **Aceito.** O nome da empresa é o subtítulo, não o `h1`; a regra que importa é "foco no `h1` da tela, nunca no `body`". §16.6 corrigida |
+| D4 | `rounded-card` em vez de `rounded-lg` | **Aceito.** `--radius-card` = `--pt-radius-lg` (mesmo valor); `rounded-card` é o nome semântico preferível |
+| D5 | `PlanPage` trata o mesmo plano em outra periodicidade como "já contratado"; o `PlanIntentNotice` (`planCoversChoice`) acha que Empresa mensal **não** cobre Empresa anual e mostra "Continuar contratação", que leva à `PlanPage`, que só limpa | **Não aceito — vale a regra da `PlanPage`.** FR-012 ("no plano escolhido **ou acima**"), R-04 e `ui-routes.md` ("se superior ao atual") comparam **só o plano**. A troca de periodicidade de um plano já contratado é a da 005 (Empresa › Plano, "Mudar para anual"), não uma contratação nova. Correção O1 |
+
+### Achados
+
+| # | Onde | Achado | Classe |
+|---|---|---|---|
+| O1 | `frontend/src/utils/planIntent.ts` (`planCoversChoice`) | Regra divergente da `PlanPage` (D5): hoje o mesmo plano com periodicidade menor não cobre a intenção → aviso "Continue a contratação" que leva a um beco (a `PlanPage` só limpa e mostra o toast). Passar a comparar **só o plano**: `PLAN_RANK[current.code] >= PLAN_RANK[choice.plan]` (o `billingPeriod` deixa de importar; tirar do `Pick`). Adicionar testes de `planCoversChoice`/`resolvePlanIntentNotice` (não existem): mesmo plano mensal × intenção anual → coberto e `clearIntent`; plano menor → não coberto | **obrigatório** |
+| O2 | `frontend/src/pages/HomePage.tsx` (variante com abas) + `PlanIntentNotice` | < 1024 o aviso encosta nas abas: o aviso tem `mb-4` e o `HomeTabs` tem `-mt-4` (que só existe para anular o `pt-4` do `main` quando as abas são o primeiro bloco) → **0 px** entre o aviso e a barra de abas. O mockup usa `.intentban + .htabs { margin-top: 0 }` com o `gap` de 16 px da página → **16 px**. Anular o `-mt-4` das abas quando o aviso estiver presente (ex.: o aviso com um `data-plan-notice` e, nas abas, a variante `[[data-plan-notice]~&]:mt-0`, ou o slot informando à Home se renderizou). ≥ 1024 já está certo (`lg:mt-0`) | **obrigatório** |
+| S1 | `frontend/vite.config.ts` (workbox) | Para reduzir D2/D-lazy: `runtimeCaching` `StaleWhileRevalidate` para `assets/PlanIntentNotice-*.js`, `ChosenPlanCard-*.js` e `contratacao-*.js` (não entra no precache, mas fica disponível offline depois da primeira carga) | sugestão |
+| S2 | `frontend/src/components/landing/PricingSection.tsx` / `PlanCard` | O `ChosenPlanCard` é carregado sob demanda no cadastro/login e aparece **depois** do formulário, empurrando o botão do Google e os campos (salto de layout logo quando a pessoa começa a tocar). Pré-carregar o chunk na landing (`import()` em `requestIdleCallback` quando a seção de planos montar, ou no `pointerdown`/foco do "Contratar") | sugestão |
+| S3 | `frontend/src/components/PlanIntentNotice.tsx` (`dismiss`) | Usar o mesmo seletor do `useKeepFree` (`#conteudo h1`, depois `h1`) em vez de `h1[tabindex='-1']` global: evita pegar um `h1` fora do conteúdo se a casca ganhar outro | sugestão |
+| S4 | `frontend/src/components/PlanIntentNotice.tsx` | ≥ 1024 o mockup centraliza ícone e texto verticalmente (`align-items: center`); o código mantém `items-start` na `section`. Usar `lg:items-center`. Distância título→detalhe 4 px (mockup 2 px): irrelevante | sugestão |
+| S5 | `frontend/src/pages/ContractPlanPage.tsx` (estado `failed`) | A falha é ao **selecionar** a empresa, mas o título é "Não foi possível carregar suas empresas."; aceitável (o texto da §16.4 cobre "carregar"), mas o `ErrorState` poderia ter também "Seguir no Grátis" para ninguém ficar preso. `ul` e `section` rotulados pelo mesmo `h2` (rótulo repetido no leitor de tela): manter só no `ul` | sugestão |
+| S6 | `frontend/src/pages/ContractPlanPage.tsx` (carregando) | O `PageHeader` oculto usa "Preparando a contratação…" como `h1`, então o título da aba muda duas vezes; usar `documentTitle` "Para qual empresa?" desde o início | sugestão |
+
+### Pendências de verificação com leitor de tela (herdadas da T002)
+
+Continuam para a T028 (homologação): foco no título do aviso ao chegar do modal lido uma vez (NVDA
++ Chrome, TalkBack); "Seguir no Grátis" sem foco no `body`; `aria-label` de "Contratar"
+acompanhando a periodicidade.
+
+Totais: **2 correções obrigatórias** (O1, O2), **6 sugestões**, **5 desvios** (4 aceitos, 1
+recusado → O1). Nenhum token, cor ou ícone novo.

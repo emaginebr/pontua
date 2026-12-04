@@ -48,7 +48,10 @@ export interface AppPlanCardProps extends PlanCardCommonProps {
 /** Cartão da landing pública (components.md §14.6): sem "Plano atual", CTA é um link. */
 export interface PublicPlanCardProps extends PlanCardCommonProps {
   variant: "public";
-  /** Destino do CTA ("Criar conta") */
+  /**
+   * Destino do CTA ("Contratar" nos pagos, "Criar conta grátis" no Grátis): `signUpPathForPlan`
+   * (utils/planIntent) — planos pagos levam `?plano&periodo` (006, R-01), o Grátis vai a `/cadastro`
+   */
   to: string;
 }
 
@@ -304,11 +307,16 @@ const PublicPlanCard = ({ plan, period, to }: PublicPlanCardProps) => {
     </>
   );
 
-  const label = free ? t("landing:planCard.signUpFree") : t("landing:planCard.signUp");
+  // Pagos (006, §16.1): "Contratar", com plano e periodicidade no nome acessível (texto visível
+  // primeiro, WCAG 2.5.3); o nome muda junto com o seletor, sem anúncio próprio
+  const label = free ? t("landing:planCard.signUpFree") : t("landing:planCard.contract");
+  const ariaLabel = free
+    ? t("landing:planCard.signUpLabel", { label, plan: plan.name })
+    : t("landing:planCard.contractLabel", { plan: plan.name, period: t(`plano:periodsLower.${period}`) });
   const action = (
     <Link
       to={to}
-      aria-label={t("landing:planCard.signUpLabel", { label, plan: plan.name })}
+      aria-label={ariaLabel}
       className={buttonClasses({ variant: free ? "primary" : "secondary", fullWidth: true })}
     >
       {label}
