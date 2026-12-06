@@ -128,7 +128,13 @@ const StepPayment = () => {
       : "";
 
   const finish = (state: SignupPaymentState) => {
-    const next: DoneStepState = { payment: state, plan: choice?.plan, period: choice?.period ?? null };
+    const next: DoneStepState = {
+      payment: state,
+      plan: choice?.plan,
+      period: choice?.period ?? null,
+      // Cartão: o passo 6 mostra a linha "costumam ser confirmados em poucos minutos" (§18.4)
+      card: payment?.method === "creditCard" || undefined,
+    };
     navigate("/cadastro/concluir", { state: next });
   };
 
@@ -276,6 +282,9 @@ const StepPayment = () => {
             planLabel={planWithPeriod}
             waitText={t("cadastro:payment.waitText")}
             mode={overview.paymentMode}
+            // Cartão (§17.6/§18): a volta do Asaas segue para o passo 6
+            origin="signup"
+            companyId={companyId}
             onNewCharge={() => {
               setPayment(null);
               setChangeError(null);

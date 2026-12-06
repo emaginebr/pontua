@@ -13,6 +13,8 @@ export const COMPANY_STORAGE_KEY = "pontua:company";
 export const RETURN_TO_STORAGE_KEY = "pontua:returnTo";
 /** Token de convite a aceitar depois do login/cadastro (sessionStorage, research R-12). */
 export const PENDING_INVITE_STORAGE_KEY = "pontua:pendingInvite";
+/** Volta automática do Asaas depois do pagamento com cartão (components.md §18.4). */
+export const PAYMENT_RETURN_ROUTE = "/pagamento/retorno";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
@@ -198,6 +200,16 @@ export const resolvePostLoginPath = (from?: string | null, user?: UserInfo | nul
     return `/convite/${encodeURIComponent(invite)}`;
   }
   const signup = account ? pendingSignupPath(account) : null;
+  // Volta do Asaas com a sessão expirada: depois de entrar, a conferência do pagamento vem antes do
+  // passo pendente (só a partir do plano — validação e empresa vêm antes de qualquer cobrança)
+  if (
+    signup &&
+    from === PAYMENT_RETURN_ROUTE &&
+    signup !== SIGNUP_STEP_ROUTES.verify &&
+    signup !== SIGNUP_STEP_ROUTES.company
+  ) {
+    return from;
+  }
   if (signup) return signup;
   if (isLeadingIntent(readPlanIntent())) return CONTRACT_ROUTE;
   if (isSafeInternalPath(from) && !from.startsWith("/entrar") && !from.startsWith("/cadastro")) return from;

@@ -1,21 +1,31 @@
-import { useRef } from "react";
+import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Calendar, Clock, Copy, CreditCard, ExternalLink, FileText, ShieldCheck } from "lucide-react";
 import "../i18n/pagamento";
+import { useConnectivity } from "../hooks/useConnectivity";
 import type { PaymentDetailInfo } from "../types/payment";
 import { cn } from "../utils/cn";
 import { formatYmdNumeric } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
+import type { PaymentReturnOrigin } from "../utils/paymentReturn";
 import { formatCents } from "../utils/plan";
 import { buttonClasses } from "./buttonStyles";
 import { Button } from "./Button";
+import { CardRedirectModal } from "./CardRedirectModal";
 import { Notice } from "./Notice";
 
 export interface PaymentInstructionsProps {
   payment: PaymentDetailInfo;
   /** "Empresa mensal" (legenda abaixo do valor) */
   planLabel: string;
+  /**
+   * Cartão (components.md §18): onde a contratação começou — passo 5 do assistente (`signup`) ou
+   * troca de plano (`plan`). Decide o destino da página `/pagamento/retorno`
+   */
+  origin?: PaymentReturnOrigin;
+  /** Empresa da cobrança (registro de retorno do cartão) */
+  companyId?: number | null;
   className?: string;
 }
 
@@ -33,12 +43,22 @@ const CODE_BOX = "rounded-md bg-surface-2 px-3 py-2.5 font-mono text-body-sm bre
 
 /**
  * Instruções de pagamento (components.md §15.4): PIX (copia e cola antes do QR no celular; QR à
- * esquerda no computador), boleto (linha digitável + PDF) e cartão (fatura do Asaas em nova aba —
- * nenhum campo de cartão existe no Pontua, FR-023). Sem estado próprio além da cópia.
+ * esquerda no computador), boleto (linha digitável + PDF) e cartão (§18.1: botão que abre o
+ * `CardRedirectModal` e sai para a fatura do Asaas na mesma aba, com volta automática para
+ * `/pagamento/retorno` — nenhum campo de cartão existe no Pontua, FR-023).
  */
-export const PaymentInstructions = ({ payment, planLabel, className }: PaymentInstructionsProps) => {
+export const PaymentInstructions = ({
+  payment,
+  planLabel,
+  origin = "plan",
+  companyId = null,
+  className,
+}: PaymentInstructionsProps) => {
   const { t } = useTranslation();
+  const { isOnline } = useConnectivity();
   const codeRef = useRef<HTMLParagraphElement>(null);
+  const [cardDialogOpen, setCardDialogOpen] = useState(false);
+  const cardOfflineId = useId();
   const value = formatCents(payment.amountCents);
 
   /** Copia; sem área de transferência, seleciona o código para o usuário copiar. */
@@ -177,17 +197,33 @@ export const PaymentInstructions = ({ payment, planLabel, className }: PaymentIn
           {t("pagamento:instructions.cardNoticeText")}
         </Notice>
         {payment.invoiceUrl && (
-          <a
-            href={payment.invoiceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClasses({ variant: "primary", fullWidth: true })}
-          >
-            <CreditCard aria-hidden="true" className="size-5" />
-            {t("pagamento:instructions.cardPay")}
-            <ExternalLink aria-hidden="true" className="size-4" />
-            {newTab}
-          </a>
+          <>
+            <Button
+              fullWidth
+              aria-haspopup="dialog"
+              aria-disabled={!isOnline || undefined}
+              aria-describedby={!isOnline ? cardOfflineId : undefined}
+              icon={<CreditCard aria-hidden="true" className="size-5" />}
+              onClick={() => {
+                if (isOnline) setCardDialogOpen(true);
+              }}
+            >
+              {t("pagamento:instructions.cardPay")}
+            </Button>
+            {!isOnline && (
+              <p id={cardOfflineId} className="text-caption text-muted">
+                {t("comum:availableOnline")}
+              </p>
+            )}
+            <CardRedirectModal
+              open={cardDialogOpen}
+              onOpenChange={setCardDialogOpen}
+              payment={payment}
+              planLabel={planLabel}
+              origin={origin}
+              companyId={companyId}
+            />
+          </>
         )}
         <p className="text-caption text-muted">{t("pagamento:instructions.cardHint")}</p>
       </div>

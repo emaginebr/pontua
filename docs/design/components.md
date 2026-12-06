@@ -1430,7 +1430,8 @@ validados (§0, §7, §8, §13). Ícones novos do lucide: `QrCode`, `Barcode`, `
 `Receipt`, `FileText` (os demais já existem: `CreditCard`, `Lock`, `ShieldCheck`, `Hourglass`,
 `Copy`, `Pencil`, `FlaskConical`). Textos no namespace i18n novo `pagamento` (e ajustes em
 `plano`, `ponto`, `empresa`). **Nenhum campo de cartão existe no Pontua**: o cartão é digitado
-só na fatura do Asaas, aberta em nova aba (FR-023).
+só na fatura do Asaas, aberta em nova aba (FR-023). **Atualização (§18):** a fatura do cartão
+passa a abrir na mesma aba, depois de um aviso, com retorno automático para `/pagamento/retorno`.
 
 ### 15.0 Decisões visuais
 
@@ -1546,7 +1547,8 @@ Props: `payment: PaymentDetailInfo`, `onConfirmed`. Título `h3` por meio; valor
 - `body-sm`: `Calendar` 16 + "Vence em 06/12/2026." + `caption text-muted` "Depois de pago, o banco
   leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado."
 
-**Cartão de crédito** (`invoiceUrl`)
+**Cartão de crédito** (`invoiceUrl`) — **substituído pela §18.1** (botão abre o aviso da §18.2 e
+a fatura abre na mesma aba, com retorno automático para `/pagamento/retorno`). Texto original:
 - `Notice info` com `ShieldCheck`: "**Você vai digitar o cartão no ambiente seguro do Asaas.** O
   Pontua não vê nem guarda os dados do cartão."
 - `primary` `CreditCard` **"Pagar com cartão"** (link `target="_blank" rel="noopener"`, `ExternalLink`
@@ -1678,6 +1680,7 @@ em cache, "Pagar agora" `aria-disabled` + "Disponível com conexão".
   na primeira exibição do banner; `role="status" aria-live="polite"` no estado vivo do pagamento
   (um texto por mudança, sem repetir a cada consulta); `role="note"` no aviso de ambiente.
 - Links que abrem nova aba: ícone `ExternalLink` + "(abre em nova aba)" no nome acessível.
+  "Pagar com cartão" deixou de abrir nova aba (§18.1): sem `ExternalLink`, aviso antes de sair.
 - QR: `alt` com o valor; o código copiável é a alternativa textual equivalente.
 - Movimento: nenhum spinner contínuo na espera; transições de passo sem animação de deslize com
   `prefers-reduced-motion`.
@@ -2354,6 +2357,10 @@ nesta página (T019). Sem `Dialog`, sem "Passo X de Y" interno.
 
 Demais textos: os da §15 e `pagamento.welcome.*` (§16.5), sem mudança.
 
+**Cartão (§18):** na seção C, "Pagar com cartão" abre o `CardRedirectModal` (§18.2) e sai para o
+Asaas na mesma aba; a volta cai em `/pagamento/retorno` com este layout no passo 5 (§18.4), que
+segue sozinha para o passo 6 com o selo "Confirmado" ou "Aguardando pagamento".
+
 ### 17.7 Passo 6 — Concluir (`/cadastro/concluir`)
 
 | Parte | Especificação |
@@ -2547,3 +2554,198 @@ convite **ativo** com email), antes de "Revogar": `tertiary sm` `Mail` **"Reenvi
 - **Movimento**: só spinners de carregamento, parados com `prefers-reduced-motion`.
 - **Privacidade**: o token de redefinição sai da URL ao montar a página; o código nunca é guardado
   no `localStorage`.
+
+## 18. Cartão com retorno automático do Asaas
+
+Ajuste das §15.4 e §17.6 · mockup [`screens/card-return.html`](./screens/card-return.html)
+(360 e 1280 px). O backend passa a pedir ao Asaas o redirecionamento automático para
+`https://pontua.site/pagamento/retorno` depois do pagamento com cartão. Com isso, a fatura do Asaas
+**deixa de abrir em nova aba**: o cliente sai do Pontua na mesma aba, paga e volta sozinho.
+
+A direção continua **Expediente**. **Nenhum token novo e nenhum ícone novo** (todos já estão no
+sprite: `ShieldCheck`, `Lock`, `ArrowLeftRight`, `CreditCard`, `LoaderCircle`, `CircleX`, `Receipt`,
+`CloudOff`, `ChevronLeft`). Textos no namespace `pagamento`, exceto onde a chave indicada é de
+`cadastro`. A coluna "Chave sugerida" é só sugestão; o `react-developer` pode ajustar os nomes,
+nunca os textos. `{value}` = valor formatado ("R$ 99,90"); `{plan}` = nome + periodicidade em
+minúscula ("Empresa mensal").
+
+### 18.0 Decisões visuais
+
+| Decisão | Motivo |
+|---|---|
+| Aviso **antes** de sair do Pontua, num diálogo de confirmação (`ConfirmModal`, §8.2) | sair do app na mesma aba é mudança de contexto (WCAG 3.2.5): a pessoa precisa saber para onde vai e que vai voltar. O aviso no corpo das instruções continua, mas o diálogo é o último ponto antes de sair |
+| Três frases curtas com ícone, uma por ideia (ambiente seguro, privacidade, volta) | quem paga lê por varredura; cada linha responde a uma dúvida ("é seguro?", "vocês veem meu cartão?", "como eu volto?") |
+| Primária com `Lock`, sem `ExternalLink` | não abre nova aba; o cadeado reforça "ambiente seguro" |
+| No `PlanChangeModal`, o diálogo abre **por cima** da folha (diálogo aninhado do Radix) | trocar o conteúdo da folha perderia o passo 4 se a pessoa tocar "Voltar"; o diálogo aninhado é curto e fecha devolvendo o foco a "Pagar com cartão" |
+| Página de retorno **sem botão** enquanto confere (até 30 s) e navegação automática no fim | a pessoa já pagou; não há decisão a tomar. Um botão "Continuar" ali seria só atrito |
+| Spinner `LoaderCircle` na conferência, mesmo com a regra "sem spinner por minutos" da §15.0 | a espera tem teto de 30 s e a pessoa está olhando a tela; parado com `prefers-reduced-motion` |
+| No assistente, a página de retorno usa o `SignupLayout` com o **passo 5 "Agora"** | o pagamento ainda não terminou do ponto de vista do cadastro; o passo 6 só aparece quando a conferência acaba |
+| Fora do assistente, a página usa o `BareLayout` (barra com logo e "Minha conta") | é uma tela de passagem; o menu completo convidaria a sair antes da conferência |
+
+### 18.1 PaymentInstructions — cartão (substitui o bloco "Cartão de crédito" da §15.4)
+
+| Parte | Especificação |
+|---|---|
+| Valor | sem mudança (`captionCardMonthly`/`captionCardYearly`) |
+| Aviso | `Notice info` `ShieldCheck`, **sem mudança de texto**: "**Você vai digitar o cartão no ambiente seguro do Asaas.** O Pontua não vê nem guarda os dados do cartão." |
+| Botão | `primary` `w-full` `CreditCard` **"Pagar com cartão"**. Passa a ser **`button`** (não mais `a target="_blank"`), com `aria-haspopup="dialog"`. Sai o `ExternalLink` e sai o `sr-only` "(abre em nova aba)": o nome acessível é só "Pagar com cartão". Abre o `CardRedirectModal` (§18.2) |
+| Dica (`caption text-muted`) | **texto novo**: "Ao concluir o pagamento, o Asaas traz você de volta ao Pontua. As renovações serão cobradas automaticamente neste cartão." |
+| Sem `invoiceUrl` | botão omitido (como hoje) |
+| Sem conexão | botão `aria-disabled` + `aria-describedby` → `caption` "Disponível com conexão" (padrão §0) |
+| Estado vivo | `PaymentStatusLive` (§15.4) continua igual, abaixo das instruções: se a pessoa voltar pelo "voltar" do navegador sem pagar, a cobrança segue aguardando |
+
+PIX, boleto e o caso "fatura genérica" (PIX/boleto sem instruções) **não mudam**: continuam em nova
+aba com `ExternalLink` + "(abre em nova aba)". A chave `pagamento.instructions.newTab` continua em
+uso por eles e por "Ver fatura" (§15.7).
+
+| Chave | Texto |
+|---|---|
+| `pagamento.instructions.cardHint` (**alterada**) | Ao concluir o pagamento, o Asaas traz você de volta ao Pontua. As renovações serão cobradas automaticamente neste cartão. |
+| `pagamento.instructions.cardPay` | Pagar com cartão (sem mudança) |
+| `pagamento.instructions.cardNoticeStrong` / `cardNoticeText` | sem mudança |
+
+### 18.2 CardRedirectModal (aviso antes de sair para o Asaas)
+
+Composição: **`ConfirmModal`** (§8.2) com `variant="primary"`, `confirmIcon={Lock}`,
+`cancelLabel` "Voltar", `confirmLoadingLabel` "Abrindo o Asaas…" e a lista abaixo em `children`.
+Props sugeridas: `open`, `onOpenChange`, `payment: PaymentDetailInfo` (usa `invoiceUrl`,
+`amountCents`, `paymentId`), `planLabel`, `origin: "signup" | "plan"`.
+
+| Parte | Especificação |
+|---|---|
+| Título (`Dialog.Title`, `h2`) | **"Pagar no ambiente seguro do Asaas"** |
+| Descrição (`Dialog.Description`, `body`) | "Você vai sair do Pontua por alguns instantes para pagar **{value}** ({plan})." — valor `tabular-nums` |
+| Lista (`ul`, `gap-3`, sem marcador) | três `li` em grade `20px 1fr`, ícone 20 px `text-primary` `aria-hidden` + `body-sm text-text`: `ShieldCheck` "Você vai digitar o cartão no ambiente seguro do Asaas." · `Lock` "O Pontua não vê nem guarda os dados do cartão." · `ArrowLeftRight` "Ao concluir, você volta automaticamente ao Pontua." A lista fica numa caixa `surface-2` `rounded-md` padding 12/14 |
+| Nota (`caption text-muted`) | "Se desistir, use o botão voltar do navegador. A cobrança continua em aberto." |
+| Rodapé | `primary` `Lock` **"Ir para o pagamento seguro"** · `secondary` **"Voltar"**. < 1024: empilhados `w-full`, primária **em cima**; ≥ 1024: lado a lado à direita, primária à direita (regra §8.2) |
+| Fechar | `X` 44 px "Fechar", `Esc` e toque no scrim fecham = "Voltar". Nada é gravado |
+| Foco inicial | **"Ir para o pagamento seguro"** (`variant="primary"` da §8.2). Ao fechar, foco volta a "Pagar com cartão" |
+| < 1024 | folha inferior (§8.1) com alça; altura do conteúdo (cabe sem rolagem em 360 × 640); rodapé com `padding-bottom` safe-area |
+| ≥ 1024 | diálogo central 480 px |
+| Aninhado (`/empresa/plano`, passo 4 do `PlanChangeModal`) | segundo `Modal` por cima da folha do passo 4: scrim próprio sobre a folha, `z` acima dela. `Esc` fecha **só** o diálogo de cima. No passo 5 do assistente (página) é um modal comum |
+
+**Confirmar** ("Ir para o pagamento seguro"):
+1. Grava o registro de retorno (§18.3) em `localStorage`.
+2. Estado carregando: botão "Abrindo o Asaas…" com `LoaderCircle` (`aria-busy`), "Voltar", `X` e
+   `Esc` desabilitados (como "Gerando cobrança…" da §15.5).
+3. `window.location.assign(invoiceUrl)` — **mesma aba**. A promise do `onConfirm` não resolve (a
+   página sai).
+4. Voltando pelo "voltar" do navegador (página restaurada do *bfcache*, `pageshow` com
+   `persisted=true`): fechar o diálogo e limpar o carregando; o registro de retorno fica (vale até
+   expirar).
+
+| Chave sugerida | Texto |
+|---|---|
+| `pagamento.cardRedirect.title` | Pagar no ambiente seguro do Asaas |
+| `pagamento.cardRedirect.description` | Você vai sair do Pontua por alguns instantes para pagar <strong>{{value}}</strong> ({{plan}}). |
+| `pagamento.cardRedirect.secure` | Você vai digitar o cartão no ambiente seguro do Asaas. |
+| `pagamento.cardRedirect.privacy` | O Pontua não vê nem guarda os dados do cartão. |
+| `pagamento.cardRedirect.comeBack` | Ao concluir, você volta automaticamente ao Pontua. |
+| `pagamento.cardRedirect.giveUp` | Se desistir, use o botão voltar do navegador. A cobrança continua em aberto. |
+| `pagamento.cardRedirect.confirm` | Ir para o pagamento seguro |
+| `pagamento.cardRedirect.confirming` | Abrindo o Asaas… |
+| `pagamento.cardRedirect.back` | Voltar |
+
+### 18.3 Registro de retorno (sugestão para o `react-developer`)
+
+O Asaas não devolve na URL de retorno nada que identifique a contratação; a página depende de um
+registro local gravado ao confirmar o diálogo. Sugestão: `localStorage` **`pontua:paymentReturn`**
+= `{ paymentId, companyId, origin: "signup" | "plan", planCode, billingPeriod, createdAt }`,
+válido por **2 h**. É lido e **apagado** pela página de retorno em qualquer desfecho; registro
+vencido ou de outra empresa sem acesso = "sem informação" (§18.4, estado E). Sem dados de cartão,
+nada sensível (o `paymentId` já é visível na lista de cobranças).
+
+`localStorage` e não `sessionStorage`: no PWA instalado, alguns sistemas abrem a volta do Asaas
+numa aba do navegador e não na janela do app. Mesmo assim, em iOS o armazenamento do app instalado
+e o do Safari são separados — por isso o estado E existe e não é tratado como erro.
+
+### 18.4 PaymentReturnPage (`/pagamento/retorno`)
+
+Rota autenticada (sem sessão → guarda atual leva a `/entrar` e volta para cá). Chunk fora do
+precache, como as demais telas de pagamento. Layout pelo registro: `origin = "signup"` →
+**`SignupLayout`** com `step={5}` (passo 5 "Agora", §17.1); `origin = "plan"` ou sem registro →
+**`BareLayout`**. Conteúdo alinhado à esquerda, largura do `pub-card` (480 px) / `max-w-form`.
+
+**Conferência**: `GET payments/{paymentId}` na hora e depois a cada **3 s**, por até **30 s** de
+tela visível (pausa com `document.visibilityState = "hidden"` e sem conexão; retoma ao voltar).
+Erro de rede/5xx numa consulta: ignora e tenta na próxima. Nenhuma consulta altera texto na tela.
+
+| Situação da cobrança | Desfecho |
+|---|---|
+| `confirmed` | **Assistente**: `navigate("/cadastro/concluir", { replace: true })` com o selo **Confirmado** (§17.7). **Plano**: recarrega `PlanOverview` e a empresa ativa; `navigate("/empresa/plano", { replace: true })` + toast `success` (abaixo) |
+| `pending` depois de 30 s (ou todas as consultas falharam) | **Assistente**: `/cadastro/concluir` com o selo **Aguardando pagamento** + `Notice warning` atual + linha de cartão (abaixo). **Plano**: `/empresa/plano` + toast `warning` (abaixo); o bloco "Cobrança pendente" (§15.6) mostra a cobrança |
+| `declined` | estado **C — Não aprovado** nesta página |
+| `canceled`, `overdue`, `refunded` | estado **D — Cobrança não vale mais** nesta página |
+| `404`/`403` da cobrança, registro ausente ou vencido | estado **E — Sem informação** nesta página |
+
+**Estados da página**
+
+| Estado | Ícone (círculo 72 px, `aria-hidden`) | Título `h1` | Texto | Ações |
+|---|---|---|---|---|
+| **A. Conferindo** (0–12 s) | `primary-soft` + `LoaderCircle` 40 `primary` girando (`motion-reduce:animate-none`) | **"Confirmando seu pagamento…"** | `body`: "Estamos conferindo com o Asaas se o pagamento de **{plan}** foi aprovado." · `caption text-muted` (região viva, abaixo): "Isso leva só alguns segundos. Não feche esta tela." | nenhuma |
+| **B. Conferindo, demorando** (12–30 s) | igual | igual | igual; a região viva troca **uma vez** para "Ainda estamos conferindo. Falta pouco." | nenhuma |
+| **A/B sem conexão** | igual, ícone parado | igual | no lugar da região viva, `Notice offline` `CloudOff`: "Sem conexão. A confirmação continua quando a internet voltar." (o tempo pausa) | nenhuma |
+| **C. Não aprovado** | `danger-soft` + `CircleX` 40 `danger` | **"O pagamento não foi aprovado"** | assistente: "O Asaas não aprovou o pagamento com este cartão. A empresa continua no plano Grátis." · plano: "O Asaas não aprovou o pagamento com este cartão. Seu plano não mudou." + `caption text-muted` "Confira os dados do cartão ou escolha PIX ou boleto." | assistente: `primary` `RefreshCw` **"Tentar de novo"** (→ `/cadastro/pagamento`, seção B) · `tertiary` **"Pagar depois"** (→ `/cadastro/concluir` com "Pendente"). Plano: `primary` `RefreshCw` **"Tentar de novo"** (→ `/empresa/plano`) |
+| **D. Cobrança não vale mais** | `danger-soft` + `CircleX` 40 `danger` | **"Esta cobrança não vale mais"** | "Ela foi cancelada ou venceu antes da confirmação. Gere uma nova para continuar." | iguais ao estado C |
+| **E. Sem informação** | `primary-soft` + `Receipt` 40 `primary` | **"Não encontramos este pagamento"** | "Não conseguimos ligar esta volta do Asaas a uma contratação feita neste aparelho. Se você pagou, a confirmação aparece na tela do plano em alguns minutos." + `caption text-muted` "O Asaas também envia o comprovante para o email de cobrança." | `primary` **"Ver meu plano"** (→ `/empresa/plano`). Se o usuário ainda está no assistente (onboarding pendente): **"Voltar ao cadastro"** (→ `/cadastro/pagamento`) no lugar |
+
+Ordem no DOM e na tela: círculo → `h1` → texto → região viva/aviso → ações. Botões `w-full` < 1024;
+≥ 1024 com largura do conteúdo, alinhados à esquerda.
+
+**Toasts em `/empresa/plano`** (sonner, §8.3):
+
+| Desfecho | Tipo | Título | Descrição |
+|---|---|---|---|
+| Confirmado | `success` (4 s) | Pagamento confirmado. (`pagamento.confirmed.announce`) | Plano alterado para {plan}. (`pagamento.confirmed.planChanged`, só o nome do plano) |
+| Aguardando | `warning` (6 s) | Ainda não recebemos a confirmação do pagamento. | O plano muda assim que o Asaas confirmar. Acompanhe em Cobrança pendente. |
+
+**`/cadastro/concluir` aguardando, vindo do cartão**: abaixo do `Notice warning` da §17.7, linha
+`caption text-muted`: "Pagamentos com cartão costumam ser confirmados em poucos minutos."
+
+| Chave sugerida | Texto |
+|---|---|
+| `pagamento.return.checkingTitle` | Confirmando seu pagamento… |
+| `pagamento.return.checkingText` | Estamos conferindo com o Asaas se o pagamento de <strong>{{plan}}</strong> foi aprovado. |
+| `pagamento.return.checkingHint` | Isso leva só alguns segundos. Não feche esta tela. |
+| `pagamento.return.checkingSlow` | Ainda estamos conferindo. Falta pouco. |
+| `pagamento.return.offline` | Sem conexão. A confirmação continua quando a internet voltar. |
+| `pagamento.return.declinedTitle` | O pagamento não foi aprovado |
+| `pagamento.return.declinedSignup` | O Asaas não aprovou o pagamento com este cartão. A empresa continua no plano Grátis. |
+| `pagamento.return.declinedPlan` | O Asaas não aprovou o pagamento com este cartão. Seu plano não mudou. |
+| `pagamento.return.declinedHint` | Confira os dados do cartão ou escolha PIX ou boleto. |
+| `pagamento.return.invalidTitle` | Esta cobrança não vale mais |
+| `pagamento.return.invalidText` | Ela foi cancelada ou venceu antes da confirmação. Gere uma nova para continuar. |
+| `pagamento.return.retry` | Tentar de novo |
+| `pagamento.return.unknownTitle` | Não encontramos este pagamento |
+| `pagamento.return.unknownText` | Não conseguimos ligar esta volta do Asaas a uma contratação feita neste aparelho. Se você pagou, a confirmação aparece na tela do plano em alguns minutos. |
+| `pagamento.return.unknownHint` | O Asaas também envia o comprovante para o email de cobrança. |
+| `pagamento.return.seePlan` | Ver meu plano |
+| `pagamento.return.backToSignup` | Voltar ao cadastro |
+| `pagamento.return.pendingToastTitle` | Ainda não recebemos a confirmação do pagamento. |
+| `pagamento.return.pendingToastText` | O plano muda assim que o Asaas confirmar. Acompanhe em Cobrança pendente. |
+| `cadastro.done.cardPendingHint` | Pagamentos com cartão costumam ser confirmados em poucos minutos. |
+| `cadastro.payment.payLater` | Pagar depois (já existe, reaproveitada no estado C) |
+
+### 18.5 Acessibilidade (Princípio IX)
+
+- **Mudança de contexto avisada** (WCAG 3.2.5): sair para o Asaas só acontece pela ação explícita
+  "Ir para o pagamento seguro", depois de um diálogo que diz para onde vai e como volta.
+- **Diálogo**: `Dialog.Title` e `Dialog.Description` ligados; lista com ícones `aria-hidden` (o texto
+  diz tudo); foco preso; foco inicial na primária; `Esc`/`X`/scrim = "Voltar"; foco volta a
+  "Pagar com cartão". Aninhado: `Esc` fecha só o de cima. Carregando: `aria-busy` no botão e
+  fechamento desabilitado.
+- **Página de retorno — anúncios sem repetição**: ao montar, foco no `h1` (`tabIndex=-1`), que já
+  é lido ("Confirmando seu pagamento…"). A `caption` abaixo é `p role="status" aria-live="polite"
+  aria-atomic="true"` **renderizada já com o texto inicial** (não é anunciada ao aparecer) e muda
+  **no máximo uma vez** ("Ainda estamos conferindo. Falta pouco."). As consultas a cada 3 s nunca
+  tocam no DOM. Sem contagem regressiva, sem barra de progresso.
+- **Desfechos**: navegação → o destino se anuncia (assistente: foco no `h1` "Tudo pronto"; plano:
+  toast na região `aria-live` do sonner e foco no título "Seu plano", como no fechamento do modal da
+  §15.4). Estados C/D/E trocam o conteúdo e movem o foco para o novo `h1`; **sem** `role="alert"`
+  (a pessoa está olhando a tela; o foco basta).
+- **Nada só por cor**: cada estado tem título escrito + ícone de forma diferente (`LoaderCircle`,
+  `CircleX`, `Receipt`).
+- **Movimento**: `LoaderCircle` gira só sem `prefers-reduced-motion`; nada mais se move.
+- **Alvos**: botões 48 px (`h-control`); `X` 44 px.
+- **Contraste**: só combinações já validadas na §15.10/REVIEW (texto `text` sobre `surface-2`,
+  `primary` sobre `primary-soft`, `danger` sobre `danger-soft`, `caption text-muted` sobre `bg`).

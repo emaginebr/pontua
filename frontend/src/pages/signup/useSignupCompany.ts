@@ -12,6 +12,8 @@ export interface DoneStepState {
   payment: SignupPaymentState;
   plan?: PlanCode;
   period?: BillingPeriod | null;
+  /** Cobrança gerada no cartão (aguardando: linha `cadastro.done.cardPendingHint`, §18.4) */
+  card?: boolean;
 }
 
 export interface SignupCompany {

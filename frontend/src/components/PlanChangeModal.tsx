@@ -628,6 +628,9 @@ export const PlanChangeModal = ({
       planLabel={currentPayment ? withPeriod(currentPayment.plan, currentPayment.billingPeriod) : ""}
       waitText={welcome ? t("pagamento:welcome.waitText") : t("pagamento:wait.text")}
       mode={overview.paymentMode}
+      // Cartão (§18): a volta do Asaas cai em `/pagamento/retorno` e segue para `/empresa/plano`
+      origin="plan"
+      companyId={activeCompany?.companyId ?? null}
       onNewCharge={
         target && currentPayment?.kind !== "renewal"
           ? () => {

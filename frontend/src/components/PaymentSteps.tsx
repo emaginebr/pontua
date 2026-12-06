@@ -6,6 +6,7 @@ import type { PaymentPollingState } from "../hooks/usePaymentPolling";
 import type { PaymentInfo, PaymentMethod } from "../types/payment";
 import type { PaymentMode } from "../types/plan";
 import { isInvalidPayment, shownPaymentOf } from "../utils/payment";
+import type { PaymentReturnOrigin } from "../utils/paymentReturn";
 import { formatCents } from "../utils/plan";
 import { Button } from "./Button";
 import { LoadingState } from "./LoadingState";
@@ -77,6 +78,10 @@ export interface PaymentWaitStepProps {
   mode: PaymentMode;
   /** "Gerar nova cobrança" quando a cobrança não vale mais (omitido = sem a ação) */
   onNewCharge?: () => void;
+  /** Cartão (§18): origem da contratação, para a página `/pagamento/retorno` */
+  origin: PaymentReturnOrigin;
+  /** Empresa da cobrança (registro de retorno do cartão) */
+  companyId: number | null;
 }
 
 /**
@@ -84,14 +89,23 @@ export interface PaymentWaitStepProps {
  * que não vale mais ou a caixa de espera (`role="status"`, um texto só — não anuncia a cada
  * consulta).
  */
-export const PaymentWaitStep = ({ payment, polling, planLabel, waitText, mode, onNewCharge }: PaymentWaitStepProps) => {
+export const PaymentWaitStep = ({
+  payment,
+  polling,
+  planLabel,
+  waitText,
+  mode,
+  onNewCharge,
+  origin,
+  companyId,
+}: PaymentWaitStepProps) => {
   const { t } = useTranslation();
   const shownPayment = shownPaymentOf(polling.detail, payment);
   const invalid = polling.detail !== null && isInvalidPayment(polling.detail);
   return (
     <>
       {shownPayment ? (
-        <PaymentInstructions payment={shownPayment} planLabel={planLabel} />
+        <PaymentInstructions payment={shownPayment} planLabel={planLabel} origin={origin} companyId={companyId} />
       ) : polling.error ? (
         <Notice variant="danger" role="alert">
           <p>{t("pagamento:instructions.loadError")}</p>

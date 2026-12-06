@@ -143,6 +143,10 @@ const StepDone = () => {
               {t("cadastro:done.pendingNotice")}
             </Notice>
           )}
+          {payment === "waiting" && navState?.card === true && (
+            // Volta do cartão ainda sem confirmação (components.md §18.4)
+            <p className="text-caption text-muted">{t("cadastro:done.cardPendingHint")}</p>
+          )}
 
           <section aria-labelledby="cadastro-proximos" className="flex flex-col gap-2">
             <h2 id="cadastro-proximos" className="text-title-sm text-text">

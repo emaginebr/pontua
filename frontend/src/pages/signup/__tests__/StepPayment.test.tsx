@@ -131,7 +131,8 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
 
     expect(await screen.findByRole("heading", { level: 2, name: title })).toBeInTheDocument();
     expect(api.requestsTo(CHANGE_URL, "POST")[0]?.body).toMatchObject({ paymentMethod: method });
-    expect(await screen.findByRole(method === "creditCard" ? "link" : "button", { name: new RegExp(action) })).toBeInTheDocument();
+    // Cartão (§18.1): botão que abre o aviso antes de sair para o Asaas (não é mais link em nova aba)
+    expect(await screen.findByRole("button", { name: new RegExp(action) })).toBeInTheDocument();
   });
 
   it("pagamento recusado: aviso com saída pelo Grátis e \"Tentar de novo\"", async () => {

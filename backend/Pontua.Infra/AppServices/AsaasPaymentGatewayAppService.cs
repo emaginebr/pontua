@@ -16,15 +16,23 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
 {
     public const string NO_FIRST_PAYMENT_MESSAGE = "O Asaas não gerou a primeira cobrança da assinatura.";
 
+    /// <summary>Rota do frontend que recebe o cliente de volta da fatura do Asaas.</summary>
+    public const string PAYMENT_RETURN_PATH = "/pagamento/retorno";
+
+    private static readonly string[] CALLBACK_ERROR_MARKERS =
+        { "callback", "successUrl", "domínio", "dominio", "domain" };
+
     private readonly IAsaasAppService _asaas;
     private readonly AsaasSettings _settings;
+    private readonly AppSettings _appSettings;
     private readonly ILogger<AsaasPaymentGatewayAppService> _logger;
 
     public AsaasPaymentGatewayAppService(IAsaasAppService asaas, IOptions<AsaasSettings> settings,
-        ILogger<AsaasPaymentGatewayAppService> logger)
+        IOptions<AppSettings> appSettings, ILogger<AsaasPaymentGatewayAppService> logger)
     {
         _asaas = asaas;
         _settings = settings.Value;
+        _appSettings = appSettings.Value;
         _logger = logger;
     }
 
@@ -68,7 +76,7 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
         if (string.IsNullOrWhiteSpace(request.CustomerId))
             throw new ArgumentException("Cliente do Asaas obrigatório na assinatura.", nameof(request));
 
-        var subscription = await _asaas.CreateSubscriptionAsync(new AsaasSubscriptionRequest
+        var subscription = await CreateSubscriptionWithCallbackFallbackAsync(new AsaasSubscriptionRequest
         {
             Customer = request.CustomerId,
             BillingType = AsaasMapping.ToBillingType(request.Method),
@@ -76,8 +84,9 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
             NextDueDate = AsaasMapping.FormatDate(request.NextDueDate),
             Cycle = AsaasMapping.ToCycle(request.BillingPeriod),
             Description = request.Description,
-            ExternalReference = GatewayCodes.CompanyReference(request.CompanyId)
-        });
+            ExternalReference = GatewayCodes.CompanyReference(request.CompanyId),
+            Callback = BuildCallback()
+        }, request.CompanyId);
 
         List<AsaasPaymentInfo> payments;
         try
@@ -179,6 +188,75 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
     /// <summary>O Asaas renova pela assinatura recorrente (R-03): nada a cobrar na virada.</summary>
     public Task<GatewayPaymentInfo?> ChargeRenewalAsync(GatewaySubscriptionRequest request) =>
         Task.FromResult<GatewayPaymentInfo?>(null);
+
+    /// <summary>
+    /// Cria a assinatura; se o Asaas recusar (400) por causa do <c>callback</c> — ex.: domínio não cadastrado nos dados
+    /// comerciais da conta —, registra um aviso (só códigos) e repete uma única vez sem o <c>callback</c>, para o
+    /// redirecionamento opcional não derrubar o pagamento. Outros 400 seguem como recusa.
+    /// </summary>
+    private async Task<AsaasSubscriptionInfo> CreateSubscriptionWithCallbackFallbackAsync(AsaasSubscriptionRequest body, long companyId)
+    {
+        try
+        {
+            return await _asaas.CreateSubscriptionAsync(body);
+        }
+        catch (AsaasException ex) when (body.Callback != null && IsCallbackRejection(ex))
+        {
+            _logger.LogWarning(
+                "Asaas recusou o callback de retorno da assinatura da empresa {CompanyId} (códigos {Codes}); " +
+                "verifique o domínio cadastrado na conta Asaas. Repetindo sem o callback.",
+                companyId, string.Join(",", ex.ErrorCodes));
+            return await _asaas.CreateSubscriptionAsync(new AsaasSubscriptionRequest
+            {
+                Customer = body.Customer,
+                BillingType = body.BillingType,
+                Value = body.Value,
+                NextDueDate = body.NextDueDate,
+                Cycle = body.Cycle,
+                Description = body.Description,
+                ExternalReference = body.ExternalReference,
+                Callback = null
+            });
+        }
+    }
+
+    /// <summary>400 do Asaas cujo código ou descrição cita <c>callback</c>, <c>successUrl</c> ou domínio.</summary>
+    public static bool IsCallbackRejection(AsaasException ex)
+    {
+        if (ex.StatusCode != System.Net.HttpStatusCode.BadRequest)
+            return false;
+
+        var texts = ex.ErrorCodes.Append(ex.Description ?? string.Empty);
+        return texts.Any(text => CALLBACK_ERROR_MARKERS.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>
+    /// <c>{App:FrontendBaseUrl}/pagamento/retorno</c> com <c>autoRedirect</c>, ou nulo (campo omitido) quando desligado
+    /// por <c>Asaas:RedirectAfterPayment</c>, quando a URL não é absoluta <c>https</c> (ex.: dev em <c>http://localhost</c>)
+    /// ou passa de 255 caracteres.
+    /// </summary>
+    public AsaasCallbackInfo? BuildCallback()
+    {
+        if (!_settings.RedirectAfterPayment)
+            return null;
+
+        var successUrl = BuildSuccessUrl(_appSettings.FrontendBaseUrl);
+        return successUrl == null ? null : new AsaasCallbackInfo { SuccessUrl = successUrl, AutoRedirect = true };
+    }
+
+    /// <summary>URL de retorno válida para o Asaas (absoluta, https, até 255 caracteres) ou nulo.</summary>
+    public static string? BuildSuccessUrl(string? frontendBaseUrl)
+    {
+        var baseUrl = (frontendBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        if (baseUrl.Length == 0)
+            return null;
+
+        var url = baseUrl + PAYMENT_RETURN_PATH;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return null;
+
+        return url.Length <= AsaasCallbackInfo.SUCCESS_URL_MAX_LENGTH ? url : null;
+    }
 
     private async Task TryDeleteSubscriptionAsync(string subscriptionId)
     {

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { PaymentInstructions } from "../PaymentInstructions";
 import { Toaster } from "../Toaster";
+import { ConnectivityProvider } from "../../Contexts/ConnectivityContext";
 import { PIX_PAYLOAD, paymentDetail } from "../../test/fixtures";
 import type { PaymentDetailInfo } from "../../types/payment";
 import { formatCents } from "../../utils/plan";
@@ -10,10 +11,10 @@ import { formatCents } from "../../utils/plan";
 const setup = (payment: PaymentDetailInfo) => {
   const user = userEvent.setup();
   const view = render(
-    <>
-      <PaymentInstructions payment={payment} planLabel="Empresa mensal" />
+    <ConnectivityProvider>
+      <PaymentInstructions payment={payment} planLabel="Empresa mensal" companyId={3} />
       <Toaster />
-    </>,
+    </ConnectivityProvider>,
   );
   return { user, view };
 };
@@ -70,15 +71,21 @@ describe("PaymentInstructions", () => {
     expect(await screen.findByText("Linha digitável copiada.")).toBeInTheDocument();
   });
 
-  it("cartão: nenhum campo de cartão; \"Pagar com cartão\" abre a fatura do Asaas em nova aba", async () => {
+  it("cartão (§18.1): nenhum campo de cartão; \"Pagar com cartão\" é botão de diálogo, sem nova aba", async () => {
     const { view } = setup(paymentDetail({ method: "creditCard" }));
 
     expect(view.container.querySelector("input")).toBeNull();
     expect(screen.getByText("Você vai digitar o cartão no ambiente seguro do Asaas.")).toBeInTheDocument();
-    const pay = screen.getByRole("link", { name: "Pagar com cartão (abre em nova aba)" });
-    expect(pay).toHaveAttribute("href", "https://sandbox.asaas.com/i/abc123");
-    expect(pay).toHaveAttribute("target", "_blank");
+    const pay = screen.getByRole("button", { name: "Pagar com cartão" });
+    expect(pay).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.queryByRole("link", { name: /Pagar com cartão/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("(abre em nova aba)")).not.toBeInTheDocument();
     expect(within(view.container).getByText("Empresa mensal · renova todo mês no cartão")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Ao concluir o pagamento, o Asaas traz você de volta ao Pontua. As renovações serão cobradas automaticamente neste cartão.",
+      ),
+    ).toBeInTheDocument();
     expect(await axe(view.container)).toHaveNoViolations();
   });
 });

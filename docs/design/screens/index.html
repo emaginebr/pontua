@@ -24,7 +24,7 @@
 <body>
 <div class="doc">
   <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Pontua — mockups da direção "Expediente"</h1><p class="lead">Telas estáticas (T004) em 360 px e 1280 px. Abra direto no navegador; o arquivo <code>mockup.js</code> só monta as molduras e a casca do app a partir de cada <code>&lt;template&gt;</code>. Especificação em <a href="../components.md">components.md</a>, tokens em <a href="../tokens.css">tokens.css</a>, direção em <a href="../DESIGN_DIRECTION.md">DESIGN_DIRECTION.md</a>.</p></div></header>
-  <nav class="docnav" aria-label="Telas"><a href="index.html" aria-current="page">Índice</a><a href="landing.html">Landing</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="plan.html">Plano</a><a href="plan-limits.html">Limites do plano</a><a href="payment.html">Pagamento</a><a href="signup-plan.html">Cadastro com plano</a><a href="signup-wizard.html">Assistente de cadastro</a><a href="states.html">Estados e PWA</a></nav>
+  <nav class="docnav" aria-label="Telas"><a href="index.html" aria-current="page">Índice</a><a href="landing.html">Landing</a><a href="login.html">Login</a><a href="welcome.html">Bem-vindo</a><a href="home.html">Tela principal</a><a href="clock.html">Ponto</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="position-editor.html">Cargo e jornada</a><a href="invite.html">Convite</a><a href="members.html">Membros</a><a href="teams.html">Equipes</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="settings.html">Configurações</a><a href="plan.html">Plano</a><a href="plan-limits.html">Limites do plano</a><a href="payment.html">Pagamento</a><a href="signup-plan.html">Cadastro com plano</a><a href="signup-wizard.html">Assistente de cadastro</a><a href="card-return.html">Cartão com retorno</a><a href="states.html">Estados e PWA</a></nav>
 
   <section class="variant"><h2>Telas</h2>
     <div class="grid">
@@ -73,6 +73,12 @@
   <section class="variant"><h2>Feature 007 — assistente de cadastro, validação do email e emails</h2><p>Especificação em <a href="../components.md#17-assistente-de-cadastro-e-emails--feature-007">components.md §17</a>; revisão de contraste e foco em <a href="../REVIEW.md#feature-007--revisão-de-contraste-e-foco-t004">REVIEW.md</a>; emails transacionais em <a href="../emails/README.md">emails/</a>. Nenhum token novo, nenhum ícone novo.</p>
     <div class="grid">
       <a class="card tile" href="signup-wizard.html"><h2>Assistente de cadastro e senha</h2><p class="sm muted">Cadastro em 6 passos (dados básicos, código de 6 dígitos com reenvio/alterar email/erros, empresa com "Tenho um convite", plano, pagamento, concluir); cadastro por convite; "Esqueci minha senha", instruções enviadas, redefinir senha, senha alterada e link inválido; convites com "Email do convidado" e "Reenviar email".</p></a>
+    </div>
+  </section>
+
+  <section class="variant"><h2>Cartão com retorno automático do Asaas</h2><p>Ajuste das features 005 e 007. Especificação em <a href="../components.md#18-cartão-com-retorno-automático-do-asaas">components.md §18</a>. Nenhum token novo, nenhum ícone novo.</p>
+    <div class="grid">
+      <a class="card tile" href="card-return.html"><h2>Cartão com retorno</h2><p class="sm muted">Aviso "Pagar no ambiente seguro do Asaas" antes de sair (assistente, troca de plano aninhada, carregando); <code>/pagamento/retorno</code> conferindo por até 30 s no assistente e fora dele; desfechos para a conclusão do cadastro e para o plano com toast; não aprovado, sem informação e sem conexão.</p></a>
     </div>
   </section>
 

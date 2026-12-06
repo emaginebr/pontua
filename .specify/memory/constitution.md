@@ -292,6 +292,7 @@ corrigir depois.
 | `Asaas__ApiKey` | Com `asaas` | Chave de API do ambiente escolhido (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção). Secret, nunca no Git |
 | `Asaas__WebhookToken` | Com `asaas` | Token enviado pelo Asaas no header `asaas-access-token` do webhook. Secret |
 | `Asaas__UserAgent` | Não | Identificação no header `User-Agent` (padrão `Pontua`) |
+| `Asaas__RedirectAfterPayment` | Não | `true` (padrão): a assinatura envia `callback.successUrl` = `{App:FrontendBaseUrl}/pagamento/retorno` (só com `https`) para o Asaas devolver o cliente ao Pontua após pagar na fatura |
 | `Email__Provider` | Não | `mailersend` (obrigatório em Production) ou `log` (padrão em Development e testes, sem envio real) |
 | `MailerSend__ApiToken` | Com `mailersend` | Token da API da MailerSend. Secret, nunca no Git |
 | `MailerSend__FromEmail` | Com `mailersend` | Remetente de domínio verificado na MailerSend |

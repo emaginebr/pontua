@@ -82,6 +82,16 @@ Nenhum token novo, nenhum ícone novo. Os templates são copiados sem alterar o 
 `backend/Pontua.Infra/EmailTemplates/` (T007). Os emails não usam imagem: o cabeçalho é só o
 wordmark "Pontua" em texto (a logo em PNG quebrava no Gmail e foi retirada).
 
+## Cartão com retorno automático do Asaas (ajuste das features 005 e 007)
+
+| Artefato | Finalidade | Origem |
+|---|---|---|
+| [`components.md` §18](./components.md#18-cartão-com-retorno-automático-do-asaas) | Instruções do cartão com textos novos, `CardRedirectModal` (aviso antes de sair, mesma aba), registro de retorno local, `PaymentReturnPage` (`/pagamento/retorno`: conferindo, demorando, offline, não aprovado, cobrança inválida, sem informação; desfechos para `/cadastro/concluir` e `/empresa/plano` com toasts) e acessibilidade — textos finais PT-BR e chaves i18n sugeridas. Notas de substituição em §15.4, §15.10 e §17.6 | ux-designer (`ui-styling`) |
+| [`screens/card-return.html`](./screens/card-return.html) | 14 variantes em 360 e 1280 px: diálogo no assistente, aninhado na troca de plano e carregando; página de retorno no assistente (passo 5) e no `BareLayout`; desfechos e estados de erro | ux-designer |
+| [`screens/index.html`](./screens/index.html) | Link da tela nova | ux-designer |
+
+Nenhum token novo, nenhum ícone novo.
+
 ## Landing pública (proposta, sem feature associada)
 
 | Artefato | Finalidade | Origem |

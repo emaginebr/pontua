@@ -78,6 +78,34 @@ public class AsaasAppServiceTests
     }
 
     [Fact]
+    public async Task CreateSubscriptionAsync_ShouldSendCallbackInCamelCase_WhenPresent()
+    {
+        _handler.Respond(HttpStatusCode.OK, """{ "id": "sub_1", "status": "ACTIVE" }""");
+
+        await CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest
+        {
+            Customer = "cus_1", BillingType = AsaasBillingType.CREDIT_CARD, Value = 39.90m, NextDueDate = "2026-12-03",
+            Callback = new AsaasCallbackInfo { SuccessUrl = "https://pontua.site/pagamento/retorno", AutoRedirect = true }
+        });
+
+        using var json = JsonDocument.Parse(_handler.Requests.Single().Body!);
+        var callback = json.RootElement.GetProperty("callback");
+        callback.GetProperty("successUrl").GetString().Should().Be("https://pontua.site/pagamento/retorno");
+        callback.GetProperty("autoRedirect").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldOmitCallback_WhenNull()
+    {
+        _handler.Respond(HttpStatusCode.OK, """{ "id": "sub_1", "status": "ACTIVE" }""");
+
+        await CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest { Customer = "cus_1", Value = 39.90m, NextDueDate = "2026-12-03" });
+
+        using var json = JsonDocument.Parse(_handler.Requests.Single().Body!);
+        json.RootElement.TryGetProperty("callback", out _).Should().BeFalse("nulos são omitidos");
+    }
+
+    [Fact]
     public async Task ListSubscriptionPaymentsAsync_ShouldReadTheDataList()
     {
         _handler.Respond(HttpStatusCode.OK, """{ "hasMore": false, "totalCount": 1, "data": [ { "id": "pay_1", "status": "PENDING", "value": 39.9 } ] }""");
