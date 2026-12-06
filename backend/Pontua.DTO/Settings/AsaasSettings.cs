@@ -38,6 +38,13 @@ public class AsaasSettings
 
     public int TimeoutSeconds { get; set; } = 30;
 
+    /// <summary>
+    /// Envia o <c>callback</c> (<c>{App:FrontendBaseUrl}/pagamento/retorno</c>, <c>autoRedirect</c>) na criação da
+    /// assinatura para o Asaas devolver o cliente ao Pontua após pagar na fatura. Padrão true; só vale com URL https de
+    /// até 255 caracteres no domínio cadastrado na conta Asaas.
+    /// </summary>
+    public bool RedirectAfterPayment { get; set; } = true;
+
     public bool IsProduction => Environment == AsaasEnvironment.Production;
 
     public string ResolveApiUrl()

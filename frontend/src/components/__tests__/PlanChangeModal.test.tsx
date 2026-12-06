@@ -248,10 +248,19 @@ describe("PlanChangeModal — pagamento pelo Asaas", () => {
       billingPeriod: "monthly",
       paymentMethod: "creditCard",
     });
-    const pay = within(dialog).getByRole("link", { name: "Pagar com cartão (abre em nova aba)" });
-    expect(pay).toHaveAttribute("href", "https://sandbox.asaas.com/i/abc123");
-    expect(pay).toHaveAttribute("target", "_blank");
+    // §18: "Pagar com cartão" abre o aviso por cima da folha (diálogo aninhado); "Voltar" fecha só ele
+    const pay = within(dialog).getByRole("button", { name: "Pagar com cartão" });
+    expect(pay).toHaveAttribute("aria-haspopup", "dialog");
     expect(dialog.querySelector("input")).toBeNull();
+    await user.click(pay);
+    const redirect = await screen.findByRole("dialog", { name: "Pagar no ambiente seguro do Asaas" });
+    await user.click(within(redirect).getByRole("button", { name: "Voltar" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Pagar no ambiente seguro do Asaas" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog", { name: "Pague com cartão de crédito" })).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole("dialog", { name: "Pague com cartão de crédito" })).getByRole("button", { name: "Pagar com cartão" })).toHaveFocus());
+    expect(localStorage.getItem("pontua:paymentReturn")).toBeNull();
   });
 
   it("409 (o plano mudou enquanto a cobrança era criada) também é erro em linha com \"Tentar de novo\"", async () => {

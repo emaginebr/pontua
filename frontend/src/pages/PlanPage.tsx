@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Ban,
@@ -48,6 +48,7 @@ import type { BillingPeriod, PaymentResult, PlanCatalogItem, PlanChangeInfo, Pla
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
 import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
+import { isPlanPageFocusState } from "../utils/paymentReturn";
 import { formatCents, isCompanyBlocked, maxDiscountPercent } from "../utils/plan";
 import {
   CONTRACT_PARAM,
@@ -98,6 +99,20 @@ const PlanPage = () => {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  // Volta do cartão (`/pagamento/retorno`, components.md §18.5): o toast anuncia o desfecho e o foco
+  // vai para o título "Seu plano" assim que ele aparece (uma vez)
+  const location = useLocation();
+  const focusOnArrival = useRef(isPlanPageFocusState(location.state));
+  const overviewReady = overview !== null;
+  useEffect(() => {
+    if (!overviewReady || !focusOnArrival.current) return;
+    const frame = requestAnimationFrame(() => {
+      focusOnArrival.current = false;
+      myPlanRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [overviewReady]);
 
   const changeModalOpen = (open: boolean) => {
     setModalOpen(open);

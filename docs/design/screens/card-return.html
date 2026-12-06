@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartão com retorno automático · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+/* Só deste mockup (§18). No app: Tailwind com os tokens existentes. */
+.cr-list { list-style: none; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-surface-2); }
+.cr-list li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: .875rem; line-height: 1.25rem; color: var(--pt-text); }
+.cr-list .ic { width: 20px; height: 20px; color: var(--pt-primary); }
+.cr-desc { font-size: 1rem; line-height: 1.5rem; }
+.cr-desc strong { font-variant-numeric: tabular-nums; }
+.btn[aria-busy="true"] .ic { animation: spin 900ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .btn[aria-busy="true"] .ic { animation: none; } }
+.ov2 { z-index: calc(var(--pt-z-modal) + 1); }
+.rt { display: flex; flex-direction: column; gap: 16px; }
+.rt h1 { font-size: var(--pt-text-title-lg); line-height: 2rem; font-weight: 700; letter-spacing: -0.02em; text-align: left; }
+.rt .wz-circ.load .ic { animation: spin 1100ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rt .wz-circ.load .ic { animation: none; } }
+.wz-circ.load { background: var(--pt-primary-soft); color: var(--pt-primary); }
+.rt-bare { max-width: 480px; margin: 0 auto; padding: 24px 0 40px; }
+@container app (min-width: 1024px) { .rt-bare { padding-top: 64px; } .rt .btn-block { width: auto; align-self: flex-start; } .rt .acts-col { flex-direction: row; } }
+.acts-col { display: flex; flex-direction: column; gap: 8px; }
+.note-arrow { font-size: .8125rem; color: var(--pt-text-muted); border-left: 3px solid var(--pt-border); padding: 4px 0 4px 10px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Cartão com retorno automático do Asaas</h1><p class="lead">Ajuste das features 005 e 007. "Pagar com cartão" passa a abrir um aviso antes de sair do Pontua; a fatura do Asaas abre <strong>na mesma aba</strong> e o Asaas devolve o cliente para <code>/pagamento/retorno</code>, que confere o pagamento por até 30 s e segue sozinho para a conclusão do cadastro ou para o plano. Especificação em <a href="../components.md#18-cartão-com-retorno-automático-do-asaas">components.md §18</a>. Nenhum token novo, nenhum ícone novo.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="payment.html">Pagamento</a><a href="signup-wizard.html">Assistente de cadastro</a><a href="card-return.html" aria-current="page">Cartão com retorno</a></nav>
+
+  <h2 style="font-size:1.375rem;margin-top:32px">A. Aviso antes de sair para o Asaas</h2>
+
+  <section class="variant" data-tpl="t-wz-card" data-sizes="360x900,1280x860">
+    <h2>1. Assistente, passo 5 — instruções do cartão com os textos novos</h2>
+    <p>"Pagar com cartão" agora é um <code>button</code> (<code>aria-haspopup="dialog"</code>), sem <code>ExternalLink</code> nem "(abre em nova aba)". A dica diz que o Asaas traz a pessoa de volta. O estado vivo "Aguardando pagamento…" continua.</p>
+  </section>
+  <section class="variant" data-tpl="t-wz-dlg" data-sizes="360x900,1280x860">
+    <h2>2. Assistente, passo 5 — diálogo "Pagar no ambiente seguro do Asaas"</h2>
+    <p>Folha inferior no celular (primária em cima, largura total), diálogo de 480 px no computador. Foco inicial em "Ir para o pagamento seguro" (demonstrado). Três linhas, uma ideia cada: ambiente seguro, privacidade, volta automática. <code>Esc</code>, <code>X</code>, scrim e "Voltar" fecham sem gravar nada.</p>
+  </section>
+  <section class="variant" data-tpl="t-plan-dlg" data-sizes="360x900,1280x860">
+    <h2>3. Troca de plano (<code>/empresa/plano</code>) — diálogo aninhado sobre o passo 4</h2>
+    <p>O aviso abre por cima da folha do <code>PlanChangeModal</code>, com scrim próprio. <code>Esc</code> fecha só o de cima e o foco volta a "Pagar com cartão".</p>
+  </section>
+  <section class="variant" data-tpl="t-wz-dlg-busy" data-sizes="360x900">
+    <h2>4. Confirmado — "Abrindo o Asaas…"</h2>
+    <p>Registro de retorno gravado; botão carregando com <code>aria-busy</code>; "Voltar", <code>X</code> e <code>Esc</code> desabilitados até a página sair (mesma aba).</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">B. Volta do Asaas (<code>/pagamento/retorno</code>) — contratação pelo assistente</h2>
+
+  <section class="variant" data-tpl="t-r-wz" data-sizes="360x760,1280x820">
+    <h2>5. Conferindo — dentro do assistente (passo 5 "Agora")</h2>
+    <p>Foco no <code>h1</code>. A linha abaixo é a região viva (<code>role="status"</code>), renderizada já com o texto: não é anunciada ao aparecer. Consulta a cada 3 s sem tocar no DOM. Sem botão.</p>
+  </section>
+  <section class="variant" data-tpl="t-r-wz-slow" data-sizes="360x760">
+    <h2>6. Conferindo há mais de 12 s</h2>
+    <p>A região viva muda <strong>uma única vez</strong> para "Ainda estamos conferindo. Falta pouco." Aos 30 s, segue para o passo 6.</p>
+  </section>
+  <section class="variant" data-tpl="t-r-wz-done" data-sizes="360x1040,1280x860">
+    <h2>7. Desfecho: passo 6 com "Aguardando pagamento" (30 s sem confirmação)</h2>
+    <p>Confirmado vai para o passo 6 com o selo "Confirmado" (igual ao <a href="signup-wizard.html">assistente, var. 12</a>). Sem confirmação: selo "Aguardando pagamento", aviso atual e uma linha própria do cartão.</p>
+  </section>
+  <section class="variant" data-tpl="t-r-wz-declined" data-sizes="360x780,1280x820">
+    <h2>8. Não aprovado (<code>declined</code>) — dentro do assistente</h2>
+    <p>O conteúdo troca e o foco vai para o novo <code>h1</code> (sem <code>role="alert"</code>). "Tentar de novo" volta ao passo 5 (forma de pagamento); "Pagar depois" segue para a conclusão com "Pendente". "Esta cobrança não vale mais" (cancelada/vencida) usa o mesmo layout.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">C. Volta do Asaas — troca de plano e sem informação</h2>
+
+  <section class="variant" data-tpl="t-r-plan" data-sizes="360x700,1280x760">
+    <h2>9. Conferindo — fora do assistente (<code>BareLayout</code>)</h2>
+    <p>Mesma tela, com a barra de logo e "Minha conta"; sem menu, para ninguém sair antes da conferência.</p>
+  </section>
+  <section class="variant" data-tpl="t-r-plan-ok" data-sizes="360x900,1280x860">
+    <h2>10. Desfecho: <code>/empresa/plano</code> com toast de sucesso</h2>
+    <p>Plano e empresa recarregados antes de navegar; toast <code>success</code> 4 s e foco no título "Seu plano".</p>
+  </section>
+  <section class="variant" data-tpl="t-r-plan-wait" data-sizes="360x1100,1280x900">
+    <h2>11. Desfecho: <code>/empresa/plano</code> com toast "Ainda não recebemos a confirmação"</h2>
+    <p>Toast <code>warning</code> 6 s; o bloco "Cobrança pendente" (§15.6) mostra a cobrança do cartão.</p>
+  </section>
+  <section class="variant" data-tpl="t-r-plan-declined" data-sizes="360x700">
+    <h2>12. Não aprovado — troca de plano</h2>
+    <p>"Seu plano não mudou." e um único botão, "Tentar de novo", que volta ao plano.</p>
+  </section>
+  <section class="variant" data-tpl="t-r-unknown" data-sizes="360x720,1280x760">
+    <h2>13. Sem informação (sem registro local, vencido ou cobrança não encontrada)</h2>
+    <p>Comum no iOS quando a volta abre no Safari e não no app instalado. Não é erro: explica e leva ao plano. Com o cadastro ainda em andamento, o botão vira "Voltar ao cadastro".</p>
+  </section>
+  <section class="variant" data-tpl="t-r-offline" data-sizes="360x720">
+    <h2>14. Conferindo sem conexão</h2>
+    <p>O tempo pausa; o aviso de offline toma o lugar da linha viva. Ao voltar a conexão, a conferência continua.</p>
+  </section>
+</div>
+
+<!-- ===================== A. Aviso antes de sair ===================== -->
+<template id="t-wz-card" data-shell="public" data-wz="5" data-wztop="1">
+  <h1 tabindex="-1">Pagamento</h1>
+  <p class="wz-sum"><span><strong>Empresa mensal</strong> · R$&nbsp;99,90/mês</span></p>
+  <h2 class="t" tabindex="-1" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Pague com cartão de crédito</h2>
+  <div class="payamt"><span class="v">R$&nbsp;99,90</span><span class="cap muted">Empresa mensal · renova todo mês no cartão</span></div>
+  <div class="notice n-info"><i data-i="shield-check"></i><span><strong>Você vai digitar o cartão no ambiente seguro do Asaas.</strong> O Pontua não vê nem guarda os dados do cartão.</span></div>
+  <button class="btn btn-primary btn-block demo-focus" aria-haspopup="dialog"><i data-i="credit-card"></i>Pagar com cartão</button>
+  <p class="cap muted">Ao concluir o pagamento, o Asaas traz você de volta ao Pontua. As renovações serão cobradas automaticamente neste cartão.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Se preferir, continue: a empresa usa o Grátis até a confirmação, e o aviso na tela inicial traz você de volta a esta cobrança.</div></div>
+  <button class="btn btn-secondary btn-block">Continuar</button>
+</template>
+
+<template id="t-wz-dlg" data-shell="public" data-wz="5" data-wztop="1" data-overlay="o-dlg">
+  <h1 tabindex="-1">Pagamento</h1>
+  <p class="wz-sum"><span><strong>Empresa mensal</strong> · R$&nbsp;99,90/mês</span></p>
+  <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Pague com cartão de crédito</h2>
+  <div class="payamt"><span class="v">R$&nbsp;99,90</span><span class="cap muted">Empresa mensal · renova todo mês no cartão</span></div>
+  <div class="notice n-info"><i data-i="shield-check"></i><span><strong>Você vai digitar o cartão no ambiente seguro do Asaas.</strong> O Pontua não vê nem guarda os dados do cartão.</span></div>
+  <button class="btn btn-primary btn-block" aria-haspopup="dialog"><i data-i="credit-card"></i>Pagar com cartão</button>
+</template>
+<template id="o-dlg">
+  <div class="sheet-h"><h2 id="{T}">Pagar no ambiente seguro do Asaas</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="cr-desc">Você vai sair do Pontua por alguns instantes para pagar <strong>R$&nbsp;99,90</strong> (Empresa mensal).</p>
+  <ul class="cr-list">
+    <li><i data-i="shield-check"></i><span>Você vai digitar o cartão no ambiente seguro do Asaas.</span></li>
+    <li><i data-i="lock"></i><span>O Pontua não vê nem guarda os dados do cartão.</span></li>
+    <li><i data-i="arrow-left-right"></i><span>Ao concluir, você volta automaticamente ao Pontua.</span></li>
+  </ul>
+  <p class="cap muted">Se desistir, use o botão voltar do navegador. A cobrança continua em aberto.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Voltar</button><button class="btn btn-primary btn-block demo-focus"><i data-i="lock"></i>Ir para o pagamento seguro</button></div>
+</template>
+
+<template id="t-plan-dlg" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-plan-card" data-overlay2="o-dlg-plan">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-plan-card">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;99,90</span><span class="cap muted">Empresa mensal · renova todo mês no cartão</span></div>
+  <div class="notice n-info"><i data-i="shield-check"></i><span><strong>Você vai digitar o cartão no ambiente seguro do Asaas.</strong> O Pontua não vê nem guarda os dados do cartão.</span></div>
+  <button class="btn btn-primary btn-block" aria-haspopup="dialog"><i data-i="credit-card"></i>Pagar com cartão</button>
+  <p class="cap muted">Ao concluir o pagamento, o Asaas traz você de volta ao Pontua. As renovações serão cobradas automaticamente neste cartão.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+<template id="o-dlg-plan">
+  <div class="sheet-h"><h2 id="{T}">Pagar no ambiente seguro do Asaas</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="cr-desc">Você vai sair do Pontua por alguns instantes para pagar <strong>R$&nbsp;99,90</strong> (Empresa mensal).</p>
+  <ul class="cr-list">
+    <li><i data-i="shield-check"></i><span>Você vai digitar o cartão no ambiente seguro do Asaas.</span></li>
+    <li><i data-i="lock"></i><span>O Pontua não vê nem guarda os dados do cartão.</span></li>
+    <li><i data-i="arrow-left-right"></i><span>Ao concluir, você volta automaticamente ao Pontua.</span></li>
+  </ul>
+  <p class="cap muted">Se desistir, use o botão voltar do navegador. A cobrança continua em aberto.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Voltar</button><button class="btn btn-primary btn-block demo-focus"><i data-i="lock"></i>Ir para o pagamento seguro</button></div>
+</template>
+
+<template id="t-wz-dlg-busy" data-shell="public" data-wz="5" data-wztop="1" data-overlay="o-dlg-busy">
+  <h1 tabindex="-1">Pagamento</h1>
+  <p class="wz-sum"><span><strong>Empresa mensal</strong> · R$&nbsp;99,90/mês</span></p>
+  <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Pague com cartão de crédito</h2>
+</template>
+<template id="o-dlg-busy">
+  <div class="sheet-h"><h2 id="{T}">Pagar no ambiente seguro do Asaas</h2><button class="iconbtn" aria-label="Fechar" disabled><i data-i="x"></i></button></div>
+  <p class="cr-desc">Você vai sair do Pontua por alguns instantes para pagar <strong>R$&nbsp;99,90</strong> (Empresa mensal).</p>
+  <ul class="cr-list">
+    <li><i data-i="shield-check"></i><span>Você vai digitar o cartão no ambiente seguro do Asaas.</span></li>
+    <li><i data-i="lock"></i><span>O Pontua não vê nem guarda os dados do cartão.</span></li>
+    <li><i data-i="arrow-left-right"></i><span>Ao concluir, você volta automaticamente ao Pontua.</span></li>
+  </ul>
+  <p class="cap muted">Se desistir, use o botão voltar do navegador. A cobrança continua em aberto.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block" disabled>Voltar</button><button class="btn btn-primary btn-block" aria-busy="true"><i data-i="loader-circle"></i>Abrindo o Asaas…</button></div>
+</template>
+
+<!-- ===================== B. Retorno no assistente ===================== -->
+<template id="t-r-wz" data-shell="public" data-wz="5">
+  <div class="rt">
+    <span class="wz-circ load" aria-hidden="true"><i data-i="loader-circle"></i></span>
+    <h1 tabindex="-1">Confirmando seu pagamento…</h1>
+    <p>Estamos conferindo com o Asaas se o pagamento de <strong>Empresa mensal</strong> foi aprovado.</p>
+    <p class="cap muted" role="status" aria-live="polite" aria-atomic="true">Isso leva só alguns segundos. Não feche esta tela.</p>
+  </div>
+</template>
+
+<template id="t-r-wz-slow" data-shell="public" data-wz="5">
+  <div class="rt">
+    <span class="wz-circ load" aria-hidden="true"><i data-i="loader-circle"></i></span>
+    <h1 tabindex="-1">Confirmando seu pagamento…</h1>
+    <p>Estamos conferindo com o Asaas se o pagamento de <strong>Empresa mensal</strong> foi aprovado.</p>
+    <p class="cap muted" role="status" aria-live="polite" aria-atomic="true">Ainda estamos conferindo. Falta pouco.</p>
+  </div>
+</template>
+
+<template id="t-r-wz-done" data-shell="public" data-wz="6">
+  <span class="wz-circ ok" aria-hidden="true"><i data-i="circle-check"></i></span>
+  <h1 tabindex="-1" style="margin-top:-4px">Tudo pronto</h1>
+  <p>Sua conta e a empresa Padaria Sol estão criadas.</p>
+  <dl class="sumdl"><dt>Empresa</dt><dd>Padaria Sol</dd><dt>Plano</dt><dd>Empresa mensal</dd><dt>Pagamento</dt><dd><span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando pagamento</span></dd></dl>
+  <div class="notice n-warning"><i data-i="hourglass"></i><span>Até a confirmação, a empresa usa o plano Grátis. O aviso na tela inicial leva você de volta à cobrança.</span></div>
+  <p class="cap muted" style="margin-top:-8px">Pagamentos com cartão costumam ser confirmados em poucos minutos.</p>
+  <h2 class="t">No app, comece por aqui</h2>
+  <ul class="wz-next"><li><i data-i="user-plus"></i>Convide sua equipe em Empresa › Convites</li><li><i data-i="briefcase"></i>Ajuste cargos e jornadas em Empresa › Cargos</li><li><i data-i="clock"></i>Registre seu primeiro ponto</li></ul>
+  <button class="btn btn-primary btn-block">Começar a usar</button>
+</template>
+
+<template id="t-r-wz-declined" data-shell="public" data-wz="5">
+  <div class="rt">
+    <span class="wz-circ bad" aria-hidden="true"><i data-i="circle-x"></i></span>
+    <h1 tabindex="-1">O pagamento não foi aprovado</h1>
+    <p>O Asaas não aprovou o pagamento com este cartão. A empresa continua no plano Grátis.</p>
+    <p class="cap muted">Confira os dados do cartão ou escolha PIX ou boleto.</p>
+    <div class="acts-col"><a class="btn btn-primary btn-block demo-focus" href="#/cadastro/pagamento"><i data-i="refresh-cw"></i>Tentar de novo</a><a class="btn btn-tertiary btn-block" href="#/cadastro/concluir">Pagar depois</a></div>
+  </div>
+</template>
+
+<!-- ===================== C. Retorno fora do assistente ===================== -->
+<template id="t-r-plan" data-shell="bare">
+  <div class="rt rt-bare">
+    <span class="wz-circ load" aria-hidden="true"><i data-i="loader-circle"></i></span>
+    <h1 tabindex="-1">Confirmando seu pagamento…</h1>
+    <p>Estamos conferindo com o Asaas se o pagamento de <strong>Empresa mensal</strong> foi aprovado.</p>
+    <p class="cap muted" role="status" aria-live="polite" aria-atomic="true">Isso leva só alguns segundos. Não feche esta tela.</p>
+  </div>
+</template>
+
+<template id="t-r-plan-ok" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-toast="success|Pagamento confirmado.|Plano alterado para Empresa.">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <section class="card myplan" aria-labelledby="mp10">
+    <div class="cols">
+      <div class="stack" style="gap:6px"><h2 class="section-t" id="mp10" tabindex="-1">Seu plano</h2><p class="nm">Empresa</p><p class="sm muted">Mensal · R$&nbsp;99,90/mês</p><p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 04/01/2027</p></div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 30 de 100 usados"><p class="ut" aria-hidden="true">30 de 100 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:30%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 4 de 15 usadas"><p class="ut" aria-hidden="true">4 de 15 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:27%"></span></div></div>
+        <div class="usage" role="group" aria-label="Cargos: 6 de 25 usados"><p class="ut" aria-hidden="true">6 de 25 cargos</p><div class="bar" aria-hidden="true"><span class="fill" style="width:24%"></span></div></div>
+      </div>
+    </div>
+    <div class="paymeth"><p class="row sm"><i data-i="credit-card" class="s16 muted"></i><span>Renovação por <strong>Cartão de crédito</strong></span></p><button class="btn btn-secondary btn-sm" aria-label="Alterar o meio de pagamento das renovações"><i data-i="pencil" class="s16"></i>Alterar</button></div>
+  </section>
+</template>
+
+<template id="t-r-plan-wait" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-toast="warning|Ainda não recebemos a confirmação do pagamento.|O plano muda assim que o Asaas confirmar. Acompanhe em Cobrança pendente.">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <section class="card myplan" aria-labelledby="mp11">
+    <div class="cols">
+      <div class="stack" style="gap:6px"><h2 class="section-t" id="mp11" tabindex="-1">Seu plano</h2><p class="nm">Equipe</p><p class="sm muted">Mensal · R$&nbsp;39,90/mês</p><p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 10/12/2026</p></div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 28 de 30 usados"><p class="ut" aria-hidden="true">28 de 30 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:93%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 4 de 5 usadas"><p class="ut" aria-hidden="true">4 de 5 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:80%"></span></div></div>
+      </div>
+    </div>
+  </section>
+  <div class="billgrid">
+    <section class="card billcard" aria-labelledby="cp11">
+      <div class="bh"><h2 id="cp11">Cobrança pendente</h2><span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando pagamento</span></div>
+      <dl class="dl"><dt>Plano</dt><dd>Empresa mensal</dd><dt>Valor</dt><dd>R$&nbsp;99,90</dd><dt>Vencimento</dt><dd>04/12/2026</dd><dt>Meio</dt><dd>Cartão de crédito</dd></dl>
+      <p class="cap muted">Até a confirmação, valem os limites do plano Equipe.</p>
+      <div class="acts"><button class="btn btn-primary">Pagar</button><button class="btn btn-tertiary">Cancelar cobrança</button></div>
+    </section>
+    <section class="card billcard" aria-labelledby="bd11">
+      <div class="bh"><h2 id="bd11">Dados de cobrança</h2><button class="btn btn-secondary btn-sm" aria-label="Editar dados de cobrança"><i data-i="pencil" class="s16"></i>Editar</button></div>
+      <dl class="dl"><dt>Nome</dt><dd>Padaria Sol Ltda</dd><dt>CPF/CNPJ</dt><dd>12.***.***/0001-**</dd><dt>E-mail</dt><dd>financeiro@padariasol.com.br</dd></dl>
+    </section>
+  </div>
+</template>
+
+<template id="t-r-plan-declined" data-shell="bare">
+  <div class="rt rt-bare">
+    <span class="wz-circ bad" aria-hidden="true"><i data-i="circle-x"></i></span>
+    <h1 tabindex="-1">O pagamento não foi aprovado</h1>
+    <p>O Asaas não aprovou o pagamento com este cartão. Seu plano não mudou.</p>
+    <p class="cap muted">Confira os dados do cartão ou escolha PIX ou boleto.</p>
+    <a class="btn btn-primary btn-block demo-focus" href="#/empresa/plano"><i data-i="refresh-cw"></i>Tentar de novo</a>
+  </div>
+</template>
+
+<template id="t-r-unknown" data-shell="bare">
+  <div class="rt rt-bare">
+    <span class="wz-circ info" aria-hidden="true"><i data-i="receipt"></i></span>
+    <h1 tabindex="-1">Não encontramos este pagamento</h1>
+    <p>Não conseguimos ligar esta volta do Asaas a uma contratação feita neste aparelho. Se você pagou, a confirmação aparece na tela do plano em alguns minutos.</p>
+    <p class="cap muted">O Asaas também envia o comprovante para o email de cobrança.</p>
+    <a class="btn btn-primary btn-block" href="#/empresa/plano">Ver meu plano</a>
+  </div>
+</template>
+
+<template id="t-r-offline" data-shell="bare">
+  <div class="rt rt-bare">
+    <span class="wz-circ load" aria-hidden="true"><i data-i="loader-circle" style="animation:none"></i></span>
+    <h1 tabindex="-1">Confirmando seu pagamento…</h1>
+    <p>Estamos conferindo com o Asaas se o pagamento de <strong>Empresa mensal</strong> foi aprovado.</p>
+    <div class="notice n-offline"><i data-i="cloud-off"></i><span>Sem conexão. A confirmação continua quando a internet voltar.</span></div>
+  </div>
+</template>
+
+<script>
+/* Só para o mockup: casca do assistente (cópia do script de signup-wizard.html). */
+(function () {
+  const STEPS = ["Dados básicos", "Validação do email", "Empresa", "Plano", "Pagamento", "Concluir"];
+  document.querySelectorAll("template[data-wz]").forEach((t) => {
+    const cur = +t.dataset.wz, free = t.dataset.wzfree === "1", auth = t.dataset.wzauth !== "0";
+    const state = (i) => (free && i === 5 && (cur >= 4)) ? "na" : i < cur ? "done" : i === cur ? "cur" : "todo";
+    const li = STEPS.map((n, k) => {
+      const i = k + 1, s = state(i);
+      const dot = s === "done" ? '<i data-i="check"></i>' : s === "na" ? '<i data-i="minus"></i>' : i;
+      const st = s === "done" ? '<span class="st">Concluído</span>' : s === "cur" ? '<span class="st">Agora</span>' : s === "na" ? '<span class="st">Não se aplica no plano Grátis</span>' : "";
+      return `<li class="${s}"${s === "cur" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${dot}</span><span class="nm">${n}</span>${st}</li>`;
+    }).join("");
+    const bar = STEPS.map((_, k) => { const s = state(k + 1); return `<span class="${s === "done" || s === "cur" ? "on" : s === "na" ? "na" : ""}"></span>`; }).join("");
+    const topBtn = auth ? '<button class="btn btn-tertiary btn-sm"><i data-i="log-out" class="s16"></i>Sair</button>' : '<a class="btn btn-tertiary btn-sm" href="#/entrar"><i data-i="log-in" class="s16"></i>Entrar</a>';
+    const foot = auth ? '<p class="foot"><a href="#/sair"><i data-i="log-out" class="s16" style="vertical-align:-3px;margin-right:6px"></i>Sair</a></p>' : '<p class="foot">Já tem conta? <a href="#/entrar">Entrar</a></p>';
+    t.innerHTML = `
+      <header class="wz-top"><img src="../assets/logo-symbol.png" alt=""><span class="nm">Pontua</span>${topBtn}</header>
+      <div class="wz-prog" aria-hidden="true"><span class="c">Passo ${cur} de 6</span><span class="n">${STEPS[cur - 1]}</span><div class="wz-bar">${bar}</div></div>
+      <aside class="pub-brand on-dark wz-rail">
+        <div class="chip-logo"><img src="../assets/logo.png" alt="Pontua"></div>
+        <div><h2>Cadastre sua empresa</h2><p class="lead2">Leva uns 3 minutos.</p></div>
+        <nav aria-label="Etapas do cadastro"><ol class="wz-steps">${li}</ol></nav>
+        ${foot}
+      </aside>
+      <main class="pub-main${t.dataset.wztop ? " top" : ""}" id="conteudo"><div class="pub-card wz${t.dataset.wzwide ? " wide" : ""}">${t.innerHTML}</div></main>`;
+  });
+})();
+</script>
+<script src="mockup.js"></script>
+<script>
+/* Só para o mockup: segundo diálogo (aninhado) por cima do primeiro, com scrim próprio. */
+(function () {
+  document.querySelectorAll(".variant[data-tpl]").forEach((sec) => {
+    const tpl = document.getElementById(sec.dataset.tpl);
+    if (!tpl || !tpl.dataset.overlay2) return;
+    const o = document.getElementById(tpl.dataset.overlay2);
+    sec.querySelectorAll(".fi").forEach((fi, n) => {
+      const id = `${tpl.dataset.overlay2}-t-${n}`;
+      fi.insertAdjacentHTML("beforeend", `<div class="ov ov2"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="${id}"><div class="grab" aria-hidden="true"></div>${o.innerHTML.replaceAll("{T}", id)}</div></div>`);
+      fi.querySelectorAll(".ov2 i[data-i]").forEach((el) => { el.outerHTML = `<svg class="ic ${el.className}" aria-hidden="true"><use href="#i-${el.dataset.i}"/></svg>`; });
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -127,6 +127,7 @@
     "paymentDeferred": "Pendente",
     "paymentNotApplicable": "Não se aplica",
     "pendingNotice": "Até a confirmação, a empresa usa o plano Grátis. O aviso na tela inicial leva você de volta à cobrança.",
+    "cardPendingHint": "Pagamentos com cartão costumam ser confirmados em poucos minutos.",
     "nextTitle": "No app, comece por aqui",
     "nextInvite": "Convide sua equipe em Empresa › Convites",
     "nextPositions": "Ajuste cargos e jornadas em Empresa › Cargos",

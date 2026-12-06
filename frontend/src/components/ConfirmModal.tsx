@@ -47,6 +47,8 @@ export interface ConfirmModalProps {
   focusKey?: string;
   /** Sem botão de confirmar: só `cancelLabel` ("Fechar") */
   hideConfirm?: boolean;
+  /** Diálogo aninhado: scrim e conteúdo sobre outro modal aberto (components.md §18.2) */
+  elevated?: boolean;
 }
 
 const normalize = (value: string): string => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
@@ -74,6 +76,7 @@ export const ConfirmModal = ({
   focusTarget,
   focusKey,
   hideConfirm = false,
+  elevated = false,
 }: ConfirmModalProps) => {
   const { t } = useTranslation();
   const [running, setRunning] = useState(false);
@@ -117,6 +120,9 @@ export const ConfirmModal = ({
   return (
     <Modal open={open} onOpenChange={(next) => (!busy || next ? onOpenChange(next) : undefined)}>
       <ModalContent
+        // Enquanto a ação corre, o "Fechar" (X) também fica desabilitado (Esc e scrim já são ignorados)
+        closeDisabled={busy}
+        elevated={elevated}
         // Sem descrição: remove a referência (evita aviso do Radix e `aria-describedby` vazio)
         {...(description ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={(event) => {

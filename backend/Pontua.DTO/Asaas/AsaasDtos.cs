@@ -222,6 +222,29 @@ public class AsaasSubscriptionRequest
 
     [JsonPropertyName("externalReference")]
     public string? ExternalReference { get; set; }
+
+    /// <summary>
+    /// Retorno automático ao Pontua depois do pagamento na fatura (Pix/cartão). Nulo = campo omitido. O retorno não
+    /// confirma pagamento: a confirmação continua pelo webhook/consulta.
+    /// </summary>
+    [JsonPropertyName("callback")]
+    public AsaasCallbackInfo? Callback { get; set; }
+}
+
+/// <summary>
+/// Objeto <c>callback</c> da API v3 (<c>POST subscriptions</c>/<c>POST payments</c>). <c>successUrl</c> tem no máximo
+/// 255 caracteres e precisa estar no domínio cadastrado nos dados comerciais da conta Asaas.
+/// </summary>
+public class AsaasCallbackInfo
+{
+    public const int SUCCESS_URL_MAX_LENGTH = 255;
+
+    [JsonPropertyName("successUrl")]
+    public string SuccessUrl { get; set; } = string.Empty;
+
+    /// <summary>true = o Asaas redireciona sozinho ao concluir o pagamento na fatura.</summary>
+    [JsonPropertyName("autoRedirect")]
+    public bool AutoRedirect { get; set; } = true;
 }
 
 /// <summary><c>PUT subscriptions/{id}</c>: só os campos informados mudam (nulos omitidos).</summary>

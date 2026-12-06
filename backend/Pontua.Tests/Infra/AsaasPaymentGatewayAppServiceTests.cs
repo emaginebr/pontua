@@ -8,6 +8,7 @@ using Pontua.DTO.Payments;
 using Pontua.DTO.Settings;
 using Pontua.Infra.AppServices;
 using Pontua.Infra.Interfaces.AppServices;
+using Pontua.Tests.Support;
 
 namespace Pontua.Tests.Infra;
 
@@ -16,8 +17,13 @@ public class AsaasPaymentGatewayAppServiceTests
 {
     private readonly Mock<IAsaasAppService> _asaas = new();
 
-    private AsaasPaymentGatewayAppService CreateSut(AsaasEnvironment environment = AsaasEnvironment.Sandbox) =>
-        new(_asaas.Object, Options.Create(new AsaasSettings { Environment = environment }), NullLogger<AsaasPaymentGatewayAppService>.Instance);
+    private readonly ListLogger<AsaasPaymentGatewayAppService> _logger = new();
+
+    private AsaasPaymentGatewayAppService CreateSut(AsaasEnvironment environment = AsaasEnvironment.Sandbox,
+        string frontendBaseUrl = "", bool redirectAfterPayment = true) =>
+        new(_asaas.Object,
+            Options.Create(new AsaasSettings { Environment = environment, RedirectAfterPayment = redirectAfterPayment }),
+            Options.Create(new AppSettings { FrontendBaseUrl = frontendBaseUrl }), _logger);
 
     [Theory]
     [InlineData(AsaasEnvironment.Sandbox, "sandbox")]
@@ -212,4 +218,153 @@ public class AsaasPaymentGatewayAppServiceTests
     public void ToGatewayStatus_ShouldMapWebhookEvents(string webhookEvent, string? expected) =>
         AsaasMapping.ToGatewayStatus(new AsaasWebhookEvent { Id = "evt", Event = webhookEvent, Payment = new AsaasPaymentInfo { Id = "pay_1" } })
             .Should().Be(expected);
+    // ---------- Callback de retorno ao Pontua (Asaas devolve o cliente após pagar na fatura) ----------
+
+    private static GatewaySubscriptionRequest CardSubscription() => new()
+    {
+        CompanyId = 3, CustomerId = "cus_1", Plan = "team", BillingPeriod = "monthly", AmountCents = 3990,
+        Method = GatewayCodes.METHOD_CREDIT_CARD, NextDueDate = new DateOnly(2026, 12, 8)
+    };
+
+    private void SetupSubscriptionPayments() =>
+        _asaas.Setup(a => a.ListSubscriptionPaymentsAsync("sub_1", default)).ReturnsAsync(new List<AsaasPaymentInfo>
+        {
+            new() { Id = "pay_1", Subscription = "sub_1", Status = "PENDING", BillingType = "CREDIT_CARD", Value = 39.9m,
+                DueDate = "2026-12-08", InvoiceUrl = "https://i" }
+        });
+
+    [Theory]
+    [InlineData("https://pontua.site")]
+    [InlineData("https://pontua.site/")]
+    [InlineData(" https://pontua.site// ")]
+    public async Task CreateSubscriptionAsync_ShouldSendCallbackToThePaymentReturnRoute_WhenFrontendIsHttps(string baseUrl)
+    {
+        var sent = new List<AsaasSubscriptionRequest>();
+        _asaas.Setup(a => a.CreateSubscriptionAsync(Capture.In(sent), default)).ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
+        SetupSubscriptionPayments();
+
+        await CreateSut(frontendBaseUrl: baseUrl).CreateSubscriptionAsync(CardSubscription());
+
+        var callback = sent.Single().Callback;
+        callback.Should().NotBeNull();
+        callback!.SuccessUrl.Should().Be("https://pontua.site/pagamento/retorno");
+        callback.AutoRedirect.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("http://localhost:5173")]
+    [InlineData("http://pontua.site")]
+    [InlineData("pontua.site")]
+    [InlineData("/app")]
+    public async Task CreateSubscriptionAsync_ShouldOmitCallback_WhenFrontendIsNotAbsoluteHttps(string baseUrl)
+    {
+        var sent = new List<AsaasSubscriptionRequest>();
+        _asaas.Setup(a => a.CreateSubscriptionAsync(Capture.In(sent), default)).ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
+        SetupSubscriptionPayments();
+
+        await CreateSut(frontendBaseUrl: baseUrl).CreateSubscriptionAsync(CardSubscription());
+
+        sent.Single().Callback.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldOmitCallback_WhenRedirectIsDisabled()
+    {
+        var sent = new List<AsaasSubscriptionRequest>();
+        _asaas.Setup(a => a.CreateSubscriptionAsync(Capture.In(sent), default)).ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
+        SetupSubscriptionPayments();
+
+        await CreateSut(frontendBaseUrl: "https://pontua.site", redirectAfterPayment: false).CreateSubscriptionAsync(CardSubscription());
+
+        sent.Single().Callback.Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildSuccessUrl_ShouldRejectUrlsLongerThan255Characters()
+    {
+        var limit = 255 - "/pagamento/retorno".Length;
+        AsaasPaymentGatewayAppService.BuildSuccessUrl("https://" + new string('a', limit - "https://".Length))
+            .Should().HaveLength(255);
+        AsaasPaymentGatewayAppService.BuildSuccessUrl("https://" + new string('a', limit - "https://".Length + 1))
+            .Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("invalid_callback", null)]
+    [InlineData("invalid_action", "O domínio informado na successUrl não está cadastrado nos dados comerciais.")]
+    [InlineData(null, "Callback inválido.")]
+    [InlineData(null, "The domain of the success URL is not registered.")]
+    public async Task CreateSubscriptionAsync_ShouldRetryOnceWithoutCallback_WhenAsaasRejectsTheCallback(string? code, string? description)
+    {
+        var sent = new List<AsaasSubscriptionRequest>();
+        _asaas.SetupSequence(a => a.CreateSubscriptionAsync(Capture.In(sent), default))
+            .ThrowsAsync(new AsaasException("Asaas: recusado.", HttpStatusCode.BadRequest,
+                code == null ? Array.Empty<string>() : new[] { code }, description: description))
+            .ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
+        SetupSubscriptionPayments();
+
+        var result = await CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+
+        result.ProviderSubscriptionId.Should().Be("sub_1");
+        sent.Should().HaveCount(2);
+        sent[0].Callback.Should().NotBeNull();
+        sent[1].Callback.Should().BeNull();
+        sent[1].Should().BeEquivalentTo(sent[0], o => o.Excluding(r => r.Callback));
+        _logger.All.Should().Contain("callback").And.Contain("3");
+        if (description != null)
+            _logger.All.Should().NotContain(description, "a descrição do Asaas não vai ao log");
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldNotRetry_OnOtherBadRequests()
+    {
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
+            .ThrowsAsync(new AsaasException("Asaas: valor inválido.", HttpStatusCode.BadRequest,
+                new[] { "invalid_value" }, description: "O valor da assinatura é inválido."));
+
+        var act = () => CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+
+        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
+        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldNotRetry_WhenTheCallbackWasNotSent()
+    {
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
+            .ThrowsAsync(new AsaasException("Asaas: recusado.", HttpStatusCode.BadRequest,
+                new[] { "invalid_callback" }, description: "Callback inválido."));
+
+        var act = () => CreateSut(frontendBaseUrl: "http://localhost:5173").CreateSubscriptionAsync(CardSubscription());
+
+        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
+        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldRetryOnlyOnce_WhenTheRetryAlsoFails()
+    {
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
+            .ThrowsAsync(new AsaasException("Asaas: recusado.", HttpStatusCode.BadRequest,
+                new[] { "invalid_callback" }, description: "Callback inválido."));
+
+        var act = () => CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+
+        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
+        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldNotRetry_OnServerErrors()
+    {
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
+            .ThrowsAsync(new AsaasException("Asaas: HTTP 503.", HttpStatusCode.ServiceUnavailable));
+
+        var act = () => CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+
+        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Unavailable);
+        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Once);
+    }
 }

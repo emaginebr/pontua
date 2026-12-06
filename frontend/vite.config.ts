@@ -15,8 +15,8 @@ const DEFAULT_DEV_API_PROXY = "http://localhost:5080";
 
 /**
  * Telas que só funcionam com conexão e ficam fora do precache (teto de 900 KiB): landing,
- * plano/pagamento (005), contratação (006), os passos do assistente de cadastro e as telas de
- * recuperação de senha (007).
+ * plano/pagamento (005), contratação (006), os passos do assistente de cadastro, as telas de
+ * recuperação de senha (007) e a volta do Asaas depois do cartão (§18).
  */
 const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/pages\/LandingPage\.tsx$/,
@@ -25,6 +25,9 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/pages\/signup\/Step\w+\.tsx$/,
   // Recuperação de senha (007, US2)
   /\/src\/pages\/(ForgotPassword|ResetPassword)Page\.tsx$/,
+  // Volta do Asaas depois do cartão (components.md §18.4). O `CardRedirectModal` vai junto com os
+  // componentes de pagamento, alcançáveis só pela `PlanPage` e pelo passo 5 do cadastro
+  /\/src\/pages\/PaymentReturnPage\.tsx$/,
 ];
 
 /** Chunks alcançáveis só pelas telas de `ONLINE_ONLY_PAGES` (preenchido no build). */

@@ -16,16 +16,24 @@ const ModalTrigger = DialogPrimitive.Trigger;
 const ModalPortal = DialogPrimitive.Portal;
 const ModalClose = DialogPrimitive.Close;
 
-const ModalOverlay = forwardRef<
-  ComponentRef<typeof DialogPrimitive.Overlay>,
-  ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn("fixed inset-0 z-(--z-overlay) bg-scrim animate-fade-in", className)}
-    {...props}
-  />
-));
+interface ModalOverlayProps extends ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> {
+  /** Scrim sobre outro modal (diálogo aninhado) */
+  elevated?: boolean;
+}
+
+const ModalOverlay = forwardRef<ComponentRef<typeof DialogPrimitive.Overlay>, ModalOverlayProps>(
+  ({ className, elevated = false, ...props }, ref) => (
+    <DialogPrimitive.Overlay
+      ref={ref}
+      className={cn(
+        "fixed inset-0 bg-scrim animate-fade-in",
+        elevated ? "z-[calc(var(--z-modal)_+_1)]" : "z-(--z-overlay)",
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
 ModalOverlay.displayName = "ModalOverlay";
 
 export type ModalSize = "md" | "lg";
@@ -37,6 +45,11 @@ export interface ModalContentProps extends ComponentPropsWithoutRef<typeof Dialo
   showClose?: boolean;
   /** "Fechar" (X) desabilitado (ex.: enquanto a cobrança é gerada) */
   closeDisabled?: boolean;
+  /**
+   * Camada acima de outro modal (diálogo aninhado — components.md §18.2): scrim e conteúdo ficam
+   * sobre a folha de baixo
+   */
+  elevated?: boolean;
 }
 
 /** Elemento que tinha o foco ao abrir (gatilho), se ainda puder receber o foco de volta. */
@@ -61,7 +74,17 @@ interface ReturnFocus {
 
 const ModalContent = forwardRef<ComponentRef<typeof DialogPrimitive.Content>, ModalContentProps>(
   (
-    { className, children, size = "md", showClose = true, closeDisabled = false, onOpenAutoFocus, onCloseAutoFocus, ...props },
+    {
+      className,
+      children,
+      size = "md",
+      showClose = true,
+      closeDisabled = false,
+      elevated = false,
+      onOpenAutoFocus,
+      onCloseAutoFocus,
+      ...props
+    },
     ref,
   ) => {
     const { t } = useTranslation();
@@ -74,12 +97,13 @@ const ModalContent = forwardRef<ComponentRef<typeof DialogPrimitive.Content>, Mo
     const returnFocusRef = useRef<ReturnFocus | null>(null);
     return (
       <ModalPortal>
-        <ModalOverlay />
+        <ModalOverlay elevated={elevated} />
         <DialogPrimitive.Content
           ref={ref}
           className={cn(
             // Folha inferior (< 1024 px)
-            "fixed inset-x-0 bottom-0 z-(--z-modal) flex max-h-[90dvh] flex-col overflow-y-auto",
+            "fixed inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-y-auto",
+            elevated ? "z-[calc(var(--z-modal)_+_2)]" : "z-(--z-modal)",
             "rounded-t-sheet bg-surface text-text shadow-lg animate-sheet-in",
             "px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]",
             // Diálogo central (≥ 1024 px)

@@ -60,6 +60,19 @@ describe("StepDone — passo 6 do assistente (§17.7)", () => {
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 
+  it("aguardando, vindo do cartão (§18.4): linha de apoio sobre a confirmação em poucos minutos", async () => {
+    const { view } = await setup({ payment: "waiting", plan: "business", period: "monthly", card: true });
+
+    expect(within(summary()).getByText("Aguardando pagamento")).toBeInTheDocument();
+    expect(screen.getByText("Pagamentos com cartão costumam ser confirmados em poucos minutos.")).toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("confirmado vindo do cartão: sem a linha do cartão", async () => {
+    await setup({ payment: "confirmed", plan: "business", period: "monthly", card: true });
+    expect(screen.queryByText(/Pagamentos com cartão/)).not.toBeInTheDocument();
+  });
+
   it("sem o estado da navegação (recarregou), usa a cobrança pendente da empresa", async () => {
     await setup(
       null,
