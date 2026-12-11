@@ -7,7 +7,6 @@ import "./i18n";
 import App from "./App";
 import { ApprovalProvider } from "./Contexts/ApprovalContext";
 import { AuthProvider } from "./Contexts/AuthContext";
-import { BillingProvider } from "./Contexts/BillingContext";
 import { CompanyProvider } from "./Contexts/CompanyContext";
 import { ConnectivityProvider } from "./Contexts/ConnectivityContext";
 import { HistoryProvider } from "./Contexts/HistoryContext";
@@ -31,7 +30,9 @@ if (!rootElement) {
 
 // Ordem dos providers: Connectivity (independente) → Auth → Company (depende de Auth) →
 // PunchQueue (Auth + Connectivity) → Punch (Company + fila) → Position/Invitation/History/
-// Approval/Member/Team/Plan/Billing (Company)
+// Approval/Member/Team/Plan (Company). O `BillingProvider` (cobrança/pagamento) não fica aqui:
+// é registrado na `PlanPage` e no `StepPayment`, para ficar nos chunks dessas telas, fora do
+// precache (`vite.config.ts`, `PAYMENT_MODULES`).
 createRoot(rootElement).render(
   <StrictMode>
     <ConnectivityProvider>
@@ -46,9 +47,7 @@ createRoot(rootElement).render(
                       <MemberProvider>
                         <TeamProvider>
                           <PlanProvider>
-                            <BillingProvider>
-                              <App />
-                            </BillingProvider>
+                            <App />
                           </PlanProvider>
                         </TeamProvider>
                       </MemberProvider>

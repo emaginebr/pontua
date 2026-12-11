@@ -39,6 +39,7 @@ import {
   RenewalNotice,
   RenewalRequiredNotice,
 } from "../components/PlanBillingBlocks";
+import { BillingProvider } from "../Contexts/BillingContext";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePlan } from "../hooks/usePlan";
@@ -689,4 +690,15 @@ const OfflinePlan = ({ onRetry, retrying }: { onRetry: () => void; retrying: boo
   );
 };
 
-export default PlanPage;
+/**
+ * `BillingProvider` registrado aqui (e no passo 5 do cadastro), não em `main.tsx`: o contexto e os
+ * services de cobrança/pagamento ficam nos chunks de pagamento, fora do precache — só esta tela e o
+ * `StepPayment` os usam e nada carrega ao montar (`vite.config.ts`, `PAYMENT_MODULES`).
+ */
+const PlanPageWithBilling = () => (
+  <BillingProvider>
+    <PlanPage />
+  </BillingProvider>
+);
+
+export default PlanPageWithBilling;

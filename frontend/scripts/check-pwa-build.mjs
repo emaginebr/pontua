@@ -163,6 +163,8 @@ if (existsSync(swFile)) {
     /(^|\/)(ForgotPasswordPage|ResetPasswordPage)-[^/]*\.js$/,
     /(^|\/)RegisterPage-[^/]*\.js$/,
     // 008 (§19): formulário do cartão, PIX, boleto e os textos `pagamento` (se virarem chunk próprio)
+    // Chunks compartilhados com nome sorteado (ex.: `ProrationSummary-*`) são barrados no build:
+    // `PAYMENT_MODULES` + `onlineOnlyChunksPlugin` no vite.config.ts, pelo conteúdo, não pelo nome.
     /(^|\/)(CreditCardForm|PixPanel|BoletoPanel|pagamento)-[^/]*\.js$/,
   ]) {
     const found = urls.find((url) => pattern.test(url));
