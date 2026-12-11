@@ -47,6 +47,15 @@ export const isPaidPlanCode = (value: unknown): value is PaidPlanCode =>
 
 export const isBillingPeriod = (value: unknown): value is BillingPeriod => value === "monthly" || value === "yearly";
 
+/**
+ * Periodicidade gravada antes da feature 009 (`mensal`/`anual`, contracts/ui-routes.md §2): a
+ * intenção guarda só plano e período (nenhum caminho), então basta a tradução dos valores.
+ */
+const storedPeriod = (value: unknown): BillingPeriod => {
+  if (isBillingPeriod(value)) return value;
+  return value === "anual" ? "yearly" : "monthly";
+};
+
 const isValidDate = (value: unknown): value is string =>
   typeof value === "string" && !Number.isNaN(Date.parse(value));
 
@@ -90,7 +99,7 @@ const normalize = (value: unknown, now: number): PlanIntent | null => {
   if (companyId === undefined && now - Date.parse(raw.createdAt) > PLAN_INTENT_TTL_MS) return null;
   const intent: PlanIntent = {
     plan: raw.plan,
-    period: isBillingPeriod(raw.period) ? raw.period : "monthly",
+    period: storedPeriod(raw.period),
     createdAt: raw.createdAt,
   };
   if (companyId !== undefined) intent.companyId = companyId;

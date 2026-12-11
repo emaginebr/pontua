@@ -126,6 +126,25 @@ export const consumeReturnTo = (): string | null => {
   return isReturnPath(value) ? value : null;
 };
 
+/**
+ * Traduz a rota guardada antes da feature 009 (endereço antigo em `pontua:returnTo`) para o
+ * endereço novo (contracts/ui-routes.md §2, R-05). O tradutor é baixado sob demanda (fora do
+ * precache); sem ele, o valor fica como está — o endereço antigo ainda passa pelo redirecionamento.
+ */
+export const translateStoredReturnTo = async (): Promise<void> => {
+  const value = safeGet(sessionStorage, RETURN_TO_STORAGE_KEY);
+  if (!isInternalPath(value)) return;
+  try {
+    const { translateLegacyPath } = await import("../routes/legacy");
+    const translated = translateLegacyPath(value);
+    if (translated === null || translated === value) return;
+    if (isReturnPath(translated)) safeSet(sessionStorage, RETURN_TO_STORAGE_KEY, translated);
+    else safeRemove(sessionStorage, RETURN_TO_STORAGE_KEY);
+  } catch {
+    // Tradutor indisponível (sem conexão): mantém o valor antigo
+  }
+};
+
 /** Guarda o token do convite a aceitar depois de entrar. */
 export const savePendingInvite = (token: string): void => safeSet(sessionStorage, PENDING_INVITE_STORAGE_KEY, token);
 
