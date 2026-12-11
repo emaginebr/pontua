@@ -23,7 +23,7 @@ ficar fora da sua pasta, e a raiz contém só arquivos de repositório, document
 ```text
 /
 ├── backend/              # API .NET (dotnet-developer)
-├── frontend/             # aplicação web React (frontend-react-developer)
+├── frontend/             # aplicação web React (react-developer)
 ├── mobile/               # app .NET MAUI (dotnet-mobile-developer)
 ├── docs/                 # documentação (analyst)
 ├── deploy/k8s/           # manifestos Kubernetes (devops-engineer)

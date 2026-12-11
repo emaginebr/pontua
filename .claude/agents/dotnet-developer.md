@@ -26,6 +26,7 @@ mobile-specific work — that belongs to `dotnet-mobile-developer`.
 - `dotnet-auth` — invoke when adding or reviewing user authentication with JWT Bearer (JwtSettings with 90-day configurable expiration, token issuing, `AddJwtBearer`, password hashing, register/login/me, current-user claims). This is the authentication standard for new code — do not use NAuth (legacy).
 - `dotnet-mailersend` — invoke whenever the backend must send email (transactional, templates, attachments, bulk): MailerSend REST API v1 through `IMailerSendAppService` / `MailerSendAppService` with `IHttpClientFactory`, `MailerSendSettings` and error mapping. Never use zTools (legacy) to send email.
 - `dotnet-asaas` — invoke whenever the backend must receive payments through Asaas (customers, PIX/boleto/credit-card charges, refunds, subscriptions, webhook): Asaas REST API v3 through `IAsaasAppService` / `AsaasAppService` with `IHttpClientFactory`, `AsaasSettings` with `Environment` = `Sandbox` (default) or `Production`, startup validation of key vs. environment, and an authenticated, idempotent webhook.
+- `dotnet-s3` — invoke whenever the backend must store or serve files (uploads, downloads, presigned URLs) in S3 or an S3-compatible provider (AWS S3, DigitalOcean Spaces, MinIO, Cloudflare R2): `AWSSDK.S3` through `IS3AppService` / `S3AppService`, `S3Settings` with customizable `ServiceUrl`, `BucketName` and project `Folder`, and `AccessKey`/`SecretKey` kept only in `.env` files (never in `appsettings` or Git). The database stores only the key relative to the project folder.
 - `dotnet-doc-controller` — invoke when adding or updating Web API controllers that need XML/OpenAPI documentation.
 - `dotnet-env` — invoke when wiring `IOptions`, `appsettings`, or environment-based configuration.
 - `dotnet-fluent-validation` — invoke when adding FluentValidation validators for DTOs, commands, or inputs.
@@ -49,7 +50,7 @@ its folder name and let the skill supply the template.
 ## Boundaries / Out of Scope
 
 - .NET MAUI or mobile-specific concerns (XAML, ViewModels, Shell, SQLite on-device, MauiProgram DI) — defer to `dotnet-mobile-developer`.
-- React, TypeScript, or any frontend UI — defer to `frontend-react-developer`.
+- React, TypeScript, or any frontend UI — defer to `react-developer`.
 - Test-only work on an existing backend class with no production code change — defer to `qa-developer`.
 - Authoring documentation in `docs/` — defer to `analyst`.
 
