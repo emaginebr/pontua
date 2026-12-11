@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formulários em página própria (feature 009) · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Formulários em página própria (feature 009)</h1><p class="lead">US4 · FR-010–FR-018. Os formulários que abriam em modal viram páginas com endereço, montadas no <code>FormPageLayout</code>: link de volta com o nome da origem, <code>h1</code> focado ao chegar, corpo <strong>igual ao do modal</strong> (campos, validações, textos) e barra de ações fixa no celular (no lugar da barra inferior) e em linha no computador. Plano e pagamento em página cheia com indicador de passos e resumo do pedido. Especificação em <a href="../components.md#20-formulários-em-página-própria--feature-009">components.md §20</a>. Nenhum token novo, nenhuma cor nova, nenhum ícone novo; nenhum texto cita a instituição de pagamento.</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="history.html">Histórico</a><a href="teams.html">Equipes</a><a href="invite.html">Convites</a><a href="payment-008.html">Pagamento (008)</a><a href="form-pages-009.html" aria-current="page">Formulários em página (009)</a></nav>
+
+  <p class="sm muted" style="max-width:90ch">Os endereços nas legendas são os de <code>specs/009-rotas-por-pagina/contracts/ui-routes.md</code>. Os menus da casca dos mockups ainda usam os endereços antigos (só demonstração). O contorno de foco aparece no <code>h1</code> onde a variante mostra a chegada na página.</p>
+
+  <h2 style="font-size:1.375rem;margin-top:32px">A. Formulários (<code>FormPageLayout width="form"</code>)</h2>
+
+  <section class="variant" data-tpl="t-manual" data-sizes="360x740,1280x800">
+    <h2>1. Marcação manual — incluir (<code>/history/manual-punch?date=2026-11-21</code>)</h2>
+    <p>Chegada: foco no <code>h1</code> "Incluir marcação"; data pré-preenchida pelo <code>?date</code>. Corpo idêntico à folha de hoje (§3.5). No celular a barra inferior some e a barra de ações fica fixa no rodapé com "Cancelar" e "Enviar pedido" lado a lado; a TopBar continua (empresa). No computador o formulário ocupa 560 px alinhado à esquerda, o menu lateral marca "Histórico" e os botões ficam em linha, à direita.</p>
+  </section>
+  <section class="variant" data-tpl="t-correct" data-sizes="360x740">
+    <h2>2. Marcação manual — corrigir, sem conexão (<code>/history/punches/:punchId/correct</code>)</h2>
+    <p>Bloco "Original" somente leitura. Sem conexão: o que foi digitado continua editável; "Enviar pedido" fica <code>aria-disabled</code> com "Disponível com conexão" na própria barra (ligado por <code>aria-describedby</code>). Link de volta com o nome da origem vinda em <code>state.from</code>.</p>
+  </section>
+  <section class="variant" data-tpl="t-team" data-sizes="360x640,1280x700">
+    <h2>3. Nova equipe (<code>/company/teams/new</code>) — erro do servidor no campo</h2>
+    <p>Formulário curto: a barra de ações continua colada embaixo (o corpo ocupa o espaço livre), sem flutuar no meio da tela. Erro 409 no campo, como no modal. Sucesso: o toast de hoje e volta para "Equipes".</p>
+  </section>
+  <section class="variant" data-tpl="t-picker" data-sizes="360x740">
+    <h2>4. Incluir colaboradores (<code>/company/teams/:teamId/members/add</code>)</h2>
+    <p>Mesma lista da §12.7, sem rolagem interna: rola a página, e a barra fixa mostra sempre "Incluir 2 pessoas". O foco chega no <code>h1</code>; a busca é o próximo <code>Tab</code>.</p>
+  </section>
+  <section class="variant" data-tpl="t-invform" data-sizes="360x900">
+    <h2>5. Novo convite com equipe fixa (<code>/company/invitations/new?team=…</code>)</h2>
+    <p>Equipe somente leitura, cargo, validade, quantas pessoas, email opcional e a prévia — tudo como no modal. Volta para a equipe de origem.</p>
+  </section>
+  <section class="variant" data-tpl="t-invdone" data-sizes="360x740,1280x840">
+    <h2>6. Novo convite — fase "criado" (mesmo endereço)</h2>
+    <p>O <code>h1</code> troca para "Convite criado" e recebe o foco (anunciado). Link, "Compartilhar" e "Copiar link" (agora "Copiado") ficam no corpo, junto do link. A barra de ações tem uma saída explícita, "Concluir" (o modal fechava no <code>X</code>). Recarregar aqui volta ao formulário vazio; o convite já está na lista.</p>
+  </section>
+  <section class="variant" data-tpl="t-position" data-sizes="360x640">
+    <h2>7. Trocar cargo — ação indisponível (<code>/company/members/:memberId/position</code>)</h2>
+    <p>Gerente abrindo o endereço da troca de cargo de outro gerente da mesma equipe: a página mostra o mesmo motivo que a origem mostra ao lado do botão desabilitado e só oferece voltar. O formulário não aparece.</p>
+  </section>
+  <section class="variant" data-tpl="t-loading" data-sizes="360x640">
+    <h2>8. Carregando (<code>/company/teams/:teamId/edit</code>)</h2>
+    <p>Cabeçalho com título fixo da rota já visível e focado; skeleton com a forma do formulário depois de 300 ms; "Salvar nome" desabilitado até carregar.</p>
+  </section>
+  <section class="variant" data-tpl="t-notfound" data-sizes="360x640">
+    <h2>9. Não encontrado (equipe inexistente ou de outra empresa)</h2>
+    <p>Mesmo texto que a página de origem usa hoje; a única ação é voltar, no corpo (sem barra de ações).</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">B. Plano e pagamento em página cheia (<code>width="wide"</code>)</h2>
+  <p class="sm muted" style="max-width:90ch">Cenário da 008: Padaria Sol no Equipe mensal faz upgrade para o Empresa mensal; crédito de R$&nbsp;26,60, total agora R$&nbsp;73,30. Dados de cobrança já existem, então são 3 passos.</p>
+
+  <section class="variant" data-tpl="t-sum" data-sizes="360x900,1280x860">
+    <h2>10. Troca de plano — passo 1, Resumo (<code>/company/plan/change?plan=enterprise&amp;period=monthly</code>)</h2>
+    <p><code>h1</code> = título do fluxo, fixo do começo ao fim. Celular: "Passo 1 de 3" com barra de segmentos e o <code>ProrationSummary</code> no corpo. Computador: passos em linha sobre a coluna principal e o resumo na coluna "Seu pedido" (340 px, fixa ao rolar), sem repetir no corpo.</p>
+  </section>
+  <section class="variant" data-tpl="t-card" data-sizes="360x740,1280x1200">
+    <h2>11. Troca de plano — passo 3, cartão de crédito</h2>
+    <p>Celular: barra de resumo "Empresa mensal · R$ 73,30 agora" com "Ver resumo" (fechado); o formulário rola por baixo da barra fixa "Voltar" · "Pagar R$ 73,30". O link do topo diz "Plano" para não competir com o "Voltar" do passo. Computador: titular em 2 colunas, "Seu pedido" ao lado. Dados do cartão só no estado do formulário (nada na URL; recarregar volta ao passo 1).</p>
+  </section>
+  <section class="variant" data-tpl="t-pix" data-sizes="360x1000,1280x860">
+    <h2>12. Página da cobrança — PIX (<code>/company/plan/payments/:paymentId</code>)</h2>
+    <p>Depois de "Continuar para pagamento" a troca faz <code>replace</code> para cá: recarregar mostra a mesma cobrança e nunca cria outra. Sem indicador de passos; linha acima do <code>h1</code> com o tipo e o plano. Computador: coluna "Cobrança" com plano, valor, validade e forma. Barra: "Cancelar cobrança" (confirmação em modal, como hoje) e "Voltar para Plano" (antes "Fechar").</p>
+  </section>
+  <section class="variant" data-tpl="t-welcome" data-sizes="360x900">
+    <h2>13. Modo boas-vindas — passo 1 (<code>…/change?plan=team&amp;period=monthly&amp;origin=signup</code>)</h2>
+    <p>Sem link de volta (o cadastro acabou); "Conta e empresa criadas" acima do <code>h1</code>; 4 passos (faltam os dados de cobrança); "Pagar depois" no lugar de "Cancelar". Saídas e focos da §16.5 sem mudança.</p>
+  </section>
+  <section class="variant" data-tpl="t-billing" data-sizes="360x740">
+    <h2>14. Dados de cobrança (<code>/company/plan/billing</code>)</h2>
+    <p><code>BillingProfileForm</code> da §15.2 com a nota de privacidade da 008. "Salvar dados" volta ao plano com o toast de hoje.</p>
+  </section>
+  <section class="variant" data-tpl="t-method" data-sizes="360x900">
+    <h2>15. Forma de pagamento das renovações (<code>/company/plan/payment-method</code>)</h2>
+    <p>Picker com cartão marcado e o cartão salvo selecionado logo abaixo; o botão principal diz o que acontece ("Usar o Visa •••• 4242 nas renovações").</p>
+  </section>
+</div>
+
+<!-- ======================= 1. Marcação manual — incluir ======================= -->
+<template id="t-manual" data-nav="historico" data-role="owner" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Histórico</a><h1 tabindex="-1" class="demo-focus">Incluir marcação</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-man" novalidate aria-labelledby="h-man">
+        <span class="sr" id="h-man">Incluir marcação</span>
+        <div class="fields-2">
+          <div class="field"><label for="md1">Data</label><input class="input" id="md1" type="date" value="2026-11-21" min="2026-10-26" max="2026-11-25" aria-describedby="md1-h"></div>
+          <div class="field"><label for="mt1">Horário</label><input class="input" id="mt1" type="time" value="08:05"></div>
+        </div>
+        <p class="help" id="md1-h" style="margin-top:-8px">Datas de 26/10 até hoje.</p>
+        <div class="field"><label for="mj1">Justificativa</label><textarea class="input" id="mj1" aria-describedby="mj1-c">Esqueci de registrar a entrada; cheguei junto com a Bia.</textarea><div class="row between"><span></span><span class="cap muted" id="mj1-c">57/500</span></div></div>
+        <div class="notice n-info"><i data-i="info"></i><span>O pedido fica <strong>pendente</strong> até o responsável aprovar e não conta nas horas antes disso.</span></div>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-man">Enviar pedido</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 2. Corrigir — offline ======================= -->
+<template id="t-correct" data-nav="historico" data-role="member" data-form="1" data-offline="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Detalhe da marcação</a><h1 tabindex="-1">Corrigir horário</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-cor" novalidate aria-label="Corrigir horário">
+        <p class="sm" style="background:var(--pt-surface-2);border-radius:var(--pt-radius-md);padding:10px 12px">Original: <strong>Saída · 17:04</strong> em 24/11/2026</p>
+        <div class="fields-2">
+          <div class="field"><label for="md2">Data</label><input class="input" id="md2" type="date" value="2026-11-24"></div>
+          <div class="field"><label for="mt2">Horário</label><input class="input" id="mt2" type="time" value="18:00"></div>
+        </div>
+        <div class="field"><label for="mj2">Justificativa</label><textarea class="input" id="mj2" aria-describedby="mj2-c">Fiquei até as 18h fechando o caixa.</textarea><div class="row between"><span></span><span class="cap muted" id="mj2-c">35/500</span></div></div>
+        <div class="notice n-info"><i data-i="info"></i><span>O pedido fica <strong>pendente</strong> até o responsável aprovar e não conta nas horas antes disso.</span></div>
+      </form>
+    </div>
+    <div class="fp-foot"><p class="note" id="cor-off">Disponível com conexão</p><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-cor" aria-disabled="true" aria-describedby="cor-off">Enviar pedido</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 3. Nova equipe ======================= -->
+<template id="t-team" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Equipes</a><h1 tabindex="-1">Nova equipe</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-team" novalidate aria-label="Nova equipe">
+        <div class="field invalid"><label for="tn1">Nome da equipe</label><input class="input" id="tn1" value="Loja centro" aria-invalid="true" aria-describedby="tn1-err tn1-c">
+          <div class="row between" style="align-items:flex-start"><p class="err" id="tn1-err"><i data-i="circle-alert" class="s16"></i>Já existe uma equipe com este nome.</p><span class="cap muted" id="tn1-c">11/80</span></div></div>
+        <p class="help">Depois de criar, inclua colaboradores e escolha os gerentes.</p>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-team">Criar equipe</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 4. Incluir colaboradores ======================= -->
+<template id="t-picker" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Loja Centro</a><h1 tabindex="-1">Incluir colaboradores</h1><p class="sub">Equipe Loja Centro</p></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-pick" novalidate aria-label="Incluir colaboradores">
+        <div class="field"><label for="ps1">Buscar por nome</label><div class="search"><i data-i="search"></i><input class="input" id="ps1" type="search" value="a"><button class="iconbtn" type="button" aria-label="Limpar busca"><i data-i="x" class="s16"></i></button></div></div>
+        <div class="selbar" aria-label="Selecionados"><span class="cap muted">Selecionados:</span><span class="selchip">Ana Paula Dias<button type="button" aria-label="Tirar Ana Paula Dias da seleção"><i data-i="x" class="s14"></i></button></span><span class="selchip">Davi Rocha<button type="button" aria-label="Tirar Davi Rocha da seleção"><i data-i="x" class="s14"></i></button></span></div>
+        <fieldset><legend class="sr">Membros encontrados</legend>
+          <ul class="pick">
+            <li><label class="on"><input type="checkbox" checked><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">AD</span><span class="grow"><span class="nm">Ana Paula Dias</span><span class="mt">Atendente · sem equipe</span></span></label></li>
+            <li><label><input type="checkbox"><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">CR</span><span class="grow"><span class="nm">Caio Ramos</span><span class="mt">Padeiro · também em Produção</span></span></label></li>
+            <li><label class="on"><input type="checkbox" checked><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">DR</span><span class="grow"><span class="nm">Davi Rocha</span><span class="mt">Entregador · também em Entregas</span></span></label></li>
+            <li><label><input type="checkbox"><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">MA</span><span class="grow"><span class="nm">Marta Alves</span><span class="mt">Caixa · também em Loja Norte e Eventos</span></span></label></li>
+            <li><label><input type="checkbox"><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">RA</span><span class="grow"><span class="nm">Rafaela Antunes</span><span class="mt">Atendente · sem equipe</span></span></label></li>
+            <li><label><input type="checkbox"><span class="cbx" aria-hidden="true"><i data-i="check"></i></span><span class="avatar" aria-hidden="true">TA</span><span class="grow"><span class="nm">Tiago Araújo</span><span class="mt">Padeiro · sem equipe</span></span></label></li>
+          </ul></fieldset>
+        <p class="sr" aria-live="polite">2 selecionadas</p>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-pick"><i data-i="user-plus"></i>Incluir 2 pessoas</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 5. Novo convite — formulário ======================= -->
+<template id="t-invform" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Loja Centro</a><h1 tabindex="-1">Novo convite</h1><p class="sub">Quem abrir o link entra na empresa com o cargo escolhido.</p></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-inv" novalidate aria-label="Novo convite">
+        <div class="field"><label for="ie1">Equipe</label><input class="input" id="ie1" readonly value="Loja Centro"></div>
+        <div class="field"><label for="ic1">Cargo</label><select class="input" id="ic1"><option>Atendente</option><option>Caixa</option><option>Diretoria — não registra ponto</option></select></div>
+        <div class="field"><label for="iv1">Validade (dias)</label><input class="input tnum" id="iv1" inputmode="numeric" value="7" aria-describedby="iv1-h"><p class="help" id="iv1-h">De 1 a 30 dias.</p></div>
+        <div class="field"><label for="iu1">Quantas pessoas podem usar este convite</label><input class="input tnum" id="iu1" inputmode="numeric" value="1" aria-describedby="iu1-h"><p class="help" id="iu1-h">De 1 a 8. Cada pessoa ocupa uma vaga do plano até aceitar ou o convite vencer.</p></div>
+        <div class="field"><label for="im1">Email do convidado <span class="opt">(opcional)</span></label><input class="input" id="im1" type="email" autocomplete="off" inputmode="email" value="bia.souza@gmail.com" aria-describedby="im1-h"><p class="help" id="im1-h">Com email, o Pontua envia o convite para a pessoa. Sem email, você compartilha o link.</p></div>
+        <div class="notice n-info"><i data-i="info"></i><span>Quem aceitar entra na <strong>Padaria Sol</strong> como <strong>Atendente</strong>, já na equipe <strong>Loja Centro</strong>.</span></div>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-inv"><i data-i="mail"></i>Gerar e enviar convite</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 6. Novo convite — criado ======================= -->
+<template id="t-invdone" data-nav="empresa" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-form="1" data-toast="success|Convite gerado">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Convites</a><h1 tabindex="-1" class="demo-focus">Convite criado</h1><p class="sub">Quem abrir este link entra na Padaria Sol como Atendente, na equipe Loja Centro. Vale até 02/12/2026.</p></header>
+    <div class="fp-body">
+      <div class="fp-card">
+        <div class="notice n-success"><i data-i="circle-check"></i><span style="overflow-wrap:anywhere">Convite enviado por email para <strong>bia.souza@gmail.com</strong>.</span></div>
+        <div class="inv-share">
+          <div class="field"><label for="lk1">Link do convite</label><input class="input linkbox" id="lk1" readonly value="https://pontua.app/invite/k7Qm2xR9vLp4"></div>
+          <div class="btns"><button class="btn btn-secondary"><i data-i="check"></i>Copiado</button><button class="btn btn-primary"><i data-i="share-2"></i>Compartilhar</button></div>
+          <p class="cap muted" role="status">Link copiado para a área de transferência.</p>
+        </div>
+      </div>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-secondary pri">Concluir</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 7. Trocar cargo — indisponível ======================= -->
+<template id="t-position" data-nav="equipes" data-role="manager" data-teamsnav="1" data-home="inicio" data-pending="5" data-me="Roberto Alves|roberto@padariasol.com.br" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Loja Centro</a><h1 tabindex="-1" class="demo-focus">Trocar cargo</h1><p class="sub">João Lima</p></header>
+    <div class="fp-body">
+      <div class="fp-card"><div class="notice n-warning" role="status"><i data-i="triangle-alert"></i><span>Você não pode trocar o cargo de outro gerente desta equipe.</span></div></div>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-secondary pri">Voltar para Loja Centro</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 8. Carregando ======================= -->
+<template id="t-loading" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Equipes</a><h1 tabindex="-1" class="demo-focus">Renomear equipe</h1></header>
+    <div class="fp-body">
+      <div class="fp-card" aria-busy="true"><span class="sr">Carregando…</span>
+        <span class="sk" style="width:40%"></span><span class="sk" style="height:48px;border-radius:12px"></span><span class="sk" style="width:75%"></span>
+      </div>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" aria-disabled="true">Salvar nome</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 9. Não encontrado ======================= -->
+<template id="t-notfound" data-nav="equipes" data-role="owner" data-teamsnav="1" data-home="inicio" data-pending="9" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Equipes</a><h1 tabindex="-1">Renomear equipe</h1></header>
+    <div class="fp-body fp-state">
+      <div class="empty" role="status"><span class="circ"><i data-i="search" class="s40"></i></span><h3>Equipe não encontrada.</h3><p>Ela pode ter sido excluída.</p><button class="btn btn-secondary">Voltar para Equipes</button></div>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 10. Troca de plano — Resumo ======================= -->
+<template id="t-sum" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-form="1">
+  <div class="fp">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Plano</a><h1 tabindex="-1" class="demo-focus">Fazer upgrade para o plano Empresa</h1></header>
+    <div class="fp-grid">
+      <div class="fp-main">
+        <nav aria-label="Etapas da contratação">
+          <div class="stp-c" aria-hidden="true"><span class="c">Passo 1 de 3</span><span class="n">Resumo</span><span class="bar"><span class="on"></span><span></span><span></span></span></div>
+          <ol class="stp-b"><li aria-current="step"><span class="dot">1</span><span class="nm">Resumo</span><span class="st">Agora</span></li><li><span class="dot">2</span><span class="nm">Forma de pagamento</span></li><li><span class="dot">3</span><span class="nm">Pagamento</span></li></ol>
+        </nav>
+        <div class="fp-body">
+          <section class="fp-card" aria-labelledby="s10">
+            <h2 class="step" id="s10" tabindex="-1">Resumo</h2>
+            <div class="hide-d stack">
+              <dl class="prorate">
+                <dt>Plano</dt><dd>Empresa</dd>
+                <dt>Periodicidade</dt><dd>Mensal</dd>
+                <dt>Preço cheio</dt><dd>R$&nbsp;99,90</dd>
+                <dt>Crédito de 20 dias do plano Equipe</dt><dd class="credit"><span aria-hidden="true">−&nbsp;</span><span class="sr">menos </span>R$&nbsp;26,60</dd>
+                <dt class="tot">Total agora</dt><dd class="tot">R$&nbsp;73,30</dd>
+                <dt>Próxima cobrança</dt><dd>R$&nbsp;99,90<span class="cap">em 10/01/2027</span></dd>
+              </dl>
+              <p class="cap muted">O crédito vale pelos dias não usados do plano atual e só entra nesta cobrança. O plano muda assim que o pagamento for confirmado, com vigência de 1 mês a partir da confirmação.</p>
+            </div>
+            <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 15 equipes, 100 colaboradores e 25 cargos</p>
+            <div class="notice n-info"><i data-i="calendar-clock"></i><span>A mudança agendada para Grátis será cancelada.</span></div>
+          </section>
+        </div>
+        <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri">Continuar</button></div></div>
+      </div>
+      <aside class="fp-aside hide-m" aria-labelledby="a10"><section class="card"><h2 id="a10">Seu pedido</h2>
+        <dl class="prorate">
+          <dt>Plano</dt><dd>Empresa</dd>
+          <dt>Periodicidade</dt><dd>Mensal</dd>
+          <dt>Preço cheio</dt><dd>R$&nbsp;99,90</dd>
+          <dt>Crédito de 20 dias do plano Equipe</dt><dd class="credit"><span aria-hidden="true">−&nbsp;</span><span class="sr">menos </span>R$&nbsp;26,60</dd>
+          <dt class="tot">Total agora</dt><dd class="tot">R$&nbsp;73,30</dd>
+          <dt>Próxima cobrança</dt><dd>R$&nbsp;99,90<span class="cap">em 10/01/2027</span></dd>
+        </dl>
+        <p class="cap muted">O crédito vale pelos dias não usados do plano atual e só entra nesta cobrança. O plano muda assim que o pagamento for confirmado, com vigência de 1 mês a partir da confirmação.</p>
+      </section></aside>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 11. Troca de plano — cartão ======================= -->
+<template id="t-card" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-form="1">
+  <div class="fp">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Plano</a><h1 tabindex="-1">Fazer upgrade para o plano Empresa</h1></header>
+    <div class="fp-grid">
+      <div class="fp-main">
+        <nav aria-label="Etapas da contratação">
+          <div class="stp-c" aria-hidden="true"><span class="c">Passo 3 de 3</span><span class="n">Pagamento</span><span class="bar"><span class="on"></span><span class="on"></span><span class="on"></span></span></div>
+          <ol class="stp-b"><li class="done"><span class="dot"><i data-i="check"></i></span><span class="nm">Resumo</span><span class="st">Concluído</span></li><li class="done"><span class="dot"><i data-i="check"></i></span><span class="nm">Forma de pagamento</span><span class="st">Concluído</span></li><li aria-current="step"><span class="dot">3</span><span class="nm">Pagamento</span><span class="st">Agora</span></li></ol>
+        </nav>
+        <div class="ordbar"><span class="grow"><strong>Empresa mensal</strong> · <span class="v">R$&nbsp;73,30</span> agora</span><button class="btn btn-tertiary btn-sm" aria-expanded="false" aria-controls="ord11">Ver resumo<i data-i="chevron-down" class="s16"></i></button></div>
+        <div class="fp-body">
+          <section class="fp-card" aria-labelledby="s11">
+            <h2 class="step demo-focus" id="s11" tabindex="-1">Pague com cartão de crédito</h2>
+            <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+            <button class="btn btn-tertiary" style="align-self:flex-start;margin:-8px 0 -8px -12px"><i data-i="chevron-left"></i>Usar o Visa •••• 4242 salvo</button>
+            <form class="cardform" id="f-card" novalidate aria-label="Cartão de crédito">
+              <fieldset class="fs"><legend>Dados do cartão</legend>
+                <div class="field"><div class="lblrow"><label for="cn11">Número do cartão</label><span class="badge bg-brand" id="cn11-b"><i data-i="credit-card"></i>Visa</span></div>
+                  <input class="input mono" id="cn11" inputmode="numeric" autocomplete="cc-number" value="4242 4242 4242 4242" aria-describedby="cn11-b"></div>
+                <div class="field"><label for="nm11">Nome impresso no cartão</label><input class="input" id="nm11" autocomplete="cc-name" autocapitalize="characters" spellcheck="false" value="MARIANA COSTA"></div>
+                <div class="fields-2">
+                  <div class="field"><label for="ex11">Validade</label><input class="input tnum" id="ex11" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" value="08/29" aria-describedby="ex11-h"><p class="help" id="ex11-h">Mês e ano (MM/AA).</p></div>
+                  <div class="field"><label for="cv11">Código de segurança</label><input class="input tnum" id="cv11" inputmode="numeric" autocomplete="cc-csc" value="" aria-describedby="cv11-h"><p class="help" id="cv11-h">3 ou 4 dígitos.</p></div>
+                </div>
+              </fieldset>
+              <fieldset class="fs"><legend>Titular do cartão</legend><p class="cap muted">Preenchido com os dados de cobrança. Altere se o titular for outra pessoa.</p>
+                <div class="fields-2d">
+                  <div class="field"><label for="hn11">Nome do titular</label><input class="input" id="hn11" autocomplete="name" value="Padaria Sol Ltda"></div>
+                  <div class="field"><label for="he11">E-mail</label><input class="input" type="email" id="he11" autocomplete="email" value="financeiro@padariasol.com.br"></div>
+                  <div class="field"><label for="hd11">CPF ou CNPJ</label><input class="input tnum" id="hd11" inputmode="numeric" autocomplete="off" value="12.345.678/0001-95" aria-describedby="hd11-h"><p class="help" id="hd11-h">CNPJ.</p></div>
+                  <div class="field"><label for="hp11">Telefone</label><input class="input tnum" type="tel" id="hp11" autocomplete="tel" value="(11) 3456-7890" aria-describedby="hp11-h"><p class="help" id="hp11-h">Com DDD.</p></div>
+                </div>
+                <div class="fields-2">
+                  <div class="field"><label for="hz11">CEP</label><input class="input tnum" id="hz11" inputmode="numeric" autocomplete="postal-code" value="01310-100"></div>
+                  <div class="field"><label for="ha11">Número do endereço</label><input class="input" id="ha11" value="1578"></div>
+                </div>
+              </fieldset>
+              <label class="chk"><input type="checkbox" aria-describedby="sv11-h"><span>Salvar este cartão para as próximas compras<span class="help" id="sv11-h">Este cartão vai substituir o Visa •••• 4242 salvo.</span></span></label>
+              <p class="secnote"><i data-i="shield-check"></i><span>Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir.</span></p>
+            </form>
+          </section>
+        </div>
+        <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary pri" form="f-card"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div></div>
+      </div>
+      <aside class="fp-aside hide-m" aria-labelledby="a11"><section class="card"><h2 id="a11">Seu pedido</h2>
+        <dl class="prorate" id="ord11">
+          <dt>Plano</dt><dd>Empresa</dd>
+          <dt>Periodicidade</dt><dd>Mensal</dd>
+          <dt>Preço cheio</dt><dd>R$&nbsp;99,90</dd>
+          <dt>Crédito de 20 dias do plano Equipe</dt><dd class="credit"><span aria-hidden="true">−&nbsp;</span><span class="sr">menos </span>R$&nbsp;26,60</dd>
+          <dt class="tot">Total agora</dt><dd class="tot">R$&nbsp;73,30</dd>
+          <dt>Próxima cobrança</dt><dd>R$&nbsp;99,90<span class="cap">em 10/01/2027</span></dd>
+        </dl>
+        <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 15 equipes, 100 colaboradores e 25 cargos</p>
+      </section></aside>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 12. Página da cobrança — PIX ======================= -->
+<template id="t-pix" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-form="1" data-toast="success|Código copiado.">
+  <div class="fp">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Plano</a><span class="eyebrow">Troca de plano · Empresa mensal</span><h1 tabindex="-1" class="demo-focus">Pague com PIX</h1></header>
+    <div class="fp-grid">
+      <div class="fp-main">
+        <div class="fp-body">
+          <section class="fp-card" aria-label="Pagamento por PIX">
+            <div class="pix">
+              <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal</span></div>
+              <button class="btn btn-primary btn-block"><i data-i="copy"></i>Copiar código PIX</button>
+              <div class="field"><span class="lbl" id="pxl12">Código PIX (Copia e Cola)</span><p class="paycode" aria-labelledby="pxl12">00020126580014br.gov.bcb.pix0136a3f1c2d4-7e8b-4c19-9a0f-2b6d5e8c1f47520400005303986540573.305802BR5913PADARIA SOL6009SAO PAULO62070503***6304B1C2</p></div>
+              <div class="qrwrap"><svg class="qr" role="img" aria-label="QR code PIX para pagar R$ 73,30" viewBox="0 0 25 25" shape-rendering="crispEdges"></svg><p class="cap muted hide-d">Para pagar de outro aparelho, escaneie o QR code.</p></div>
+              <p class="row sm valid"><i data-i="clock" class="s16 muted"></i>Válido até 11/12/2026 às 14:32.</p>
+            </div>
+            <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+          </section>
+        </div>
+        <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary btn-back">Cancelar cobrança</button><button class="btn btn-secondary pri">Voltar para Plano</button></div></div>
+      </div>
+      <aside class="fp-aside hide-m" aria-labelledby="a12"><section class="card"><h2 id="a12">Cobrança</h2>
+        <dl class="cdl"><dt>Plano</dt><dd>Empresa mensal</dd><dt>Valor</dt><dd>R$&nbsp;73,30</dd><dt>Válido até</dt><dd>11/12/2026 às 14:32</dd><dt>Forma</dt><dd>PIX</dd></dl>
+        <p class="cap muted">O plano muda assim que o pagamento for confirmado.</p>
+      </section></aside>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 13. Modo boas-vindas ======================= -->
+<template id="t-welcome" data-nav="ponto" data-role="owner" data-home="inicio" data-form="1">
+  <div class="fp">
+    <header class="fp-head"><span class="eyebrow ok"><i data-i="circle-check" class="s16"></i>Conta e empresa criadas</span><h1 tabindex="-1" class="demo-focus">Contratar o plano Equipe</h1></header>
+    <div class="fp-grid">
+      <div class="fp-main">
+        <nav aria-label="Etapas da contratação">
+          <div class="stp-c" aria-hidden="true"><span class="c">Passo 1 de 4</span><span class="n">Resumo</span><span class="bar"><span class="on"></span><span></span><span></span><span></span></span></div>
+          <ol class="stp-b"><li aria-current="step"><span class="dot">1</span><span class="nm">Resumo</span><span class="st">Agora</span></li><li><span class="dot">2</span><span class="nm">Dados de cobrança</span></li><li><span class="dot">3</span><span class="nm">Forma de pagamento</span></li><li><span class="dot">4</span><span class="nm">Pagamento</span></li></ol>
+        </nav>
+        <div class="fp-body">
+          <section class="fp-card" aria-labelledby="s13">
+            <h2 class="step" id="s13" tabindex="-1">Resumo</h2>
+            <dl class="prorate">
+              <dt>Plano</dt><dd>Equipe</dd>
+              <dt>Periodicidade</dt><dd>Mensal</dd>
+              <dt class="tot">Total agora</dt><dd class="tot">R$&nbsp;39,90</dd>
+              <dt>Próxima cobrança</dt><dd>R$&nbsp;39,90<span class="cap">em 10/01/2027</span></dd>
+            </dl>
+            <p class="cap muted">O plano muda assim que o pagamento for confirmado, com vigência de 1 mês a partir da confirmação.</p>
+            <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 5 equipes, 30 colaboradores e 10 cargos</p>
+            <div class="notice n-info"><i data-i="info"></i><span>Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.</span></div>
+          </section>
+        </div>
+        <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Pagar depois</button><button class="btn btn-primary pri">Continuar</button></div></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- ======================= 14. Dados de cobrança ======================= -->
+<template id="t-billing" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Plano</a><h1 tabindex="-1">Dados de cobrança</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-bill" novalidate aria-label="Dados de cobrança">
+        <div class="field"><label for="bn14">Nome ou razão social</label><input class="input" id="bn14" autocomplete="name" value="Padaria Sol Ltda" aria-describedby="bn14-h"><p class="help" id="bn14-h">Como deve aparecer na cobrança.</p></div>
+        <div class="field"><label for="bd14">CPF ou CNPJ <span class="opt">(opcional)</span></label><input class="input tnum" id="bd14" inputmode="numeric" autocomplete="off" aria-describedby="bd14-h"><p class="help" id="bd14-h">Atual: 12.***.***/0001-**. Deixe em branco para manter.</p></div>
+        <div class="field"><label for="be14">E-mail de cobrança</label><input class="input" type="email" id="be14" autocomplete="email" value="financeiro@padariasol.com.br" aria-describedby="be14-h"><p class="help" id="be14-h">As cobranças e os boletos também chegam neste e-mail.</p></div>
+        <p class="secnote"><i data-i="lock"></i><span>Usados só para emitir as cobranças pela instituição de pagamento parceira. O documento aparece mascarado no Pontua.</span></p>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-bill">Salvar dados</button></div></div>
+  </div>
+</template>
+
+<!-- ======================= 15. Forma de pagamento das renovações ======================= -->
+<template id="t-method" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Plano</a><h1 tabindex="-1">Forma de pagamento das renovações</h1></header>
+    <div class="fp-body">
+      <div class="fp-card">
+        <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+          <label class="method"><input type="radio" name="pm15"><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+          <label class="method"><input type="radio" name="pm15"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+          <label class="method on"><input type="radio" name="pm15" checked><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+        </div>
+        <p class="cap muted">Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto.</p>
+        <div class="savedopt" role="group" aria-label="Cartão selecionado"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Visa •••• 4242</span><span class="md">Cartão salvo em 10/11/2026. Não precisa digitar nada.</span></span><i data-i="circle-check" class="sel"></i><span class="sr">selecionado</span></div>
+        <button class="btn btn-tertiary" style="align-self:flex-start;margin-left:-12px"><i data-i="credit-card"></i>Usar outro cartão</button>
+      </div>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri"><i data-i="lock"></i>Usar o Visa •••• 4242 nas renovações</button></div></div>
+  </div>
+</template>
+
+<script src="mockup.js"></script>
+<script>
+/* Só para o mockup: desenha um QR fictício (não decodificável) nos <svg class="qr">. */
+(function () {
+  const N = 25; let seed = 11;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const finder = (x, y, r, c) => (r >= y && r < y + 7 && c >= x && c < x + 7);
+  const zone = (x, y, r, c) => (r >= y - 1 && r <= y + 7 && c >= x - 1 && c <= x + 7);
+  const inFinder = (r, c) => zone(0, 0, r, c) || zone(N - 7, 0, r, c) || zone(0, N - 7, r, c);
+  const finderOn = (r, c) => { for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) { if (finder(x, y, r, c)) { const a = r - y, b = c - x; return a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4); } } return false; };
+  let rects = "";
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const on = inFinder(r, c) ? finderOn(r, c) : (r === 6 || c === 6) ? (r + c) % 2 === 0 : rnd() > 0.52;
+    if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+  }
+  document.querySelectorAll("svg.qr").forEach((s) => { s.innerHTML = `<g fill="#000">${rects}</g>`; });
+})();
+</script>
+</body>
+</html>

@@ -20,7 +20,7 @@ public class InvitationInfo
     [JsonPropertyName("token")]
     public string Token { get; set; } = string.Empty;
 
-    /// <summary><c>{App:FrontendBaseUrl}/convite/{token}</c>.</summary>
+    /// <summary><c>{App:FrontendBaseUrl}/invite/{token}</c>.</summary>
     [JsonPropertyName("url")]
     public string Url { get; set; } = string.Empty;
 

@@ -14,6 +14,7 @@ import { useConnectivity } from "../../hooks/useConnectivity";
 import type { CompanyInfo } from "../../types/company";
 import { cn } from "../../utils/cn";
 import { clearPlanIntent, readPlanIntent } from "../../utils/planIntent";
+import { paths } from "../../routes/paths";
 import { SignupLayout } from "./SignupLayout";
 import { useSignupCompany } from "./useSignupCompany";
 import type { DoneStepState, SignupPaymentState } from "./useSignupCompany";
@@ -50,7 +51,7 @@ const BADGES: Record<Exclude<SignupPaymentState, "free">, { icon: LucideIcon; ke
 };
 
 /**
- * Passo 6 do assistente (`/cadastro/concluir`, components.md §17.7): resumo (empresa, plano,
+ * Passo 6 do assistente (`/signup/done`, components.md §17.7): resumo (empresa, plano,
  * situação do pagamento com selo texto + ícone), próximos passos e "Começar a usar" — encerra o
  * assistente (`POST onboarding/complete`), remove a intenção da landing (006: o aviso de
  * pagamento pendente assume na tela inicial) e abre o app.
@@ -67,7 +68,7 @@ const StepDone = () => {
   const [finished, setFinished] = useState(false);
   const navState = readState(location.state);
 
-  if (finished) return <Navigate to="/" replace />;
+  if (finished) return <Navigate to={paths.app()} replace />;
 
   const handleStart = async () => {
     if (starting || offline) return;

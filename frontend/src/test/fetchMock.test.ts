@@ -44,4 +44,20 @@ describe("fetchMock", () => {
     await expect(fetch("/api/punches/offline")).rejects.toThrow(/nenhuma rota/);
     expect((await fetch("/api/items?x=1")).status).toBe(204);
   });
+
+  it("resposta fixa compartilhada entre instalações responde sempre, sem Response.clone()", async () => {
+    // `clone()` + GC de uma cópia não lida cancela o corpo da original (undici): proibido aqui
+    const clone = vi.spyOn(Response.prototype, "clone");
+    const shared = jsonResponse({ id: 3 }, { serverDate: "Wed, 25 Nov 2026 11:02:00 GMT" });
+
+    for (let install = 0; install < 3; install += 1) {
+      mockFetch([{ url: "/api/companies/3", response: shared }]);
+      // Cópia nunca lida (como uma chamada interrompida pelo fim do teste)
+      await fetch("/api/companies/3");
+      const response = await fetch("/api/companies/3");
+      expect(response.headers.get("Date")).toBe("Wed, 25 Nov 2026 11:02:00 GMT");
+      expect(await response.json()).toEqual({ id: 3 });
+    }
+    expect(clone).not.toHaveBeenCalled();
+  });
 });

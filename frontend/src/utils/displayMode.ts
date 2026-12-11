@@ -8,7 +8,7 @@ interface NavigatorWithStandalone extends Navigator {
 
 /**
  * O app roda instalado (standalone): `display-mode: standalone` ou, no iOS, `navigator.standalone`.
- * Usado no aviso de instalação e para levar o PWA sem sessão direto a `/entrar` em vez da landing.
+ * Usado no aviso de instalação e para levar o PWA sem sessão direto a `/login` em vez da landing.
  */
 export const isStandaloneDisplay = (): boolean => {
   if (typeof window === "undefined") return false;

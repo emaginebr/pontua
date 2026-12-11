@@ -7,7 +7,7 @@ import { cn } from "../utils/cn";
 export interface TeamCardProps {
   /** Resumo de hoje da equipe; `teamId: null` = grupo "Sem equipe" */
   team: TeamOverview;
-  /** Destino do cartão (ex.: `?aba=equipes&equipe=3`) */
+  /** Destino do cartão (ex.: `?team=3`) */
   href: string;
   className?: string;
 }

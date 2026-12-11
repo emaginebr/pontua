@@ -36,7 +36,7 @@ export interface CompanyFormProps {
 }
 
 /**
- * Formulário de nova empresa (US3-1; compartilhado por `/empresas/nova` e pelo passo 3 do
+ * Formulário de nova empresa (US3-1; compartilhado por `/companies/new` e pelo passo 3 do
  * assistente de cadastro, feature 007 T018): nome, documento opcional (só dígitos) e fuso do
  * Brasil (padrão `America/Sao_Paulo`). O criador vira responsável e a empresa é selecionada.
  */

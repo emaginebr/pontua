@@ -53,7 +53,7 @@ export interface PendingPaymentCardProps {
 }
 
 /**
- * Bloco "Cobrança pendente" de `/empresa/plano` (components.md §15.6, 👑): troca pendente ou
+ * Bloco "Cobrança pendente" de `/company/plan` (components.md §15.6, 👑): troca pendente ou
  * renovação vencida, com "Pagar" e — só para troca — "Cancelar cobrança" (com confirmação).
  */
 export const PendingPaymentCard = ({

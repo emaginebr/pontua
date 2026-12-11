@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { axe } from "vitest-axe";
+import { paths } from "../../routes/paths";
 import { planSummary } from "../../test/renderWithProviders";
 import { OverLimitBanner } from "../OverLimitBanner";
 
@@ -29,7 +30,7 @@ describe("OverLimitBanner", () => {
     expect(teams.querySelector("svg.text-danger")).not.toBeNull();
     expect(banner).toHaveTextContent("Tudo continua funcionando.");
     const upgrade = screen.getByRole("link", { name: "Fazer upgrade" });
-    expect(upgrade).toHaveAttribute("href", "/empresa/plano");
+    expect(upgrade).toHaveAttribute("href", paths.plan());
     // Largura total < 1024 px e automática ≥ 1024, sem esticar no `flex-col` (A-1)
     expect(upgrade).toHaveClass("w-full", "lg:w-auto", "lg:self-start");
     expect(await axe(container)).toHaveNoViolations();

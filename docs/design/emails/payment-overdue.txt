@@ -10,7 +10,7 @@ Valor: {{amount}}
 Vencimento: {{dueDate}}
 
 Pagar agora no Pontua:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Você pode pagar com cartão, PIX ou boleto na página do plano. Se preferir, mude para o plano Grátis por lá.
 

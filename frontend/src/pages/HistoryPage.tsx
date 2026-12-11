@@ -22,6 +22,7 @@ import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
+import { paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
 import type { DayRecord, ManualPunchInput, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, applyServerOffset, formatTimeInZone, formatYmdShort, todayInZone } from "../utils/dateTime";
@@ -49,7 +50,7 @@ interface ActionTarget {
 }
 
 /**
- * Histórico (`/historico`, mockup history.html; US5, FR-015–FR-017, FR-024): filtro de período,
+ * Histórico (`/history`, mockup history.html; US5, FR-015–FR-017, FR-024): filtro de período,
  * totais e semanas, dias com marcações, "Incluir marcação", corrigir horário, cancelar pedido
  * pendente e detalhe da marcação.
  */
@@ -291,8 +292,8 @@ const HistoryPage = () => {
                 </Button>
               )}
               <Link
-                to={`/historico/marcacao/${actionTarget.punch.punchId}`}
-                state={{ from: "/historico" }}
+                to={paths.punchDetail(actionTarget.punch.punchId)}
+                state={{ from: paths.history() }}
                 className={buttonClasses({ variant: "tertiary", fullWidth: true })}
               >
                 <Eye aria-hidden="true" className="size-5" />

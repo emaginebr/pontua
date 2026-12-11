@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { PLANS_ANCHOR, paths } from "../routes/paths";
 import {
   PLAN_PARAM,
   PLAN_PERIOD_PARAM,
-  PLAN_PERIOD_VALUES,
   parsePlanParams,
-  planChoiceSearch,
+  planChoiceQuery,
   readPlanIntent,
   savePlanIntent,
 } from "../utils/planIntent";
@@ -16,7 +16,7 @@ import { usePlanIntent } from "./usePlanIntent";
 export interface ChosenPlanFromUrl {
   /** Escolha exibida (da URL ou, sem parâmetros, da intenção gravada); `null` = fluxo atual */
   choice: PlanChoice | null;
-  /** Query a preservar nos links entre cadastro e login (`?plano&periodo` ou vazio) */
+  /** Query a preservar nos links entre cadastro e login (`?plan&period` ou vazio) */
   search: string;
   /** Destino de "Trocar plano": a landing na mesma periodicidade, na seção de planos */
   changeHref: string;
@@ -26,7 +26,7 @@ export interface ChosenPlanFromUrl {
 }
 
 /**
- * Cadastro e login com plano escolhido (feature 006, R-01/R-02): `?plano&periodo` válidos gravam a
+ * Cadastro e login com plano escolhido (feature 006, R-01/R-02): `?plan&period` válidos gravam a
  * intenção (parâmetro inválido é ignorado sem erro); sem parâmetros, vale a intenção gravada
  * (ex.: PWA, ou volta depois). "Seguir no Grátis" remove a intenção e os parâmetros da URL.
  */
@@ -63,8 +63,8 @@ export const useChosenPlanFromUrl = (): ChosenPlanFromUrl => {
 
   return {
     choice,
-    search: choice ? `?${planChoiceSearch(choice)}` : "",
-    changeHref: `/?${PLAN_PERIOD_PARAM}=${PLAN_PERIOD_VALUES[choice?.period ?? "monthly"]}#planos`,
+    search: choice ? `?${new URLSearchParams(planChoiceQuery(choice)).toString()}` : "",
+    changeHref: paths.home({ [PLAN_PERIOD_PARAM]: choice?.period ?? "monthly" }, PLANS_ANCHOR),
     keepFree,
     announcement,
   };

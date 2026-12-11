@@ -3,6 +3,7 @@ import { Link, Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { usePendingCount } from "../hooks/usePendingCount";
+import { paths } from "../routes/paths";
 import { LOGO_SYMBOL_SRC } from "../utils/assets";
 import { BottomNav } from "./BottomNav";
 import { buttonClasses } from "./buttonStyles";
@@ -43,12 +44,12 @@ export const AppShell = ({ pendingCount: pendingOverride, banners, children, top
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-(--z-nav) flex h-topbar items-center gap-1 border-b border-separator bg-surface pr-2 pl-1.5 lg:hidden">
           {/* Alvo de 44 px com o símbolo em 28 px (A-04) */}
-          <Link to="/" className="grid min-h-touch min-w-touch shrink-0 place-items-center rounded-control">
+          <Link to={paths.app()} className="grid min-h-touch min-w-touch shrink-0 place-items-center rounded-control">
             <img src={LOGO_SYMBOL_SRC} alt={t("comum:appName")} width={28} height={28} className="size-7 object-contain" />
           </Link>
           <CompanySwitcher className="flex-1" />
           <Link
-            to="/conta"
+            to={paths.account()}
             aria-label={t("comum:nav.account")}
             className={buttonClasses({ variant: "icon" })}
           >

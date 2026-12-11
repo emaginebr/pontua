@@ -20,7 +20,7 @@ export interface ChosenPlanCardProps {
   context: ChosenPlanContext;
   /** "Seguir no Grátis" (a página remove a intenção, anuncia e move o foco) */
   onKeepFree?: () => void;
-  /** "Trocar plano" (`/?periodo=<p>#planos`); omitido em `company`/`contract` */
+  /** "Trocar plano" (`/?period=<p>#plans`); omitido em `company`/`contract` */
   changeHref?: string;
   /** Envio do formulário em andamento: ações `aria-disabled` */
   busy?: boolean;

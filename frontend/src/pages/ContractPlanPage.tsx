@@ -13,6 +13,7 @@ import { PageHeader } from "../components/PageHeader";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePlanIntent } from "../hooks/usePlanIntent";
+import { paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
 import { cn } from "../utils/cn";
 import { notifyInfo } from "../utils/notify";
@@ -22,8 +23,8 @@ const OPTION_CLASSES =
   "flex min-h-[88px] w-full items-center gap-3.5 rounded-card border border-separator bg-surface p-4 text-left text-text shadow-sm";
 
 /**
- * `/contratar` (feature 006, R-03, components.md §16.4): resolve para onde segue a contratação do
- * plano escolhido na landing. Sem intenção → `/`; nenhuma empresa como responsável → criar empresa;
+ * `/subscribe` (feature 006, R-03, components.md §16.4): resolve para onde segue a contratação do
+ * plano escolhido na landing. Sem intenção → `/app`; nenhuma empresa como responsável → criar empresa;
  * uma (ou a já vinculada à intenção) → seleciona e abre a contratação na `PlanPage`; várias → lista
  * para escolher. Casca simples (sem empresa obrigatória); chunk fora do precache.
  */
@@ -91,14 +92,14 @@ const ContractPlanPage = () => {
     if (showList) listRef.current?.querySelector<HTMLElement>("h1")?.focus();
   }, [showList]);
 
-  if (!intent) return <Navigate to="/" replace />;
+  if (!intent) return <Navigate to={paths.app()} replace />;
   // Só colaborador (ou sem empresa): cria a própria empresa já com o plano (US3-3)
-  if (initialized && owned.length === 0) return <Navigate to="/empresas/nova" replace />;
+  if (initialized && owned.length === 0) return <Navigate to={paths.companyNew()} replace />;
 
   const keepFree = () => {
     clearPlanIntent();
     notifyInfo(t("plano:contract.keptFree"));
-    navigate("/", { replace: true });
+    navigate(paths.app(), { replace: true });
   };
 
   // Falha ao selecionar a empresa (a lista já carregou): mensagem própria e saída pelo Grátis,
@@ -185,7 +186,7 @@ const ContractPlanPage = () => {
       </section>
 
       <div className="-ml-3 flex flex-col items-start">
-        <Link to="/empresas/nova" className={buttonClasses({ variant: "tertiary", size: "sm" })}>
+        <Link to={paths.companyNew()} className={buttonClasses({ variant: "tertiary", size: "sm" })}>
           {t("plano:contract.newCompany")}
         </Link>
         <Button variant="tertiary" size="sm" onClick={keepFree}>

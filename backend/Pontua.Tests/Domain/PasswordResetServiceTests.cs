@@ -65,7 +65,7 @@ public class PasswordResetServiceTests
 
         var sent = _ctx.SentNow.Single();
         sent.Values["firstName"].Should().Be("Ana");
-        sent.Values["resetUrl"].Should().StartWith(AuthTestContext.FRONTEND + "/redefinir-senha#token=");
+        sent.Values["resetUrl"].Should().StartWith(AuthTestContext.FRONTEND + "/reset-password#token=");
         var token = LastToken();
         token.Should().MatchRegex("^[A-Za-z0-9_-]{43}$", "32 bytes em base64url sem padding");
 
@@ -244,7 +244,7 @@ public class PasswordResetServiceTests
         await Sut().ForgotAsync(new PasswordForgotInfo { Email = "ninguem@ex.com" });
 
         _log.Messages.Should().NotBeEmpty();
-        _log.All.Should().NotContain(token).And.NotContain("redefinir-senha")
+        _log.All.Should().NotContain(token).And.NotContain("reset-password")
             .And.NotContain("ana@ex.com").And.NotContain("ninguem@ex.com");
     }
 }

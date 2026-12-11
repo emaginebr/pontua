@@ -1,5 +1,5 @@
-import { Suspense, lazy } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Suspense, lazy, useState } from "react";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ClockTabContent } from "../components/ClockTabContent";
 import { HOME_TAB_IDS, HOME_TABS } from "../components/homeTabIds";
@@ -12,6 +12,7 @@ import { PlanIntentNoticeSlot } from "../components/PlanIntentNoticeSlot";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
 import { useTeamsPending } from "../hooks/useTeamsPending";
+import { APP_TAB_TEAMS } from "../routes/paths";
 
 /**
  * Visão de equipes em chunk próprio: o membro comum (maioria) só baixa a tela de ponto no chunk
@@ -24,11 +25,6 @@ const TeamsPanel = () => (
     <LazyTeamsView />
   </Suspense>
 );
-
-/** Aba na URL (`?aba=ponto|equipes`, components.md §12.2). */
-export const TAB_PARAM = "aba";
-
-const isHomeTab = (value: string | null): value is HomeTab => value !== null && (HOME_TABS as string[]).includes(value);
 
 /** Esqueleto neutro enquanto o acesso (`myAccess`) carrega: nunca o relógio "por engano" (§12.1). */
 const HomeSkeleton = () => {
@@ -43,43 +39,36 @@ const HomeSkeleton = () => {
 };
 
 /**
- * Tela principal `/` (contracts/ui-routes.md, components.md §12.1; US6, FR-020, FR-026):
+ * Tela principal `/app/:tab?` (specs/009 contracts/ui-routes.md, components.md §12.1; US6,
+ * FR-020, FR-026):
  *
  * | ponto | equipes | tela |
  * |---|---|---|
  * | sim | não | "Meu ponto" sem abas (`h1` "Ponto") |
- * | sim | sim | abas "Meu ponto" (padrão) e "Equipes", `?aba=` |
+ * | sim | sim | abas "Meu ponto" (padrão) e "Equipes" |
  * | não | sim | só "Equipes" |
  * | não | não | `NoPunchNotice` |
  *
  * Com abas, os dois painéis ficam montados (o inativo com `hidden`), preservando filtros, busca e
- * equipe aberta. `?acao=registrar` só tem efeito quando há ponto (o `ClockTabContent` o trata);
- * sem ponto o parâmetro é ignorado em silêncio.
+ * equipe aberta. Feature 009 (US1): a aba inicial vem do caminho (`/app/teams` = "Equipes") e a troca
+ * de aba é local; a US3 liga a aba ao endereço (histórico e recarga). `?action=punch` só tem efeito
+ * quando há ponto (o `ClockTabContent` o trata); sem ponto o parâmetro é ignorado em silêncio.
  *
  * Feature 006: o `PlanIntentNoticeSlot` (pagamento pendente / contratação adiada, só o
  * responsável) é o primeiro bloco do conteúdo, acima das abas/`h1`.
  */
 const HomePage = () => {
   const { t } = useTranslation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { tab: tabSegment } = useParams();
   const { initialized } = useCompany();
   const { hasClock, hasTeamsView } = useRole();
   // Mesma soma que o contador da navegação usa (A-2): os dois mostram o mesmo número
   const teamsPending = useTeamsPending();
 
-  const rawTab = searchParams.get(TAB_PARAM);
-  const tab: HomeTab = isHomeTab(rawTab) ? rawTab : "ponto";
+  const [tab, setTab] = useState<HomeTab>(tabSegment === APP_TAB_TEAMS ? "equipes" : "ponto");
 
   const changeTab = (next: HomeTab) => {
-    if (next === tab) return;
-    setSearchParams(
-      (previous) => {
-        const params = new URLSearchParams(previous);
-        params.set(TAB_PARAM, next);
-        return params;
-      },
-      { replace: true },
-    );
+    if (next !== tab) setTab(next);
   };
 
   // Só decide depois de conhecer o acesso

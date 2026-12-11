@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlanIntentNoticeSlot } from "../PlanIntentNoticeSlot";
 import { PageHeader } from "../PageHeader";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import {
@@ -66,7 +67,7 @@ const setup = async ({ plan = FREE_PLAN, reloadedPlan, isOwner = true, initialEn
   ];
   if (reloadedPlan) routes.push({ method: "GET", url: "/api/companies/3", response: jsonResponse(company(reloadedPlan)) });
   const api = mockFetch(routes);
-  const view = await renderRouteReady(<Screen />, { path: "/", initialEntry });
+  const view = await renderRouteReady(<Screen />, { path: ROUTE_PATTERNS.app, initialEntry: initialEntry ?? paths.app() });
   return { api, view };
 };
 
@@ -76,7 +77,7 @@ describe("PlanIntentNotice (US2, components.md §16.6)", () => {
     sessionStorage.clear();
   });
 
-  it("responsável com pagamento pendente: variante pendente com link para /empresa/plano?pagar=1", async () => {
+  it("responsável com pagamento pendente: variante pendente com link para /company/plan/pay", async () => {
     const { view, api } = await setup({
       plan: { ...FREE_PLAN, pendingPayment: { plan: "business", billingPeriod: "yearly", status: "pending" } },
     });
@@ -87,7 +88,7 @@ describe("PlanIntentNotice (US2, components.md §16.6)", () => {
     );
     expect(within(notice).getByRole("link", { name: "Ver o pagamento pendente do plano Empresa anual" })).toHaveAttribute(
       "href",
-      "/empresa/plano?pagar=1",
+      paths.planPay(),
     );
     expect(within(notice).queryByRole("button", { name: /Dispensar/ })).not.toBeInTheDocument();
     // Recarrega o resumo da empresa ao montar (reflete a confirmação)
@@ -104,7 +105,7 @@ describe("PlanIntentNotice (US2, components.md §16.6)", () => {
     expect(notice).toHaveTextContent("A empresa continua no plano Grátis. Gere uma nova cobrança ou escolha outro meio de pagamento.");
     expect(within(notice).getByRole("link", { name: "Ver o pagamento vencido do plano Equipe mensal" })).toHaveAttribute(
       "href",
-      "/empresa/plano?pagar=1",
+      paths.planPay(),
     );
   });
 
@@ -218,7 +219,7 @@ describe("PlanIntentNotice (US2, components.md §16.6)", () => {
     const { api } = await setup({
       plan: FREE_PLAN,
       reloadedPlan: { ...FREE_PLAN, pendingPayment: { plan: "team", billingPeriod: "monthly", status: "pending" } },
-      initialEntry: { pathname: "/", state: { focusPlanNotice: true } },
+      initialEntry: { pathname: paths.app(), state: { focusPlanNotice: true } },
     });
 
     const title = await screen.findByText("Pagamento do plano Equipe mensal pendente.");

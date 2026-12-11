@@ -28,7 +28,7 @@ const wantsFocus = (state: unknown): boolean =>
   typeof state === "object" && state !== null && (state as PlanNoticeLocationState).focusPlanNotice === true;
 
 /**
- * Lugar do `PlanIntentNotice` na Home e em `/empresa` (feature 006, §16.6). Decide a variante sem
+ * Lugar do `PlanIntentNotice` na Home e em `/company` (feature 006, §16.6). Decide a variante sem
  * chamada extra (`resolvePlanIntentNotice`); com algo a mostrar (ou vindo do modal), recarrega o
  * resumo da empresa uma vez ao montar — só exibe depois, para refletir a confirmação sem "piscar"
  * um aviso errado. Remove a intenção já atendida pelo plano vigente. Empresa bloqueada: nada (o

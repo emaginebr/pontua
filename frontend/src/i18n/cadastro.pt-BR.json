@@ -90,7 +90,7 @@
     "inviteTitle": "Entrar por um convite",
     "inviteText": "Se a sua empresa já usa o Pontua, peça o link a quem cuida do ponto. Ao usar o convite, você não cria empresa nem escolhe plano.",
     "inviteLabel": "Link ou código do convite",
-    "inviteHelp": "Cole o link inteiro, como pontua.app/convite/k7Qm2xR9vLp4, ou só o código.",
+    "inviteHelp": "Cole o link inteiro, como pontua.app/invite/k7Qm2xR9vLp4, ou só o código.",
     "inviteSubmit": "Usar convite",
     "inviteChecking": "Verificando convite…",
     "errors": {

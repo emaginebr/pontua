@@ -10,6 +10,6 @@ Valor pago: {{amount}}
 {{#validUntil}}Vigência até: {{validUntil}}
 {{/validUntil}}
 Ver o plano da empresa:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Você recebeu este email porque é responsável ou contato de cobrança da empresa {{companyName}} no Pontua.

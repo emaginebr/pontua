@@ -179,7 +179,7 @@ public class InvitationServiceTests
     {
         var info = await _sut.CreateAsync(COMPANY, OWNER_USER, new InvitationInsertInfo { PositionId = ATENDENTE });
 
-        info.Url.Should().Be($"https://pontua.site/convite/{info.Token}");
+        info.Url.Should().Be($"https://pontua.site/invite/{info.Token}");
         info.Token.Should().HaveLength(43).And.MatchRegex("^[A-Za-z0-9_-]+$");
         info.ExpiresAt.Should().Be(NOW.AddDays(7));
         info.Status.Should().Be(InvitationStatuses.ACTIVE);
@@ -451,7 +451,7 @@ public class InvitationServiceTests
 
         all.Select(i => i.Status).Should().BeEquivalentTo(new[] { "active", "expired", "revoked" });
         expired.Should().ContainSingle().Which.Status.Should().Be("expired");
-        all.Should().AllSatisfy(i => i.Url.Should().StartWith("https://pontua.site/convite/"));
+        all.Should().AllSatisfy(i => i.Url.Should().StartWith("https://pontua.site/invite/"));
     }
 
     [Fact]

@@ -22,7 +22,7 @@ export interface UpgradeLinkProps {
 
 /**
  * Caminho de upgrade em toda recusa por limite (components.md §13.3): o responsável recebe o
- * link "Fazer upgrade" para `/empresa/plano` (sempre `<a>`, nunca `button`); os demais, o texto
+ * link "Fazer upgrade" para `/company/plan` (sempre `<a>`, nunca `button`); os demais, o texto
  * "Fale com o responsável…" (não é link).
  */
 export const UpgradeLink = ({ canManage, variant = "inline", align = "start", className, id }: UpgradeLinkProps) => {

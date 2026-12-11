@@ -8,6 +8,7 @@ import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
 import type { CollaboratorStatus } from "../types/team";
 import { cn } from "../utils/cn";
@@ -27,20 +28,20 @@ import { StaleDataNotice } from "./StaleDataNotice";
 import { TeamCard } from "./TeamCard";
 import { UpgradeLink } from "./UpgradeLink";
 
-/** Parâmetros de URL da aba "Equipes" (components.md §12.3). */
-export const TEAM_PARAM = "equipe";
-export const SEARCH_PARAM = "busca";
-export const SITUATION_PARAM = "situacao";
-/** Valor de `?equipe=` do grupo de membros sem equipe (só o responsável). */
-export const UNASSIGNED_KEY = "sem-equipe";
+/** Parâmetros de URL da aba "Equipes" (components.md §12.3; feature 009 R-03). */
+export const TEAM_PARAM = QUERY.team;
+export const SEARCH_PARAM = QUERY.q;
+export const SITUATION_PARAM = QUERY.status;
+/** Valor de `?team=` do grupo de membros sem equipe (só o responsável). */
+export const UNASSIGNED_KEY = QUERY_VALUES.noTeam;
 /**
- * `?lista=1`: o responsável numa empresa com uma equipe só pediu a lista ("Todas as equipes");
+ * `?list=1`: o responsável numa empresa com uma equipe só pediu a lista ("Todas as equipes");
  * enquanto estiver na URL, a aba não volta sozinha ao resumo direto (FR-022).
  */
-export const LIST_PARAM = "lista";
+export const LIST_PARAM = QUERY.list;
 
-type Situation = "todos" | "sem-marcacao" | "com-pendencia";
-const SITUATIONS: Situation[] = ["todos", "sem-marcacao", "com-pendencia"];
+type Situation = "all" | "no-punch" | "pending";
+const SITUATIONS: Situation[] = ["all", "no-punch", "pending"];
 
 /** Equipe aberta: id, grupo "Sem equipe" ou nenhuma (lista). */
 type OpenTeam = number | typeof UNASSIGNED_KEY | null;
@@ -49,9 +50,9 @@ const isSituation = (value: string | null): value is Situation =>
   value !== null && (SITUATIONS as string[]).includes(value);
 
 const matchesSituation = (item: CollaboratorStatus, situation: Situation): boolean =>
-  situation === "sem-marcacao"
+  situation === "no-punch"
     ? item.daySituation === "missing"
-    : situation === "com-pendencia"
+    : situation === "pending"
       ? item.pendingPunches > 0
       : true;
 
@@ -129,8 +130,8 @@ const SituationChips = ({ value, counts, onChange }: SituationChipsProps) => {
 
 /**
  * Aba "Equipes" da tela principal (components.md §12.3, mockup home.html; US4, FR-021–FR-023).
- * Sem props: lê `useRole` e a URL (`?equipe=:teamId|sem-equipe`, `?lista=`, `?busca=`,
- * `?situacao=`). Abre direto o resumo da equipe quando há exatamente uma visível (FR-022): o
+ * Sem props: lê `useRole` e a URL (`?team=:teamId|no-team`, `?list=`, `?q=`,
+ * `?status=`). Abre direto o resumo da equipe quando há exatamente uma visível (FR-022): o
  * gerente de uma equipe só (e não responsável), ou o responsável numa empresa com uma equipe só
  * (contada no resumo das equipes; "Sem equipe" não conta). Nesse caso o responsável vê "Todas as
  * equipes" quando existe o grupo "Sem equipe". Numa empresa sem nenhuma equipe (e com membros), o
@@ -183,7 +184,7 @@ export const TeamsView = () => {
   const ownerDirect = urlTeam === null && !listRequested && ownerSingleTeamId !== null;
   /**
    * Responsável sem equipes: resumo de todos os colaboradores, sem cartões nem "voltar". Vale também
-   * com `?equipe=sem-equipe` (volta dos pontos de um colaborador), desde que a lista não foi pedida.
+   * com `?team=no-team` (volta dos pontos de um colaborador), desde que a lista não foi pedida.
    */
   const allCollaborators =
     ownerNoTeams && !listRequested && (urlTeam === null || urlTeam === UNASSIGNED_KEY);
@@ -199,7 +200,7 @@ export const TeamsView = () => {
   const viewKey = openTeam === null ? "lista" : String(openTeam);
   const search = searchParams.get(SEARCH_PARAM) ?? "";
   const rawSituation = searchParams.get(SITUATION_PARAM);
-  const situation: Situation = isSituation(rawSituation) ? rawSituation : "todos";
+  const situation: Situation = isSituation(rawSituation) ? rawSituation : "all";
 
   const [readyKey, setReadyKey] = useState<string | null>(null);
   const [dismissing, setDismissing] = useState(false);
@@ -285,7 +286,7 @@ export const TeamsView = () => {
   /** Endereço da lista de equipes pedida pelo responsável ("Todas as equipes") */
   const listHref = (): string => {
     const params = new URLSearchParams(searchParams);
-    params.set(LIST_PARAM, "1");
+    params.set(LIST_PARAM, QUERY_VALUES.on);
     params.delete(TEAM_PARAM);
     params.delete(SEARCH_PARAM);
     params.delete(SITUATION_PARAM);
@@ -299,8 +300,8 @@ export const TeamsView = () => {
         params.delete(TEAM_PARAM);
         params.delete(SEARCH_PARAM);
         params.delete(SITUATION_PARAM);
-        // Responsável de uma equipe só ou sem equipes: sem `?lista=` a aba voltaria ao resumo direto
-        if (ownerSingleTeamId !== null || ownerNoTeams) params.set(LIST_PARAM, "1");
+        // Responsável de uma equipe só ou sem equipes: sem `?list=` a aba voltaria ao resumo direto
+        if (ownerSingleTeamId !== null || ownerNoTeams) params.set(LIST_PARAM, QUERY_VALUES.on);
         return params;
       },
       { replace: false },
@@ -331,9 +332,9 @@ export const TeamsView = () => {
   );
   const shown = useMemo(() => searched.filter((item) => matchesSituation(item, situation)), [searched, situation]);
   const counts: Record<Situation, number> = {
-    todos: searched.length,
-    "sem-marcacao": searched.filter((item) => matchesSituation(item, "sem-marcacao")).length,
-    "com-pendencia": searched.filter((item) => matchesSituation(item, "com-pendencia")).length,
+    all: searched.length,
+    "no-punch": searched.filter((item) => matchesSituation(item, "no-punch")).length,
+    pending: searched.filter((item) => matchesSituation(item, "pending")).length,
   };
 
   const migrationNotice = isOwner && activeCompany?.myAccess.teamsMigrationNotice && (
@@ -343,7 +344,7 @@ export const TeamsView = () => {
       </p>
       <p className="mt-1">{t("equipes:migration.text")}</p>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <Link to="/empresa/equipes" className={buttonClasses({ size: "sm" })}>
+        <Link to={paths.teams()} className={buttonClasses({ size: "sm" })}>
           <Users aria-hidden="true" className="size-4" />
           {t("equipes:migration.create")}
         </Link>
@@ -414,7 +415,7 @@ export const TeamsView = () => {
             </h2>
             <p className="text-body-sm text-muted">{t("equipes:view.today", { date: formatYmdShort(todayInZone(timeZone)) })}</p>
           </div>
-          {manageLink("/empresa/equipes", t("equipes:view.manageAll"), "equipes-gerenciar-offline")}
+          {manageLink(paths.teams(), t("equipes:view.manageAll"), "equipes-gerenciar-offline")}
         </div>
         <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} />
 
@@ -439,7 +440,7 @@ export const TeamsView = () => {
                             <UpgradeLink canManage />
                           </span>
                         ) : (
-                          <Link to="/empresa/equipes" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+                          <Link to={paths.teams()} className={buttonClasses({ variant: "secondary", size: "sm" })}>
                             <Plus aria-hidden="true" className="size-4" />
                             {t("equipes:form.create")}
                           </Link>
@@ -488,8 +489,8 @@ export const TeamsView = () => {
       ].join(" · ")
     : null;
   const rowHref = (item: CollaboratorStatus) =>
-    `/equipes/${isUnassigned ? UNASSIGNED_KEY : String(openTeam)}/colaboradores/${item.memberId}`;
-  const filtered = search.trim() !== "" || situation !== "todos";
+    paths.collaboratorPunches(isUnassigned ? UNASSIGNED_KEY : String(openTeam), item.memberId);
+  const filtered = search.trim() !== "" || situation !== "all";
 
   return (
     <div ref={rootRef} className="flex flex-col gap-4">
@@ -534,10 +535,10 @@ export const TeamsView = () => {
                 <UpgradeLink canManage />
               </span>
             ) : (
-              manageLink("/empresa/equipes", t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
+              manageLink(paths.teams(), t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
             ))
           : !isUnassigned &&
-            manageLink(`/empresa/equipes/${String(openTeam)}`, t("equipes:view.manage"), "equipe-gerenciar-offline")}
+            manageLink(paths.team(String(openTeam)), t("equipes:view.manage"), "equipe-gerenciar-offline")}
       </div>
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} />
 
@@ -559,7 +560,7 @@ export const TeamsView = () => {
             action={
               isUnassigned ? undefined : (
                 <Link
-                  to={`/empresa/equipes/${String(openTeam)}`}
+                  to={paths.team(String(openTeam))}
                   className={buttonClasses({ variant: "secondary", size: "sm" })}
                 >
                   <UserPlus aria-hidden="true" className="size-4" />
@@ -581,7 +582,7 @@ export const TeamsView = () => {
             <SituationChips
               value={situation}
               counts={counts}
-              onChange={(value) => updateParams({ [SITUATION_PARAM]: value === "todos" ? null : value })}
+              onChange={(value) => updateParams({ [SITUATION_PARAM]: value === "all" ? null : value })}
             />
           </div>
           <p className={cn("text-body-sm text-muted", !filtered && "sr-only")} aria-live="polite">

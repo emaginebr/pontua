@@ -16,6 +16,7 @@ import {
 import { paymentsCapability } from "../../test/fixtures";
 import type { PlanCatalogItem, PlanChangeInfo, PlanOverview, SubscriptionInfo } from "../../types/plan";
 import { attachCompany, readPlanIntent, savePlanIntent } from "../../utils/planIntent";
+import { QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const PLANS: PlanCatalogItem[] = [
   { code: "free", name: "Grátis", order: 0, maxTeams: 0, maxMembers: 10, monthlyCents: 0, yearlyCents: 0, yearlyDiscountPercent: 0 },
@@ -69,7 +70,11 @@ const overview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   ...overrides,
 });
 
-const setup = async (data: PlanOverview, routes: MockRoute[] = [], isOwner = true, search = "") => {
+/** Troca vinda do cadastro: `/company/plan/change?plan=…&period=…&origin=signup`. */
+const signupChange = (plan: string, period: string): string =>
+  paths.planChange({ plan, period, origin: QUERY_VALUES.originSignup });
+
+const setup = async (data: PlanOverview, routes: MockRoute[] = [], isOwner = true, entry: string = paths.plan()) => {
   seedSession();
   const api = mockFetch([
     ...routes,
@@ -85,8 +90,16 @@ const setup = async (data: PlanOverview, routes: MockRoute[] = [], isOwner = tru
     { method: "GET", url: "/api/companies/3/plan", response: jsonResponse(data) },
   ]);
   const user = userEvent.setup();
-  const view = await renderRouteReady(<PlanPage />, { path: "/empresa/plano", initialEntry: `/empresa/plano${search}` });
-  // `hidden`: com `?contratar` o modal pode abrir junto e esconder a página dos leitores de tela
+  // A `PlanPage` atende as três rotas do plano (como em `routes.tsx`): a troca e o "pagar" abrem o modal
+  const view = await renderRouteReady(<PlanPage />, {
+    path: ROUTE_PATTERNS.plan,
+    initialEntry: entry,
+    extraRoutes: [
+      { path: ROUTE_PATTERNS.planChange, element: <PlanPage /> },
+      { path: ROUTE_PATTERNS.planPay, element: <PlanPage /> },
+    ],
+  });
+  // `hidden`: em `/company/plan/change` o modal pode abrir junto e esconder a página dos leitores de tela
   await screen.findByRole("heading", { level: 2, name: isOwner ? "Seu plano" : "Plano da empresa", hidden: true });
   return { api, user, view };
 };
@@ -127,7 +140,7 @@ describe("PlanPage", () => {
     const yearly = screen.getByRole("radio", { name: /^Anual/ });
     expect(yearly).toHaveAttribute("aria-checked", "true");
     expect(yearly).toHaveFocus();
-    expect(screen.getByTestId("location")).toHaveTextContent("/empresa/plano?periodo=anual");
+    expect(screen.getByTestId("location")).toHaveTextContent(paths.plan({ period: "yearly" }));
     expect(within(card("Empresa")).getByText("R$ 959,00")).toBeInTheDocument();
     expect(within(card("Empresa")).getByText("equivale a R$ 79,92/mês")).toBeInTheDocument();
     expect(within(card("Empresa")).getByText("economize 20%")).toBeInTheDocument();
@@ -160,7 +173,7 @@ describe("PlanPage", () => {
       overview(),
       [{ method: "POST", url: "/api/companies/3/plan/change", response: jsonResponse({ result: "applied", overview: upgraded }) }],
       true,
-      "?periodo=anual",
+      paths.plan({ period: "yearly" }),
     );
     const companyLoads = api.requestsTo("/api/companies/3", "GET").length;
 
@@ -235,9 +248,9 @@ describe("PlanPage", () => {
     );
     expect(within(dialog).getByText("Hoje são 7; o plano Equipe permite 5.")).toBeInTheDocument();
     expect(within(dialog).getByText("Hoje são 37 e 3 vagas em convites; o plano permite 30.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "Ir para Equipes" })).toHaveAttribute("href", "/empresa/equipes");
-    expect(within(dialog).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", "/empresa/membros");
-    expect(within(dialog).getByRole("link", { name: "Revogar convites" })).toHaveAttribute("href", "/empresa/convites");
+    expect(within(dialog).getByRole("link", { name: "Ir para Equipes" })).toHaveAttribute("href", paths.teams());
+    expect(within(dialog).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", paths.members());
+    expect(within(dialog).getByRole("link", { name: "Revogar convites" })).toHaveAttribute("href", paths.invitations());
     expect(within(dialog).queryByRole("button", { name: "Confirmar" })).not.toBeInTheDocument();
     // Foco inicial no "Fechar" do rodapé (o último; o primeiro é o X do canto)
     const closeButtons = within(dialog).getAllByRole("button", { name: "Fechar" });
@@ -372,7 +385,7 @@ describe("PlanPage", () => {
         "Hoje são 6 cargos ativos; o plano Grátis permite 3. Cargos arquivados não contam. Só cargos sem membros podem ser arquivados.",
       ),
     ).toBeInTheDocument();
-    expect(within(steps).getByRole("link", { name: "Ir para Cargos" })).toHaveAttribute("href", "/empresa/cargos");
+    expect(within(steps).getByRole("link", { name: "Ir para Cargos" })).toHaveAttribute("href", paths.positions());
     expect(within(dialog).getByText("Nada foi alterado. O Pontua não arquiva nem exclui nada sozinho.")).toBeInTheDocument();
     expect(await axeInAct(dialog)).toHaveNoViolations();
     expect(api.requestsTo("/api/companies/3/plan/change", "POST")).toHaveLength(0);
@@ -400,7 +413,7 @@ describe("PlanPage", () => {
     expect(titles).toEqual(["Excluir 2 equipes", "Excluir ou arquivar 2 cargos", "Desativar 1 colaborador"]);
   });
 
-  describe("contratação vinda do cadastro (?contratar, feature 006)", () => {
+  describe("contratação vinda do cadastro (/company/plan/change, feature 006)", () => {
     const TEAM_YEARLY = overview({
       subscription: {
         plan: "team",
@@ -416,10 +429,10 @@ describe("PlanPage", () => {
       limits: { maxTeams: 5, maxMembers: 30 },
     });
 
-    it("origem=cadastro: abre o modal de boas-vindas no plano e periodicidade e tira os parâmetros da URL", async () => {
+    it("origin=signup: abre o modal de boas-vindas no plano e periodicidade e fica na rota de troca enquanto ele está aberto", async () => {
       savePlanIntent({ plan: "team", period: "yearly" });
       attachCompany(3);
-      await setup(overview(), [], true, "?contratar=team&periodo=anual&origem=cadastro");
+      await setup(overview(), [], true, signupChange("team", "yearly"));
 
       const dialog = await screen.findByRole("dialog", { name: "Contratar o plano Equipe" });
       expect(dialog).toHaveAccessibleDescription(
@@ -430,7 +443,8 @@ describe("PlanPage", () => {
       expect(within(dialog).getByText("Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.")).toBeInTheDocument();
       expect(within(dialog).getByRole("button", { name: "Pagar depois" })).toBeInTheDocument();
       expect(within(dialog).queryByRole("button", { name: "Cancelar" })).not.toBeInTheDocument();
-      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa\/plano$/));
+      // A rota de troca é o estado do modal: só sai dela ao fechar (volta a `/company/plan`)
+      expect(screen.getByTestId("location")).toHaveTextContent("/company/plan/change?plan=team&period=yearly&origin=signup");
       expect(await axeInAct(dialog)).toHaveNoViolations();
     });
 
@@ -441,7 +455,7 @@ describe("PlanPage", () => {
         overview(),
         [{ method: "POST", url: "/api/companies/3/plan/change", response: jsonResponse({ result: "applied", overview: TEAM_YEARLY }) }],
         true,
-        "?contratar=team&periodo=anual&origem=cadastro",
+        signupChange("team", "yearly"),
       );
 
       const dialog = await screen.findByRole("dialog", { name: "Contratar o plano Equipe" });
@@ -455,7 +469,7 @@ describe("PlanPage", () => {
       await waitFor(() => expect(start).toHaveFocus());
 
       await user.click(start);
-      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/));
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/app$/));
     });
 
     it("plano igual ou inferior ao atual: não abre o modal, avisa e descarta a intenção (FR-012)", async () => {
@@ -465,28 +479,28 @@ describe("PlanPage", () => {
         overview({ subscription: BUSINESS_MONTHLY, limits: { maxTeams: 15, maxMembers: 100 } }),
         [],
         true,
-        "?contratar=team&periodo=mensal&origem=cadastro",
+        signupChange("team", "monthly"),
       );
 
       expect(await screen.findByText("Padaria Sol já está no plano Equipe ou acima. Nada foi cobrado.")).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(readPlanIntent()).toBeNull();
-      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa\/plano$/));
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/company\/plan$/));
       expect(api.requestsTo("/api/companies/3/plan/change", "POST")).toHaveLength(0);
     });
 
     it("sem origem (aviso de contratação adiada): modal normal, com \"Cancelar\"", async () => {
-      await setup(overview(), [], true, "?contratar=business&periodo=mensal");
+      await setup(overview(), [], true, paths.planChange({ plan: "business", period: "monthly" }));
 
       const dialog = await screen.findByRole("dialog", { name: "Fazer upgrade para o plano Empresa" });
       expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
       expect(within(dialog).queryByRole("button", { name: "Pagar depois" })).not.toBeInTheDocument();
     });
 
-    it("não responsável: só mostra a página e limpa a URL", async () => {
-      await setup(overview({ canManage: false }), [], false, "?contratar=business&periodo=mensal&origem=cadastro");
+    it("não responsável: só mostra a página e volta para /company/plan", async () => {
+      await setup(overview({ canManage: false }), [], false, signupChange("business", "monthly"));
 
-      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa\/plano$/));
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/company\/plan$/));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });

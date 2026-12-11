@@ -6,13 +6,14 @@ import i18n, { DEFAULT_LANGUAGE } from "../../i18n";
 import ptBRRaw from "../../i18n/pt-BR.json?raw";
 import LandingPage from "../LandingPage";
 import { axeInAct, renderRouteReady } from "../../test/renderWithProviders";
+import { PLANS_ANCHOR, ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const renderLanding = () =>
   renderRouteReady(<LandingPage />, {
-    path: "/",
+    path: ROUTE_PATTERNS.home,
     extraRoutes: [
-      { path: "/entrar", element: <h1>Tela de login</h1> },
-      { path: "/cadastro", element: <h1>Tela de cadastro</h1> },
+      { path: ROUTE_PATTERNS.login, element: <h1>Tela de login</h1> },
+      { path: ROUTE_PATTERNS.signup, element: <h1>Tela de cadastro</h1> },
     ],
   });
 
@@ -92,31 +93,31 @@ describe("LandingPage (components.md §14)", () => {
     expect(live).toHaveTextContent("Mostrando preços mensais.");
   });
 
-  it("leva para /entrar e /cadastro", async () => {
+  it("leva para /login e /signup", async () => {
     await renderLanding();
     const user = userEvent.setup();
 
-    screen.getAllByRole("link", { name: "Entrar" }).forEach((link) => expect(link).toHaveAttribute("href", "/entrar"));
-    screen.getAllByRole("link", { name: "Já tenho conta" }).forEach((link) => expect(link).toHaveAttribute("href", "/entrar"));
-    screen.getAllByRole("link", { name: "Criar conta grátis" }).forEach((link) => expect(link).toHaveAttribute("href", "/cadastro"));
+    screen.getAllByRole("link", { name: "Entrar" }).forEach((link) => expect(link).toHaveAttribute("href", paths.login()));
+    screen.getAllByRole("link", { name: "Já tenho conta" }).forEach((link) => expect(link).toHaveAttribute("href", paths.login()));
+    screen.getAllByRole("link", { name: "Criar conta grátis" }).forEach((link) => expect(link).toHaveAttribute("href", paths.signup()));
     expect(screen.getAllByRole("link", { name: "Criar conta" }).length).toBeGreaterThan(0);
     // CTAs dos cartões: texto visível primeiro no nome acessível (WCAG 2.5.3); pagos dizem
     // "Contratar" e levam a escolha na query (006, R-01, §16.1), o Grátis não
-    const expectCardLinks = (period: "mensal" | "anual") => {
-      expect(screen.getByRole("link", { name: "Criar conta grátis — plano Grátis" })).toHaveAttribute("href", "/cadastro");
+    const expectCardLinks = (label: "mensal" | "anual", period: "monthly" | "yearly") => {
+      expect(screen.getByRole("link", { name: "Criar conta grátis — plano Grátis" })).toHaveAttribute("href", paths.signup());
       for (const [name, code] of [
         ["Equipe", "team"],
         ["Empresa", "business"],
         ["Ilimitado", "unlimited"],
       ] as const) {
-        const link = screen.getByRole("link", { name: `Contratar o plano ${name}, ${period}` });
+        const link = screen.getByRole("link", { name: `Contratar o plano ${name}, ${label}` });
         expect(link).toHaveTextContent("Contratar");
-        expect(link).toHaveAttribute("href", `/cadastro?plano=${code}&periodo=${period}`);
+        expect(link).toHaveAttribute("href", `/signup?plan=${code}&period=${period}`);
       }
     };
-    expectCardLinks("mensal");
+    expectCardLinks("mensal", "monthly");
     await user.click(plansSection().getByRole("radio", { name: /^Anual/ }));
-    expectCardLinks("anual");
+    expectCardLinks("anual", "yearly");
     expect(
       plansSection().getByText(
         "Toda empresa começa no plano Grátis. Ao escolher um plano pago, você cria a conta e a empresa e paga em seguida; o plano vale assim que o pagamento for confirmado.",
@@ -125,20 +126,20 @@ describe("LandingPage (components.md §14)", () => {
 
     await user.click(screen.getByRole("link", { name: "Contratar o plano Empresa, anual" }));
     expect(await screen.findByRole("heading", { name: "Tela de cadastro" })).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent("/cadastro?plano=business&periodo=anual");
+    expect(screen.getByTestId("location").textContent).toBe("/signup?plan=business&period=yearly");
   });
 
-  it("o CTA do cabeçalho leva para /cadastro sem plano", async () => {
+  it("o CTA do cabeçalho leva para /signup sem plano", async () => {
     await renderLanding();
     const user = userEvent.setup();
 
     await user.click(within(screen.getByRole("navigation", { name: "Principal" })).getByRole("link", { name: "Criar conta" }));
     expect(await screen.findByRole("heading", { name: "Tela de cadastro" })).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent("/cadastro");
+    expect(screen.getByTestId("location").textContent).toBe(paths.signup());
   });
 
   it("\"Trocar plano\" do cadastro volta na periodicidade escolhida e com o foco nos planos (006)", async () => {
-    await renderRouteReady(<LandingPage />, { path: "/", initialEntry: "/?periodo=anual#planos" });
+    await renderRouteReady(<LandingPage />, { path: ROUTE_PATTERNS.home, initialEntry: paths.home({ period: "yearly" }, PLANS_ANCHOR) });
 
     expect(plansSection().getByRole("radio", { name: /^Anual/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("link", { name: "Contratar o plano Equipe, anual" })).toBeInTheDocument();

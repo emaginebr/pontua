@@ -1,6 +1,5 @@
 import { Suspense, lazy } from "react";
 import type { ComponentType, LazyExoticComponent } from "react";
-import { Navigate } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { LoadingState } from "./components/LoadingState";
 import { PlanPageUnavailable } from "./components/PlanPageUnavailable";
@@ -12,8 +11,10 @@ import {
   RequireCompany,
   RequireRole,
   RequireSignupStep,
+  RootRoute,
   SignupUnavailable,
 } from "./components/RouteGuards";
+import { ROUTE_PATTERNS } from "./routes/paths";
 // Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e login.
 // Boas-vindas (uso único) é sob demanda para o chunk inicial ficar abaixo de 500 kB (feature
 // 004); os chunks continuam no precache, então abrem offline (menos os de uso só com conexão:
@@ -48,7 +49,7 @@ const lazyPage = (load: () => Promise<{ default: ComponentType }>): LazyExoticCo
 /**
  * Landing pública (`/` sem sessão): chunk próprio e **fora do precache** (`vite.config.ts`), pois
  * só serve ao visitante com conexão no navegador. Falhou o download: com conexão, recarrega uma
- * vez (deploy novo, como `lazyPage`); sem conexão (ou na segunda falha), vai para `/entrar`.
+ * vez (deploy novo, como `lazyPage`); sem conexão (ou na segunda falha), vai para `/login`.
  */
 const LandingPage = lazy(async () => {
   try {
@@ -81,7 +82,6 @@ const CompanyPage = lazyPage(() => import("./pages/CompanyPage"));
 const CompanySettingsPage = lazyPage(() => import("./pages/CompanySettingsPage"));
 const HistoryPage = lazyPage(() => import("./pages/HistoryPage"));
 const InvitationsPage = lazyPage(() => import("./pages/InvitationsPage"));
-const InvitePage = lazyPage(() => import("./pages/InvitePage"));
 const MemberDetailPage = lazyPage(() => import("./pages/MemberDetailPage"));
 const MembersPage = lazyPage(() => import("./pages/MembersPage"));
 const NewCompanyPage = lazyPage(() => import("./pages/NewCompanyPage"));
@@ -108,7 +108,7 @@ const PlanPage = lazy(async () => {
   }
 });
 /**
- * `/contratar` (feature 006, R-03): resolve a contratação do plano escolhido na landing. Chunk
+ * `/subscribe` (feature 006, R-03): resolve a contratação do plano escolhido na landing. Chunk
  * **fora do precache** (`vite.config.ts`) — só existe com conexão (a contratação segue para a
  * `PlanPage`, também fora do precache). Sem rede e sem o chunk, mostra o aviso offline do plano.
  */
@@ -161,6 +161,9 @@ const StepDone = lazySignupStep(() => import("./pages/signup/StepDone"));
 // os textos `cadastro`; só funcionam com conexão
 const ForgotPasswordPage = lazySignupStep(() => import("./pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazySignupStep(() => import("./pages/ResetPasswordPage"));
+// Aceite de convite (feature 009, R-08): sempre consulta e aceita o convite na API, então só
+// funciona com conexão — fora do precache, com o mesmo aviso offline do assistente
+const InvitePage = lazySignupStep(() => import("./pages/InvitePage"));
 
 /** Passo do assistente: tela cheia (moldura própria), então o fallback também. */
 const signupPage = (Page: LazyExoticComponent<ComponentType>) => (
@@ -178,81 +181,87 @@ const page = (Page: LazyExoticComponent<ComponentType>) => (
   </Suspense>
 );
 
-/** Rotas do app (contracts/ui-routes.md). */
+const R = ROUTE_PATTERNS;
+
+/** Rotas do app (specs/009-rotas-por-pagina/contracts/ui-routes.md §1; padrões em `routes/paths.ts`). */
 export const routes: RouteObject[] = [
+  // Raiz pública: com sessão → `/app`; PWA instalado sem sessão → `/login`; navegador sem sessão →
+  // landing (research R-05)
+  { path: R.home, element: <RootRoute visitorHome={visitorHome} /> },
+
   // Públicas
-  { path: "/entrar", element: <LoginPage /> },
+  { path: R.login, element: <LoginPage /> },
   // Feature 007: recuperação de senha (o token chega no fragmento `#token=…`)
-  { path: "/esqueci-senha", element: signupPage(ForgotPasswordPage) },
-  { path: "/redefinir-senha", element: signupPage(ResetPasswordPage) },
-  // Feature 007: assistente de cadastro — passo 1 público (`?plano&periodo`, `?convite`); 2–6 com
+  { path: R.forgotPassword, element: signupPage(ForgotPasswordPage) },
+  { path: R.resetPassword, element: signupPage(ResetPasswordPage) },
+  // Feature 007: assistente de cadastro — passo 1 público (`?plan&period`, `?invite`); 2–6 com
   // sessão e guarda do passo pendente
-  { path: "/cadastro", element: signupPage(StepAccount) },
+  { path: R.signup, element: signupPage(StepAccount) },
   {
     element: <RequireSignupStep />,
     children: [
-      { path: "/cadastro/verificar", element: signupPage(StepVerify) },
-      { path: "/cadastro/empresa", element: signupPage(StepCompany) },
-      { path: "/cadastro/plano", element: signupPage(StepPlan) },
-      { path: "/cadastro/pagamento", element: signupPage(StepPayment) },
-      { path: "/cadastro/concluir", element: signupPage(StepDone) },
+      { path: R.signupVerify, element: signupPage(StepVerify) },
+      { path: R.signupCompany, element: signupPage(StepCompany) },
+      { path: R.signupPlan, element: signupPage(StepPlan) },
+      { path: R.signupPayment, element: signupPage(StepPayment) },
+      { path: R.signupDone, element: signupPage(StepDone) },
     ],
   },
-  { path: "/convite/:token", element: page(InvitePage) },
-  // 008: o pagamento é todo no Pontua; links antigos de retorno vão para o plano (sem sessão, a
-  // guarda de `/empresa/plano` leva ao login)
-  { path: "/pagamento/retorno", element: <Navigate to="/empresa/plano" replace /> },
+  { path: R.invite, element: page(InvitePage) },
 
   {
-    // Sem sessão: `/` mostra a landing (navegador) ou vai para `/entrar` (PWA instalado); as
-    // demais rotas protegidas seguem para `/entrar` com a rota pedida em `state.from`
-    element: <RequireAuth visitorHome={visitorHome} />,
+    // Sem sessão: `/login` com a rota pedida em `state.from`
+    element: <RequireAuth />,
     children: [
       // Autenticadas sem empresa
       {
         element: <NoCompanyLayout />,
         children: [
-          { path: "/bem-vindo", element: page(WelcomePage) },
-          { path: "/empresas/nova", element: page(NewCompanyPage) },
+          { path: R.welcome, element: page(WelcomePage) },
+          { path: R.companyNew, element: page(NewCompanyPage) },
           // Feature 006: plano escolhido na landing → criar empresa, escolher empresa ou contratar
-          { path: "/contratar", element: page(ContractPlanPage) },
+          { path: R.subscribe, element: page(ContractPlanPage) },
         ],
       },
-      { element: <AccountLayout />, children: [{ path: "/conta", element: page(AccountPage) }] },
+      { element: <AccountLayout />, children: [{ path: R.account, element: page(AccountPage) }] },
 
       // Autenticadas com empresa ativa
       {
         element: <RequireCompany />,
         children: [
           // Feature 003: só ponto, abas "Meu ponto"/"Equipes", só equipes ou aviso de cargo sem ponto
-          { path: "/", element: <HomePage /> },
-          { path: "/historico", element: page(HistoryPage) },
+          // (`:tab` = `teams`; research R-04)
+          { path: R.app, element: <HomePage /> },
+          { path: R.history, element: page(HistoryPage) },
           // Autor, gerente de uma equipe do autor ou responsável (a API devolve 404/403 para os demais)
-          { path: "/historico/marcacao/:punchId", element: page(PunchDetailPage) },
-          { path: "/empresa", element: page(CompanyPage) },
-          // Feature 004: todos os membros veem o plano; só o responsável troca (`canManage`)
-          { path: "/empresa/plano", element: page(PlanPage) },
+          { path: R.punchDetail, element: page(PunchDetailPage) },
+          { path: R.company, element: page(CompanyPage) },
+          // Feature 004: todos os membros veem o plano; só o responsável troca (`canManage`).
+          // Feature 009 (ponte até T044): troca de plano e "pagar" abrem o modal da `PlanPage`
+          { path: R.plan, element: page(PlanPage) },
+          { path: R.planChange, element: page(PlanPage) },
+          { path: R.planPay, element: page(PlanPage) },
           {
             element: <RequireRole role="supervisor" />,
             children: [
-              { path: "/aprovacoes", element: page(ApprovalsPage) },
-              { path: "/empresa/membros", element: page(MembersPage) },
-              { path: "/empresa/membros/:memberId", element: page(MemberDetailPage) },
+              { path: R.approvals, element: page(ApprovalsPage) },
+              { path: R.members, element: page(MembersPage) },
+              { path: R.member, element: page(MemberDetailPage) },
               // Feature 003: responsável vê todas; gerente só as que gerencia (a API devolve 403 nas outras)
-              { path: "/empresa/equipes", element: page(TeamsPage) },
-              { path: "/empresa/equipes/:teamId", element: page(TeamDetailPage) },
-              // Pontos do colaborador; `:teamId` = `sem-equipe` só para o responsável
-              { path: "/equipes/:teamId/colaboradores/:memberId", element: page(CollaboratorPunchesPage) },
+              { path: R.teams, element: page(TeamsPage) },
+              { path: R.team, element: page(TeamDetailPage) },
+              // Pontos do colaborador; `:teamId` = `no-team` só para o responsável
+              { path: R.collaboratorPunches, element: page(CollaboratorPunchesPage) },
             ],
           },
           {
             element: <RequireRole role="owner" />,
             children: [
-              { path: "/empresa/cargos", element: page(PositionsPage) },
-              { path: "/empresa/cargos/novo", element: page(PositionEditorPage) },
-              { path: "/empresa/cargos/:positionId", element: page(PositionEditorPage) },
-              { path: "/empresa/convites", element: page(InvitationsPage) },
-              { path: "/empresa/configuracoes", element: page(CompanySettingsPage) },
+              { path: R.positions, element: page(PositionsPage) },
+              { path: R.positionNew, element: page(PositionEditorPage) },
+              { path: R.position, element: page(PositionEditorPage) },
+              { path: R.invitations, element: page(InvitationsPage) },
+              { path: R.settings, element: page(CompanySettingsPage) },
             ],
           },
         ],

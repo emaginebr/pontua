@@ -9,7 +9,7 @@ Plano: {{planName}}
 Valor: {{amount}}
 
 Atualizar o pagamento:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Nos próximos dias, pode haver uma nova tentativa automática no mesmo cartão; se ela for aprovada, você recebe a confirmação por email.
 

@@ -9,7 +9,7 @@ import { usePeriodFilter } from "../usePeriodFilter";
 /** 25/11/2026 09:00 em Brasília. */
 const NOW = new Date("2026-11-25T12:00:00Z");
 
-const renderFilter = (initialEntry = "/historico") => {
+const renderFilter = (initialEntry = "/history") => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <AuthProvider>
       <CompanyProvider>
@@ -81,20 +81,20 @@ describe("usePeriodFilter", () => {
   });
 
   it("lê mês e intervalo válidos da URL", () => {
-    expect(renderFilter("/historico?month=2026-03").result.current.filter.query).toEqual({ month: "2026-03" });
-    expect(renderFilter("/historico?start=2026-01-01&end=2026-12-31").result.current.filter.query).toEqual({
+    expect(renderFilter("/history?month=2026-03").result.current.filter.query).toEqual({ month: "2026-03" });
+    expect(renderFilter("/history?start=2026-01-01&end=2026-12-31").result.current.filter.query).toEqual({
       start: "2026-01-01",
       end: "2026-12-31",
     });
   });
 
   it.each([
-    "/historico?month=2026-13",
-    "/historico?month=abc",
-    "/historico?start=2026-11-10&end=2026-11-01",
-    "/historico?start=2025-01-01&end=2026-11-25",
-    "/historico?start=2026-11-01",
-    "/historico?month=2026-10&start=2026-11-01&end=2026-11-02",
+    "/history?month=2026-13",
+    "/history?month=abc",
+    "/history?start=2026-11-10&end=2026-11-01",
+    "/history?start=2025-01-01&end=2026-11-25",
+    "/history?start=2026-11-01",
+    "/history?month=2026-10&start=2026-11-01&end=2026-11-02",
   ])("troca a URL inválida %s pelo mês corrente", (entry) => {
     const { result } = renderFilter(entry);
 
@@ -103,10 +103,10 @@ describe("usePeriodFilter", () => {
   });
 
   it("preserva os outros parâmetros da URL", () => {
-    const { result } = renderFilter("/aprovacoes?tipo=pending&month=2026-99");
-    expect(result.current.search).toBe("?tipo=pending");
+    const { result } = renderFilter("/approvals?type=pending&month=2026-99");
+    expect(result.current.search).toBe("?type=pending");
 
     act(() => result.current.filter.previousMonth());
-    expect(result.current.search).toBe("?tipo=pending&month=2026-10");
+    expect(result.current.search).toBe("?type=pending&month=2026-10");
   });
 });

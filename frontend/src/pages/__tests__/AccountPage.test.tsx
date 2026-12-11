@@ -8,14 +8,15 @@ import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { TEST_USER, renderRouteReady, seedSession } from "../../test/renderWithProviders";
 import type { UserInfo } from "../../types/auth";
+import { ROUTE_PATTERNS } from "../../routes/paths";
 
 const renderAccount = async (user: Partial<UserInfo> = {}, routes: MockRoute[] = []) => {
   seedSession(user);
   const api = mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }, ...routes]);
   // Espera a fila offline e a lista de empresas (sem atualizações fora do act)
   const view = await renderRouteReady(<AccountPage />, {
-    path: "/conta",
-    extraRoutes: [{ path: "/entrar", element: <p>Tela de entrada</p> }],
+    path: ROUTE_PATTERNS.account,
+    extraRoutes: [{ path: ROUTE_PATTERNS.login, element: <p>Tela de entrada</p> }],
   });
   return { api, view };
 };

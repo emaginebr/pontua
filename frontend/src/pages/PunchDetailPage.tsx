@@ -7,6 +7,8 @@ import { PageHeader } from "../components/PageHeader";
 import { PunchBadge } from "../components/PunchBadge";
 import { useCompany } from "../hooks/useCompany";
 import { useHistory } from "../hooks/useHistory";
+import { isInternalPath } from "../routes/isInternalPath";
+import { paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
 import type { PunchInfo, PunchStatusChangeInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, formatDateTimeShortInZone, formatYmdNumeric, formatYmdShort } from "../utils/dateTime";
@@ -15,10 +17,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 /** Rota de volta: a tela que abriu o detalhe (histórico, membro ou painel) ou o histórico. */
 const backFrom = (state: unknown): string =>
-  isRecord(state) && typeof state.from === "string" && state.from.startsWith("/") ? state.from : "/historico";
+  isRecord(state) && isInternalPath(state.from) ? state.from : paths.history();
 
 /**
- * Detalhe da marcação (`/historico/marcacao/:punchId`; US5, FR-017): dados, NSR, tipo,
+ * Detalhe da marcação (`/history/punches/:punchId`; US5, FR-017): dados, NSR, tipo,
  * justificativa, análise e histórico de status com quem, quando e motivo.
  */
 const PunchDetailPage = () => {
@@ -141,7 +143,7 @@ const PunchDetailPage = () => {
                 <dt className="text-caption text-muted">{t("historico:detail.replaces")}</dt>
                 <dd>
                   <Link
-                    to={`/historico/marcacao/${punch.replacesPunchId}`}
+                    to={paths.punchDetail(punch.replacesPunchId)}
                     state={{ from: backTo }}
                     className="font-semibold text-primary underline"
                   >

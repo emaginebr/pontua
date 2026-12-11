@@ -33,7 +33,7 @@ public class InvitationService : IInvitationService
     public const string CONCURRENT_MEMBER_MESSAGE = "Você já é membro desta empresa.";
     public const string EXPIRED_MESSAGE = "Este convite expirou. Peça um novo link ao responsável pela empresa.";
     public const string REVOKED_MESSAGE = "Este convite foi revogado. Peça um novo link ao responsável pela empresa.";
-    public const string INVITE_PATH = "/convite/";
+    public const string INVITE_PATH = "/invite/";
     public const string FORBIDDEN_MESSAGE = "Somente o responsável ou um gerente de equipe pode gerenciar convites.";
     public const string TEAM_REQUIRED_MESSAGE = "Informe a equipe do convite.";
     public const string NOT_TEAM_INVITATION_MESSAGE = "Este convite não é de uma equipe que você gerencia.";

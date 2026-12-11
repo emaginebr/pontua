@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HistoryPage from "../HistoryPage";
+import { paths } from "../../routes/paths";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { TODAY, YESTERDAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
@@ -74,7 +75,7 @@ const setup = async ({ routes = [], days = () => [missingDay, yesterday()] }: Se
     { method: "GET", url: "/api/companies/3/punches/me", response: () => jsonResponse(days()) },
     { method: "GET", url: "/api/companies/3/summary/me", response: jsonResponse(hoursSummary()) },
   ]);
-  const view = await renderRouteReady(<HistoryPage />, { path: "/historico", initialEntry: "/historico" });
+  const view = await renderRouteReady(<HistoryPage />, { path: paths.history(), initialEntry: paths.history() });
   await screen.findByRole("article", { name: formatYmdShort(YESTERDAY) });
   return { api, view, user: userEvent.setup() };
 };

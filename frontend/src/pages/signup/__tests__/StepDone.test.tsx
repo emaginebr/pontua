@@ -8,6 +8,7 @@ import { axeInAct, companyInfo, planSummary, renderRouteReady, seedSession } fro
 import { NEW_COMPANY, PLAN_STEP_USER, companyRoutes } from "../../../test/signupFixtures";
 import type { CompanyInfo } from "../../../types/company";
 import { attachCompany, readPlanIntent, savePlanIntent } from "../../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../../routes/paths";
 
 const COMPLETE_URL = "/api/auth/onboarding/complete";
 
@@ -15,9 +16,9 @@ const setup = async (state: unknown, routes: MockRoute[] = [], company: CompanyI
   seedSession(PLAN_STEP_USER);
   const api = mockFetch([...routes, ...companyRoutes(company)]);
   const view = await renderRouteReady(<StepDone />, {
-    path: "/cadastro/concluir",
-    initialEntry: { pathname: "/cadastro/concluir", state },
-    extraRoutes: [{ path: "/", element: <p>Tela de ponto</p> }],
+    path: ROUTE_PATTERNS.signupDone,
+    initialEntry: { pathname: paths.signupDone(), state },
+    extraRoutes: [{ path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> }],
   });
   return { api, view, user: userEvent.setup() };
 };

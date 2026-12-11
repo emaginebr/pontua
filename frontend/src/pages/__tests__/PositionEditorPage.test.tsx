@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import PositionEditorPage from "../PositionEditorPage";
@@ -12,10 +12,12 @@ import {
   planSummary,
   renderRoute,
   seedSession,
+  waitForAppReady,
 } from "../../test/renderWithProviders";
 import type { CompanyPlanSummary } from "../../types/plan";
 import type { PositionInfo } from "../../types/position";
 import { addDays, formatYmdNumeric, todayInZone } from "../../utils/dateTime";
+import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const position: PositionInfo = {
   positionId: 4,
@@ -48,9 +50,10 @@ const companyRoutes: MockRoute[] = [
   { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
 ];
 
+/** Empresa ativa carregada (primeira carga dos provedores concluída), sem depender de atraso fixo. */
 const waitForCompany = async (api: ReturnType<typeof mockFetch>) => {
-  await waitFor(() => expect(api.requestsTo("/api/companies/3/members/me")).toHaveLength(1));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  await waitForAppReady();
+  expect(api.requestsTo("/api/companies/3/members/me")).toHaveLength(1);
 };
 
 const renderNew = (routes: MockRoute[] = [], plan?: CompanyPlanSummary) => {
@@ -61,8 +64,8 @@ const renderNew = (routes: MockRoute[] = [], plan?: CompanyPlanSummary) => {
     ...companyRoutes,
   ]);
   const view = renderRoute(<PositionEditorPage />, {
-    path: "/empresa/cargos/novo",
-    extraRoutes: [{ path: "/empresa/cargos", element: <p>Lista de cargos</p> }],
+    path: ROUTE_PATTERNS.positionNew,
+    extraRoutes: [{ path: ROUTE_PATTERNS.positions, element: <p>Lista de cargos</p> }],
   });
   return { api, view, user: userEvent.setup() };
 };
@@ -76,9 +79,9 @@ const renderEdit = (routes: MockRoute[] = [], info: PositionInfo = position, pla
     ...companyRoutes,
   ]);
   const view = renderRoute(<PositionEditorPage />, {
-    path: "/empresa/cargos/:positionId",
-    initialEntry: "/empresa/cargos/4",
-    extraRoutes: [{ path: "/empresa/cargos", element: <p>Lista de cargos</p> }],
+    path: ROUTE_PATTERNS.position,
+    initialEntry: paths.position(4),
+    extraRoutes: [{ path: ROUTE_PATTERNS.positions, element: <p>Lista de cargos</p> }],
   });
   return { api, view, user: userEvent.setup() };
 };
@@ -156,7 +159,7 @@ describe("PositionEditorPage", () => {
     expect(archive).toHaveAttribute("aria-disabled", "true");
     expect(archive).toHaveAccessibleDescription(reason);
     expect(remove).toHaveAttribute("aria-disabled", "true");
-    expect(within(block).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", "/empresa/membros");
+    expect(within(block).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", paths.members());
 
     await user.click(remove);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -222,7 +225,7 @@ describe("PositionEditorPage", () => {
 
     await user.click(confirm);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
-    expect(within(dialog).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", "/empresa/membros");
+    expect(within(dialog).getByRole("link", { name: "Ir para Membros" })).toHaveAttribute("href", paths.members());
     expect(screen.getByRole("dialog", { name: "Arquivar o cargo Caixa?" })).toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/positions/4/archive", "POST")).toHaveLength(1);
   });
@@ -253,13 +256,13 @@ describe("PositionEditorPage", () => {
       },
       ...companyRoutes,
     ]);
-    const view = renderRoute(<PositionEditorPage />, { path: "/empresa/cargos/:positionId", initialEntry: "/empresa/cargos/4" });
+    const view = renderRoute(<PositionEditorPage />, { path: ROUTE_PATTERNS.position, initialEntry: paths.position(4) });
     const user = userEvent.setup();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Padeiro" })).toBeInTheDocument();
     expect(screen.getByText("Arquivado")).toBeInTheDocument();
     expect(screen.getByText(/desde 15\/11\/2026\. Ele não conta no limite do plano/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cargos" })).toHaveAttribute("href", "/empresa/cargos?situacao=arquivados");
+    expect(screen.getByRole("link", { name: "Cargos" })).toHaveAttribute("href", paths.positions({ [QUERY.status]: QUERY_VALUES.archived }));
     // Dados em texto, sem campos nem "Salvar cargo"
     expect(screen.queryByLabelText("Nome do cargo")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salvar cargo" })).not.toBeInTheDocument();
@@ -271,7 +274,7 @@ describe("PositionEditorPage", () => {
     await user.click(screen.getByRole("button", { name: "Desarquivar" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Seu plano permite até 3 cargos.");
-    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
 
     await user.click(screen.getByRole("button", { name: "Desarquivar" }));
     expect(await screen.findByText("Cargo Padeiro desarquivado.")).toBeInTheDocument();
@@ -338,9 +341,9 @@ describe("PositionEditorPage", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Seu plano permite até 3 cargos.");
-    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
     // Voltar com o nome da lista (T069 A-2)
-    expect(screen.getByRole("link", { name: "Cargos" })).toHaveAttribute("href", "/empresa/cargos");
+    expect(screen.getByRole("link", { name: "Cargos" })).toHaveAttribute("href", paths.positions());
     const save = screen.getByRole("button", { name: "Salvar cargo" });
     expect(save).toHaveAttribute("aria-disabled", "true");
     expect(save).toHaveAccessibleDescription(/Seu plano permite até 3 cargos\./);
@@ -476,7 +479,7 @@ describe("PositionEditorPage", () => {
     };
     seedSession();
     const api = mockFetch([{ method: "GET", url: "/api/companies/3/positions/7", response: jsonResponse(exempt) }, ...companyRoutes]);
-    const view = renderRoute(<PositionEditorPage />, { path: "/empresa/cargos/:positionId", initialEntry: "/empresa/cargos/7" });
+    const view = renderRoute(<PositionEditorPage />, { path: ROUTE_PATTERNS.position, initialEntry: paths.position(7) });
     await waitForCompany(api);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Diretoria" })).toBeInTheDocument();

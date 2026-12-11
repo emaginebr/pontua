@@ -50,14 +50,14 @@ o nome inteiro).
 |---|---|---|---|
 | `email-verification-code` | Confirme seu email no Pontua | `firstName`, `code` | `code` = 6 dígitos sem espaço. O código **não** vai no assunto nem no pré-cabeçalho (assunto pode ir para log e aparece na tela bloqueada). Validade "15 minutos" fixa no texto |
 | `password-reset` | Redefina sua senha do Pontua | `firstName`, `resetUrl` | `resetUrl` = `{appUrl}/redefinir-senha#token=…` (token no fragmento, R-06). Validade "1 hora" fixa no texto |
-| `password-reset-google` | Sua conta do Pontua entra com o Google | `firstName` | Botão para `{{appUrl}}/entrar`; cita `{{recipientEmail}}` |
-| `password-changed` | Sua senha do Pontua foi alterada | `firstName`, `changedAt` | `changedAt` em **America/Sao_Paulo** (o texto diz "horário de Brasília"; usuário não tem fuso próprio). Link "Criar uma nova senha" → `{{appUrl}}/esqueci-senha`. Serve também para a troca em "Minha conta", se o backend quiser |
+| `password-reset-google` | Sua conta do Pontua entra com o Google | `firstName` | Botão para `{{appUrl}}/login`; cita `{{recipientEmail}}` |
+| `password-changed` | Sua senha do Pontua foi alterada | `firstName`, `changedAt` | `changedAt` em **America/Sao_Paulo** (o texto diz "horário de Brasília"; usuário não tem fuso próprio). Link "Criar uma nova senha" → `{{appUrl}}/forgot-password`. Serve também para a troca em "Minha conta", se o backend quiser |
 | `account-created` | Boas-vindas ao Pontua | `firstName` | Texto genérico para os dois caminhos (cadastro da empresa e convite) e para conta Google |
 | `invitation` | {{inviterName}} convidou você para {{companyName}} no Pontua | `inviterName`, `companyName`, `positionName`, `teamName` (opcional), `inviteUrl`, `expiresAt` | Sem `firstName` (o convidado ainda não tem nome). `inviteUrl` = o link atual `{appUrl}/convite/<token>`. `expiresAt` = data no fuso da empresa |
 | `plan-upgraded` | {{companyName}} agora está no plano {{newPlan}} | `firstName`, `companyName`, `previousPlan`, `newPlan`, `amount`, `validUntil` | Para `Upgrade` e `PeriodChange` (R-10): periodicidade vai no nome do plano (`Equipe mensal` → `Equipe anual`). `amount` com periodicidade. `validUntil` no fuso da empresa |
 | `plan-downgrade-scheduled` | Mudança para o plano {{newPlan}} confirmada | `firstName`, `companyName`, `currentPlan`, `newPlan`, `effectiveDate` (opcional) | `effectiveDate` vazio = mudança imediata (Grátis com empresa bloqueada, R-10): o texto diz "agora" |
 | `plan-downgrade-canceled` | Mudança de plano cancelada: {{companyName}} continua no plano {{currentPlan}} | `firstName`, `companyName`, `currentPlan`, `canceledPlan` | `canceledPlan` = plano do downgrade que foi cancelado |
-| `payment-created` | Nova cobrança do plano {{planName}}: {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount`, `methodLabel`, `dueDate` | 008 (R-06). Só renovação por PIX/boleto (cartão não recebe). `methodLabel` em minúscula: `PIX` ou `boleto` ("Pague pelo boleto"). Botão "Pagar no Pontua" → `{{appUrl}}/empresa/plano` |
+| `payment-created` | Nova cobrança do plano {{planName}}: {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount`, `methodLabel`, `dueDate` | 008 (R-06). Só renovação por PIX/boleto (cartão não recebe). `methodLabel` em minúscula: `PIX` ou `boleto` ("Pague pelo boleto"). Botão "Pagar no Pontua" → `{{appUrl}}/company/plan` |
 | `payment-confirmed` | Pagamento confirmado: plano {{planName}} de {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount`, `validUntil` (opcional) | 008 (R-06). `validUntil` no fuso da empresa; sem valor, a linha "Vigência até" some |
 | `payment-overdue` | Cobrança vencida: {{companyName}} está com o uso suspenso | `firstName` (opcional), `companyName`, `planName`, `amount`, `dueDate` | 008 (R-06). Uma vez por cobrança. Botão "Pagar agora no Pontua" |
 | `payment-refused` | Cartão recusado na renovação do plano {{planName}}: {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount` | 008 (R-06). Botão "Atualizar o pagamento" |
@@ -66,7 +66,7 @@ Avisos de cobrança (`payment-*`, feature 008): vão ao responsável **e** ao em
 (sem repetir); só o responsável recebe `firstName` — o email de cobrança é saudado com "Olá." (seção
 `{{^firstName}}`). `planName` com periodicidade; `amount` **sem** periodicidade (valor da cobrança).
 **Nenhum** texto, assunto ou link cita a instituição de pagamento: a ação é sempre a página do plano
-do próprio Pontua (`{{appUrl}}/empresa/plano`) — o teste do backend reprova qualquer menção.
+do próprio Pontua (`{{appUrl}}/company/plan`) — o teste do backend reprova qualquer menção.
 
 ## Decisões de design
 

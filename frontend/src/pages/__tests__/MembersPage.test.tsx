@@ -14,6 +14,7 @@ import {
 import { DESKTOP_QUERY } from "../../hooks/useMediaQuery";
 import type { MyAccessInfo } from "../../types/company";
 import type { MemberInfo } from "../../types/member";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const members = [
   memberInfo(),
@@ -44,7 +45,7 @@ const setup = async (list: MemberInfo[] = members, access?: MyAccessInfo) => {
     { method: "GET", url: "/api/companies/3/positions", response: jsonResponse([]) },
     { method: "GET", url: "/api/companies/3/teams", response: jsonResponse([]) },
   ]);
-  const view = await renderRouteReady(<MembersPage />, { path: "/empresa/membros", initialEntry: "/empresa/membros" });
+  const view = await renderRouteReady(<MembersPage />, { path: ROUTE_PATTERNS.members, initialEntry: paths.members() });
   await screen.findByText("Bruno Carvalho de Albuquerque Figueiredo");
   return view;
 };
@@ -62,7 +63,7 @@ describe("MembersPage", () => {
     expect(view.container.querySelector(".truncate")).toBeNull();
     expect(screen.getByRole("link", { name: /Bruno Carvalho de Albuquerque Figueiredo/ })).toHaveAttribute(
       "href",
-      "/empresa/membros/15",
+      paths.member(15),
     );
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -122,7 +123,7 @@ describe("MembersPage", () => {
     const row = within(brunoRow as HTMLElement);
     expect(row.getByRole("link", { name: "Bruno Carvalho de Albuquerque Figueiredo" })).toHaveAttribute(
       "href",
-      "/empresa/membros/15",
+      paths.member(15),
     );
     expect(row.getByText("Suporte")).toBeInTheDocument();
     expect(row.getByText("Membro")).toBeInTheDocument();

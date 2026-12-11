@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import "../i18n/plano";
 import { Check, Percent } from "lucide-react";
 import type { BillingPeriod } from "../types/plan";
 import { cn } from "../utils/cn";

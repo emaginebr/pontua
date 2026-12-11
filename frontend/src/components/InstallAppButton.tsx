@@ -9,7 +9,7 @@ import { Button } from "./Button";
 import { Modal, ModalBody, ModalClose, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 
 export interface InstallAppButtonProps {
-  /** `card` (/conta e /bem-vindo) · `nav` (menu lateral) · `item` (linha de lista em /conta) */
+  /** `card` (/account e /welcome) · `nav` (menu lateral) · `item` (linha de lista em /account) */
   variant?: "card" | "nav" | "item";
   className?: string;
 }

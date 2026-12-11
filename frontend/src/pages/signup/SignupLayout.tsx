@@ -9,6 +9,7 @@ import { PublicLayout } from "../../components/PublicLayout";
 import { SkipLink } from "../../components/SkipLink";
 import { useAuth } from "../../hooks/useAuth";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { paths } from "../../routes/paths";
 import { LOGO_HEIGHT, LOGO_SRC, LOGO_SYMBOL_SRC, LOGO_WIDTH } from "../../utils/assets";
 import { cn } from "../../utils/cn";
 import { SignupStepper } from "./SignupStepper";
@@ -19,7 +20,7 @@ export interface SignupLayoutProps {
   /** Grátis escolhido: passo 5 "Não se aplica" */
   skipPayment?: boolean;
   /**
-   * Cadastro vindo de um convite (`/cadastro?convite=…`, R-09): moldura pública normal, sem
+   * Cadastro vindo de um convite (`/signup?invite=…`, R-09): moldura pública normal, sem
    * stepper (só passos 1–2)
    */
   invite?: boolean;
@@ -30,7 +31,7 @@ export interface SignupLayoutProps {
    * §17.1), para a tela não "pular" quando a altura do conteúdo muda
    */
   top?: boolean;
-  /** Query preservada no "Entrar" do passo 1 (`?plano&periodo`, feature 006) */
+  /** Query preservada no "Entrar" do passo 1 (`?plan&period`, feature 006) */
   signInSearch?: string;
   children: ReactNode;
 }
@@ -71,7 +72,7 @@ export const SignupLayout = ({
 
   const signOut = () => {
     logout();
-    navigate("/entrar", { replace: true });
+    navigate(paths.login(), { replace: true });
   };
 
   const account = isAuthenticated ? (
@@ -87,7 +88,7 @@ export const SignupLayout = ({
     )
   ) : (
     <Link
-      to={{ pathname: "/entrar", search: signInSearch }}
+      to={{ pathname: paths.login(), search: signInSearch }}
       className={desktop ? ON_DARK_LINK : buttonClasses({ variant: "tertiary", size: "sm" })}
     >
       <LogIn aria-hidden="true" className="size-4" />

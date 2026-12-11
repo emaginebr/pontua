@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HomePage from "../HomePage";
 import { AppShell } from "../../components/AppShell";
+import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { panelDay, panelMember, punch } from "../../test/fixtures";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
@@ -72,7 +73,7 @@ const NO_CLOCK_MANAGER: Partial<MyAccessInfo> = {
 /** Cargo sem ponto que não gerencia (variante 4) */
 const NO_CLOCK_MEMBER: Partial<MyAccessInfo> = { isOwner: false, recordsPunchesToday: false };
 
-const setup = async (access: Partial<MyAccessInfo>, initialEntry = "/", routes: MockRoute[] = [], shell = false) => {
+const setup = async (access: Partial<MyAccessInfo>, initialEntry = paths.app(), routes: MockRoute[] = [], shell = false) => {
   seedSession();
   const myAccess = myAccessInfo(access);
   const api = mockFetch([
@@ -104,7 +105,7 @@ const setup = async (access: Partial<MyAccessInfo>, initialEntry = "/", routes: 
     ) : (
       <HomePage />
     ),
-    { initialEntry },
+    { path: ROUTE_PATTERNS.app, initialEntry },
   );
   return { api, view, user: userEvent.setup() };
 };
@@ -145,7 +146,7 @@ describe("HomePage", () => {
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 
-  it("teclado nas abas: setas (circular), Home e End trocam e já selecionam, com ?aba= na URL", async () => {
+  it("teclado nas abas: setas (circular), Home e End trocam e já selecionam, sem mudar a URL", async () => {
     const { user } = await setup(OWNER);
     const clockTab = await screen.findByRole("tab", { name: "Meu ponto" });
     const teamsTab = await screen.findByRole("tab", { name: /^Equipes/ });
@@ -154,14 +155,19 @@ describe("HomePage", () => {
     await user.keyboard("{ArrowRight}");
     expect(teamsTab).toHaveFocus();
     expect(teamsTab).toHaveAttribute("aria-selected", "true");
-    expect(location()).toContain("aba=equipes");
+    expect(clockTab).toHaveAttribute("aria-selected", "false");
+    // Feature 009 (US1): a aba é estado local; trocar não grava nada na URL
+    expect(location()).toBe(paths.app());
     expect(panel("painel-ponto")).toHaveAttribute("hidden");
     expect(panel("painel-equipes")).not.toHaveAttribute("hidden");
 
     await user.keyboard("{ArrowRight}");
     expect(clockTab).toHaveFocus();
     expect(clockTab).toHaveAttribute("aria-selected", "true");
-    expect(location()).toContain("aba=ponto");
+    expect(teamsTab).toHaveAttribute("aria-selected", "false");
+    expect(panel("painel-ponto")).not.toHaveAttribute("hidden");
+    expect(panel("painel-equipes")).toHaveAttribute("hidden");
+    expect(location()).toBe(paths.app());
 
     await user.keyboard("{ArrowLeft}");
     expect(teamsTab).toHaveFocus();
@@ -170,10 +176,11 @@ describe("HomePage", () => {
     await user.keyboard("{End}");
     expect(teamsTab).toHaveFocus();
     expect(teamsTab).toHaveAttribute("aria-selected", "true");
+    expect(location()).toBe(paths.app());
   });
 
   it("trocar de aba preserva a equipe aberta e a busca", async () => {
-    const { user } = await setup(OWNER, "/?aba=equipes&equipe=3&busca=bia");
+    const { user } = await setup(OWNER, paths.appTeams({ [QUERY.team]: 3, [QUERY.q]: "bia" }));
 
     expect(await screen.findByRole("heading", { level: 2, name: "Loja Centro" })).toBeInTheDocument();
     expect(screen.getByLabelText("Buscar colaborador")).toHaveValue("bia");
@@ -184,8 +191,7 @@ describe("HomePage", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Loja Centro" })).toBeVisible();
     expect(screen.getByLabelText("Buscar colaborador")).toHaveValue("bia");
-    expect(location()).toContain("equipe=3");
-    expect(location()).toContain("busca=bia");
+    expect(location()).toBe(paths.appTeams({ [QUERY.team]: 3, [QUERY.q]: "bia" }));
   });
 
   it("responsável com uma equipe e \"Sem equipe\": aba abre direto no resumo com \"Todas as equipes\", contador do resumo, sem violações", async () => {
@@ -193,7 +199,7 @@ describe("HomePage", () => {
       { teamId: 3, name: "Loja Centro", collaborators: 2, missingToday: 1, pendingPunches: 5, managers: [] },
       { teamId: null, name: "Sem equipe", collaborators: 1, missingToday: 0, pendingPunches: 2, managers: [] },
     ];
-    const { view, user } = await setup(OWNER, "/?aba=equipes", [
+    const { view, user } = await setup(OWNER, paths.appTeams(), [
       { method: "GET", url: "/api/companies/3/teams/overview", response: jsonResponse(single) },
     ]);
 
@@ -201,7 +207,7 @@ describe("HomePage", () => {
     // Contador = soma do resumo das equipes, com "Sem equipe"
     expect(await screen.findByRole("tab", { name: "Equipes, 7 pendências" })).toBeInTheDocument();
     const allTeams = screen.getByRole("link", { name: "Todas as equipes" });
-    expect(allTeams).toHaveAttribute("href", "/?aba=equipes&lista=1");
+    expect(allTeams).toHaveAttribute("href", paths.appTeams({ [QUERY.list]: QUERY_VALUES.on }));
     expect(await axeInAct(view.container)).toHaveNoViolations();
 
     // A lista aberta pelo botão sobrevive à troca de aba
@@ -211,11 +217,11 @@ describe("HomePage", () => {
     await user.click(screen.getByRole("tab", { name: /^Equipes/ }));
     expect(screen.getByRole("heading", { level: 2, name: "Equipes" })).toBeVisible();
     expect(screen.getByRole("link", { name: /^Loja Centro:/ })).toBeVisible();
-    expect(location()).toContain("lista=1");
+    expect(location()).toBe(paths.appTeams({ [QUERY.list]: QUERY_VALUES.on }));
   });
 
   it("responsável com uma equipe e sem \"Sem equipe\": aba abre direto no resumo, sem \"Todas as equipes\"", async () => {
-    await setup(OWNER, "/?aba=equipes", [
+    await setup(OWNER, paths.appTeams(), [
       { method: "GET", url: "/api/companies/3/teams/overview", response: jsonResponse(OVERVIEW.slice(0, 1)) },
     ]);
 
@@ -226,9 +232,12 @@ describe("HomePage", () => {
   });
 
   it("responsável com duas equipes: aba mostra a lista de equipes", async () => {
-    await setup(OWNER, "/?aba=equipes");
+    await setup(OWNER, paths.appTeams());
 
     expect(await screen.findByRole("heading", { level: 2, name: "Equipes" })).toBeVisible();
+    // `/app/teams` abre já na aba "Equipes"
+    expect(screen.getByRole("tab", { name: /^Equipes/ })).toHaveAttribute("aria-selected", "true");
+    expect(panel("painel-ponto")).toHaveAttribute("hidden");
     expect(await screen.findByRole("link", { name: /^Loja Centro:/ })).toBeVisible();
     expect(screen.getByRole("link", { name: /^Loja Norte:/ })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Todas as equipes" })).not.toBeInTheDocument();
@@ -244,7 +253,7 @@ describe("HomePage", () => {
   it("contador da navegação e o da aba \"Equipes\" mostram o mesmo número (soma do resumo das equipes) (A-2)", async () => {
     // Nos últimos 31 dias só há 1 pendente; o resumo das equipes (qualquer data) soma 6
     const recent = panelDay([panelMember({ punches: [punch({ memberId: 15, status: "pending", pendingReason: "manual" })] })]);
-    await setup(OWNER, "/", [{ method: "GET", url: "/api/companies/3/approvals", response: jsonResponse([recent]) }], true);
+    await setup(OWNER, paths.app(), [{ method: "GET", url: "/api/companies/3/approvals", response: jsonResponse([recent]) }], true);
 
     expect(await screen.findByRole("tab", { name: "Equipes, 6 pendências" })).toBeInTheDocument();
     // Barra inferior e menu lateral: os dois com o mesmo total da aba
@@ -257,15 +266,15 @@ describe("HomePage", () => {
     screen.getAllByRole("link", { name: "Início" }).forEach((link) => expect(link).toHaveAttribute("aria-current", "page"));
   });
 
-  it("?acao=registrar com ponto abre a confirmação", async () => {
-    await setup(OWNER, "/?acao=registrar");
+  it("?action=punch com ponto abre a confirmação", async () => {
+    await setup(OWNER, paths.app({ [QUERY.action]: QUERY_VALUES.actionPunch }));
 
     expect(await screen.findByRole("dialog", { name: "Registrar ponto?" })).toBeInTheDocument();
-    await waitFor(() => expect(location()).not.toContain("acao="));
+    await waitFor(() => expect(location()).not.toContain(`${QUERY.action}=`));
   });
 
-  it("variante 3 — não registra ponto e gerencia: só \"Equipes\", sem abas; ?acao=registrar é ignorado, sem violações", async () => {
-    const { api, view } = await setup(NO_CLOCK_MANAGER, "/?acao=registrar");
+  it("variante 3 — não registra ponto e gerencia: só \"Equipes\", sem abas; ?action=punch é ignorado, sem violações", async () => {
+    const { api, view } = await setup(NO_CLOCK_MANAGER, paths.app({ [QUERY.action]: QUERY_VALUES.actionPunch }));
 
     expect(await screen.findByRole("heading", { level: 2, name: "Equipes" })).toBeVisible();
     expect(screen.getByRole("heading", { level: 1, name: "Início" })).toBeInTheDocument();
@@ -281,6 +290,6 @@ describe("HomePage", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Seu cargo não registra ponto" })).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver histórico" })).toHaveAttribute("href", "/historico");
+    expect(screen.getByRole("link", { name: "Ver histórico" })).toHaveAttribute("href", paths.history());
   });
 });

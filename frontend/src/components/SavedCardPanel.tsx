@@ -12,7 +12,7 @@ import { CardName } from "./CardName";
 import { Notice } from "./Notice";
 
 /**
- * Bloco "Cartão salvo" de `/empresa/plano` (components.md §19.12, US6, 👑): bandeira, final e data
+ * Bloco "Cartão salvo" de `/company/plan` (components.md §19.12, US6, 👑): bandeira, final e data
  * do cartão salvo com "Remover cartão" e confirmação em linha (não modal); sem cartão, o texto de
  * estado vazio. Quem usa só o mostra com `payments.savedCardEnabled`. Remover não muda as
  * assinaturas ativas (continuam no cartão delas).

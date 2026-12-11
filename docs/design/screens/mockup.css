@@ -1057,3 +1057,78 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .hist .pact .btn + .btn { margin-left: 0; }
 .prorate dd.tot { margin-left: -16px; padding-left: 16px; }
 .hist .pact .btn { white-space: nowrap; }
+
+/* =====================================================================
+   Feature 009 — FormPageLayout (só mockup; especificação em components.md §20)
+   ===================================================================== */
+.formpage .main { display: flex; flex-direction: column; }
+.formpage .main > .page { flex: 1; width: 100%; }
+@container app (max-width: 1023px) { .formpage .main { padding-bottom: 0; } }
+.fp { flex: 1; display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.fp.form { max-width: var(--pt-form-max); }
+.fp-head { display: flex; flex-direction: column; gap: 4px; }
+.fp-head .back { align-self: flex-start; margin-left: -4px; padding: 0 4px; }
+.fp-head h1 { font-size: var(--pt-text-title-lg); line-height: var(--pt-text-title-lg--lh); font-weight: 700; letter-spacing: -0.02em; }
+.fp-head .sub { color: var(--pt-text-muted); font-size: .875rem; line-height: 1.25rem; }
+.fp-head .eyebrow { display: flex; align-items: center; gap: 6px; font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); font-weight: 650; color: var(--pt-text-muted); }
+.fp-head .eyebrow.ok { color: var(--pt-success); font-size: .875rem; }
+.fp-main { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.fp-body { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.fp-card { background: var(--pt-surface); border: 1px solid var(--pt-separator); border-radius: var(--pt-radius-lg); box-shadow: var(--pt-shadow-sm); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.fp-card h2.step { font-size: var(--pt-text-title); line-height: 1.75rem; font-weight: 700; }
+.fp-foot { position: sticky; bottom: 0; z-index: var(--pt-z-sticky); margin: 0 -16px; padding: 12px 16px; background: var(--pt-surface); box-shadow: var(--pt-shadow-nav); display: flex; flex-direction: column; gap: 8px; }
+.fp-foot .note { font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); color: var(--pt-text-muted); text-align: center; }
+.fp-foot .acts { display: flex; flex-wrap: wrap-reverse; gap: 8px; }
+.fp-foot .acts .btn { flex: 1 1 auto; }
+.fp-foot .acts .btn.pri { flex: 1 1 12rem; }
+.fp-foot .acts .btn:only-child { flex-basis: 100%; }
+@container app (min-width: 1024px) {
+  .fp-card { padding: 24px; }
+  .fp-foot { position: static; margin: 0; padding: 0; background: none; box-shadow: none; }
+  .fp-foot .note { text-align: right; }
+  .fp-foot .acts { flex-wrap: nowrap; justify-content: flex-end; gap: 12px; }
+  .fp-foot .acts .btn, .fp-foot .acts .btn.pri, .fp-foot .acts .btn:only-child { flex: none; }
+  .fp-foot .acts .btn-back { margin-right: auto; }
+  .fp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; flex: 1; }
+  .fp-aside { position: sticky; top: 24px; }
+}
+@container app (max-width: 1023px) { .fp-grid { flex: 1; display: flex; flex-direction: column; gap: 16px; } }
+.fp-aside .card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.fp-aside h2 { font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; }
+.fp-aside .cdl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: .9375rem; }
+.fp-aside .cdl dt { color: var(--pt-text-muted); font-weight: 600; }
+.fp-aside .cdl dd { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.inv-share { background: var(--pt-primary-soft); border-radius: var(--pt-radius-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.inv-share .btns { display: flex; flex-wrap: wrap-reverse; gap: 8px; }
+.inv-share .btns .btn { flex: 1 1 10rem; }
+.fp-state { flex: 1; justify-content: center; }
+
+/* StepIndicator */
+.stp-c { display: block; }
+.stp-c .c { display: block; font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); font-weight: 650; color: var(--pt-text-muted); }
+.stp-c .n { display: block; font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; }
+.stp-c .bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 8px; }
+.stp-c .bar span { height: 6px; border-radius: 99px; background: var(--pt-surface-3); }
+.stp-c .bar .on { background: var(--pt-primary); }
+.stp-b { display: none; }
+@container app (min-width: 1024px) {
+  .stp-c { display: none; }
+  .stp-b { display: flex; list-style: none; gap: 8px; padding: 0; margin: 0; }
+  .stp-b li { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; position: relative; }
+  .stp-b li:not(:last-child)::after { content: ""; position: absolute; left: 36px; right: 8px; top: 13px; height: 2px; background: var(--pt-separator); }
+  .stp-b li.done:not(:last-child)::after { background: var(--pt-primary); }
+  .stp-b .dot { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; border: 2px solid var(--pt-border); background: var(--pt-surface); color: var(--pt-text-muted); font-weight: 800; font-size: .8125rem; margin-bottom: 4px; }
+  .stp-b .dot .ic { width: 16px; height: 16px; stroke-width: 3; }
+  .stp-b .nm { font-size: .875rem; font-weight: 650; color: var(--pt-text-muted); line-height: 1.25rem; }
+  .stp-b .st { font-size: .8125rem; color: var(--pt-text-muted); line-height: 1.125rem; }
+  .stp-b li.done .dot { background: var(--pt-primary); border-color: var(--pt-primary); color: #fff; }
+  .stp-b li.done .nm { color: var(--pt-text); }
+  .stp-b li[aria-current="step"] .dot { background: var(--pt-primary-soft); border-color: var(--pt-primary); color: var(--pt-primary); }
+  .stp-b li[aria-current="step"] .nm { color: var(--pt-text); font-weight: 750; }
+}
+
+/* OrderSummaryBar (celular, passos 2+) */
+.ordbar { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 2px 4px 2px 14px; border-radius: var(--pt-radius-md); background: var(--pt-surface-2); font-size: .875rem; line-height: 1.25rem; }
+.ordbar .grow strong { font-weight: 700; }
+.ordbar .v { font-variant-numeric: tabular-nums; }
+@container app (min-width: 1024px) { .ordbar { display: none; } }

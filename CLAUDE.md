@@ -60,6 +60,11 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
   salvo por empresa (AES-GCM, `Security__SecretEncryptionKey`) e crédito proporcional no upgrade;
   PostgreSQL ganha `company_saved_cards`, `payment_reconciliation_runs` e `payments.applied_at`;
   secrets `PONTUA_PAYMENT_*`; sem `Asaas__ApiKey` o pagamento fica desligado (008-pagamento-padrao-skill)
+- Sem pacote novo; rotas do frontend em inglês (`/login`, `/app`, `/company/...`) com fonte única em
+  `frontend/src/routes/paths.ts`, endereços antigos redirecionados no cliente (`routes/legacy.ts`, fora
+  do precache), abas em `/app/:tab?` e formulários como páginas (`FormPageLayout`); PWA com
+  `start_url` `/app?source=pwa` e o mesmo `id`; links do servidor em `/invite/`, `/reset-password`,
+  `/company/plan` (009-rotas-por-pagina)
 
 ## Commits e versionamento
 

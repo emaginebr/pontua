@@ -248,7 +248,7 @@ export const PaymentsList = ({ payments, plans, timeZone, onPay, offline = false
   );
 };
 
-/** Seção recolhível "Cobranças" de `/empresa/plano` (👑): carrega a lista ao abrir. */
+/** Seção recolhível "Cobranças" de `/company/plan` (👑): carrega a lista ao abrir. */
 export const PaymentsSection = ({ plans, timeZone, onPay, offline, payDisabledReasonId }: Omit<PaymentsListProps, "payments">) => {
   const { t } = useTranslation();
   const { payments, paymentsLoading, paymentsError, loadPayments } = useBilling();

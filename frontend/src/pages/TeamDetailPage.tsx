@@ -39,6 +39,7 @@ import { useInvitations } from "../hooks/useInvitations";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
+import { paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { InvitationInfo } from "../types/invitation";
 import type { TeamCollaboratorInfo, TeamDetail, TeamManagerInfo } from "../types/team";
@@ -54,7 +55,7 @@ const SECTION = "overflow-hidden rounded-card border border-separator bg-surface
 const SECTION_HEAD = "flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-separator px-4 py-2";
 
 /**
- * Gestão da equipe (`/empresa/equipes/:teamId`, mockup teams.html 4–7; US2, FR-005–FR-010):
+ * Gestão da equipe (`/company/teams/:teamId`, mockup teams.html 4–7; US2, FR-005–FR-010):
  * colaboradores (com as outras equipes de cada um), incluir pelo `MemberPickerModal`, remover e
  * trocar cargo (ações visíveis ≥ 1024; no celular numa folha "⋯"); gerentes — o responsável
  * designa e remove; o gerente vê a lista sem essas ações e não troca o cargo de si, do
@@ -182,7 +183,7 @@ const TeamDetailPage = () => {
     try {
       await remove(team.teamId);
       notifySuccess(t("equipes:deleted", { name: team.name }));
-      navigate("/empresa/equipes", { replace: true });
+      navigate(paths.teams(), { replace: true });
     } catch (err) {
       notifyError(toErrorMessage(err));
       throw err;
@@ -229,7 +230,7 @@ const TeamDetailPage = () => {
   if (invalidId || (!team && loadError)) {
     return (
       <>
-        <PageHeader title={t("equipes:detail.title")} backTo="/empresa/equipes" />
+        <PageHeader title={t("equipes:detail.title")} backTo={paths.teams()} />
         <ErrorState
           title={invalidId ? t("equipes:detail.notFound") : undefined}
           message={invalidId ? t("equipes:detail.notFoundText") : loadError}
@@ -243,7 +244,7 @@ const TeamDetailPage = () => {
   if (!team) {
     return (
       <>
-        <PageHeader title={t("equipes:detail.title")} backTo="/empresa/equipes" />
+        <PageHeader title={t("equipes:detail.title")} backTo={paths.teams()} />
         <LoadingState lines={8} label={t("equipes:loading")} />
       </>
     );
@@ -280,7 +281,7 @@ const TeamDetailPage = () => {
         subtitle={`${t("equipes:collaborators", { count: team.collaborators.length })} · ${t("equipes:managers", {
           count: team.managers.length,
         })}`}
-        backTo="/empresa/equipes"
+        backTo={paths.teams()}
         actions={
           isOwner ? (
             <Button
@@ -612,7 +613,7 @@ const TeamDetailPage = () => {
                 )}
               </div>
               <Link
-                to={`/equipes/${team.teamId}/colaboradores/${actionsTarget.memberId}`}
+                to={paths.collaboratorPunches(team.teamId, actionsTarget.memberId)}
                 className={buttonClasses({ variant: "secondary", fullWidth: true, className: "justify-start" })}
               >
                 <History aria-hidden="true" className="size-5" />

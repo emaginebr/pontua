@@ -10,6 +10,7 @@ import { TEST_USER, UNVERIFIED_USER, renderRoute } from "../../../test/renderWit
 import { COMPANY_STEP_USER, StateProbe } from "../../../test/signupFixtures";
 import type { UserInfo } from "../../../types/auth";
 import { readPlanIntent, savePlanIntent } from "../../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../../routes/paths";
 
 // Login Google ligado, com o botão oficial trocado por um botão simples
 vi.mock("../../../utils/google", async (importOriginal) => ({
@@ -33,17 +34,17 @@ const authResult = (user: UserInfo, isNewUser = true) => ({
   user,
 });
 
-const renderAccount = (initialEntry = "/cadastro", routes: MockRoute[] = []) => {
+const renderAccount = (initialEntry: string = paths.signup(), routes: MockRoute[] = []) => {
   const api = mockFetch([...routes, { method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
   const view = renderRoute(<StepAccount />, {
-    path: "/cadastro",
+    path: ROUTE_PATTERNS.signup,
     initialEntry,
     extraRoutes: [
-      { path: "/cadastro/verificar", element: <StateProbe label="Passo 2" /> },
-      { path: "/cadastro/empresa", element: <p>Passo 3</p> },
-      { path: "/contratar", element: <p>Contratação</p> },
-      { path: "/convite/:token", element: <p>Tela do convite</p> },
-      { path: "/", element: <p>Tela de ponto</p> },
+      { path: ROUTE_PATTERNS.signupVerify, element: <StateProbe label="Passo 2" /> },
+      { path: ROUTE_PATTERNS.signupCompany, element: <p>Passo 3</p> },
+      { path: ROUTE_PATTERNS.subscribe, element: <p>Contratação</p> },
+      { path: ROUTE_PATTERNS.invite, element: <p>Tela do convite</p> },
+      { path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> },
     ],
   });
   return { api, view, user: userEvent.setup() };
@@ -111,10 +112,10 @@ describe("StepAccount — passo 1 do assistente (§17.2)", () => {
     const email = await screen.findByLabelText("Email");
     await waitFor(() => expect(email).toHaveAccessibleDescription("Já existe uma conta com este email."));
     expect(email).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Esqueci minha senha" })).toHaveAttribute("href", "/esqueci-senha");
+    expect(screen.getByRole("link", { name: "Esqueci minha senha" })).toHaveAttribute("href", paths.forgotPassword());
     const signInLinks = screen.getAllByRole("link", { name: "Entrar" });
     expect(signInLinks.length).toBeGreaterThanOrEqual(2);
-    signInLinks.forEach((link) => expect(link).toHaveAttribute("href", "/entrar"));
+    signInLinks.forEach((link) => expect(link).toHaveAttribute("href", paths.login()));
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
@@ -130,7 +131,7 @@ describe("StepAccount — passo 1 do assistente (§17.2)", () => {
     await user.click(screen.getByRole("button", { name: "Criar conta e continuar" }));
 
     expect(await screen.findByText("Passo 2 null")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/cadastro\/verificar$/);
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/signup\/verify$/);
     expect(localStorage.getItem(AUTH_STORAGE_KEY)).not.toBeNull();
     expect(api.requestsTo("/api/auth/register")[0]?.body).toEqual({
       name: "Ana Silva",
@@ -166,8 +167,8 @@ describe("StepAccount — passo 1 do assistente (§17.2)", () => {
 });
 
 describe("StepAccount com plano escolhido na landing (feature 006 no assistente)", () => {
-  it("?plano=business&periodo=anual grava a intenção, mostra o plano e o texto do assistente, sem violações", async () => {
-    const { view } = renderAccount("/cadastro?plano=business&periodo=anual");
+  it("?plan=business&period=yearly grava a intenção, mostra o plano e o texto do assistente, sem violações", async () => {
+    const { view } = renderAccount("/signup?plan=business&period=yearly");
 
     const card = await screen.findByRole("region", { name: "Plano escolhido" });
     expect(within(card).getByText("Empresa")).toBeInTheDocument();
@@ -181,12 +182,12 @@ describe("StepAccount com plano escolhido na landing (feature 006 no assistente)
     // "Entrar" (barra superior e rodapé) preserva a escolha
     screen
       .getAllByRole("link", { name: "Entrar" })
-      .forEach((link) => expect(link).toHaveAttribute("href", "/entrar?plano=business&periodo=anual"));
+      .forEach((link) => expect(link).toHaveAttribute("href", "/login?plan=business&period=yearly"));
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
   it("\"Seguir no Grátis\" remove a escolha e anuncia", async () => {
-    const { user } = renderAccount("/cadastro?plano=team&periodo=mensal");
+    const { user } = renderAccount("/signup?plan=team&period=monthly");
 
     const card = await screen.findByRole("region", { name: "Plano escolhido" });
     await user.click(within(card).getByRole("button", { name: "Seguir no Grátis" }));
@@ -222,9 +223,9 @@ describe("StepAccount com plano escolhido na landing (feature 006 no assistente)
   });
 });
 
-describe("StepAccount em modo convite (?convite=, R-09)", () => {
+describe("StepAccount em modo convite (?invite=, R-09)", () => {
   it("sem stepper, com o cartão do convite, a dica do email e \"Criar conta e aceitar\", sem violações", async () => {
-    const { api, user, view } = renderAccount(`/cadastro?convite=${TOKEN}`, [
+    const { api, user, view } = renderAccount(`/signup?invite=${TOKEN}`, [
       {
         method: "GET",
         url: `/api/invitations/${TOKEN}`,

@@ -13,6 +13,7 @@ import {
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const carla = memberInfo({
   memberId: 20,
@@ -63,9 +64,9 @@ const setup = async (routes: MockRoute[] = []) => {
     { method: "GET", url: "/api/companies/3/members", response: jsonResponse([memberInfo(), carla]) },
   ]);
   const view = await renderRouteReady(<CompanySettingsPage />, {
-    path: "/empresa/configuracoes",
-    initialEntry: "/empresa/configuracoes",
-    extraRoutes: [{ path: "/empresa", element: <CompanyPage /> }],
+    path: ROUTE_PATTERNS.settings,
+    initialEntry: paths.settings(),
+    extraRoutes: [{ path: ROUTE_PATTERNS.company, element: <CompanyPage /> }],
   });
   await screen.findByRole("option", { name: "Carla Mendes — Atendente" });
   return { api, view, user: userEvent.setup() };
@@ -127,14 +128,14 @@ describe("CompanySettingsPage", () => {
     expect(confirm).toBeEnabled();
     await user.click(confirm);
 
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/empresa$/));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/company$/));
     expect(api.requestsTo("/api/companies/3/transfer-ownership", "POST")[0]?.body).toEqual({ memberId: 20 });
     expect(await screen.findByText("Responsabilidade transferida para Carla Mendes")).toBeInTheDocument();
     // Depois do refresh, o antigo responsável não vê mais os atalhos de configuração (só "Plano",
     // que é de todos os membros — feature 004)
     await waitFor(() => expect(screen.queryByRole("link", { name: /^Configurações/ })).not.toBeInTheDocument());
     expect(screen.queryByRole("link", { name: /^Cargos/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Plano/ })).toHaveAttribute("href", "/empresa/plano");
+    expect(screen.getByRole("link", { name: /^Plano/ })).toHaveAttribute("href", paths.plan());
     await waitFor(() => expect(screen.getByText("Membro")).toBeInTheDocument());
     expect(api.requestsTo("/api/companies", "GET").length).toBeGreaterThan(1);
   });

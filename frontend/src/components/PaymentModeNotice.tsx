@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { FlaskConical, TriangleAlert } from "lucide-react";
 import "../i18n/pagamento";
+import "../i18n/plano";
 import type { PaymentMode } from "../types/plan";
 import { Notice } from "./Notice";
 

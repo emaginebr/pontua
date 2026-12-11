@@ -11,7 +11,7 @@ export interface OverLimitBannerProps {
 }
 
 /**
- * Aviso de limite excedido para o responsável em `/empresa` (components.md §13.5, FR-013): a
+ * Aviso de limite excedido para o responsável em `/company` (components.md §13.5, FR-013): a
  * empresa continua funcionando; só novos cadastros ficam bloqueados. `role="status"`, não
  * dispensável. Visual do `Notice` `warning` com padding 14/16 e `rounded-card`.
  */

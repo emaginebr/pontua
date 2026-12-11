@@ -4,6 +4,7 @@
  * expirar (24 h enquanto não houver empresa vinculada). Leitura tolerante: JSON inválido, plano
  * `free`/desconhecido ou intenção expirada são removidos e tratados como inexistentes.
  */
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import type { CompanyInfo } from "../types/company";
 import type { BillingPeriod, CompanyPlanSummary, PlanCode } from "../types/plan";
 
@@ -15,12 +16,12 @@ export const PLAN_INTENT_EVENT = "pontua:planIntent";
 /** Validade da intenção sem `companyId`. */
 export const PLAN_INTENT_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** Parâmetros de query da landing/cadastro (`?plano=<code>&periodo=<mensal|anual>`). */
-export const PLAN_PARAM = "plano";
-export const PLAN_PERIOD_PARAM = "periodo";
-
-/** Valores de `periodo` na URL — os mesmos de `PERIOD_VALUES` da `PlanPage`. */
-export const PLAN_PERIOD_VALUES: Record<BillingPeriod, string> = { monthly: "mensal", yearly: "anual" };
+/**
+ * Parâmetros de query da landing/cadastro/plano (`?plan=<code>&period=<monthly|yearly>`, feature
+ * 009 R-03): os valores de `period` são os próprios `BillingPeriod`.
+ */
+export const PLAN_PARAM = QUERY.plan;
+export const PLAN_PERIOD_PARAM = QUERY.period;
 
 /** Planos que podem ser intenção de compra (o Grátis não é). */
 export type PaidPlanCode = Exclude<PlanCode, "free">;
@@ -44,7 +45,7 @@ export interface PlanIntent extends PlanChoice {
 export const isPaidPlanCode = (value: unknown): value is PaidPlanCode =>
   typeof value === "string" && (PAID_PLANS as readonly string[]).includes(value);
 
-const isBillingPeriod = (value: unknown): value is BillingPeriod => value === "monthly" || value === "yearly";
+export const isBillingPeriod = (value: unknown): value is BillingPeriod => value === "monthly" || value === "yearly";
 
 const isValidDate = (value: unknown): value is string =>
   typeof value === "string" && !Number.isNaN(Date.parse(value));
@@ -149,41 +150,35 @@ export const clearPlanIntent = (): void => {
 };
 
 /**
- * Lê `?plano&periodo`: só `team|business|unlimited` (outro valor = `null`); `periodo` aceita
- * `mensal|anual` e, ausente ou inválido, vale mensal.
+ * Lê `?plan&period`: só `team|business|unlimited` (outro valor = `null`); `period` aceita
+ * `monthly|yearly` e, ausente ou inválido, vale mensal.
  */
 export const parsePlanParams = (searchParams: URLSearchParams): PlanChoice | null => {
   const plan = searchParams.get(PLAN_PARAM);
   if (!isPaidPlanCode(plan)) return null;
-  const period: BillingPeriod = searchParams.get(PLAN_PERIOD_PARAM) === PLAN_PERIOD_VALUES.yearly ? "yearly" : "monthly";
+  const period: BillingPeriod = searchParams.get(PLAN_PERIOD_PARAM) === "yearly" ? "yearly" : "monthly";
   return { plan, period };
 };
 
-/** Query `plano=<code>&periodo=<mensal|anual>` de uma escolha. */
-export const planChoiceSearch = ({ plan, period }: PlanChoice): string =>
-  new URLSearchParams({ [PLAN_PARAM]: plan, [PLAN_PERIOD_PARAM]: PLAN_PERIOD_VALUES[period] }).toString();
+/** Query `{ plan, period }` de uma escolha (para os construtores de `routes/paths`). */
+export const planChoiceQuery = ({ plan, period }: PlanChoice): { plan: PaidPlanCode; period: BillingPeriod } => ({
+  [PLAN_PARAM]: plan,
+  [PLAN_PERIOD_PARAM]: period,
+});
 
-/** Destino do CTA de um plano na landing: pagos levam a escolha; o Grátis vai a `/cadastro`. */
-export const signUpPathForPlan = (plan: PlanCode, period: BillingPeriod, base = "/cadastro"): string =>
-  isPaidPlanCode(plan) ? `${base}?${planChoiceSearch({ plan, period })}` : base;
-
-/** Rota que resolve para onde a contratação segue depois de entrar (R-03). */
-export const CONTRACT_ROUTE = "/contratar";
-
-/** Parâmetros da `PlanPage` que abrem a contratação (`?contratar=<code>&periodo=<p>&origem=cadastro`). */
-export const CONTRACT_PARAM = "contratar";
-export const ORIGIN_PARAM = "origem";
-export const ORIGIN_SIGNUP = "cadastro";
-
-/** `/empresa/plano?contratar=<code>&periodo=<p>[&origem=cadastro]` (R-04). */
-export const contractPathFor = ({ plan, period }: PlanChoice, fromSignUp = true): string => {
-  const params = new URLSearchParams({ [CONTRACT_PARAM]: plan, [PLAN_PERIOD_PARAM]: PLAN_PERIOD_VALUES[period] });
-  if (fromSignUp) params.set(ORIGIN_PARAM, ORIGIN_SIGNUP);
-  return `/empresa/plano?${params.toString()}`;
-};
+/** Destino do CTA de um plano na landing: pagos levam a escolha a `/signup`; o Grátis vai sem query. */
+export const signUpPathForPlan = (plan: PlanCode, period: BillingPeriod): string =>
+  isPaidPlanCode(plan) ? paths.signup(planChoiceQuery({ plan, period })) : paths.signup();
 
 /**
- * A intenção ainda conduz a navegação (login, `/bem-vindo`): existe e não foi adiada. Adiada, quem
+ * `/company/plan/change?plan=<code>&period=<p>[&origin=signup]` (006 R-04; 009 R-06): troca de plano
+ * na escolha; `fromSignUp` liga o modo boas-vindas.
+ */
+export const contractPathFor = ({ plan, period }: PlanChoice, fromSignUp = true): string =>
+  paths.planChange({ plan, period, origin: fromSignUp ? QUERY_VALUES.originSignup : undefined });
+
+/**
+ * A intenção ainda conduz a navegação (login, `/welcome`): existe e não foi adiada. Adiada, quem
  * traz a pessoa de volta é o aviso na tela inicial (R-05).
  */
 export const isLeadingIntent = (intent: PlanIntent | null): intent is PlanIntent =>

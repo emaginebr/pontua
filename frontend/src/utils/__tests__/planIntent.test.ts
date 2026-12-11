@@ -7,6 +7,7 @@ import {
   PLAN_INTENT_TTL_MS,
   attachCompany,
   clearPlanIntent,
+  contractPathFor,
   markDeferred,
   parsePlanParams,
   planCoversChoice,
@@ -104,25 +105,31 @@ describe("planIntent", () => {
   describe("parsePlanParams", () => {
     const parse = (query: string) => parsePlanParams(new URLSearchParams(query));
 
-    it("aceita team|business|unlimited e mapeia mensal/anual", () => {
-      expect(parse("plano=team&periodo=mensal")).toEqual({ plan: "team", period: "monthly" });
-      expect(parse("plano=business&periodo=anual")).toEqual({ plan: "business", period: "yearly" });
-      expect(parse("plano=unlimited")).toEqual({ plan: "unlimited", period: "monthly" });
-      expect(parse("plano=team&periodo=yearly")).toEqual({ plan: "team", period: "monthly" });
+    it("aceita team|business|unlimited e period monthly/yearly", () => {
+      expect(parse("plan=team&period=monthly")).toEqual({ plan: "team", period: "monthly" });
+      expect(parse("plan=business&period=yearly")).toEqual({ plan: "business", period: "yearly" });
+      expect(parse("plan=unlimited")).toEqual({ plan: "unlimited", period: "monthly" });
+      // Valor de periodicidade fora do contrato (ex.: o antigo `anual`) vale mensal
+      expect(parse("plan=team&period=anual")).toEqual({ plan: "team", period: "monthly" });
     });
 
     it("ignora Grátis, plano desconhecido ou ausente", () => {
-      expect(parse("plano=free&periodo=anual")).toBeNull();
-      expect(parse("plano=gold")).toBeNull();
-      expect(parse("periodo=anual")).toBeNull();
+      expect(parse("plan=free&period=yearly")).toBeNull();
+      expect(parse("plan=gold")).toBeNull();
+      expect(parse("period=yearly")).toBeNull();
       expect(parse("")).toBeNull();
     });
   });
 
   it("signUpPathForPlan monta o destino da landing", () => {
-    expect(signUpPathForPlan("team", "monthly")).toBe("/cadastro?plano=team&periodo=mensal");
-    expect(signUpPathForPlan("business", "yearly")).toBe("/cadastro?plano=business&periodo=anual");
-    expect(signUpPathForPlan("free", "yearly")).toBe("/cadastro");
+    expect(signUpPathForPlan("team", "monthly")).toBe("/signup?plan=team&period=monthly");
+    expect(signUpPathForPlan("business", "yearly")).toBe("/signup?plan=business&period=yearly");
+    expect(signUpPathForPlan("free", "yearly")).toBe("/signup");
+  });
+
+  it("contractPathFor monta a troca de plano (com ou sem a origem do cadastro)", () => {
+    expect(contractPathFor({ plan: "team", period: "monthly" })).toBe("/company/plan/change?plan=team&period=monthly&origin=signup");
+    expect(contractPathFor({ plan: "business", period: "yearly" }, false)).toBe("/company/plan/change?plan=business&period=yearly");
   });
 });
 

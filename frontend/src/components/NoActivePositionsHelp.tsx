@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { useRole } from "../hooks/useRole";
+import { paths } from "../routes/paths";
 
 /**
  * Ajuda do campo de cargo quando não há cargo ativo (escolha de cargo lista só `status=active` —
@@ -15,7 +16,7 @@ export const NoActivePositionsHelp = () => {
     <Trans
       t={t}
       i18nKey="cargos:noActive.withLink"
-      components={{ link: <Link to="/empresa/cargos" className="font-[650] text-primary underline underline-offset-2" /> }}
+      components={{ link: <Link to={paths.positions()} className="font-[650] text-primary underline underline-offset-2" /> }}
     />
   );
 };

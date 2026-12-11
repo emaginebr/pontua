@@ -1,33 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import "../../i18n/plano";
 import { Info } from "lucide-react";
 import type { BillingPeriod, PlanCatalogItem } from "../../types/plan";
 import { maxDiscountPercent } from "../../utils/plan";
-import { PLAN_PERIOD_PARAM, PLAN_PERIOD_VALUES, signUpPathForPlan } from "../../utils/planIntent";
+import { PLAN_PERIOD_PARAM, signUpPathForPlan } from "../../utils/planIntent";
 import { PUBLIC_PLANS } from "../../utils/publicPlans";
 import { BillingPeriodToggle } from "../BillingPeriodToggle";
 import { preloadChosenPlanCard } from "../chosenPlanCardLoader";
 import { PlanCard } from "../PlanCard";
-import { PLANS_ID, SIGN_UP_ROUTE } from "./landingLinks";
+import { PLANS_ID } from "./landingLinks";
 import { SectionHeading } from "./SectionHeading";
 
 /**
  * Planos (components.md §14.6): faixa branca com o `BillingPeriodToggle` (inicia em "Mensal"),
  * um único anúncio `aria-live` na troca e os quatro `PlanCard` públicos. CTA (006, R-01): planos
- * pagos → `/cadastro?plano=<code>&periodo=<mensal|anual>` na periodicidade do toggle; Grátis →
- * `/cadastro`.
+ * pagos → `/signup?plan=<code>&period=<monthly|yearly>` na periodicidade do toggle; Grátis →
+ * `/signup`.
  * Catálogo fixo no frontend (`PUBLIC_PLANS`) — não há endpoint público.
  */
 export const PricingSection = () => {
   const { t } = useTranslation();
   const location = useLocation();
-  // "Trocar plano" do cadastro (006, §16.2) volta com `?periodo=<mensal|anual>#planos`
+  // "Trocar plano" do cadastro (006, §16.2) volta com `?period=<monthly|yearly>#plans`
   const [period, setPeriod] = useState<BillingPeriod>(() =>
-    new URLSearchParams(location.search).get(PLAN_PERIOD_PARAM) === PLAN_PERIOD_VALUES.yearly ? "yearly" : "monthly",
+    new URLSearchParams(location.search).get(PLAN_PERIOD_PARAM) === "yearly" ? "yearly" : "monthly",
   );
 
-  // Chegou com `#planos` (navegação do app não rola sozinha até a âncora): rola e foca a seção,
+  // Chegou com `#plans` (navegação do app não rola sozinha até a âncora): rola e foca a seção,
   // só na chegada
   const [arrivedAtPlans] = useState(() => location.hash === `#${PLANS_ID}`);
   useEffect(() => {
@@ -86,7 +87,7 @@ export const PricingSection = () => {
         <ul aria-label={t("plano:page.gridLabel")} className="grid grid-cols-1 gap-3 lg:grid-cols-4 lg:gap-4">
           {plans.map((plan) => (
             <li key={plan.code}>
-              <PlanCard variant="public" plan={plan} period={period} to={signUpPathForPlan(plan.code, period, SIGN_UP_ROUTE)} />
+              <PlanCard variant="public" plan={plan} period={period} to={signUpPathForPlan(plan.code, period)} />
             </li>
           ))}
         </ul>

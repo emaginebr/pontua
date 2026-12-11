@@ -3,7 +3,9 @@
  * `authService` para o `apiClient` ler o token sem dependência circular.
  */
 import type { AuthSession, OnboardingStep, UserInfo } from "../types/auth";
-import { CONTRACT_ROUTE, clearPlanIntent, isLeadingIntent, readPlanIntent } from "../utils/planIntent";
+import { isInternalPath } from "../routes/isInternalPath";
+import { isPathUnder, paths } from "../routes/paths";
+import { clearPlanIntent, isLeadingIntent, readPlanIntent } from "../utils/planIntent";
 
 /** Sessão: `{ token, expiresAt, user }` (nunca em cookie — Princípio VI). */
 export const AUTH_STORAGE_KEY = "pontua:auth";
@@ -102,14 +104,18 @@ export const getStoredToken = (): string | null => readStoredSession()?.token ??
 /** Remove a empresa ativa guardada. */
 export const clearStoredCompany = (): void => safeRemove(localStorage, COMPANY_STORAGE_KEY);
 
-/** Rota interna segura (começa com "/" e não é protocolo-relativa). */
-export const isSafeInternalPath = (path: string | null | undefined): path is string =>
-  typeof path === "string" && path.startsWith("/") && !path.startsWith("//");
+/** Entrada pública (`/login`, `/signup*`): nunca é destino de volta depois de entrar. */
+const isEntryPath = (path: string): boolean => {
+  const pathname = path.split(/[?#]/)[0] ?? "";
+  return isPathUnder(pathname, paths.login()) || isPathUnder(pathname, paths.signup());
+};
+
+/** Caminho interno (`isInternalPath`) que pode ser destino depois de entrar. */
+const isReturnPath = (path: unknown): path is string => isInternalPath(path) && !isEntryPath(path);
 
 /** Guarda a rota a abrir depois do login (ignora rotas públicas de entrada). */
 export const saveReturnTo = (path: string): void => {
-  if (!isSafeInternalPath(path)) return;
-  if (path.startsWith("/entrar") || path.startsWith("/cadastro")) return;
+  if (!isReturnPath(path)) return;
   safeSet(sessionStorage, RETURN_TO_STORAGE_KEY, path);
 };
 
@@ -117,7 +123,7 @@ export const saveReturnTo = (path: string): void => {
 export const consumeReturnTo = (): string | null => {
   const value = safeGet(sessionStorage, RETURN_TO_STORAGE_KEY);
   safeRemove(sessionStorage, RETURN_TO_STORAGE_KEY);
-  return isSafeInternalPath(value) ? value : null;
+  return isReturnPath(value) ? value : null;
 };
 
 /** Guarda o token do convite a aceitar depois de entrar. */
@@ -136,13 +142,13 @@ export const clearPendingInvite = (): void => safeRemove(sessionStorage, PENDING
 // Assistente de cadastro (feature 007, research R-08, contracts/ui-routes.md)
 // ---------------------------------------------------------------------------
 
-/** Rota de cada passo do assistente a partir do passo 2 (o passo 1 é `/cadastro`). */
+/** Rota de cada passo do assistente a partir do passo 2 (o passo 1 é `/signup`). */
 export const SIGNUP_STEP_ROUTES: Record<OnboardingStep, string> = {
-  verify: "/cadastro/verificar",
-  company: "/cadastro/empresa",
-  plan: "/cadastro/plano",
-  payment: "/cadastro/pagamento",
-  done: "/cadastro/concluir",
+  verify: paths.signupVerify(),
+  company: paths.signupCompany(),
+  plan: paths.signupPlan(),
+  payment: paths.signupPayment(),
+  done: paths.signupDone(),
 };
 
 /** Ordem das rotas dos passos 2–6 (índice 2+ = passos 4–6, navegáveis entre si). */
@@ -163,11 +169,11 @@ export const pendingSignupPath = (user: UserInfo): string | null => {
 /** Fora do assistente: convite pendente (sem consumir) ou a tela de ponto. */
 const afterSignupPath = (): string => {
   const invite = readPendingInvite();
-  return invite ? `/convite/${encodeURIComponent(invite)}` : "/";
+  return invite ? paths.invite(invite) : paths.app();
 };
 
 /**
- * Guarda das rotas `/cadastro/*` (passos 2–6): para onde redirecionar a conta, ou `null` se a rota
+ * Guarda das rotas `/signup/*` (passos 2–6): para onde redirecionar a conta, ou `null` se a rota
  * vale. Validação pendente e empresa só no próprio passo; com a empresa criada, os passos 4–6
  * (plano, pagamento, conclusão) são navegáveis entre si. Assistente encerrado → convite/ponto.
  */
@@ -181,12 +187,13 @@ export const signupRedirect = (user: UserInfo, pathname: string): string | null 
 };
 
 /**
- * Destino depois de entrar/cadastrar: validação do email pendente (`/cadastro/verificar`) →
+ * Destino depois de entrar/cadastrar: validação do email pendente (`/signup/verify`) →
  * convite pendente (aceito pela tela do convite; descarta a escolha de plano — colaborador não
  * paga, 006 FR-013) → passo pendente do assistente (007) → plano escolhido na landing
- * (`/contratar`, 006 R-03, só sem assistente pendente) → rota pedida (`from`, vinda do guard) →
- * rota guardada (`pontua:returnTo`, sessão expirada) → tela de ponto (os guards levam a
- * `/bem-vindo` sem empresa). `user` padrão = o da sessão guardada.
+ * (`/subscribe`, 006 R-03, só sem assistente pendente) → rota pedida (`from`, vinda do guard; só
+ * caminho interno fora de `/login` e `/signup*`) → rota guardada (`pontua:returnTo`, sessão
+ * expirada) → tela inicial `/app` (os guards levam a `/welcome` sem empresa). `user` padrão = o da
+ * sessão guardada.
  */
 export const resolvePostLoginPath = (from?: string | null, user?: UserInfo | null): string => {
   const stored = consumeReturnTo();
@@ -195,11 +202,11 @@ export const resolvePostLoginPath = (from?: string | null, user?: UserInfo | nul
   const invite = readPendingInvite();
   if (invite) {
     if (readPlanIntent()) clearPlanIntent();
-    return `/convite/${encodeURIComponent(invite)}`;
+    return paths.invite(invite);
   }
   const signup = account ? pendingSignupPath(account) : null;
   if (signup) return signup;
-  if (isLeadingIntent(readPlanIntent())) return CONTRACT_ROUTE;
-  if (isSafeInternalPath(from) && !from.startsWith("/entrar") && !from.startsWith("/cadastro")) return from;
-  return stored ?? "/";
+  if (isLeadingIntent(readPlanIntent())) return paths.subscribe();
+  if (isReturnPath(from)) return from;
+  return stored ?? paths.app();
 };

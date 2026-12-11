@@ -45,6 +45,7 @@ import { useIsDesktop } from "../hooks/useMediaQuery";
 import { useMembers } from "../hooks/useMembers";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
+import { paths } from "../routes/paths";
 import { isApiError, isPlanLimitError, isPositionArchivedError, toErrorMessage } from "../Services/apiClient";
 import type { MemberInfo } from "../types/member";
 import type { DayRecord, PunchInfo } from "../types/punch";
@@ -70,7 +71,7 @@ const SECTION = "rounded-card border border-separator bg-surface p-4 shadow-sm";
 type Dialog = "schedule" | "clearSchedule" | "deactivate" | "ownerBlocked" | "reactivate" | null;
 
 /**
- * Detalhe do membro (`/empresa/membros/:memberId`, mockup members.html; US7, FR-020): dados,
+ * Detalhe do membro (`/company/members/:memberId`, mockup members.html; US7, FR-020): dados,
  * cargo e histórico, jornada (do cargo ou própria), equipes de que é colaborador e que gerencia,
  * histórico e resumo do período; ações do responsável: trocar cargo, jornada própria / voltar à
  * do cargo, desativar e reativar (desativar o responsável é explicado e leva à transferência).
@@ -154,12 +155,12 @@ const MemberDetailPage = () => {
     notifyError(message);
   };
 
-  const backTo = "/empresa/membros";
+  const backTo = paths.members();
 
   if (!validId) {
     return (
       <>
-        <PageHeader title={t("membros:detailTitle")} backTo="/empresa/membros" />
+        <PageHeader title={t("membros:detailTitle")} backTo={backTo} />
         <ErrorState title={t("membros:notFound")} message={t("membros:notFoundText")} />
       </>
     );
@@ -168,7 +169,7 @@ const MemberDetailPage = () => {
   if (!member) {
     return (
       <>
-        <PageHeader title={t("membros:detailTitle")} backTo="/empresa/membros" />
+        <PageHeader title={t("membros:detailTitle")} backTo={backTo} />
         {loadingMember || !memberError ? (
           <LoadingState lines={6} />
         ) : (
@@ -313,8 +314,8 @@ const MemberDetailPage = () => {
 
   const renderPunchAction = (punch: PunchInfo, name: string) => (
     <Link
-      to={`/historico/marcacao/${punch.punchId}`}
-      state={{ from: `/empresa/membros/${member.memberId}${location.search}` }}
+      to={paths.punchDetail(punch.punchId)}
+      state={{ from: `${paths.member(member.memberId)}${location.search}` }}
       aria-label={t("membros:punchDetails", { punch: `${name} ${punch.localTime}` })}
       className={buttonClasses({ variant: "icon" })}
     >
@@ -649,7 +650,7 @@ const MemberDetailPage = () => {
             <Button variant="tertiary" onClick={closeDialog}>
               {t("comum:close")}
             </Button>
-            <Link to="/empresa/configuracoes" className={buttonClasses({ variant: "primary" })}>
+            <Link to={paths.settings()} className={buttonClasses({ variant: "primary" })}>
               <ArrowLeftRight aria-hidden="true" className="size-5" />
               {t("empresa:transfer.title")}
             </Link>

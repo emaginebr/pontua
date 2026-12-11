@@ -7,15 +7,16 @@ import { PageHeader } from "../components/PageHeader";
 import { useCompany } from "../hooks/useCompany";
 import { useKeepFree } from "../hooks/useKeepFree";
 import { usePlanIntent } from "../hooks/usePlanIntent";
+import { paths } from "../routes/paths";
 import type { CompanyInfo } from "../types/company";
 import { notifySuccess } from "../utils/notify";
 import { attachCompany, contractPathFor, isLeadingIntent, readPlanIntent } from "../utils/planIntent";
 
 /**
- * Criar empresa (`/empresas/nova`; US3-1): formulário compartilhado (`CompanyForm`, também usado
+ * Criar empresa (`/companies/new`; US3-1): formulário compartilhado (`CompanyForm`, também usado
  * no passo 3 do assistente de cadastro). O criador vira responsável; a empresa é selecionada e o
  * app abre a tela de ponto. Com plano pago escolhido na landing (feature 006, §16.3): mostra o
- * plano, "Criar empresa e continuar" e segue para o pagamento na `PlanPage` (`?contratar…`).
+ * plano, "Criar empresa e continuar" e segue para a troca de plano (`/company/plan/change?…`).
  */
 const NewCompanyPage = () => {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ const NewCompanyPage = () => {
       return;
     }
     notifySuccess(t("empresa:new.created", { name: info.name }));
-    navigate("/", { replace: true });
+    navigate(paths.app(), { replace: true });
   };
 
   return (
@@ -46,8 +47,8 @@ const NewCompanyPage = () => {
       <PageHeader
         title={t("empresa:newTitle")}
         subtitle={t("empresa:new.lead")}
-        // Com plano escolhido não há "Voltar": `/bem-vindo` levaria de novo à contratação (§16.3)
-        backTo={intent ? undefined : companies.length > 0 ? "/" : "/bem-vindo"}
+        // Com plano escolhido não há "Voltar": `/welcome` levaria de novo à contratação (§16.3)
+        backTo={intent ? undefined : companies.length > 0 ? paths.app() : paths.welcome()}
         className="mb-2"
       />
       {intent && (

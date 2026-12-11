@@ -11,7 +11,7 @@ Forma: {{methodLabel}}
 Vencimento: {{dueDate}}
 
 Pagar no Pontua:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Os dados para pagar pelo {{methodLabel}} ficam na página do plano. Recebeu uma cobrança por outro canal? Confira se ela aparece lá antes de pagar.
 

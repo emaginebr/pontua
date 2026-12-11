@@ -4,6 +4,7 @@ import { AppRoutes } from "../App";
 import { jsonResponse, mockFetch } from "../test/fetchMock";
 import type { MockRoute } from "../test/fetchMock";
 import { AppProviders, LocationDisplay, TEST_USER, UNVERIFIED_USER, seedSession } from "../test/renderWithProviders";
+import { paths } from "../routes/paths";
 import { COMPANY_STEP_USER, PLAN_STEP_USER, companyRoutes, newCompanyOverview } from "../test/signupFixtures";
 import type { UserInfo } from "../types/auth";
 
@@ -23,96 +24,99 @@ const renderApp = (path: string, user: UserInfo | null, routes: MockRoute[] = []
 
 const location = () => screen.getByTestId("location");
 
+/** A rota atual é exatamente `path` (caminho + query). */
+const expectLocation = (path: string) => expect(location().textContent).toBe(path);
+
 describe("Guardas do assistente de cadastro (contracts/ui-routes.md, feature 007)", () => {
-  it("email não validado: qualquer rota interna leva a /cadastro/verificar", async () => {
-    renderApp("/historico", UNVERIFIED_USER);
+  it("email não validado: qualquer rota interna leva a /signup/verify", async () => {
+    renderApp(paths.history(), UNVERIFIED_USER);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Confirme seu email" })).toBeInTheDocument();
-    expect(location()).toHaveTextContent(/^\/cadastro\/verificar$/);
+    expectLocation(paths.signupVerify());
   });
 
   it("email não validado não pula para a empresa", async () => {
-    renderApp("/cadastro/empresa", UNVERIFIED_USER);
+    renderApp(paths.signupCompany(), UNVERIFIED_USER);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/cadastro\/verificar$/));
+    await waitFor(() => expectLocation(paths.signupVerify()));
   });
 
-  it.each(["/bem-vindo", "/empresas/nova", "/"])(
-    "assistente pendente no passo da empresa: %s leva a /cadastro/empresa",
+  it.each([paths.welcome(), paths.companyNew(), paths.app(), "/"])(
+    "assistente pendente no passo da empresa: %s leva a /signup/company",
     async (path) => {
       renderApp(path, COMPANY_STEP_USER);
 
       expect(await screen.findByRole("heading", { level: 1, name: "Dados da empresa" })).toBeInTheDocument();
-      expect(location()).toHaveTextContent(/^\/cadastro\/empresa$/);
+      expectLocation(paths.signupCompany());
     },
   );
 
   it("email já validado não volta ao passo 2", async () => {
-    renderApp("/cadastro/verificar", COMPANY_STEP_USER);
+    renderApp(paths.signupVerify(), COMPANY_STEP_USER);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/cadastro\/empresa$/));
+    await waitFor(() => expectLocation(paths.signupCompany()));
   });
 
   it("com a empresa criada, retoma no plano e não volta à empresa", async () => {
-    renderApp("/cadastro/empresa", PLAN_STEP_USER, [
+    renderApp(paths.signupCompany(), PLAN_STEP_USER, [
       ...companyRoutes(),
       { method: "GET", url: "/api/companies/3/plan", response: jsonResponse(newCompanyOverview()) },
     ]);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Escolha o plano" })).toBeInTheDocument();
-    expect(location()).toHaveTextContent(/^\/cadastro\/plano$/);
+    expectLocation(paths.signupPlan());
   });
 
   it("passos 4–6 são navegáveis entre si", async () => {
-    renderApp("/cadastro/concluir", PLAN_STEP_USER, companyRoutes());
+    renderApp(paths.signupDone(), PLAN_STEP_USER, companyRoutes());
 
     expect(await screen.findByRole("heading", { level: 1, name: "Tudo pronto" })).toBeInTheDocument();
-    expect(location()).toHaveTextContent(/^\/cadastro\/concluir$/);
+    expectLocation(paths.signupDone());
   });
 
   it("assistente encerrado: as rotas do assistente levam ao app", async () => {
-    renderApp("/cadastro/plano", TEST_USER);
+    renderApp(paths.signupPlan(), TEST_USER);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/bem-vindo$/));
+    await waitFor(() => expectLocation(paths.welcome()));
   });
 
   it("sem sessão: os passos 2–6 levam à entrada", async () => {
-    renderApp("/cadastro/plano", null);
+    renderApp(paths.signupPlan(), null);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/entrar$/));
+    await waitFor(() => expectLocation(paths.login()));
   });
 
-  // 008 (T026): o pagamento é todo no Pontua; o link antigo de retorno vira `/empresa/plano` e
-  // segue as guardas dessa rota
-  it("link antigo /pagamento/retorno com o assistente pendente: vai ao plano e daí ao passo pendente", async () => {
-    renderApp("/pagamento/retorno", PLAN_STEP_USER, [
+  // 008 (T026) / 009: o pagamento é todo no Pontua; o antigo link de retorno equivale a
+  // `/company/plan` (o redirecionamento dos endereços antigos é a US2) e segue as guardas dessa rota
+  it("/company/plan com o assistente pendente: vai ao passo pendente", async () => {
+    renderApp(paths.plan(), PLAN_STEP_USER, [
       ...companyRoutes(),
       { method: "GET", url: "/api/companies/3/plan", response: jsonResponse(newCompanyOverview()) },
     ]);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/cadastro\/plano$/));
+    await waitFor(() => expectLocation(paths.signupPlan()));
   });
 
-  it("link antigo /pagamento/retorno sem empresa: segue a guarda de `/empresa/plano`", async () => {
-    renderApp("/pagamento/retorno", TEST_USER);
+  it("/company/plan sem empresa: segue a guarda da empresa (boas-vindas)", async () => {
+    renderApp(paths.plan(), TEST_USER);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/bem-vindo$/));
+    await waitFor(() => expectLocation(paths.welcome()));
   });
 
-  it("link antigo /pagamento/retorno antes de criar a empresa: segue a guarda do passo pendente", async () => {
-    renderApp("/pagamento/retorno", COMPANY_STEP_USER);
+  it("/company/plan antes de criar a empresa: segue a guarda do passo pendente", async () => {
+    renderApp(paths.plan(), COMPANY_STEP_USER);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/cadastro\/empresa$/));
+    await waitFor(() => expectLocation(paths.signupCompany()));
   });
 
-  it("link antigo /pagamento/retorno sem sessão: vai para a entrada", async () => {
-    renderApp("/pagamento/retorno", null);
+  it("/company/plan sem sessão: vai para a entrada", async () => {
+    renderApp(paths.plan(), null);
 
-    await waitFor(() => expect(location()).toHaveTextContent(/^\/entrar$/));
+    await waitFor(() => expectLocation(paths.login()));
   });
 
-  it("sem sessão: /cadastro abre o passo 1", async () => {
-    renderApp("/cadastro", null);
+  it("sem sessão: /signup abre o passo 1", async () => {
+    renderApp(paths.signup(), null);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Crie sua conta" })).toBeInTheDocument();
   });

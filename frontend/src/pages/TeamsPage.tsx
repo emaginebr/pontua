@@ -17,6 +17,7 @@ import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
+import { paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
 import type { TeamInfo } from "../types/team";
 import { notifyError, notifySuccess } from "../utils/notify";
@@ -27,7 +28,7 @@ import { joinNames } from "../utils/search";
 type FormState = { mode: "create" } | { mode: "rename"; team: TeamInfo };
 
 /**
- * Equipes da empresa (`/empresa/equipes`, mockup teams.html 1–3; US2, FR-005–FR-009): lista
+ * Equipes da empresa (`/company/teams`, mockup teams.html 1–3; US2, FR-005–FR-009): lista
  * com colaboradores e gerentes; o responsável cria, renomeia e exclui (gerente vê só as suas,
  * sem ações de responsável).
  */
@@ -133,7 +134,7 @@ const TeamsPage = () => {
 
   return (
     <>
-      <PageHeader title={t("equipes:title")} subtitle={subtitle} backTo="/empresa" actions={newButton} />
+      <PageHeader title={t("equipes:title")} subtitle={subtitle} backTo={paths.company()} actions={newButton} />
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={activeCompany?.timeZone} className="mb-4" />
       {isOwner && plan && !teamsNotAllowed && teamsLoaded && !(error && teams.length === 0) && (
         <PlanUsage kind="teams" used={teams.length} limit={maxTeams} className="mb-4" />
@@ -186,7 +187,7 @@ const TeamsPage = () => {
             return (
               <li key={team.teamId} className="flex items-center gap-1 pr-1">
                 <Link
-                  to={`/empresa/equipes/${team.teamId}`}
+                  to={paths.team(team.teamId)}
                   className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-text hover:bg-surface-2"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">

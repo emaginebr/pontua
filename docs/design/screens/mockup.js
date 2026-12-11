@@ -15,6 +15,7 @@
      data-toast   "tipo|Título|Descrição" (tipo: success, offline, danger, warning, info)
      data-update  "1" mostra o UpdatePrompt
      data-scroll  px de rolagem inicial do conteúdo (para mostrar a parte de baixo)
+     data-form    "1" = página de formulário (feature 009): esconde a barra inferior (< 1024); a barra de ações ocupa o lugar
    Ícones: <i data-i="clock" class="s16"></i> vira <svg class="ic s16"> do sprite (lucide, ISC). */
 (function () {
   const I = {
@@ -141,13 +142,13 @@
     const banner = d.offline === "1" ? `<div class="banner offline" role="status">${ic("cloud-off")}<span><strong>Sem conexão.</strong> Você ainda pode registrar o ponto.</span></div>` : "";
     if (d.shell === "public") return `<div class="pub">${content}</div>`;
     if (d.shell === "bare") return `<div class="app"><div class="col"><header class="topbar" style="display:flex"><img class="logo" src="../assets/logo.png" alt="Pontua"><span class="grow"></span><button class="iconbtn" aria-label="Minha conta">${ic("user-round", "s24")}</button></header><main class="main" id="conteudo">${content}</main></div></div>`;
-    return `<div class="app"><a class="skip" href="#conteudo">Pular para o conteúdo</a>
+    return `<div class="app${d.form === "1" ? " formpage" : ""}"><a class="skip" href="#conteudo">Pular para o conteúdo</a>
       <aside class="sidenav"><img class="logo" src="../assets/logo.png" alt="Pontua">${sw}<nav aria-label="Principal">${side}</nav><span class="grow"></span>
         <a class="navinstall" href="#">${ic("download")}Instalar app</a>
         <a class="me" href="#/conta"><span class="avatar">${meIni}</span><span>${meName}<small>${meMail}</small></span></a></aside>
       <div class="col"><header class="topbar"><img class="sym" src="../assets/logo-symbol.png" alt="">${sw}<button class="iconbtn" aria-label="Minha conta">${ic("user-round", "s24")}</button></header>
         ${banner}<main class="main" id="conteudo"><div class="page">${content}</div></main>
-        <nav class="tabbar" aria-label="Principal">${tab}</nav></div></div>`;
+        ${d.form === "1" ? "" : `<nav class="tabbar" aria-label="Principal">${tab}</nav>`}</div></div>`;
   }
 
   document.querySelectorAll(".variant[data-tpl]").forEach((sec) => {

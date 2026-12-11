@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PlanPage from "../../pages/PlanPage";
+import { paths } from "../../routes/paths";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { paymentsCapability, savedCard } from "../../test/fixtures";
@@ -70,7 +71,7 @@ const setup = async (data: PlanOverview, routes: MockRoute[] = []) => {
     { method: "GET", url: PLAN_URL, response: jsonResponse(data) },
   ]);
   const user = userEvent.setup();
-  const view = await renderRouteReady(<PlanPage />, { path: "/empresa/plano" });
+  const view = await renderRouteReady(<PlanPage />, { path: paths.plan() });
   await screen.findByRole("heading", { level: 2, name: "Seu plano" });
   return { api, user, view };
 };

@@ -14,7 +14,8 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { usePlan } from "../hooks/usePlan";
 import { useRole } from "../hooks/useRole";
 import { formatYmdDayMonth, formatYmdNumeric } from "../utils/dateTime";
-import { PLAN_ROUTE, formatCents, isCompanyBlocked, planOf } from "../utils/plan";
+import { paths } from "../routes/paths";
+import { formatCents, isCompanyBlocked, planOf } from "../utils/plan";
 import { findBrazilTimeZone } from "../utils/timeZones";
 
 interface Shortcut {
@@ -26,17 +27,17 @@ interface Shortcut {
 }
 
 const SHORTCUTS: Shortcut[] = [
-  { key: "positions", to: "/empresa/cargos", icon: BriefcaseBusiness, role: "owner" },
-  { key: "invitations", to: "/empresa/convites", icon: UserPlus, role: "owner" },
-  { key: "members", to: "/empresa/membros", icon: Users, role: "supervisor" },
-  { key: "teams", to: "/empresa/equipes", icon: UsersRound, role: "supervisor" },
+  { key: "positions", to: paths.positions(), icon: BriefcaseBusiness, role: "owner" },
+  { key: "invitations", to: paths.invitations(), icon: UserPlus, role: "owner" },
+  { key: "members", to: paths.members(), icon: Users, role: "supervisor" },
+  { key: "teams", to: paths.teams(), icon: UsersRound, role: "supervisor" },
   // Feature 004: entre "Convites" (ou "Equipes") e "Configurações", para todos
-  { key: "plan", to: PLAN_ROUTE, icon: CreditCard, role: "all" },
-  { key: "settings", to: "/empresa/configuracoes", icon: Settings, role: "owner" },
+  { key: "plan", to: paths.plan(), icon: CreditCard, role: "all" },
+  { key: "settings", to: paths.settings(), icon: Settings, role: "owner" },
 ];
 
 /**
- * Hub "Empresa" (`/empresa`; US3, FR-011): informações para todos e atalhos de configuração só
+ * Hub "Empresa" (`/company`; US3, FR-011): informações para todos e atalhos de configuração só
  * para quem pode usá-los (cargos, convites e configurações: responsável; membros e equipes: também
  * gerente de equipe — feature 003). Feature 004: item "Plano" para todos e, para o responsável,
  * o aviso de limite excedido (`OverLimitBanner`).
@@ -131,7 +132,7 @@ const CompanyPage = () => {
             </span>
             {upcomingRenewal.method !== "creditCard" && (
               <Link
-                to={`${PLAN_ROUTE}?pagar=1`}
+                to={paths.planPay()}
                 aria-label={t("empresa:renewal.payLabel", { value: formatCents(upcomingRenewal.amountCents) })}
                 className={buttonClasses({ variant: "secondary", size: "sm" })}
               >

@@ -13,6 +13,7 @@ import { PublicLayout } from "../components/PublicLayout";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
 import { useChosenPlanFromUrl } from "../hooks/useChosenPlanFromUrl";
+import { paths } from "../routes/paths";
 import { fieldErrorsOf, isApiError, toErrorMessage } from "../Services/apiClient";
 import { resolvePostLoginPath } from "../Services/authSession";
 import { isGoogleSignInEnabled } from "../utils/google";
@@ -40,9 +41,9 @@ const readStateEmail = (state: unknown): string => {
 };
 
 /**
- * Entrar (`/entrar`, mockup login.html; US1, FR-007/FR-008): Google primeiro, depois e-mail e
+ * Entrar (`/login`, mockup login.html; US1, FR-007/FR-008): Google primeiro, depois e-mail e
  * senha; erros por campo (inclusive `erros[]` da API); depois de entrar vai para o convite
- * pendente, a rota pedida (`returnTo`) ou o ponto.
+ * pendente, a rota pedida (`state.from`/`returnTo`, só caminho interno) ou `/app`.
  */
 const LoginPage = () => {
   const { t } = useTranslation();
@@ -59,7 +60,7 @@ const LoginPage = () => {
   const passwordRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
   const from = readFrom(location.state);
-  // Feature 006: plano escolhido na landing (`?plano&periodo` ou intenção gravada, R-08)
+  // Feature 006: plano escolhido na landing (`?plan&period` ou intenção gravada, R-08)
   const { choice, search, changeHref, keepFree, announcement } = useChosenPlanFromUrl();
 
   useEffect(() => {
@@ -67,7 +68,7 @@ const LoginPage = () => {
   }, [formError]);
 
   if (redirectTo) return <Navigate to={redirectTo} replace />;
-  if (isAuthenticated && !authenticating.current) return <Navigate to="/" replace />;
+  if (isAuthenticated && !authenticating.current) return <Navigate to={paths.app()} replace />;
 
   const validate = (): FieldErrors<LoginField> => {
     const next: FieldErrors<LoginField> = {};
@@ -201,7 +202,7 @@ const LoginPage = () => {
         />
         {/* Feature 007 (§17.8): depois do campo na ordem de foco, levando o email digitado */}
         <Link
-          to="/esqueci-senha"
+          to={paths.forgotPassword()}
           state={{ email: email.trim() || undefined }}
           className={buttonClasses({ variant: "tertiary", size: "sm", className: "-mt-2 -mr-3 self-end" })}
         >
@@ -220,7 +221,7 @@ const LoginPage = () => {
 
       <p className="text-center text-body-sm">
         {t("auth:login.noAccount")}{" "}
-        <Link to={{ pathname: "/cadastro", search }} state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
+        <Link to={{ pathname: paths.signup(), search }} state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
           {t("auth:login.createAccount")}
         </Link>
       </p>

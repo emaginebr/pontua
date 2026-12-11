@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import "../i18n/plano";
 import {
   Ban,
   Calendar,
@@ -29,7 +30,6 @@ import { PlanChangeModal } from "../components/PlanChangeModal";
 import type { PlanChangeTarget } from "../components/PlanChangeModal";
 import { PlanUsage } from "../components/PlanUsage";
 import { PAYMENT_DISABLED_NOTICE_ID, PaymentModeNotice } from "../components/PaymentModeNotice";
-import { PLAN_FREE_PARAM, PLAN_PAY_PARAM } from "../components/CompanyBlockedBanner";
 import { PaymentsSection } from "../components/PaymentsList";
 import { SavedCardPanel } from "../components/SavedCardPanel";
 import {
@@ -40,6 +40,7 @@ import {
   RenewalRequiredNotice,
 } from "../components/PlanBillingBlocks";
 import { BillingProvider } from "../Contexts/BillingContext";
+import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../routes/paths";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePlan } from "../hooks/usePlan";
@@ -52,17 +53,8 @@ import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateT
 import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
 import { isPaymentOff } from "../utils/payment";
 import { formatCents, isCompanyBlocked, maxDiscountPercent } from "../utils/plan";
-import {
-  CONTRACT_PARAM,
-  ORIGIN_PARAM,
-  ORIGIN_SIGNUP,
-  clearPlanIntent,
-  isPaidPlanCode,
-  readPlanIntent,
-} from "../utils/planIntent";
+import { clearPlanIntent, isBillingPeriod, isPaidPlanCode, readPlanIntent } from "../utils/planIntent";
 
-const PERIOD_PARAM = "periodo";
-const PERIOD_VALUES: Record<BillingPeriod, string> = { monthly: "mensal", yearly: "anual" };
 const SECTION = "rounded-card border border-separator bg-surface p-4 shadow-sm";
 
 const PAYMENT_BADGE: Record<PaymentResult, { icon: LucideIcon; className: string }> = {
@@ -72,7 +64,7 @@ const PAYMENT_BADGE: Record<PaymentResult, { icon: LucideIcon; className: string
 };
 
 /**
- * Plano da empresa (`/empresa/plano`, components.md §13.8, mockup plan.html; US2/US3, FR-023):
+ * Plano da empresa (`/company/plan`, components.md §13.8, mockup plan.html; US2/US3, FR-023):
  * aviso de ambiente de pagamento, "Seu plano" (vigência, uso e troca agendada), seletor de
  * periodicidade, os quatro cartões e o histórico de trocas (responsável). Só o responsável troca
  * o plano; os demais veem tudo sem ações. Sem conexão: aviso, sem cache. Feature 005 (pagamento
@@ -82,6 +74,8 @@ const PAYMENT_BADGE: Record<PaymentResult, { icon: LucideIcon; className: string
 const PlanPage = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { activeCompany } = useCompany();
   const { isOnline } = useConnectivity();
   const { overview, loading, error, offline: loadOffline, loadOverview, cancelScheduled } = usePlan();
@@ -102,92 +96,86 @@ const PlanPage = () => {
     void loadOverview();
   }, [loadOverview]);
 
+  // Ponte da feature 009 (T007/T012, até T044): a troca de plano e o "pagar" têm rota própria
+  // (`/company/plan/change`, `/company/plan/pay`) e, por ora, abrem o modal desta página. Fechar o
+  // modal volta para `/company/plan`.
+  const onPayRoute = location.pathname === ROUTE_PATTERNS.planPay;
+  const onChangeRoute = location.pathname === ROUTE_PATTERNS.planChange;
   const changeModalOpen = (open: boolean) => {
     setModalOpen(open);
-    if (!open) setWelcome(false);
+    if (!open) {
+      setWelcome(false);
+      if (onPayRoute || onChangeRoute) navigate(paths.plan(), { replace: true });
+    }
   };
 
-  // Vindo do aviso de bloqueio ou da renovação em `/empresa`: `?pagar=1` abre as instruções da
-  // cobrança aberta; `?gratis=1` abre a troca para o Grátis
-  const payParam = searchParams.get(PLAN_PAY_PARAM);
-  const freeParam = searchParams.get(PLAN_FREE_PARAM);
+  // Cada entrada do histórico nessas rotas é tratada uma vez (o `overview` recarrega durante o
+  // pagamento e não pode reabrir nem trocar o alvo do modal)
+  const handledKey = useRef<string | null>(null);
+
+  // `/company/plan/pay` (aviso de bloqueio, renovação em `/company`, aviso de pagamento pendente):
+  // abre as instruções da cobrança aberta; sem cobrança a pagar, fica no plano
   useEffect(() => {
-    if (!overview || (!payParam && !freeParam)) return;
-    if (overview.canManage) {
-      const pending = overview.pendingPayment;
+    if (!overview || !onPayRoute || handledKey.current === location.key) return;
+    handledKey.current = location.key;
+    const pending = overview.pendingPayment;
+    if (overview.canManage && pending && isPayableStatus(pending.status)) {
+      const plan = overview.plans.find((item) => item.code === pending.plan) ?? null;
+      setTarget(pending.kind !== "renewal" && plan ? { plan, billingPeriod: pending.billingPeriod } : null);
+      setPayment(pending);
+      setRenewal(false);
+      setModalOpen(true);
+    } else {
+      navigate(paths.plan(), { replace: true });
+    }
+  }, [overview, onPayRoute, location.key, navigate]);
+
+  // `/company/plan/change?plan=<code>&period=<p>[&origin=signup]`: `plan=free` abre a troca para o
+  // Grátis (aviso de bloqueio). Plano pago (006 R-04, vindo do cadastro ou do aviso de contratação
+  // adiada): só o responsável; plano superior ao atual abre a contratação nesse plano/periodicidade;
+  // igual ou inferior só mostra a página (FR-012). Sem troca possível, volta para `/company/plan`.
+  useEffect(() => {
+    if (!overview || !onChangeRoute || handledKey.current === location.key) return;
+    handledKey.current = location.key;
+    const code = searchParams.get(QUERY.plan);
+    const blockedNow = overview.subscription.blocked !== null || isCompanyBlocked(activeCompany);
+    let opened = false;
+    if (overview.canManage && code === "free") {
       const free = overview.plans.find((item) => item.code === "free") ?? null;
-      if (payParam && pending && isPayableStatus(pending.status)) {
-        const plan = overview.plans.find((item) => item.code === pending.plan) ?? null;
-        setTarget(pending.kind !== "renewal" && plan ? { plan, billingPeriod: pending.billingPeriod } : null);
-        setPayment(pending);
-        setRenewal(false);
-        setModalOpen(true);
-      } else if (freeParam && free) {
+      if (free) {
         setTarget({ plan: free, billingPeriod: null });
         setPayment(null);
         setRenewal(false);
         setModalOpen(true);
+        opened = true;
       }
-    }
-    setSearchParams(
-      (previous) => {
-        const params = new URLSearchParams(previous);
-        params.delete(PLAN_PAY_PARAM);
-        params.delete(PLAN_FREE_PARAM);
-        return params;
-      },
-      { replace: true },
-    );
-  }, [overview, payParam, freeParam, setSearchParams]);
-
-  // Feature 006 (R-04): `?contratar=<code>&periodo=<p>[&origem=cadastro]` — vindo do cadastro com
-  // plano escolhido (ou do aviso de contratação adiada). Só o responsável; plano superior ao atual
-  // abre a contratação nesse plano/periodicidade; igual ou inferior só mostra a página (FR-012).
-  // Os parâmetros saem da URL depois de lidos.
-  const contractParam = searchParams.get(CONTRACT_PARAM);
-  const originParam = searchParams.get(ORIGIN_PARAM);
-  useEffect(() => {
-    if (!overview || !contractParam) return;
-    const chosen = isPaidPlanCode(contractParam) ? (overview.plans.find((item) => item.code === contractParam) ?? null) : null;
-    const blockedNow = overview.subscription.blocked !== null || isCompanyBlocked(activeCompany);
-    if (overview.canManage && chosen && !blockedNow) {
+    } else if (overview.canManage && isPaidPlanCode(code) && !blockedNow) {
+      const chosen = overview.plans.find((item) => item.code === code) ?? null;
       const currentOrder = overview.plans.find((item) => item.code === overview.subscription.plan)?.order ?? 0;
-      if (chosen.order > currentOrder) {
-        setTarget({ plan: chosen, billingPeriod: searchParams.get(PERIOD_PARAM) === PERIOD_VALUES.yearly ? "yearly" : "monthly" });
+      if (chosen && chosen.order > currentOrder) {
+        setTarget({ plan: chosen, billingPeriod: searchParams.get(QUERY.period) === "yearly" ? "yearly" : "monthly" });
         setPayment(null);
         setRenewal(false);
-        setWelcome(originParam === ORIGIN_SIGNUP);
+        setWelcome(searchParams.get(QUERY.origin) === QUERY_VALUES.originSignup);
         setModalOpen(true);
-      } else {
+        opened = true;
+      } else if (chosen) {
         if (readPlanIntent()) clearPlanIntent();
         notifyInfo(t("pagamento:welcome.alreadyOnPlan", { company: activeCompany?.name ?? "", plan: chosen.name }));
       }
     }
-    setSearchParams(
-      (previous) => {
-        const params = new URLSearchParams(previous);
-        params.delete(CONTRACT_PARAM);
-        params.delete(ORIGIN_PARAM);
-        params.delete(PERIOD_PARAM);
-        return params;
-      },
-      { replace: true },
-    );
-  }, [overview, contractParam, originParam, searchParams, activeCompany, setSearchParams, t]);
+    if (!opened) navigate(paths.plan(), { replace: true });
+  }, [overview, onChangeRoute, location.key, searchParams, activeCompany, navigate, t]);
 
-  const rawPeriod = searchParams.get(PERIOD_PARAM);
-  const period: BillingPeriod =
-    rawPeriod === PERIOD_VALUES.yearly
-      ? "yearly"
-      : rawPeriod === PERIOD_VALUES.monthly
-        ? "monthly"
-        : (overview?.subscription.billingPeriod ?? "monthly");
+  // `?period=monthly|yearly` só vale em `/company/plan` (nas rotas da ponte é a periodicidade da troca)
+  const rawPeriod = onChangeRoute ? null : searchParams.get(QUERY.period);
+  const period: BillingPeriod = isBillingPeriod(rawPeriod) ? rawPeriod : (overview?.subscription.billingPeriod ?? "monthly");
 
   const setPeriod = (value: BillingPeriod) => {
     setSearchParams(
       (previous) => {
         const params = new URLSearchParams(previous);
-        params.set(PERIOD_PARAM, PERIOD_VALUES[value]);
+        params.set(QUERY.period, value);
         return params;
       },
       { replace: true },
@@ -241,7 +229,7 @@ const PlanPage = () => {
     if (free) openChange(free, null);
   };
 
-  const header = <PageHeader title={t("plano:title")} backTo="/empresa" backLabel={t("empresa:title")} />;
+  const header = <PageHeader title={t("plano:title")} backTo={paths.company()} backLabel={t("empresa:title")} />;
 
   if (!overview) {
     return (

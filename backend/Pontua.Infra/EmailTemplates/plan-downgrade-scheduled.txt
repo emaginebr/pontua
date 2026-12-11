@@ -12,6 +12,6 @@ Vale a partir de: {{#effectiveDate}}{{effectiveDate}}{{/effectiveDate}}{{^effect
 {{#effectiveDate}}Até {{effectiveDate}}, a empresa continua com tudo o que o plano {{currentPlan}} oferece. Mudou de ideia? Você pode cancelar a mudança até essa data em Empresa › Plano.{{/effectiveDate}}{{^effectiveDate}}A mudança já vale. Os limites do plano {{newPlan}} passam a valer a partir de agora.{{/effectiveDate}}
 
 Ver o plano da empresa:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.

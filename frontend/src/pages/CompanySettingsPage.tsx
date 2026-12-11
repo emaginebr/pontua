@@ -12,6 +12,7 @@ import { TextField } from "../components/TextField";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useMembers } from "../hooks/useMembers";
+import { paths } from "../routes/paths";
 import { fieldErrorsOf, toErrorMessage } from "../Services/apiClient";
 import type { MemberInfo } from "../types/member";
 import { notifyError, notifySuccess } from "../utils/notify";
@@ -35,7 +36,7 @@ const SECTION = `${SECTION_BASE} border-separator`;
 const DANGER_SECTION = `${SECTION_BASE} border-danger`;
 
 /**
- * Configurações da empresa (`/empresa/configuracoes`, mockup settings.html §3–4; US7, FR-020):
+ * Configurações da empresa (`/company/settings`, mockup settings.html §3–4; US7, FR-020):
  * nome, documento, fuso, limite de dias da marcação manual (1–365) e transferência da
  * responsabilidade com confirmação explícita (digitar o nome do novo responsável).
  */
@@ -156,7 +157,7 @@ const CompanySettingsPage = () => {
     }
     notifySuccess(t("empresa:transfer.done", { name: target.name }));
     // Sai da tela do responsável antes de aplicar o novo papel e então recarrega a empresa
-    navigate("/empresa", { replace: true });
+    navigate(paths.company(), { replace: true });
     void refresh();
   };
 
@@ -166,7 +167,7 @@ const CompanySettingsPage = () => {
 
   return (
     <>
-      <PageHeader title={t("empresa:settingsTitle")} subtitle={activeCompany.name} backTo="/empresa" />
+      <PageHeader title={t("empresa:settingsTitle")} subtitle={activeCompany.name} backTo={paths.company()} />
       {offline && <Notice variant="offline" className="mb-4">{t("empresa:settings.offline")}</Notice>}
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">

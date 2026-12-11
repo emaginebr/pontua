@@ -6,20 +6,18 @@ import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePlan } from "../hooks/usePlan";
 import { formatYmdNumeric } from "../utils/dateTime";
-import { PLAN_ROUTE, formatCents, isCompanyBlocked } from "../utils/plan";
+import { isPathUnder, paths } from "../routes/paths";
+import { formatCents, isCompanyBlocked } from "../utils/plan";
 import { Button } from "./Button";
 import { buttonClasses } from "./buttonStyles";
-
-/** Query de `/empresa/plano` que abre o modal: pagar a cobrança vencida ou ir ao Grátis. */
-export const PLAN_PAY_PARAM = "pagar";
-export const PLAN_FREE_PARAM = "gratis";
 
 const alertKey = (companyId: number): string => `pontua:bloqueio-avisado:${companyId}`;
 
 /**
  * Aviso de empresa bloqueada por falta de pagamento (components.md §15.8), no topo de todas as
- * telas da empresa — menos em `/empresa/plano`, onde a cobrança vencida sobe ao topo com as mesmas
- * ações. Responsável: valor e vencimento, "Pagar agora" e "Mudar para o Grátis"; demais: "Fale com
+ * telas da empresa — menos em `/company/plan` (e abaixo dela), onde a cobrança vencida sobe ao topo
+ * com as mesmas ações ("Pagar agora" → `/company/plan/pay`; "Mudar para o Grátis" →
+ * `/company/plan/change?plan=free`). Responsável: valor e vencimento, "Pagar agora" e "Mudar para o Grátis"; demais: "Fale com
  * o responsável". `role="alert"` na primeira exibição da sessão (por empresa), depois `status`.
  */
 export const CompanyBlockedBanner = () => {
@@ -31,7 +29,7 @@ export const CompanyBlockedBanner = () => {
   const blocked = isCompanyBlocked(activeCompany);
   const companyId = activeCompany?.companyId ?? null;
   const isOwner = activeCompany?.myAccess.isOwner === true;
-  const onPlanPage = pathname === PLAN_ROUTE;
+  const onPlanPage = isPathUnder(pathname, paths.plan());
   // Empresa cujo aviso é a primeira exibição da sessão (`role="alert"`); as seguintes usam `status`
   const [alertFor, setAlertFor] = useState<number | null>(null);
   if (blocked && companyId !== null && alertFor !== companyId && !sessionStorage.getItem(alertKey(companyId))) {
@@ -78,7 +76,7 @@ export const CompanyBlockedBanner = () => {
             </p>
             <div className="mt-2 flex flex-col gap-2 lg:flex-row">
               {isOnline ? (
-                <Link to={`${PLAN_ROUTE}?${PLAN_PAY_PARAM}=1`} className={buttonClasses({ size: "sm" })}>
+                <Link to={paths.planPay()} className={buttonClasses({ size: "sm" })}>
                   {t("empresa:blocked.payNow")}
                 </Link>
               ) : (
@@ -86,7 +84,7 @@ export const CompanyBlockedBanner = () => {
                   {t("empresa:blocked.payNow")}
                 </Button>
               )}
-              <Link to={`${PLAN_ROUTE}?${PLAN_FREE_PARAM}=1`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              <Link to={paths.planChange({ plan: "free" })} className={buttonClasses({ variant: "secondary", size: "sm" })}>
                 <CircleArrowDown aria-hidden="true" className="size-5" />
                 {t("empresa:blocked.toFree")}
               </Link>

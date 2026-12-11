@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
+import { isInternalPath } from "../routes/isInternalPath";
+import { paths } from "../routes/paths";
 import { pendingSignupPath, signupRedirect } from "../Services/authSession";
 import { isStandaloneDisplay } from "../utils/displayMode";
 import { AppShell } from "./AppShell";
@@ -15,26 +17,33 @@ import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { SkipLink } from "./SkipLink";
 
-export interface RequireAuthProps {
-  /**
-   * O que `/` mostra para o visitante sem sessão no navegador (a landing pública). No PWA
-   * instalado (standalone) a landing não aparece: `/` segue para `/entrar` como as demais rotas.
-   */
-  visitorHome?: ReactNode;
+export interface RootRouteProps {
+  /** O que `/` mostra para o visitante sem sessão no navegador (a landing pública). */
+  visitorHome: ReactNode;
 }
 
 /**
- * Sem sessão → `/entrar`, levando a rota pedida em `state.from` (FR-008); `/` → landing. Com
- * sessão, conta com email a validar ou assistente de cadastro pendente (feature 007) vai para o
- * passo pendente (`/cadastro/verificar`, `/cadastro/empresa`…) — inclusive `/bem-vindo` e
- * `/empresas/nova`.
+ * Raiz `/` (pública, research R-05): com sessão → `/app` (replace); PWA instalado (standalone) sem
+ * sessão → `/login`; navegador sem sessão → landing.
  */
-export const RequireAuth = ({ visitorHome }: RequireAuthProps = {}) => {
+export const RootRoute = ({ visitorHome }: RootRouteProps) => {
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) return <Navigate to={paths.app()} replace />;
+  if (isStandaloneDisplay()) return <Navigate to={paths.login()} replace />;
+  return <>{visitorHome}</>;
+};
+
+/**
+ * Sem sessão → `/login`, levando a rota pedida em `state.from` (FR-008; só caminho interno). Com
+ * sessão, conta com email a validar ou assistente de cadastro pendente (feature 007) vai para o
+ * passo pendente (`/signup/verify`, `/signup/company`…) — inclusive `/welcome` e `/companies/new`.
+ */
+export const RequireAuth = () => {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
   if (!isAuthenticated) {
-    if (visitorHome && location.pathname === "/" && !isStandaloneDisplay()) return <>{visitorHome}</>;
-    return <Navigate to="/entrar" replace state={{ from: `${location.pathname}${location.search}` }} />;
+    const from = `${location.pathname}${location.search}`;
+    return <Navigate to={paths.login()} replace state={isInternalPath(from) ? { from } : undefined} />;
   }
   const signup = user ? pendingSignupPath(user) : null;
   if (signup) return <Navigate to={signup} replace />;
@@ -42,20 +51,20 @@ export const RequireAuth = ({ visitorHome }: RequireAuthProps = {}) => {
 };
 
 /**
- * Passos 2–6 do assistente (`/cadastro/verificar|empresa|plano|pagamento|concluir`): exige sessão
- * e leva ao passo certo (contracts/ui-routes.md › Guardas); assistente encerrado → app.
+ * Passos 2–6 do assistente (`/signup/verify|company|plan|payment|done`): exige sessão e leva ao
+ * passo certo (contracts/ui-routes.md › Guardas); assistente encerrado → app.
  */
 export const RequireSignupStep = () => {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
-  if (!isAuthenticated || !user) return <Navigate to="/entrar" replace />;
+  if (!isAuthenticated || !user) return <Navigate to={paths.login()} replace />;
   const target = signupRedirect(user, location.pathname);
   if (target !== null && target !== location.pathname) return <Navigate to={target} replace />;
   return <Outlet />;
 };
 
 /** Landing indisponível (sem conexão; o chunk fica fora do precache): segue para o login. */
-export const LandingUnavailable = () => <Navigate to="/entrar" replace />;
+export const LandingUnavailable = () => <Navigate to={paths.login()} replace />;
 
 /**
  * Passo do assistente sem conexão e sem o chunk (fora do precache, feature 007): aviso de falta
@@ -104,16 +113,16 @@ const useCompanyGate = (): ReactNode | null => {
   return null;
 };
 
-/** Sem empresa ativa → `/bem-vindo`; com empresa, renderiza a casca do app. */
+/** Sem empresa ativa → `/welcome`; com empresa, renderiza a casca do app. */
 export const RequireCompany = () => {
   const { activeCompany } = useCompany();
   const gate = useCompanyGate();
   if (gate) return gate;
-  if (!activeCompany) return <Navigate to="/bem-vindo" replace />;
+  if (!activeCompany) return <Navigate to={paths.welcome()} replace />;
   return <AppShell top={<CompanyBlockedBanner />} />;
 };
 
-/** `/conta` e telas sem empresa: casca do app quando há empresa, casca simples quando não há. */
+/** `/account` e telas sem empresa: casca do app quando há empresa, casca simples quando não há. */
 export const AccountLayout = () => {
   const { activeCompany } = useCompany();
   const gate = useCompanyGate();
@@ -121,20 +130,20 @@ export const AccountLayout = () => {
   return activeCompany ? <AppShell /> : <BareLayout />;
 };
 
-/** Telas sem empresa (`/bem-vindo`, `/empresas/nova`): sempre a casca simples. */
+/** Telas sem empresa (`/welcome`, `/companies/new`): sempre a casca simples. */
 export const NoCompanyLayout = () => {
   const gate = useCompanyGate();
   if (gate) return gate;
   return <BareLayout />;
 };
 
-/** Aviso único (id fixo evita duplicar no StrictMode) e volta para o ponto. */
+/** Aviso único (id fixo evita duplicar no StrictMode) e volta para a tela inicial. */
 const AccessDenied = () => {
   const { t } = useTranslation();
   useEffect(() => {
     toast.warning(t("comum:noAccess"), { id: "sem-acesso" });
   }, [t]);
-  return <Navigate to="/" replace />;
+  return <Navigate to={paths.app()} replace />;
 };
 
 export interface RequireRoleProps {
@@ -142,7 +151,7 @@ export interface RequireRoleProps {
   role: "owner" | "supervisor";
 }
 
-/** Rota sem permissão → `/` com toast "Você não tem acesso a esta área." */
+/** Rota sem permissão → `/app` com toast "Você não tem acesso a esta área." */
 export const RequireRole = ({ role }: RequireRoleProps) => {
   const { isOwner, canSupervise } = useRole();
   const allowed = role === "owner" ? isOwner : canSupervise;

@@ -72,7 +72,8 @@ if (manifest) {
     id: "/",
     name: "Pontua",
     short_name: "Pontua",
-    start_url: "/?source=pwa",
+    // Feature 009 (contracts/ui-routes.md §3): `id` continua `/`, só o `start_url` muda
+    start_url: "/app?source=pwa",
     scope: "/",
     display: "standalone",
     lang: "pt-BR",
@@ -99,14 +100,15 @@ if (manifest) {
 
   // Atalho "Registrar ponto"
   const shortcuts = Array.isArray(manifest.shortcuts) ? manifest.shortcuts : [];
-  const punch = shortcuts.find((item) => item.url === "/?acao=registrar");
+  const PUNCH_SHORTCUT = "/app?action=punch";
+  const punch = shortcuts.find((item) => item.url === PUNCH_SHORTCUT);
   if (punch) {
-    check(typeof punch.name === "string" && punch.name.length > 0, "atalho /?acao=registrar sem name");
+    check(typeof punch.name === "string" && punch.name.length > 0, `atalho ${PUNCH_SHORTCUT} sem name`);
     const shortcutIcons = Array.isArray(punch.icons) ? punch.icons : [];
-    check(shortcutIcons.some((icon) => icon.sizes === "96x96"), "atalho /?acao=registrar sem ícone 96x96");
+    check(shortcutIcons.some((icon) => icon.sizes === "96x96"), `atalho ${PUNCH_SHORTCUT} sem ícone 96x96`);
     shortcutIcons.forEach((icon, index) => checkAsset(icon.src, icon.sizes, `atalho icons[${index}]`));
   } else {
-    fail("manifest.shortcuts sem o atalho /?acao=registrar");
+    fail(`manifest.shortcuts sem o atalho ${PUNCH_SHORTCUT}`);
   }
 }
 
@@ -148,7 +150,7 @@ if (existsSync(swFile)) {
   }
   // Feature 005: nada de pagamento no aparelho — o chunk da PlanPage (plano, pagamento e textos
   // `pagamento`) fica fora do precache, assim como o da landing
-  // Feature 006: a contratação a partir do cadastro (`/contratar` e o cartão "Plano escolhido")
+  // Feature 006: a contratação a partir do cadastro (`/subscribe` e o cartão "Plano escolhido")
   // também só funciona com conexão, assim como o corpo do aviso de contratação (`PlanIntentNotice`)
   // Feature 007: os passos do assistente de cadastro, a moldura e os textos `cadastro` também —
   // além dos chunks compartilhados só entre telas com conexão (plugin `pontua-online-only-chunks`)

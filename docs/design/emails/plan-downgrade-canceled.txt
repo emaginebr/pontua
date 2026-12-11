@@ -9,6 +9,6 @@ Plano mantido: {{currentPlan}}
 Mudança cancelada: para {{canceledPlan}}
 
 Ver o plano da empresa:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.

@@ -2,6 +2,7 @@
  * Regras de exibição dos planos (feature 004, docs/design/components.md §13.0): formatação de
  * valores, classificação da troca no cliente (o servidor decide no fim) e diferença do downgrade.
  */
+import { paths } from "../routes/paths";
 import type { CompanyInfo } from "../types/company";
 import type {
   BillingPeriod,
@@ -13,8 +14,8 @@ import type {
   SubscriptionInfo,
 } from "../types/plan";
 
-/** Rota da página de plano. */
-export const PLAN_ROUTE = "/empresa/plano";
+/** Rota da página de plano (`/company/plan`). */
+export const PLAN_ROUTE = paths.plan();
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const BRL_INTEGER = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });

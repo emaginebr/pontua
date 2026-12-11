@@ -16,6 +16,7 @@ import { useChosenPlanFromUrl } from "../../hooks/useChosenPlanFromUrl";
 import { useConnectivity } from "../../hooks/useConnectivity";
 import { useInvitations } from "../../hooks/useInvitations";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { QUERY, paths } from "../../routes/paths";
 import { fieldErrorsOf, isApiError, toErrorMessage } from "../../Services/apiClient";
 import { pendingSignupPath, readPendingInvite, resolvePostLoginPath, savePendingInvite } from "../../Services/authSession";
 import type { AuthResult } from "../../types/auth";
@@ -29,8 +30,8 @@ import { SignupLayout } from "./SignupLayout";
 type AccountField = "name" | "email" | "password" | "passwordConfirmation";
 const FIELD_ORDER: readonly AccountField[] = ["name", "email", "password", "passwordConfirmation"];
 
-/** Parâmetro do cadastro vindo de um convite (R-09). */
-const INVITE_PARAM = "convite";
+/** Parâmetro do cadastro vindo de um convite (R-09; `?invite=<token|link>`). */
+const INVITE_PARAM = QUERY.invite;
 
 const readFrom = (state: unknown): string | null => {
   if (typeof state !== "object" || state === null || !("from" in state)) return null;
@@ -44,9 +45,9 @@ export interface VerifyStepState {
 }
 
 /**
- * Passo 1 do assistente de cadastro (`/cadastro`, components.md §17.2; substitui o formulário da
+ * Passo 1 do assistente de cadastro (`/signup`, components.md §17.2; substitui o formulário da
  * antiga `RegisterPage`): nome, email, senha e confirmação, com Google antes. Preserva a escolha
- * de plano da landing (`?plano&periodo`, feature 006). `?convite=<token>` (ou convite pendente):
+ * de plano da landing (`?plan&period`, feature 006). `?invite=<token>` (ou convite pendente):
  * modo convite — moldura pública sem stepper, cartão do convite e só os passos 1–2 (R-09).
  */
 const StepAccount = () => {
@@ -75,7 +76,7 @@ const StepAccount = () => {
   };
   const formErrorRef = useRef<HTMLDivElement>(null);
   const from = readFrom(location.state);
-  // Feature 006: plano escolhido na landing (`?plano&periodo` ou intenção gravada)
+  // Feature 006: plano escolhido na landing (`?plan&period` ou intenção gravada)
   const { choice, search, changeHref, keepFree, announcement } = useChosenPlanFromUrl();
   // Feature 007 (R-09): convite da URL ou o guardado pela tela do convite
   const urlInvite = searchParams.get(INVITE_PARAM);
@@ -109,7 +110,7 @@ const StepAccount = () => {
 
   if (redirect) return <Navigate to={redirect.to} replace state={redirect.state} />;
   if (isAuthenticated && user && !authenticating.current) {
-    return <Navigate to={pendingSignupPath(user) ?? "/"} replace />;
+    return <Navigate to={pendingSignupPath(user) ?? paths.app()} replace />;
   }
 
   const offline = !isOnline;
@@ -284,7 +285,7 @@ const StepAccount = () => {
           {emailInUse && errors.email && (
             <div className="flex flex-wrap gap-2">
               <Link
-                to={{ pathname: "/entrar", search }}
+                to={{ pathname: paths.login(), search }}
                 state={signInState}
                 className={buttonClasses({ variant: "secondary", size: "sm" })}
               >
@@ -292,7 +293,7 @@ const StepAccount = () => {
                 {t("cadastro:account.emailInUseSignIn")}
               </Link>
               <Link
-                to="/esqueci-senha"
+                to={paths.forgotPassword()}
                 state={signInState}
                 className={buttonClasses({ variant: "tertiary", size: "sm" })}
               >
@@ -350,7 +351,7 @@ const StepAccount = () => {
         <p className="text-center text-body-sm">
           {t("cadastro:layout.hasAccount")}{" "}
           <Link
-            to={{ pathname: "/entrar", search }}
+            to={{ pathname: paths.login(), search }}
             state={location.state}
             className="font-bold text-primary underline underline-offset-2"
           >

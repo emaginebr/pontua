@@ -5,19 +5,20 @@ import { jsonResponse, mockFetch } from "../../../test/fetchMock";
 import { axeInAct, renderRouteReady, seedSession } from "../../../test/renderWithProviders";
 import { PLAN_STEP_USER, StateProbe, companyRoutes, newCompanyOverview } from "../../../test/signupFixtures";
 import { attachCompany, savePlanIntent } from "../../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../../routes/paths";
 
-const setup = async (initialEntry = "/cadastro/plano") => {
+const setup = async (initialEntry: string = paths.signupPlan()) => {
   seedSession(PLAN_STEP_USER);
   const api = mockFetch([
     ...companyRoutes(),
     { method: "GET", url: "/api/companies/3/plan", response: jsonResponse(newCompanyOverview()) },
   ]);
   const view = await renderRouteReady(<StepPlan />, {
-    path: "/cadastro/plano",
+    path: ROUTE_PATTERNS.signupPlan,
     initialEntry,
     extraRoutes: [
-      { path: "/cadastro/pagamento", element: <p>Passo 5</p> },
-      { path: "/cadastro/concluir", element: <StateProbe label="Passo 6" /> },
+      { path: ROUTE_PATTERNS.signupPayment, element: <p>Passo 5</p> },
+      { path: ROUTE_PATTERNS.signupDone, element: <StateProbe label="Passo 6" /> },
     ],
   });
   await screen.findByRole("radio", { name: /^Grátis/ });
@@ -72,7 +73,7 @@ describe("StepPlan — passo 4 do assistente (§17.5)", () => {
     await user.click(screen.getByRole("button", { name: "Continuar para pagamento" }));
 
     expect(await screen.findByText("Passo 5")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent("/cadastro/pagamento?plano=business&periodo=anual");
+    expect(screen.getByTestId("location")).toHaveTextContent("/signup/payment?plan=business&period=yearly");
   });
 
   it("trocar para o Grátis muda o passo 5 e o botão na hora", async () => {
@@ -87,7 +88,7 @@ describe("StepPlan — passo 4 do assistente (§17.5)", () => {
   });
 
   it("volta do pagamento (\"Trocar plano\") com a escolha anterior marcada", async () => {
-    await setup("/cadastro/plano?plano=team&periodo=mensal");
+    await setup("/signup/plan?plan=team&period=monthly");
 
     expect(screen.getByRole("radio", { name: /^Equipe/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /^Mensal/ })).toHaveAttribute("aria-checked", "true");

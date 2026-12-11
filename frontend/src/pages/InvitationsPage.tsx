@@ -21,6 +21,7 @@ import { useInvitations } from "../hooks/useInvitations";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
 import { useTeamOptions } from "../hooks/useTeamOptions";
+import { QUERY, paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
 import type { InvitationInfo, InvitationStatus } from "../types/invitation";
 import { DEFAULT_TIME_ZONE } from "../utils/dateTime";
@@ -28,17 +29,17 @@ import { notifyError, notifySuccess } from "../utils/notify";
 import { freeSeats, isCompanyBlocked, planOf } from "../utils/plan";
 import { BlockedReason } from "../components/BlockedReason";
 
-const STATUS_PARAM = "situacao";
+const STATUS_PARAM = QUERY.status;
 const STATUSES: InvitationStatus[] = ["active", "used", "expired", "revoked"];
 
 const isStatus = (value: string | null): value is InvitationStatus =>
   value !== null && (STATUSES as string[]).includes(value);
 
 /**
- * Convites (`/empresa/convites`, mockup invite.html §3–4; US4, FR-019): filtro por mês e
+ * Convites (`/company/invitations`, mockup invite.html §3–4; US4, FR-019): filtro por mês e
  * situação, gerar (cargo, equipe opcional e validade 1–30 dias), compartilhar (menu nativo, com
  * "Copiar link" como alternativa) e revogar com confirmação. O gerente usa a seção "Convites da
- * equipe" em `/empresa/equipes/:teamId`.
+ * equipe" em `/company/teams/:teamId`.
  */
 const InvitationsPage = () => {
   const { t } = useTranslation();
@@ -144,7 +145,7 @@ const InvitationsPage = () => {
 
   return (
     <>
-      <PageHeader title={t("convites:title")} backTo="/empresa" actions={newButton} />
+      <PageHeader title={t("convites:title")} backTo={paths.company()} actions={newButton} />
       {plan && (
         <PlanUsage
           kind="members"

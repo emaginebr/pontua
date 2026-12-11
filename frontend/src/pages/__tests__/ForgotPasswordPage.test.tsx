@@ -5,15 +5,16 @@ import ForgotPasswordPage from "../ForgotPasswordPage";
 import LoginPage from "../LoginPage";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import { renderRoute } from "../../test/renderWithProviders";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const FORGOT_URL = "/api/auth/password/forgot";
 
-const extraRoutes = [{ path: "/entrar", element: <p>Tela de entrada</p> }];
+const extraRoutes = [{ path: ROUTE_PATTERNS.login, element: <p>Tela de entrada</p> }];
 
 const renderForgot = (state?: { email?: string }) =>
   renderRoute(<ForgotPasswordPage />, {
-    path: "/esqueci-senha",
-    initialEntry: { pathname: "/esqueci-senha", state },
+    path: ROUTE_PATTERNS.forgotPassword,
+    initialEntry: { pathname: paths.forgotPassword(), state },
     extraRoutes,
   });
 
@@ -46,11 +47,11 @@ describe("ForgotPasswordPage", () => {
     expect(resend).toHaveTextContent(/Enviar de novo em [01]:\d{2}/);
     await user.click(resend);
     expect(api.requestsTo(FORGOT_URL, "POST")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Voltar para entrar" })).toHaveAttribute("href", "/entrar");
+    expect(screen.getByRole("link", { name: "Voltar para entrar" })).toHaveAttribute("href", paths.login());
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
-  it("preenche o email vindo de /entrar e valida o formato sem chamar a API", async () => {
+  it("preenche o email vindo de /login e valida o formato sem chamar a API", async () => {
     const api = mockFetch([{ method: "POST", url: FORGOT_URL, response: emptyResponse({ status: 202 }) }]);
     renderForgot({ email: "bia@" });
     const user = userEvent.setup();
@@ -87,7 +88,7 @@ describe("ForgotPasswordPage", () => {
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
-  it("'Voltar para entrar' leva a /entrar", async () => {
+  it("'Voltar para entrar' leva a /login", async () => {
     mockFetch([]);
     renderForgot();
 
@@ -98,16 +99,16 @@ describe("ForgotPasswordPage", () => {
 });
 
 describe("LoginPage › Esqueci minha senha", () => {
-  it("o link fica depois do campo Senha e leva o email digitado para /esqueci-senha", async () => {
+  it("o link fica depois do campo Senha e leva o email digitado para /forgot-password", async () => {
     mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
     const view = renderRoute(<LoginPage />, {
-      path: "/entrar",
-      extraRoutes: [{ path: "/esqueci-senha", element: <ForgotPasswordPage /> }],
+      path: ROUTE_PATTERNS.login,
+      extraRoutes: [{ path: ROUTE_PATTERNS.forgotPassword, element: <ForgotPasswordPage /> }],
     });
     const user = userEvent.setup();
 
     const link = screen.getByRole("link", { name: "Esqueci minha senha" });
-    expect(link).toHaveAttribute("href", "/esqueci-senha");
+    expect(link).toHaveAttribute("href", paths.forgotPassword());
     // Ordem de foco: depois do campo (não entre o rótulo e o campo)
     const password = screen.getByLabelText("Senha");
     expect(password.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

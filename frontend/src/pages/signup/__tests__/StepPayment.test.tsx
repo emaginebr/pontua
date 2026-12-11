@@ -8,6 +8,7 @@ import { axeInAct, renderRouteReady, seedSession } from "../../../test/renderWit
 import { PLAN_STEP_USER, StateProbe, companyRoutes, newCompanyOverview } from "../../../test/signupFixtures";
 import type { BillingProfileInfo } from "../../../types/billing";
 import type { PlanOverview } from "../../../types/plan";
+import { ROUTE_PATTERNS, paths } from "../../../routes/paths";
 
 const PLAN_URL = "/api/companies/3/plan";
 const CHANGE_URL = "/api/companies/3/plan/change";
@@ -27,7 +28,7 @@ const CONTRACT = paymentInfo({ kind: "contract" });
 const setup = async (
   data: PlanOverview = newCompanyOverview(),
   routes: MockRoute[] = [],
-  initialEntry = "/cadastro/pagamento?plano=business&periodo=mensal",
+  initialEntry = "/signup/payment?plan=business&period=monthly",
 ) => {
   seedSession(PLAN_STEP_USER);
   const api = mockFetch([
@@ -37,11 +38,11 @@ const setup = async (
     { method: "GET", url: PREVIEW_URL, response: jsonResponse(planPreview()) },
   ]);
   const view = await renderRouteReady(<StepPayment />, {
-    path: "/cadastro/pagamento",
+    path: ROUTE_PATTERNS.signupPayment,
     initialEntry,
     extraRoutes: [
-      { path: "/cadastro/plano", element: <p>Passo 4</p> },
-      { path: "/cadastro/concluir", element: <StateProbe label="Passo 6" /> },
+      { path: ROUTE_PATTERNS.signupPlan, element: <p>Passo 4</p> },
+      { path: ROUTE_PATTERNS.signupDone, element: <StateProbe label="Passo 6" /> },
     ],
   });
   return { api, view, user: userEvent.setup() };
@@ -71,7 +72,7 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
     expect(screen.getByText("R$ 99,90/mês")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Trocar plano" })).toHaveAttribute(
       "href",
-      "/cadastro/plano?plano=business&periodo=mensal",
+      "/signup/plan?plan=business&period=monthly",
     );
     expect(screen.getByText("Enquanto o pagamento não é confirmado, a empresa usa o plano Grátis.")).toBeInTheDocument();
     // Sem "Passo X de Y" interno: o stepper do assistente é o único contador
@@ -245,7 +246,7 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
   it("voltou à tela com a cobrança já gerada: abre direto nas instruções", async () => {
     await setup(newCompanyOverview({ billingProfileComplete: true, pendingPayment: CONTRACT }), [
       { method: "GET", url: PAYMENT_URL, response: jsonResponse(paymentDetail({ kind: "contract" })) },
-    ], "/cadastro/pagamento");
+    ], paths.signupPayment());
 
     expect(await screen.findByRole("heading", { level: 2, name: "Pague com PIX" })).toBeInTheDocument();
     // Cabeçalho do passo e legenda do valor no painel do PIX
@@ -285,7 +286,7 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
   });
 
   it("sem plano pago na URL nem cobrança: volta à escolha do plano", async () => {
-    await setup(newCompanyOverview({ billingProfileComplete: true }), [], "/cadastro/pagamento?plano=gold");
+    await setup(newCompanyOverview({ billingProfileComplete: true }), [], "/signup/payment?plan=gold");
 
     expect(await screen.findByText("Passo 4")).toBeInTheDocument();
   });

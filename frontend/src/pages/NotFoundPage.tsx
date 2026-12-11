@@ -5,8 +5,9 @@ import { buttonClasses } from "../components/buttonStyles";
 import { EmptyState } from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
 import { SkipLink } from "../components/SkipLink";
+import { paths } from "../routes/paths";
 
-/** Rota inexistente. */
+/** Rota inexistente ("Ir para o início" → `/`, que decide entre landing, `/login` e `/app`). */
 const NotFoundPage = () => {
   const { t } = useTranslation();
   return (
@@ -19,7 +20,7 @@ const NotFoundPage = () => {
           title={t("comum:notFound.title")}
           description={t("comum:notFound.description")}
           action={
-            <Link to="/" className={buttonClasses({ variant: "secondary" })}>
+            <Link to={paths.home()} className={buttonClasses({ variant: "secondary" })}>
               {t("comum:notFound.action")}
             </Link>
           }

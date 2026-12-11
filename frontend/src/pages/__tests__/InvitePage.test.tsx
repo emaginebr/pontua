@@ -16,6 +16,7 @@ import {
 } from "../../test/renderWithProviders";
 import type { InvitationPublicInfo } from "../../types/invitation";
 import { readPlanIntent, savePlanIntent } from "../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const TOKEN = "q3Xy_8-abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -34,15 +35,15 @@ const companyRoutes = (list: () => unknown[]): MockRoute[] => [
 ];
 
 const extraRoutes = [
-  { path: "/", element: <p>Tela de ponto</p> },
-  { path: "/cadastro", element: <p>Tela de cadastro</p> },
-  { path: "/entrar", element: <p>Tela de entrada</p> },
+  { path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> },
+  { path: ROUTE_PATTERNS.signup, element: <p>Tela de cadastro</p> },
+  { path: ROUTE_PATTERNS.login, element: <p>Tela de entrada</p> },
 ];
 
 describe("InvitePage", () => {
   it("sem sessão mostra empresa e cargo, guarda o convite e oferece criar conta ou entrar, sem violações", async () => {
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo()) }]);
-    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    const view = renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Você foi convidado para Padaria Sol como Atendente" }),
@@ -50,16 +51,16 @@ describe("InvitePage", () => {
     // Feature 007 (R-09): assistente em modo convite
     expect(screen.getByRole("link", { name: "Criar conta e aceitar" })).toHaveAttribute(
       "href",
-      `/cadastro?convite=${TOKEN}`,
+      `/signup?invite=${TOKEN}`,
     );
-    expect(screen.getByRole("link", { name: "Entrar e aceitar" })).toHaveAttribute("href", "/entrar");
+    expect(screen.getByRole("link", { name: "Entrar e aceitar" })).toHaveAttribute("href", paths.login());
     await waitFor(() => expect(sessionStorage.getItem(PENDING_INVITE_STORAGE_KEY)).toBe(TOKEN));
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
   it("convite de equipe mostra o nome da equipe, sem violações", async () => {
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ teamName: "Loja Centro" })) }]);
-    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    const view = renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(await screen.findByText("Equipe: Loja Centro")).toBeInTheDocument();
     expect(await axe(view.container)).toHaveNoViolations();
@@ -68,7 +69,7 @@ describe("InvitePage", () => {
   it("abrir o convite descarta o plano escolhido na landing (feature 006, FR-013)", async () => {
     savePlanIntent({ plan: "business", period: "yearly" });
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo()) }]);
-    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     await screen.findByRole("heading", { level: 1, name: "Você foi convidado para Padaria Sol como Atendente" });
     expect(readPlanIntent()).toBeNull();
@@ -76,7 +77,7 @@ describe("InvitePage", () => {
 
   it("convite sem equipe não mostra a linha de equipe", async () => {
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ teamName: null })) }]);
-    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     await screen.findByRole("heading", { level: 1, name: "Você foi convidado para Padaria Sol como Atendente" });
     expect(screen.queryByText(/^Equipe:/)).not.toBeInTheDocument();
@@ -88,7 +89,7 @@ describe("InvitePage", () => {
   ])("convite %s mostra mensagem clara e não fica pendente", async (status, title, text) => {
     sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, TOKEN);
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ status })) }]);
-    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    const view = renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -99,7 +100,7 @@ describe("InvitePage", () => {
 
   it("convite inexistente (404)", async () => {
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: errorResponse(404, "Convite não encontrado.") }]);
-    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Convite não encontrado" })).toBeInTheDocument();
   });
@@ -134,10 +135,10 @@ describe("InvitePage", () => {
     ]);
     // Feature 007: o cadastro (passo 1 do assistente) em modo convite leva o token junto
     renderRoute(<StepAccount />, {
-      path: "/cadastro",
+      path: ROUTE_PATTERNS.signup,
       extraRoutes: [
-        { path: "/convite/:token", element: <InvitePage /> },
-        { path: "/", element: <p>Tela de ponto</p> },
+        { path: ROUTE_PATTERNS.invite, element: <InvitePage /> },
+        { path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> },
       ],
     });
     const user = userEvent.setup();
@@ -171,7 +172,7 @@ describe("InvitePage", () => {
       ...companyRoutes(() => [companySummary({ companyId: 4, name: "Café Lua" }), companySummary()]),
     ]);
     localStorage.setItem("pontua:company", JSON.stringify({ userId: 7, companyId: 4 }));
-    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(await screen.findByText("Tela de ponto")).toBeInTheDocument();
     expect(api.requestsTo(`/api/invitations/${TOKEN}/accept`, "POST")).toHaveLength(1);
@@ -193,7 +194,7 @@ describe("InvitePage", () => {
       },
       ...companyRoutes(() => []),
     ]);
-    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     const button = await screen.findByRole("button", { name: "Aceitar convite" });
     expect(screen.getByText("Você está entrando como ana@ex.com.")).toBeInTheDocument();
@@ -210,15 +211,15 @@ describe("InvitePage", () => {
       { method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ inviteeEmailHint: "b***@ex.com" })) },
     ]);
     const view = renderRoute(<InvitePage />, {
-      path: "/convite/:token",
-      initialEntry: `/convite/${TOKEN}`,
-      extraRoutes: [{ path: "/cadastro", element: <StepAccount /> }],
+      path: ROUTE_PATTERNS.invite,
+      initialEntry: paths.invite(TOKEN),
+      extraRoutes: [{ path: ROUTE_PATTERNS.signup, element: <StepAccount /> }],
     });
 
     await userEvent.setup().click(await screen.findByRole("link", { name: "Criar conta e aceitar" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: "Crie sua conta para aceitar" })).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent(`/cadastro?convite=${TOKEN}`);
+    expect(screen.getByTestId("location")).toHaveTextContent(`/signup?invite=${TOKEN}`);
     await waitFor(() =>
       expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
         "O convite foi enviado para b***@ex.com. Use esse email para entrar direto, sem código.",
@@ -253,7 +254,7 @@ describe("InvitePage", () => {
       },
       ...companyRoutes(() => (accepted ? [companySummary({ isOwner: false })] : [])),
     ]);
-    renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(await screen.findByText("Tela de ponto")).toBeInTheDocument();
     const stored = JSON.parse(localStorage.getItem("pontua:auth") ?? "{}") as {
@@ -273,7 +274,7 @@ describe("InvitePage", () => {
   it("convite esgotado (used) explica que já foi usado por todos, sem violações", async () => {
     sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, TOKEN);
     mockFetch([{ method: "GET", url: `/api/invitations/${TOKEN}`, response: jsonResponse(publicInfo({ status: "used" })) }]);
-    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    const view = renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Este convite já foi usado" })).toBeInTheDocument();
     expect(screen.getByText(/já foi usado por todas as pessoas previstas\. Peça um novo link/)).toBeInTheDocument();
@@ -290,7 +291,7 @@ describe("InvitePage", () => {
       { method: "POST", url: `/api/invitations/${TOKEN}/accept`, response: codedErrorResponse(422, message, "plan_limit_members") },
       ...companyRoutes(() => []),
     ]);
-    const view = renderRoute(<InvitePage />, { path: "/convite/:token", initialEntry: `/convite/${TOKEN}`, extraRoutes });
+    const view = renderRoute(<InvitePage />, { path: ROUTE_PATTERNS.invite, initialEntry: paths.invite(TOKEN), extraRoutes });
 
     await userEvent.setup().click(await screen.findByRole("button", { name: "Aceitar convite" }));
 

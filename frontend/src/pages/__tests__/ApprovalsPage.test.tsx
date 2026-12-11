@@ -5,6 +5,7 @@ import ApprovalsPage from "../ApprovalsPage";
 import { AppShell } from "../../components/AppShell";
 import { RequireRole } from "../../components/RouteGuards";
 import { Toaster } from "../../components/Toaster";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute, RecordedRequest } from "../../test/fetchMock";
 import { TODAY, YESTERDAY, dayRecord, panelDay, panelMember, punch } from "../../test/fixtures";
@@ -99,7 +100,7 @@ const setup = async ({ routes = [], list = () => panel(), manager = false }: Set
     <AppShell>
       <ApprovalsPage />
     </AppShell>,
-    { path: "/aprovacoes", initialEntry: "/aprovacoes" },
+    { path: paths.approvals(), initialEntry: paths.approvals() },
   );
   await screen.findByText("Ana Souza");
   return { api, view, user: userEvent.setup() };
@@ -332,12 +333,12 @@ describe("ApprovalsPage", () => {
     ]);
     render(
       <AppProviders>
-        <MemoryRouter initialEntries={["/aprovacoes"]}>
+        <MemoryRouter initialEntries={[paths.approvals()]}>
           <Routes>
             <Route element={<RequireRole role="supervisor" />}>
-              <Route path="/aprovacoes" element={<ApprovalsPage />} />
+              <Route path={ROUTE_PATTERNS.approvals} element={<ApprovalsPage />} />
             </Route>
-            <Route path="/" element={<p>Tela de ponto</p>} />
+            <Route path={ROUTE_PATTERNS.app} element={<p>Tela de ponto</p>} />
           </Routes>
           <Toaster />
         </MemoryRouter>

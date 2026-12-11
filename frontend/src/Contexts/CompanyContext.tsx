@@ -18,7 +18,7 @@ import type { MemberInfo } from "../types/member";
 export interface CompanyContextType {
   // Estado
   companies: CompanySummary[];
-  /** Empresa ativa (nula sem empresa → `/bem-vindo`) */
+  /** Empresa ativa (nula sem empresa → `/welcome`) */
   activeCompany: CompanyInfo | null;
   /** Linha da empresa ativa na lista (papel e cargo) */
   activeSummary: CompanySummary | null;
