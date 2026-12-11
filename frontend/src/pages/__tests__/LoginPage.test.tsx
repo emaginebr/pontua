@@ -6,6 +6,7 @@ import { AUTH_STORAGE_KEY, PENDING_INVITE_STORAGE_KEY, RETURN_TO_STORAGE_KEY } f
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import { TEST_USER, renderRoute } from "../../test/renderWithProviders";
 import { readPlanIntent } from "../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const authResult = () => ({
   token: "jwt",
@@ -15,17 +16,17 @@ const authResult = () => ({
 });
 
 const DESTINATIONS = [
-  { path: "/", element: <p>Tela de ponto</p> },
-  { path: "/historico", element: <p>Tela de histórico</p> },
-  { path: "/convite/:token", element: <p>Tela do convite</p> },
+  { path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> },
+  { path: ROUTE_PATTERNS.history, element: <p>Tela de histórico</p> },
+  { path: ROUTE_PATTERNS.invite, element: <p>Tela do convite</p> },
 ];
 
 const renderLogin = (state?: { from: string }) => {
   // Sem empresas: a carga da empresa após o login não interfere nos testes
   const api = mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
   const view = renderRoute(<LoginPage />, {
-    path: "/entrar",
-    initialEntry: { pathname: "/entrar", state },
+    path: ROUTE_PATTERNS.login,
+    initialEntry: { pathname: paths.login(), state },
     extraRoutes: DESTINATIONS,
   });
   return { api, view };
@@ -91,7 +92,7 @@ describe("LoginPage", () => {
   });
 
   it("depois de entrar volta para a rota pedida (returnTo)", async () => {
-    const { api } = renderLogin({ from: "/historico" });
+    const { api } = renderLogin({ from: paths.history() });
     api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
 
     await fillAndSubmit("ana@ex.com", "segredo123");
@@ -102,30 +103,30 @@ describe("LoginPage", () => {
   });
 
   it("usa o returnTo guardado quando a sessão expirou", async () => {
-    sessionStorage.setItem(RETURN_TO_STORAGE_KEY, "/historico?month=2026-10");
+    sessionStorage.setItem(RETURN_TO_STORAGE_KEY, paths.history({ month: "2026-10" }));
     const { api } = renderLogin();
     api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
 
     await fillAndSubmit("ana@ex.com", "segredo123");
 
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/historico?month=2026-10"));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(paths.history({ month: "2026-10" })));
     expect(sessionStorage.getItem(RETURN_TO_STORAGE_KEY)).toBeNull();
   });
 
   it("com convite pendente, abre o convite depois de entrar", async () => {
     sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, "q3abcdefghijklmnopqrstu");
-    const { api } = renderLogin({ from: "/historico" });
+    const { api } = renderLogin({ from: paths.history() });
     api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
 
     await fillAndSubmit("ana@ex.com", "segredo123");
 
     expect(await screen.findByText("Tela do convite")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent("/convite/q3abcdefghijklmnopqrstu");
+    expect(screen.getByTestId("location")).toHaveTextContent(paths.invite("q3abcdefghijklmnopqrstu"));
   });
 
   it("tem link para criar conta", () => {
     renderLogin();
-    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro");
+    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", paths.signup());
   });
 });
 
@@ -133,27 +134,27 @@ describe("LoginPage com plano escolhido na landing (feature 006, §16.2)", () =>
   const renderLoginAt = (search: string) => {
     const api = mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
     const view = renderRoute(<LoginPage />, {
-      path: "/entrar",
-      initialEntry: { pathname: "/entrar", search },
-      extraRoutes: [...DESTINATIONS, { path: "/contratar", element: <p>Contratação</p> }],
+      path: ROUTE_PATTERNS.login,
+      initialEntry: { pathname: paths.login(), search },
+      extraRoutes: [...DESTINATIONS, { path: ROUTE_PATTERNS.subscribe, element: <p>Contratação</p> }],
     });
     return { api, view };
   };
 
-  it("?plano&periodo grava a intenção, mostra o plano e o texto de contratar; \"Criar conta\" preserva a query", async () => {
-    const { view } = renderLoginAt("?plano=business&periodo=anual");
+  it("?plan&period grava a intenção, mostra o plano e o texto de contratar; \"Criar conta\" preserva a query", async () => {
+    const { view } = renderLoginAt("?plan=business&period=yearly");
 
     const card = await screen.findByRole("region", { name: "Plano escolhido" });
     expect(screen.getByText("Entre para contratar o plano escolhido.")).toBeInTheDocument();
     expect(within(card).getByText("Anual · R$ 959,00/ano")).toBeInTheDocument();
     expect(within(card).getByText("Depois de entrar, você escolhe a empresa e como pagar.")).toBeInTheDocument();
     await waitFor(() => expect(readPlanIntent()).toMatchObject({ plan: "business", period: "yearly" }));
-    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro?plano=business&periodo=anual");
+    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/signup?plan=business&period=yearly");
     expect(await axe(view.container)).toHaveNoViolations();
   });
 
   it("\"Seguir no Grátis\" remove a escolha e volta ao texto padrão", async () => {
-    renderLoginAt("?plano=team&periodo=mensal");
+    renderLoginAt("?plan=team&period=monthly");
     const user = userEvent.setup();
 
     await user.click(within(await screen.findByRole("region", { name: "Plano escolhido" })).getByRole("button", { name: "Seguir no Grátis" }));
@@ -161,17 +162,17 @@ describe("LoginPage com plano escolhido na landing (feature 006, §16.2)", () =>
     expect(readPlanIntent()).toBeNull();
     expect(screen.queryByRole("region", { name: "Plano escolhido" })).not.toBeInTheDocument();
     expect(screen.getByText("Use sua conta para registrar o ponto.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", "/cadastro");
+    expect(screen.getByRole("link", { name: "Criar conta" })).toHaveAttribute("href", paths.signup());
   });
 
   it("parâmetro inválido é ignorado", () => {
-    renderLoginAt("?plano=free&periodo=anual");
+    renderLoginAt("?plan=free&period=yearly");
     expect(screen.queryByRole("region", { name: "Plano escolhido" })).not.toBeInTheDocument();
     expect(readPlanIntent()).toBeNull();
   });
 
-  it("depois de entrar com um plano escolhido, segue para /contratar", async () => {
-    const { api } = renderLoginAt("?plano=team&periodo=mensal");
+  it("depois de entrar com um plano escolhido, segue para /subscribe", async () => {
+    const { api } = renderLoginAt("?plan=team&period=monthly");
     api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
     await screen.findByRole("region", { name: "Plano escolhido" });
 
@@ -182,7 +183,7 @@ describe("LoginPage com plano escolhido na landing (feature 006, §16.2)", () =>
 
   it("convite pendente vence a escolha de plano e a descarta", async () => {
     sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, "q3abcdefghijklmnopqrstu");
-    const { api } = renderLoginAt("?plano=team&periodo=mensal");
+    const { api } = renderLoginAt("?plan=team&period=monthly");
     api.use({ method: "POST", url: "/api/auth/login", response: jsonResponse(authResult()) });
     await waitFor(() => expect(readPlanIntent()).not.toBeNull());
 

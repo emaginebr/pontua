@@ -23,6 +23,7 @@ import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { isPlanLimitError, toErrorMessage } from "../Services/apiClient";
 import type { PositionInfo } from "../types/position";
 import { formatYmdNumeric } from "../utils/dateTime";
@@ -34,14 +35,14 @@ import { shapeFromInfo, summarizeSchedule } from "../utils/schedule";
 
 type Situation = "active" | "archived";
 
-const SITUATION_PARAM = "situacao";
-const ARCHIVED_VALUE = "arquivados";
+const SITUATION_PARAM = QUERY.status;
+const ARCHIVED_VALUE = QUERY_VALUES.archived;
 
 /**
- * Cargos da empresa (`/empresa/cargos`, mockup position-editor.html §3 e plan-limits.html 12–14):
+ * Cargos da empresa (`/company/positions`, mockup position-editor.html §3 e plan-limits.html 12–14):
  * resumo da jornada e membros; cargo sem ponto mostra o selo "Não registra ponto" (feature 003).
  * Adendo de cargos (004): uso do plano, "Novo cargo" bloqueado no limite com o motivo e o caminho
- * de upgrade, alternância Ativos | Arquivados (`?situacao=arquivados`) e, nos arquivados,
+ * de upgrade, alternância Ativos | Arquivados (`?status=archived`) e, nos arquivados,
  * "Desarquivar" (recusa em linha no cartão) e "Excluir" (só se nunca teve colaborador).
  */
 const PositionsPage = () => {
@@ -119,7 +120,7 @@ const PositionsPage = () => {
       </div>
     </div>
   ) : (
-    <Link to="/empresa/cargos/novo" className={buttonClasses({ size: "sm" })}>
+    <Link to={paths.positionNew()} className={buttonClasses({ size: "sm" })}>
       <Plus aria-hidden="true" className="size-5" />
       {t("cargos:new")}
     </Link>
@@ -143,7 +144,7 @@ const PositionsPage = () => {
         {positions.map((position) => (
           <li key={position.positionId}>
             <Link
-              to={`/empresa/cargos/${position.positionId}`}
+              to={paths.position(position.positionId)}
               className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2"
             >
               <span className="flex min-w-0 flex-1 flex-col">
@@ -197,7 +198,7 @@ const PositionsPage = () => {
       <PageHeader
         title={t("cargos:title")}
         subtitle={subtitle}
-        backTo="/empresa"
+        backTo={paths.company()}
         backLabel={t("empresa:title")}
         actions={newButton}
       />
@@ -299,7 +300,7 @@ const ArchivedPositionCard = ({ position, offline, canManage, onUnarchived, onDe
   return (
     <li className="overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
       <Link
-        to={`/empresa/cargos/${position.positionId}`}
+        to={paths.position(position.positionId)}
         className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

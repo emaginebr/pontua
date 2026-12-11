@@ -13,6 +13,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
 import { usePunchQueue } from "../hooks/usePunchQueue";
+import { paths } from "../routes/paths";
 import { fieldErrorsOf, toErrorMessage } from "../Services/apiClient";
 import { getAppVersion } from "../utils/appVersion";
 import { notifyError, notifySuccess } from "../utils/notify";
@@ -25,7 +26,7 @@ const PASSWORD_ORDER: readonly PasswordField[] = ["currentPassword", "newPasswor
 const SECTION_CLASSES = "flex flex-col gap-4 rounded-card border border-separator bg-surface p-4 shadow-sm lg:p-6";
 
 /**
- * Minha conta (`/conta`; US1, FR-007/FR-009): editar nome, trocar/definir senha (senha atual só
+ * Minha conta (`/account`; US1, FR-007/FR-009): editar nome, trocar/definir senha (senha atual só
  * se a conta já tem senha), instalar o app e sair com confirmação.
  */
 const AccountPage = () => {
@@ -265,7 +266,7 @@ const AccountPage = () => {
         confirmLabel={t("auth:account.logoutConfirm")}
         onConfirm={() => {
           logout();
-          navigate("/entrar", { replace: true });
+          navigate(paths.login(), { replace: true });
         }}
       >
         {queuedCount > 0 && (

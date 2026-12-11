@@ -51,7 +51,7 @@ export interface RegisterInput {
   password: string;
   /** Igual a `password` (400 no campo `passwordConfirmation` quando difere) */
   passwordConfirmation: string;
-  /** Token do convite (cadastro vindo de `/convite/:token`) */
+  /** Token do convite (cadastro vindo de `/invite/:code`) */
   invitationToken?: string | null;
 }
 

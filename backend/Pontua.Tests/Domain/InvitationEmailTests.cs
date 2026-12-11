@@ -227,7 +227,7 @@ public class InvitationEmailTests
             ["companyName"] = "Padaria Sol",
             ["positionName"] = "Atendente",
             ["teamName"] = "Suporte",
-            ["inviteUrl"] = "https://pontua.site/convite/" + invitation.Token,
+            ["inviteUrl"] = "https://pontua.site/invite/" + invitation.Token,
             ["expiresAt"] = "02/12/2026"
         });
         email.Values.Values.Should().NotContain(v => v.Contains("12345678000195"), "nenhum CPF/CNPJ no payload (FR-029)");

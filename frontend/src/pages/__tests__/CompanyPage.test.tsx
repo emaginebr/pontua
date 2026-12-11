@@ -12,6 +12,7 @@ import {
 } from "../../test/renderWithProviders";
 import { paymentInfo, paymentsCapability } from "../../test/fixtures";
 import type { CompanyPlanSummary, PlanOverview, SubscriptionInfo } from "../../types/plan";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const TEAM_YEARLY: SubscriptionInfo = {
   plan: "team",
@@ -49,7 +50,7 @@ const setup = async (plan: CompanyPlanSummary, overview: PlanOverview = planOver
     { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ plan })) },
     { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
   ]);
-  const view = await renderRouteReady(<CompanyPage />, { path: "/empresa", initialEntry: "/empresa" });
+  const view = await renderRouteReady(<CompanyPage />, { path: ROUTE_PATTERNS.company, initialEntry: paths.company() });
   const planLink = await screen.findByRole("link", { name: /^Plano/ });
   return { view, planLink };
 };
@@ -60,7 +61,7 @@ describe("CompanyPage — item Plano", () => {
   it("plano pago mostra a periodicidade (\"Equipe · anual\"), sem violações", async () => {
     const { view, planLink } = await setup(planSummary({ ...TEAM, billingPeriod: "yearly" }));
 
-    expect(planLink).toHaveAttribute("href", "/empresa/plano");
+    expect(planLink).toHaveAttribute("href", paths.plan());
     expect(planLink).toHaveTextContent("Equipe · anual");
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -108,7 +109,7 @@ describe("CompanyPage — renovação a vencer (005, US2)", () => {
     const { view } = await setup(planSummary({ ...TEAM, billingPeriod: "monthly" }), planOverview({ pendingPayment: renewal }));
 
     expect(await screen.findByText("Sua renovação de R$ 39,90 vence em 10/12.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Pagar a renovação de R\$\s39,90$/ })).toHaveAttribute("href", "/empresa/plano?pagar=1");
+    expect(screen.getByRole("link", { name: /^Pagar a renovação de R\$\s39,90$/ })).toHaveAttribute("href", paths.planPay());
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 

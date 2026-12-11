@@ -17,7 +17,7 @@ export interface PositionContextType {
   // Estado
   /** Cargos **ativos** (padrão; escolha de cargo em convites e trocas de cargo) */
   positions: PositionInfo[];
-  /** Cargos arquivados (aba "Arquivados" de `/empresa/cargos`) */
+  /** Cargos arquivados (aba "Arquivados" de `/company/positions`) */
   archivedPositions: PositionInfo[];
   /** Ativos e arquivados (filtros por cargo do histórico — Aprovações e Membros) */
   allPositions: PositionInfo[];

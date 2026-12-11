@@ -19,19 +19,20 @@ import { useMembers } from "../hooks/useMembers";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
 import { useTeamOptions } from "../hooks/useTeamOptions";
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import type { MemberInfo, MemberStatus } from "../types/member";
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
 import { planOf } from "../utils/plan";
 import { joinNames } from "../utils/search";
 
-const STATUS_PARAM = "situacao";
-const POSITION_PARAM = "cargo";
-const TEAM_PARAM = "equipe";
-const INACTIVE_VALUE = "inativos";
+const STATUS_PARAM = QUERY.status;
+const POSITION_PARAM = QUERY.position;
+const TEAM_PARAM = QUERY.team;
+const INACTIVE_VALUE = QUERY_VALUES.inactive;
 
 /**
- * Membros (`/empresa/membros`, mockup members.html; US7, FR-020): ativos/inativos, filtro por
+ * Membros (`/company/members`, mockup members.html; US7, FR-020): ativos/inativos, filtro por
  * cargo e equipe e papel em texto + ícone. Gerente vê só os colaboradores das equipes que
  * gerencia (o escopo vem do servidor) e filtra pelas suas equipes.
  */
@@ -100,7 +101,7 @@ const MembersPage = () => {
       : undefined;
 
   const inviteLink = isOwner ? (
-    <Link to="/empresa/convites" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+    <Link to={paths.invitations()} className={buttonClasses({ variant: "secondary", size: "sm" })}>
       <UserPlus aria-hidden="true" className="size-5" />
       {t("membros:invite")}
     </Link>
@@ -108,7 +109,7 @@ const MembersPage = () => {
 
   return (
     <>
-      <PageHeader title={t("membros:title")} subtitle={managerSubtitle} backTo="/empresa" actions={inviteLink} />
+      <PageHeader title={t("membros:title")} subtitle={managerSubtitle} backTo={paths.company()} actions={inviteLink} />
       {isOwner && plan && (
         <PlanUsage
           kind="members"
@@ -208,7 +209,7 @@ const MembersPage = () => {
                       <span className="flex items-center gap-3">
                         <Avatar name={member.name} inactive={member.status === "inactive"} />
                         <Link
-                          to={`/empresa/membros/${member.memberId}`}
+                          to={paths.member(member.memberId)}
                           className="min-w-0 font-bold break-words text-text no-underline after:absolute after:inset-0 hover:underline"
                         >
                           {member.name}
@@ -249,7 +250,7 @@ const MembersPage = () => {
             {shown.map((member) => (
               <li key={member.memberId}>
                 <Link
-                  to={`/empresa/membros/${member.memberId}`}
+                  to={paths.member(member.memberId)}
                   className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2"
                 >
                   <Avatar name={member.name} inactive={member.status === "inactive"} />

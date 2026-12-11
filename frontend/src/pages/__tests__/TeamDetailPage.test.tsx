@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import TeamDetailPage from "../TeamDetailPage";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import {
@@ -91,8 +92,8 @@ const setup = async (routes: MockRoute[] = [], access: Partial<MyAccessInfo> = {
   ]);
   const user = userEvent.setup();
   const view = await renderRouteReady(<TeamDetailPage />, {
-    path: "/empresa/equipes/:teamId",
-    initialEntry: "/empresa/equipes/3",
+    path: ROUTE_PATTERNS.team,
+    initialEntry: paths.team(3),
   });
   return { api, user, view };
 };
@@ -258,7 +259,7 @@ describe("TeamDetailPage", () => {
     const change = within(sheet).getByRole("button", { name: "Trocar cargo" });
     expect(change).toBeDisabled();
     expect(change).toHaveAccessibleDescription("Você não pode trocar o seu próprio cargo.");
-    expect(within(sheet).getByRole("link", { name: "Ver pontos" })).toHaveAttribute("href", "/equipes/3/colaboradores/15");
+    expect(within(sheet).getByRole("link", { name: "Ver pontos" })).toHaveAttribute("href", paths.collaboratorPunches(3, 15));
     expect(within(sheet).getByRole("button", { name: "Remover da equipe" })).toBeEnabled();
   });
 

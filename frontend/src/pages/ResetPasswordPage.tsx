@@ -12,6 +12,7 @@ import { PublicLayout } from "../components/PublicLayout";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
 import { useConnectivity } from "../hooks/useConnectivity";
+import { paths } from "../routes/paths";
 import { fieldErrorsOf, hasErrorCode, toErrorMessage } from "../Services/apiClient";
 import { PASSWORD_MIN_LENGTH, invalidFields } from "../utils/validation";
 import type { FieldErrors } from "../utils/validation";
@@ -33,7 +34,7 @@ const readTokenFromHash = (): string | null => {
 type View = "form" | "success" | "invalid";
 
 /**
- * Redefinir senha (`/redefinir-senha#token=…`, components.md §17.10; US2, research R-06): lê o
+ * Redefinir senha (`/reset-password#token=…`, components.md §17.10; US2, research R-06): lê o
  * token do fragmento e o tira da URL ao montar (`history.replaceState`); o token só segue no corpo
  * do `POST /api/auth/password/reset`. Sem token ou `400 password_reset_invalid` → "Este link não
  * vale mais". Chunk fora do precache (só funciona com conexão).
@@ -117,7 +118,7 @@ const ResetPasswordPage = () => {
           </span>
           <PageHeader key="success" title={t("cadastro:reset.successTitle")} centered className="mb-0" />
           <p className="text-body text-text">{t("cadastro:reset.successText")}</p>
-          <Link to="/entrar" replace className={buttonClasses({ fullWidth: true, className: "mt-2" })}>
+          <Link to={paths.login()} replace className={buttonClasses({ fullWidth: true, className: "mt-2" })}>
             {t("cadastro:reset.signIn")}
           </Link>
         </div>
@@ -131,10 +132,10 @@ const ResetPasswordPage = () => {
           </span>
           <PageHeader key="invalid" title={t("cadastro:reset.invalidTitle")} centered className="mb-0" />
           <p className="text-body text-text">{t("cadastro:reset.invalidText")}</p>
-          <Link to="/esqueci-senha" replace className={buttonClasses({ fullWidth: true, className: "mt-2" })}>
+          <Link to={paths.forgotPassword()} replace className={buttonClasses({ fullWidth: true, className: "mt-2" })}>
             {t("cadastro:reset.requestNew")}
           </Link>
-          <Link to="/entrar" replace className={buttonClasses({ variant: "tertiary" })}>
+          <Link to={paths.login()} replace className={buttonClasses({ variant: "tertiary" })}>
             {t("cadastro:reset.back")}
           </Link>
         </div>

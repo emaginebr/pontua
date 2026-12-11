@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { Building2, History, TimerOff } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
+import { paths } from "../routes/paths";
 import { cn } from "../utils/cn";
 import { buttonClasses } from "./buttonStyles";
 import { PageHeader } from "./PageHeader";
@@ -53,11 +54,11 @@ export const NoPunchNotice = ({ className }: NoPunchNoticeProps) => {
         />
       </div>
       <div className="mt-1 flex w-full flex-col gap-2 lg:flex-row">
-        <Link to="/historico" className={buttonClasses({ variant: "secondary", fullWidth: true, className: "lg:flex-1" })}>
+        <Link to={paths.history()} className={buttonClasses({ variant: "secondary", fullWidth: true, className: "lg:flex-1" })}>
           <History aria-hidden="true" className="size-5" />
           {t("ponto:noPunch.history")}
         </Link>
-        <Link to="/empresa" className={buttonClasses({ variant: "secondary", fullWidth: true, className: "lg:flex-1" })}>
+        <Link to={paths.company()} className={buttonClasses({ variant: "secondary", fullWidth: true, className: "lg:flex-1" })}>
           <Building2 aria-hidden="true" className="size-5" />
           {t("ponto:noPunch.company")}
         </Link>

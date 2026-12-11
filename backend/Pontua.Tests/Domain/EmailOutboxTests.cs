@@ -151,7 +151,7 @@ public class EmailOutboxTests
             .ThrowsAsync(new EmailDeliveryException("http_503", isTransient: true));
 
         var outcome = await Sut().SendNowAsync(EmailType.PasswordReset, "a@ex.com", null,
-            new Dictionary<string, string> { ["resetUrl"] = "https://pontua.site/redefinir-senha#token=SECRET" });
+            new Dictionary<string, string> { ["resetUrl"] = "https://pontua.site/reset-password#token=SECRET" });
 
         outcome.Sent.Should().BeFalse();
         outcome.ErrorCode.Should().Be("http_503");

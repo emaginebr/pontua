@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TeamsView } from "../TeamsView";
 import CollaboratorPunchesPage from "../../pages/CollaboratorPunchesPage";
+import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { hoursSummary } from "../../test/fixtures";
@@ -67,7 +68,7 @@ const SINGLE_MANAGER: Partial<MyAccessInfo> = {
 const setup = async (
   access: Partial<MyAccessInfo> = OWNER,
   routes: MockRoute[] = [],
-  initialEntry = "/",
+  initialEntry = paths.appTeams(),
   extraRoutes: Array<{ path: string; element: ReactElement }> = [],
 ) => {
   seedSession();
@@ -91,11 +92,16 @@ const setup = async (
       response: jsonResponse([status({ memberId: 40, name: "Paula Dias", pendingPunches: 1 })]),
     },
   ]);
-  const view = await renderRouteReady(<TeamsView />, { path: "/", initialEntry, extraRoutes });
+  const view = await renderRouteReady(<TeamsView />, { path: ROUTE_PATTERNS.app, initialEntry, extraRoutes });
   return { api, view, user: userEvent.setup() };
 };
 
 const location = () => screen.getByTestId("location").textContent ?? "";
+
+/** Aba "Equipes" com a equipe aberta (`/app/teams?team=…`). */
+const teamHref = (team: string | number) => paths.appTeams({ [QUERY.team]: team });
+/** Aba "Equipes" com a lista pedida pelo responsável (`?list=1`). */
+const LIST_HREF = paths.appTeams({ [QUERY.list]: QUERY_VALUES.on });
 
 describe("TeamsView", () => {
   it("responsável vê a lista de equipes com os contadores e \"Sem equipe\" por último, sem violações", async () => {
@@ -108,8 +114,8 @@ describe("TeamsView", () => {
       "Loja Norte: 7 colaboradores, 0 sem marcação hoje, 0 pendências",
       "Sem equipe: 2 membros ativos que não estão em nenhuma equipe, 0 sem marcação hoje, 1 pendência",
     ]);
-    expect(cards[2]).toHaveAttribute("href", "/?equipe=sem-equipe");
-    expect(screen.getByRole("link", { name: "Gerenciar equipes" })).toHaveAttribute("href", "/empresa/equipes");
+    expect(cards[2]).toHaveAttribute("href", teamHref(QUERY_VALUES.noTeam));
+    expect(screen.getByRole("link", { name: "Gerenciar equipes" })).toHaveAttribute("href", paths.teams());
     expect(api.requestsTo("/api/companies/3/teams/overview", "GET")).toHaveLength(1);
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -121,12 +127,12 @@ describe("TeamsView", () => {
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Loja Centro" });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(location()).toBe("/?equipe=3");
+    expect(location()).toBe(teamHref(3));
     expect(await screen.findByText("5 colaboradores · 1 sem marcação hoje · 1 pendência")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Equipes" }));
     const card = await screen.findByRole("link", { name: /^Loja Centro:/ });
-    expect(location()).toBe("/");
+    expect(location()).toBe(paths.appTeams());
     await waitFor(() => expect(card).toHaveFocus());
   });
 
@@ -138,11 +144,11 @@ describe("TeamsView", () => {
     const rows = within(list).getAllByRole("link");
     expect(rows).toHaveLength(5);
     expect(rows[0]).toHaveAccessibleName("Bia Souza, Atendente, Em jornada, 2 marcações hoje, 1 pendência");
-    expect(rows[0]).toHaveAttribute("href", "/equipes/3/colaboradores/21");
+    expect(rows[0]).toHaveAttribute("href", paths.collaboratorPunches(3, 21));
     expect(rows[1]).toHaveAccessibleName("Carla Mendes, você, Atendente, gerente, Em jornada, 2 marcações hoje");
     expect(rows[4]).toHaveAccessibleName("Ricardo Campos, Diretoria, Não registra ponto");
     expect(screen.queryByRole("button", { name: "Equipes" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Gerenciar equipe" })).toHaveAttribute("href", "/empresa/equipes/3");
+    expect(screen.getByRole("link", { name: "Gerenciar equipe" })).toHaveAttribute("href", paths.team(3));
     expect(api.requestsTo("/api/companies/3/teams/overview", "GET")).toHaveLength(0);
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -158,8 +164,8 @@ describe("TeamsView", () => {
     expect(screen.queryByRole("link", { name: "Todas as equipes" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Equipes" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Equipes" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Gerenciar equipe" })).toHaveAttribute("href", "/empresa/equipes/3");
-    expect(location()).toBe("/");
+    expect(screen.getByRole("link", { name: "Gerenciar equipe" })).toHaveAttribute("href", paths.team(3));
+    expect(location()).toBe(paths.appTeams());
     expect(api.requestsTo("/api/companies/3/teams/3/collaborators", "GET")).toHaveLength(1);
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -170,7 +176,7 @@ describe("TeamsView", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Loja Centro" })).toBeInTheDocument();
     await screen.findByRole("list", { name: "Loja Centro" });
     const allTeams = screen.getByRole("link", { name: "Todas as equipes" });
-    expect(allTeams).toHaveAttribute("href", "/?lista=1");
+    expect(allTeams).toHaveAttribute("href", LIST_HREF);
     expect(screen.queryByRole("button", { name: "Equipes" })).not.toBeInTheDocument();
     expect(await axeInAct(view.container)).toHaveNoViolations();
 
@@ -181,7 +187,7 @@ describe("TeamsView", () => {
       "Loja Centro: 12 colaboradores, 2 sem marcação hoje, 5 pendências",
       "Sem equipe: 2 membros ativos que não estão em nenhuma equipe, 0 sem marcação hoje, 1 pendência",
     ]);
-    expect(location()).toBe("/?lista=1");
+    expect(location()).toBe(LIST_HREF);
     // A lista pedida fica: não volta sozinha ao resumo direto
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Equipes" })).toBeInTheDocument());
     expect(screen.queryByRole("heading", { level: 2, name: "Loja Centro" })).not.toBeInTheDocument();
@@ -189,10 +195,10 @@ describe("TeamsView", () => {
     // Abrir "Sem equipe" e voltar mantém a lista
     await user.click(cards[1] as HTMLElement);
     expect(await screen.findByRole("heading", { level: 2, name: "Sem equipe" })).toBeInTheDocument();
-    expect(location()).toBe("/?lista=1&equipe=sem-equipe");
+    expect(location()).toBe(`${LIST_HREF}&${QUERY.team}=${QUERY_VALUES.noTeam}`);
     await user.click(screen.getByRole("button", { name: "Equipes" }));
     expect(await screen.findByRole("list", { name: "Equipes" })).toBeInTheDocument();
-    expect(location()).toBe("/?lista=1");
+    expect(location()).toBe(LIST_HREF);
   });
 
   it("responsável numa empresa sem equipes abre direto no resumo \"Colaboradores\", sem cartões e sem \"Todas as equipes\", sem violações", async () => {
@@ -202,7 +208,7 @@ describe("TeamsView", () => {
     const list = await screen.findByRole("list", { name: "Colaboradores" });
     const rows = within(list).getAllByRole("link");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveAttribute("href", "/equipes/sem-equipe/colaboradores/40");
+    expect(rows[0]).toHaveAttribute("href", paths.collaboratorPunches(QUERY_VALUES.noTeam, 40));
     expect(await screen.findByText("1 colaborador · 0 sem marcação hoje · 1 pendência")).toBeInTheDocument();
     // Abrir direto não rouba o foco
     expect(heading).not.toHaveFocus();
@@ -213,8 +219,8 @@ describe("TeamsView", () => {
     expect(screen.queryByRole("button", { name: "Equipes" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Gerenciar equipe" })).not.toBeInTheDocument();
     // Atalho discreto para criar a primeira equipe
-    expect(screen.getByRole("link", { name: "Criar equipes" })).toHaveAttribute("href", "/empresa/equipes");
-    expect(location()).toBe("/");
+    expect(screen.getByRole("link", { name: "Criar equipes" })).toHaveAttribute("href", paths.teams());
+    expect(location()).toBe(paths.appTeams());
     expect(api.requestsTo("/api/companies/3/teams/unassigned/collaborators", "GET")).toHaveLength(1);
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -233,18 +239,18 @@ describe("TeamsView", () => {
         { method: "GET", url: "/api/companies/3/members/40/summary", response: jsonResponse(hoursSummary()) },
         { method: "GET", url: "/api/companies/3/approvals", response: jsonResponse([]) },
       ],
-      "/",
-      [{ path: "/equipes/:teamId/colaboradores/:memberId", element: <CollaboratorPunchesPage /> }],
+      paths.appTeams(),
+      [{ path: ROUTE_PATTERNS.collaboratorPunches, element: <CollaboratorPunchesPage /> }],
     );
 
     const list = await screen.findByRole("list", { name: "Colaboradores" });
     await user.click(within(list).getByRole("link", { name: /^Paula Dias/ }));
 
     expect(await screen.findByRole("heading", { level: 1, name: /^Paula Dias/ })).toBeInTheDocument();
-    expect(location()).toBe("/equipes/sem-equipe/colaboradores/40");
+    expect(location()).toBe(paths.collaboratorPunches(QUERY_VALUES.noTeam, 40));
     // O "voltar" não fala em "Sem equipe" quando a empresa não tem equipes
     const back = screen.getByRole("link", { name: "Colaboradores" });
-    expect(back).toHaveAttribute("href", "/?aba=equipes&equipe=sem-equipe");
+    expect(back).toHaveAttribute("href", teamHref(QUERY_VALUES.noTeam));
     expect(screen.queryByText(/Sem equipe/)).not.toBeInTheDocument();
 
     await user.click(back);
@@ -279,13 +285,14 @@ describe("TeamsView", () => {
     await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(1));
     expect(within(list).getByText("João Lima")).toBeInTheDocument();
     expect(screen.getByText("1 colaborador encontrado com “joao”")).toBeInTheDocument();
-    expect(location()).toContain("busca=joao");
+    expect(location()).toContain(`${QUERY.q}=joao`);
 
     await user.click(screen.getByRole("button", { name: "Limpar busca" }));
     const missing = screen.getByRole("radio", { name: "Sem marcação (1)" });
     expect(screen.getByRole("radio", { name: "Todos (5)" })).toHaveAttribute("aria-checked", "true");
     await user.click(missing);
     expect(missing).toHaveAttribute("aria-checked", "true");
+    expect(location()).toContain(`${QUERY.status}=no-punch`);
     await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(1));
     expect(within(list).getByText("Diego Ramos")).toBeInTheDocument();
 
@@ -296,11 +303,11 @@ describe("TeamsView", () => {
   });
 
   it("responsável abre \"Sem equipe\" pela URL", async () => {
-    await setup(OWNER, [], "/?equipe=sem-equipe");
+    await setup(OWNER, [], teamHref(QUERY_VALUES.noTeam));
 
     expect(await screen.findByRole("heading", { level: 2, name: "Sem equipe" })).toBeInTheDocument();
     const list = await screen.findByRole("list", { name: "Sem equipe" });
-    expect(within(list).getByRole("link")).toHaveAttribute("href", "/equipes/sem-equipe/colaboradores/40");
+    expect(within(list).getByRole("link")).toHaveAttribute("href", paths.collaboratorPunches(QUERY_VALUES.noTeam, 40));
     expect(screen.queryByRole("link", { name: "Gerenciar equipe" })).not.toBeInTheDocument();
   });
 
@@ -310,7 +317,7 @@ describe("TeamsView", () => {
     ]);
 
     const notice = await screen.findByRole("region", { name: "Os gestores por cargo foram substituídos por equipes." });
-    expect(within(notice).getByRole("link", { name: "Criar equipes" })).toHaveAttribute("href", "/empresa/equipes");
+    expect(within(notice).getByRole("link", { name: "Criar equipes" })).toHaveAttribute("href", paths.teams());
     await user.click(within(notice).getByRole("button", { name: "Dispensar aviso" }));
 
     expect(await screen.findByText("Aviso dispensado")).toBeInTheDocument();

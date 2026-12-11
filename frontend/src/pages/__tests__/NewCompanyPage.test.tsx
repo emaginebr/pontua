@@ -11,6 +11,7 @@ import {
   seedSession,
 } from "../../test/renderWithProviders";
 import { readPlanIntent, savePlanIntent } from "../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const CREATED = companyInfo({ companyId: 9, name: "Padaria Sol" });
 
@@ -18,11 +19,11 @@ const setup = async () => {
   seedSession();
   const api = mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
   const view = await renderRouteReady(<NewCompanyPage />, {
-    path: "/empresas/nova",
+    path: ROUTE_PATTERNS.companyNew,
     extraRoutes: [
-      { path: "/", element: <p>Tela de ponto</p> },
-      { path: "/bem-vindo", element: <p>Bem-vindo</p> },
-      { path: "/empresa/plano", element: <p>Página do plano</p> },
+      { path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> },
+      { path: ROUTE_PATTERNS.welcome, element: <p>Bem-vindo</p> },
+      { path: ROUTE_PATTERNS.planChange, element: <p>Página do plano</p> },
     ],
   });
   api.use(
@@ -38,7 +39,7 @@ describe("NewCompanyPage", () => {
   it("sem plano escolhido: cria a empresa e abre o app (comportamento atual)", async () => {
     const { user } = await setup();
 
-    expect(screen.getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/bem-vindo");
+    expect(screen.getByRole("link", { name: "Voltar" })).toHaveAttribute("href", paths.welcome());
     await user.type(screen.getByLabelText("Nome da empresa"), "Padaria Sol");
     await user.click(screen.getByRole("button", { name: "Criar empresa" }));
 
@@ -71,7 +72,7 @@ describe("NewCompanyPage", () => {
       await user.click(screen.getByRole("button", { name: "Criar empresa e continuar" }));
 
       expect(await screen.findByText("Página do plano")).toBeInTheDocument();
-      expect(screen.getByTestId("location")).toHaveTextContent("/empresa/plano?contratar=team&periodo=mensal&origem=cadastro");
+      expect(screen.getByTestId("location")).toHaveTextContent("/company/plan/change?plan=team&period=monthly&origin=signup");
       expect(readPlanIntent()).toMatchObject({ plan: "team", period: "monthly", companyId: 9 });
       expect(api.requestsTo("/api/companies", "POST")).toHaveLength(1);
     });

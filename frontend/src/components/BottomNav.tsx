@@ -17,7 +17,7 @@ export const BottomNav = ({ pendingCount = 0, className }: BottomNavProps) => {
   const { canSupervise, hasClock, hasTeamsView } = useRole();
   const items = visibleNavItems(canSupervise);
   const homeIsClock = homeNavIsClock(hasClock, hasTeamsView);
-  // Pontos do colaborador (`/equipes/…`) deixam "Início" ativo (A-1)
+  // Aba "Equipes" (`/app/teams`) e pontos do colaborador (`/teams/…`) deixam "Início" ativo (A-1)
   const { pathname } = useLocation();
 
   return (

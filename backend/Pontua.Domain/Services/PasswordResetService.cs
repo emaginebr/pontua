@@ -18,7 +18,7 @@ namespace Pontua.Domain.Services;
 
 /// <summary>
 /// Recuperação de senha (007, R-06; ver <see cref="IPasswordResetService"/>). Token de 32 bytes em base64url guardado só
-/// como SHA-256; link <c>{App:FrontendBaseUrl}/redefinir-senha#token=…</c> (fragmento: não vai a logs de proxy). O pedido
+/// como SHA-256; link <c>{App:FrontendBaseUrl}/reset-password#token=…</c> (fragmento: não vai a logs de proxy). O pedido
 /// nunca revela se a conta existe. Logs nunca têm email, token nem link.
 /// </summary>
 public class PasswordResetService : IPasswordResetService
@@ -27,7 +27,7 @@ public class PasswordResetService : IPasswordResetService
     public const int HOURLY_LIMIT = 5;
     public static readonly TimeSpan TOKEN_TTL = TimeSpan.FromHours(1);
     public static readonly TimeSpan HOURLY_WINDOW = TimeSpan.FromHours(1);
-    public const string RESET_PATH = "/redefinir-senha#token=";
+    public const string RESET_PATH = "/reset-password#token=";
 
     private readonly IUserRepository<User> _userRepository;
     private readonly IPasswordResetRepository<PasswordReset> _resetRepository;

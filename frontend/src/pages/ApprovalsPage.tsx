@@ -26,6 +26,7 @@ import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
 import { useTeamOptions } from "../hooks/useTeamOptions";
+import { QUERY, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { PanelType, PendingPanelMember } from "../types/approval";
 import type { PunchInfo } from "../types/punch";
@@ -43,9 +44,9 @@ import { shiftMonth } from "../utils/period";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
 import { JUSTIFICATION_MAX_LENGTH } from "../components/ManualPunchModal";
 
-const TYPE_PARAM = "tipo";
-const POSITION_PARAM = "cargo";
-const TEAM_PARAM = "equipe";
+const TYPE_PARAM = QUERY.type;
+const POSITION_PARAM = QUERY.position;
+const TEAM_PARAM = QUERY.team;
 const TYPES: PanelType[] = ["all", "pending", "missing"];
 
 const isPanelType = (value: string | null): value is PanelType => value !== null && (TYPES as string[]).includes(value);
@@ -69,7 +70,7 @@ interface RejectTarget {
 }
 
 /**
- * Painel de aprovações (`/aprovacoes`, mockup approvals.html; US6, FR-022–FR-024): por dia (mais
+ * Painel de aprovações (`/approvals`, mockup approvals.html; US6, FR-022–FR-024): por dia (mais
  * recente primeiro), membro com cargo, situação e todas as marcações do dia; aprovar/rejeitar por
  * marcação com atualização otimista; gerente não aprova as próprias marcações.
  */
@@ -435,7 +436,7 @@ const ApprovalsPage = () => {
                       )}
                       <div className="border-t border-separator px-2 py-1">
                         <Link
-                          to={`/empresa/membros/${member.memberId}`}
+                          to={paths.member(member.memberId)}
                           className="inline-flex min-h-touch items-center rounded-control px-2 text-body-sm font-semibold text-primary"
                         >
                           {t("aprovacoes:viewMember", { name: member.name })}

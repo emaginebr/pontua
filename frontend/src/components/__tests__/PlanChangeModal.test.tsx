@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PlanPage from "../../pages/PlanPage";
+import { QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { codedErrorResponse, emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { PREVIEW_URL, paymentDetail, paymentInfo, paymentsCapability, planPreview, savedCard } from "../../test/fixtures";
@@ -116,7 +117,7 @@ const setup = async (
     listPreviewRoute,
   ]);
   const user = userEvent.setup();
-  const view = await renderRouteReady(<PlanPage />, { path: "/empresa/plano" });
+  const view = await renderRouteReady(<PlanPage />, { path: paths.plan() });
   await screen.findByRole("heading", { level: 2, name: "Seu plano" });
   return { api, user, view };
 };
@@ -598,8 +599,9 @@ describe("PlanChangeModal — modo boas-vindas (feature 006, §16.5)", () => {
     ]);
     const user = userEvent.setup();
     const view = await renderRouteReady(<PlanPage />, {
-      path: "/empresa/plano",
-      initialEntry: "/empresa/plano?contratar=business&periodo=mensal&origem=cadastro",
+      path: ROUTE_PATTERNS.planChange,
+      initialEntry: paths.planChange({ plan: "business", period: "monthly", origin: QUERY_VALUES.originSignup }),
+      extraRoutes: [{ path: ROUTE_PATTERNS.plan, element: <PlanPage /> }],
     });
     const dialog = await screen.findByRole("dialog", { name: "Contratar o plano Empresa" });
     return { api, user, view, dialog };
@@ -611,7 +613,7 @@ describe("PlanChangeModal — modo boas-vindas (feature 006, §16.5)", () => {
   };
 
   const expectAtHome = async () => {
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(paths.app()));
   };
 
   it("\"Pagar depois\" antes de gerar a cobrança: adia a contratação e vai para o app", async () => {

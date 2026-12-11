@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import TeamsPage from "../TeamsPage";
+import { paths } from "../../routes/paths";
 import { codedErrorResponse, emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import {
@@ -47,7 +48,7 @@ const setup = async (
     { method: "GET", url: "/api/companies/3/teams", response: jsonResponse(list) },
   ]);
   const user = userEvent.setup();
-  const view = await renderRouteReady(<TeamsPage />, { path: "/empresa/equipes", initialEntry: "/empresa/equipes" });
+  const view = await renderRouteReady(<TeamsPage />, { path: paths.teams(), initialEntry: paths.teams() });
   return { api, user, view };
 };
 
@@ -62,7 +63,7 @@ describe("TeamsPage", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(rowOf("Loja Centro")).getByText("12 colaboradores · Gerentes: Carla Mendes e Roberto Alves")).toBeInTheDocument();
     expect(within(rowOf("Eventos")).getByText("Sem gerente")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Loja Centro/ })).toHaveAttribute("href", "/empresa/equipes/3");
+    expect(screen.getByRole("link", { name: /^Loja Centro/ })).toHaveAttribute("href", paths.team(3));
     expect(screen.getByRole("button", { name: "Ações da equipe Loja Centro" })).toBeInTheDocument();
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
@@ -111,7 +112,7 @@ describe("TeamsPage", () => {
       { name: "Produção" },
     ]);
     expect(await screen.findByText("Equipe Produção criada")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Produção/ })).toHaveAttribute("href", "/empresa/equipes/9");
+    expect(screen.getByRole("link", { name: /^Produção/ })).toHaveAttribute("href", paths.team(9));
   });
 
   it("exclui pela confirmação destrutiva (foco em Cancelar) e tira a equipe da lista", async () => {
@@ -148,7 +149,7 @@ describe("TeamsPage", () => {
     expect(await screen.findByRole("heading", { name: "Seu plano não permite criar equipes" })).toBeInTheDocument();
     expect(screen.getByText(/No plano Grátis, todos os colaboradores formam uma equipe só/)).toBeInTheDocument();
     const upgrade = screen.getByRole("link", { name: "Fazer upgrade" });
-    expect(upgrade).toHaveAttribute("href", "/empresa/plano");
+    expect(upgrade).toHaveAttribute("href", paths.plan());
     // De ponta a ponta < 1024 px (o invólucro estica no estado vazio) e automático ≥ 1024 (REVIEW T050, A-1)
     expect(upgrade).toHaveClass("w-full", "lg:w-auto");
     expect(upgrade.parentElement).toHaveClass("self-stretch", "lg:self-center");
@@ -194,7 +195,7 @@ describe("TeamsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Criar equipe" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Seu plano permite até 5 equipes.");
-    expect(within(dialog).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(within(dialog).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
     expect(await axeInAct(dialog)).toHaveNoViolations();
   });
 

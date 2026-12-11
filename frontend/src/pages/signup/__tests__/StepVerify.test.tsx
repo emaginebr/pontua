@@ -6,6 +6,7 @@ import { jsonResponse, mockFetch } from "../../../test/fetchMock";
 import type { MockRoute } from "../../../test/fetchMock";
 import { UNVERIFIED_USER, axeInAct, renderRouteReady, seedSession } from "../../../test/renderWithProviders";
 import { COMPANY_STEP_USER } from "../../../test/signupFixtures";
+import { ROUTE_PATTERNS, paths } from "../../../routes/paths";
 
 const CONFIRM_URL = "/api/auth/email-verification/confirm";
 const SEND_URL = "/api/auth/email-verification/send";
@@ -19,9 +20,9 @@ const setup = async (routes: MockRoute[] = [], state?: unknown) => {
   seedSession(UNVERIFIED_USER);
   const api = mockFetch([...routes, { method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
   const view = await renderRouteReady(<StepVerify />, {
-    path: "/cadastro/verificar",
-    initialEntry: { pathname: "/cadastro/verificar", state },
-    extraRoutes: [{ path: "/cadastro/empresa", element: <p>Passo 3</p> }],
+    path: ROUTE_PATTERNS.signupVerify,
+    initialEntry: { pathname: paths.signupVerify(), state },
+    extraRoutes: [{ path: ROUTE_PATTERNS.signupCompany, element: <p>Passo 3</p> }],
   });
   return { api, view, user: userEvent.setup() };
 };

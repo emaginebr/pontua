@@ -5,6 +5,7 @@ import { Building2, Check, ChevronsUpDown, CloudUpload, Link as LinkIcon } from 
 import { useCompany } from "../hooks/useCompany";
 import { usePunchQueue } from "../hooks/usePunchQueue";
 import { useRole } from "../hooks/useRole";
+import { QUERY_VALUES, paths } from "../routes/paths";
 import type { CompanySummary } from "../types/company";
 import { cn } from "../utils/cn";
 import { notifyError } from "../utils/notify";
@@ -112,7 +113,7 @@ export const CompanySwitcher = ({ className }: CompanySwitcherProps) => {
             </fieldset>
             <div className="flex flex-col gap-2">
               <Link
-                to="/empresas/nova"
+                to={paths.companyNew()}
                 onClick={() => setOpen(false)}
                 className={buttonClasses({ variant: "secondary", fullWidth: true })}
               >
@@ -120,7 +121,7 @@ export const CompanySwitcher = ({ className }: CompanySwitcherProps) => {
                 {t("comum:companySwitcher.createCompany")}
               </Link>
               <Link
-                to="/bem-vindo?convite=1"
+                to={paths.welcome({ invite: QUERY_VALUES.on })}
                 onClick={() => setOpen(false)}
                 className={buttonClasses({ variant: "tertiary", fullWidth: true })}
               >

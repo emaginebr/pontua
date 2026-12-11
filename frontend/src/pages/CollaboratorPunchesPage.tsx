@@ -17,7 +17,6 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { SummaryHeader } from "../components/SummaryHeader";
 import { TextArea } from "../components/TextArea";
-import { UNASSIGNED_KEY } from "../components/TeamsView";
 import { useApprovals } from "../hooks/useApprovals";
 import { useCompany } from "../hooks/useCompany";
 import { useCompanyBlocked } from "../hooks/useCompanyBlocked";
@@ -30,6 +29,7 @@ import { useMembers } from "../hooks/useMembers";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { MemberInfo } from "../types/member";
 import type { DayRecord, PunchDayFilter, PunchInfo } from "../types/punch";
@@ -37,11 +37,12 @@ import { DEFAULT_TIME_ZONE, formatYmdNumeric, formatYmdShort, todayInZone } from
 import { groupDays } from "../utils/dayRows";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
 
-/** Filtro de situação na URL (`?filtro=todas|pendentes|manuais`, contracts/ui-routes.md). */
-export const FILTER_PARAM = "filtro";
-type SituationFilter = "todas" | "pendentes" | "manuais";
-const FILTERS: SituationFilter[] = ["todas", "pendentes", "manuais"];
-const API_FILTER: Record<SituationFilter, PunchDayFilter> = { todas: "all", pendentes: "pending", manuais: "manual" };
+/** Filtro de situação na URL (`?filter=all|pending|manual`, contracts/ui-routes.md). */
+export const FILTER_PARAM = QUERY.filter;
+type SituationFilter = PunchDayFilter;
+const FILTERS: SituationFilter[] = ["all", "pending", "manual"];
+/** Grupo "Sem equipe" no segmento `:teamId` */
+const UNASSIGNED_KEY = QUERY_VALUES.noTeam;
 
 /** Status da API quando outra pessoa já analisou a marcação. */
 const ALREADY_REVIEWED_STATUS = 409;
@@ -81,10 +82,10 @@ const noPunchSince = (member: MemberInfo, today: string): string | null => {
 };
 
 /**
- * Pontos do colaborador (`/equipes/:teamId/colaboradores/:memberId`, components.md §12.12, mockup
+ * Pontos do colaborador (`/teams/:teamId/members/:memberId`, components.md §12.12, mockup
  * collaborator-punches.html; US5, FR-024/FR-025): cabeçalho com nome, cargo, equipe e situação de
  * hoje; `PeriodFilter` (mês, um dia ou intervalo) e situação "Todas · Pendentes · Manuais"
- * (`?filtro=`); totais do período; dias (`DayCard`) com aprovar/rejeitar nas marcações pendentes
+ * (`?filter=`); totais do período; dias (`DayCard`) com aprovar/rejeitar nas marcações pendentes
  * (motivo opcional, 409 tratado, recarga do dia — N-02). O gerente que vê os próprios pontos não
  * aprova; quem hoje não registra ponto ganha o aviso "Não registra ponto".
  */
@@ -117,8 +118,8 @@ const CollaboratorPunchesPage = () => {
   const teamId = typeof teamKey === "number" ? teamKey : null;
 
   const rawFilter = searchParams.get(FILTER_PARAM);
-  const situation: SituationFilter = isSituationFilter(rawFilter) ? rawFilter : "todas";
-  const apiFilter = API_FILTER[situation];
+  const situation: SituationFilter = isSituationFilter(rawFilter) ? rawFilter : "all";
+  const apiFilter: PunchDayFilter = situation;
 
   const [loadingMember, setLoadingMember] = useState(valid);
   const [memberError, setMemberError] = useState<string | null>(null);
@@ -182,13 +183,14 @@ const CollaboratorPunchesPage = () => {
       managedTeams.find((item) => item.teamId === teamId)?.name ??
       overview.find((item) => item.teamId === teamId)?.name ??
       t("equipes:detail.title"));
-  const backTo = `/?aba=equipes&equipe=${isUnassigned ? UNASSIGNED_KEY : String(teamId)}`;
+  // Volta para a aba "Equipes" com a equipe aberta (US3 ajusta `/app` para quem só tem Equipes)
+  const backTo = paths.appTeams({ [QUERY.team]: isUnassigned ? UNASSIGNED_KEY : String(teamId) });
 
   const setFilter = (value: SituationFilter) => {
     setSearchParams(
       (previous) => {
         const params = new URLSearchParams(previous);
-        if (value === "todas") params.delete(FILTER_PARAM);
+        if (value === "all") params.delete(FILTER_PARAM);
         else params.set(FILTER_PARAM, value);
         return params;
       },
@@ -199,7 +201,7 @@ const CollaboratorPunchesPage = () => {
   if (!valid) {
     return (
       <>
-        <PageHeader title={t("equipes:collaborator.title")} backTo="/?aba=equipes" backLabel={t("equipes:title")} />
+        <PageHeader title={t("equipes:collaborator.title")} backTo={paths.appTeams()} backLabel={t("equipes:title")} />
         <ErrorState title={t("equipes:collaborator.notFound")} message={t("equipes:collaborator.notFoundText")} />
       </>
     );
@@ -342,15 +344,15 @@ const CollaboratorPunchesPage = () => {
   );
 
   const showAll = (
-    <Button variant="secondary" size="sm" onClick={() => setFilter("todas")}>
+    <Button variant="secondary" size="sm" onClick={() => setFilter("all")}>
       {t("equipes:collaborator.showAll")}
     </Button>
   );
 
   const emptyState =
-    situation === "pendentes" ? (
+    situation === "pending" ? (
       <EmptyState icon={ClipboardCheck} title={t("equipes:collaborator.emptyPending")} action={showAll} />
-    ) : situation === "manuais" ? (
+    ) : situation === "manual" ? (
       <EmptyState
         icon={PenLine}
         title={t("equipes:collaborator.emptyManual")}

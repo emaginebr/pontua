@@ -4,6 +4,7 @@ import { CompanyBlockedBanner } from "../CompanyBlockedBanner";
 import { PunchButton } from "../PunchButton";
 import { QueueIndicator } from "../QueueIndicator";
 import TeamsPage from "../../pages/TeamsPage";
+import { paths } from "../../routes/paths";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import { paymentInfo, paymentsCapability } from "../../test/fixtures";
 import {
@@ -52,7 +53,7 @@ const blockedOverview: PlanOverview = {
   billingProfileComplete: true,
 };
 
-const setup = async (isOwner: boolean, path = "/empresa") => {
+const setup = async (isOwner: boolean, path = paths.company()) => {
   seedSession();
   const api = mockFetch([
     { method: "GET", url: "/api/companies", response: jsonResponse([companySummary({ isOwner })]) },
@@ -82,8 +83,8 @@ describe("CompanyBlockedBanner (US3)", () => {
         "Renovação do plano Equipe de R$ 39,90 vencida em 03/12/2026. Ninguém registra ponto nem cadastra nada novo até o pagamento.",
       ),
     ).toBeInTheDocument();
-    expect(within(banner).getByRole("link", { name: "Pagar agora" })).toHaveAttribute("href", "/empresa/plano?pagar=1");
-    expect(within(banner).getByRole("link", { name: "Mudar para o Grátis" })).toHaveAttribute("href", "/empresa/plano?gratis=1");
+    expect(within(banner).getByRole("link", { name: "Pagar agora" })).toHaveAttribute("href", "/company/plan/pay");
+    expect(within(banner).getByRole("link", { name: "Mudar para o Grátis" })).toHaveAttribute("href", "/company/plan/change?plan=free");
     expect(await axeInAct(view.container)).toHaveNoViolations();
 
     // Mesma sessão: o aviso volta como `status` (não interrompe de novo)
@@ -103,11 +104,14 @@ describe("CompanyBlockedBanner (US3)", () => {
     expect(api.requestsTo("/api/companies/3/plan", "GET")).toHaveLength(0);
   });
 
-  it("não aparece em /empresa/plano (a cobrança vencida sobe ao topo da página)", async () => {
-    await setup(true, "/empresa/plano");
+  it.each([paths.plan(), paths.planPay()])(
+    "não aparece em %s (a cobrança vencida sobe ao topo da página)",
+    async (path) => {
+      await setup(true, path);
 
-    expect(screen.queryByText("A empresa está bloqueada por falta de pagamento.")).not.toBeInTheDocument();
-  });
+      expect(screen.queryByText("A empresa está bloqueada por falta de pagamento.")).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe("Bloqueio nas telas (US3)", () => {
@@ -162,7 +166,7 @@ describe("Bloqueio nas telas (US3)", () => {
       { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo()) },
       { method: "GET", url: "/api/companies/3/teams", response: jsonResponse([]) },
     ]);
-    await renderRouteReady(<TeamsPage />, { path: "/empresa/equipes" });
+    await renderRouteReady(<TeamsPage />, { path: paths.teams() });
 
     const button = await screen.findByRole("button", { name: "Nova equipe" });
     expect(button).toHaveAttribute("aria-disabled", "true");

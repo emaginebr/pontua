@@ -5,18 +5,19 @@ import WelcomePage from "../WelcomePage";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import { renderRoute, seedSession } from "../../test/renderWithProviders";
 import { attachCompany, markDeferred, savePlanIntent } from "../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const TOKEN = "q3Xy_8-abcdefghijklmnopqrstuvwxyz0123456789";
 
-const renderWelcome = (initialEntry = "/bem-vindo") => {
+const renderWelcome = (initialEntry = paths.welcome()) => {
   seedSession({ name: "Mariana Costa" });
   mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
   return renderRoute(<WelcomePage />, {
-    path: "/bem-vindo",
+    path: ROUTE_PATTERNS.welcome,
     initialEntry,
     extraRoutes: [
-      { path: "/convite/:token", element: <p>Tela do convite</p> },
-      { path: "/empresas/nova", element: <p>Criar empresa</p> },
+      { path: ROUTE_PATTERNS.invite, element: <p>Tela do convite</p> },
+      { path: ROUTE_PATTERNS.companyNew, element: <p>Criar empresa</p> },
     ],
   });
 };
@@ -28,7 +29,7 @@ describe("WelcomePage", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
     expect(screen.getByRole("heading", { level: 1, name: "Olá, Mariana" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Criar empresa/ })).toHaveAttribute("href", "/empresas/nova");
+    expect(screen.getByRole("link", { name: /Criar empresa/ })).toHaveAttribute("href", paths.companyNew());
     expect(screen.getByRole("button", { name: /Tenho um convite/ })).toHaveAttribute("aria-expanded", "false");
     expect(await axe(view.container)).toHaveNoViolations();
   });
@@ -59,16 +60,16 @@ describe("WelcomePage", () => {
     await user.click(screen.getByRole("button", { name: "Abrir convite" }));
 
     expect(await screen.findByText("Tela do convite")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent(`/convite/${TOKEN}`);
+    expect(screen.getByTestId("location")).toHaveTextContent(paths.invite(TOKEN));
   });
 
-  it("com plano escolhido na landing, segue para /contratar (feature 006)", async () => {
+  it("com plano escolhido na landing, segue para /subscribe (feature 006)", async () => {
     savePlanIntent({ plan: "team", period: "monthly" });
     seedSession({ name: "Mariana Costa" });
     mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
     renderRoute(<WelcomePage />, {
-      path: "/bem-vindo",
-      extraRoutes: [{ path: "/contratar", element: <p>Contratação</p> }],
+      path: ROUTE_PATTERNS.welcome,
+      extraRoutes: [{ path: ROUTE_PATTERNS.subscribe, element: <p>Contratação</p> }],
     });
 
     expect(await screen.findByText("Contratação")).toBeInTheDocument();
@@ -85,8 +86,8 @@ describe("WelcomePage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Olá, Mariana" })).toBeInTheDocument();
   });
 
-  it("aceita só o código e abre já expandido com ?convite=1", async () => {
-    renderWelcome("/bem-vindo?convite=1");
+  it("aceita só o código e abre já expandido com ?invite=1", async () => {
+    renderWelcome("/welcome?invite=1");
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Link ou código do convite"), TOKEN);

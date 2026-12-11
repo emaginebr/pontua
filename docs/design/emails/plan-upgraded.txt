@@ -11,7 +11,7 @@ Valor: {{amount}}
 Vigência até: {{validUntil}}
 
 Ver o plano da empresa:
-{{appUrl}}/empresa/plano
+{{appUrl}}/company/plan
 
 Os avisos sobre as próximas cobranças chegam por email, enviados pelo próprio Pontua.
 

@@ -15,6 +15,7 @@ import {
 } from "../../test/renderWithProviders";
 import type { MyAccessInfo } from "../../types/company";
 import type { MemberInfo } from "../../types/member";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 /** Gerente da equipe Suporte (memberId 30), não responsável. */
 const MANAGER = myAccessInfo({ memberId: 30, isOwner: false, managedTeams: [{ teamId: 3, name: "Suporte" }] });
@@ -61,9 +62,9 @@ const setup = async (member: MemberInfo = joao(), routes: MockRoute[] = [], acce
     },
   ]);
   const view = await renderRouteReady(<MemberDetailPage />, {
-    path: "/empresa/membros/:memberId",
-    initialEntry: `/empresa/membros/${member.memberId}`,
-    extraRoutes: [{ path: "/empresa/configuracoes", element: <p>Tela de configurações</p> }],
+    path: ROUTE_PATTERNS.member,
+    initialEntry: paths.member(member.memberId),
+    extraRoutes: [{ path: ROUTE_PATTERNS.settings, element: <p>Tela de configurações</p> }],
   });
   await screen.findByRole("heading", { level: 1, name: member.name });
   return { api, view, user: userEvent.setup() };
@@ -192,7 +193,7 @@ describe("MemberDetailPage", () => {
     expect(within(dialog).getByText(/Transfira a responsabilidade para outro membro/)).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "Transferir responsabilidade" })).toHaveAttribute(
       "href",
-      "/empresa/configuracoes",
+      paths.settings(),
     );
     expect(api.requestsTo("/api/companies/3/members/12/deactivate")).toHaveLength(0);
     // Não há mais ação de gestor por cargo
@@ -236,7 +237,7 @@ describe("MemberDetailPage", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Seu plano permite até 10 colaboradores.");
-    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Reativar João" })).toBeEnabled();
     expect(api.requestsTo("/api/companies/3/members/15/reactivate", "POST")).toHaveLength(1);

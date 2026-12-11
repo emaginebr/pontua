@@ -10,16 +10,17 @@ import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { usePlanIntent } from "../hooks/usePlanIntent";
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { cn } from "../utils/cn";
 import { extractInviteToken } from "../utils/invite";
-import { CONTRACT_ROUTE, isLeadingIntent } from "../utils/planIntent";
+import { isLeadingIntent } from "../utils/planIntent";
 
 const OPTION_CLASSES =
   "flex min-h-[88px] w-full items-start gap-3.5 rounded-card border border-separator bg-surface p-4 text-left text-text shadow-sm hover:bg-surface-2";
 
 /**
- * Sem empresa (`/bem-vindo`, mockup welcome.html; US1-4): "Criar empresa" ou "Tenho um convite"
- * (aceita o link inteiro ou só o código) e o convite de instalação.
+ * Sem empresa (`/welcome`, mockup welcome.html; US1-4): "Criar empresa" ou "Tenho um convite"
+ * (aceita o link inteiro ou só o código; `?invite=1` já abre) e o convite de instalação.
  */
 const WelcomePage = () => {
   const { t } = useTranslation();
@@ -27,7 +28,7 @@ const WelcomePage = () => {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const { companies } = useCompany();
-  const [inviteOpen, setInviteOpen] = useState(searchParams.get("convite") === "1");
+  const [inviteOpen, setInviteOpen] = useState(searchParams.get(QUERY.invite) === QUERY_VALUES.on);
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,7 +40,7 @@ const WelcomePage = () => {
   const hasCompanies = companies.length > 0;
 
   // Feature 006 (R-03): com um plano escolhido na landing, a contratação decide o próximo passo
-  if (isLeadingIntent(intent)) return <Navigate to={CONTRACT_ROUTE} replace />;
+  if (isLeadingIntent(intent)) return <Navigate to={paths.subscribe()} replace />;
 
   const openInvite = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -54,7 +55,7 @@ const WelcomePage = () => {
       inputRef.current?.focus();
       return;
     }
-    navigate(`/convite/${encodeURIComponent(token)}`);
+    navigate(paths.invite(token));
   };
 
   return (
@@ -66,7 +67,7 @@ const WelcomePage = () => {
         className="mb-2"
       />
 
-      <Link to="/empresas/nova" className={OPTION_CLASSES}>
+      <Link to={paths.companyNew()} className={OPTION_CLASSES}>
         <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-primary-soft text-primary">
           <Building2 aria-hidden="true" className="size-6" />
         </span>

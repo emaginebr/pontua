@@ -11,6 +11,7 @@ import {
   seedSession,
 } from "./test/renderWithProviders";
 import { setMatchMedia } from "./test/matchMedia";
+import { paths } from "./routes/paths";
 import type { HoursSummary } from "./types/summary";
 
 const emptySummary: HoursSummary = {
@@ -35,11 +36,11 @@ describe("App (rotas e guards)", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("sem sessão, leva para /entrar", async () => {
-    const { container } = renderApp("/historico");
+  it("sem sessão, leva para /login", async () => {
+    const { container } = renderApp(paths.history());
 
     expect(await screen.findByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/entrar");
+    expect(window.location.pathname).toBe(paths.login());
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -50,39 +51,39 @@ describe("App (rotas e guards)", () => {
       await screen.findByRole("heading", { level: 1, name: "Registre o ponto em dois toques, até sem internet." }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
-    expect(screen.getAllByRole("link", { name: "Entrar" })[0]).toHaveAttribute("href", "/entrar");
+    expect(screen.getAllByRole("link", { name: "Entrar" })[0]).toHaveAttribute("href", paths.login());
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("sem sessão no PWA instalado (standalone), / leva para /entrar", async () => {
+  it("sem sessão no PWA instalado (standalone), / leva para /login", async () => {
     setMatchMedia((query) => query === "(display-mode: standalone)");
 
     renderApp("/");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/entrar");
+    expect(window.location.pathname).toBe(paths.login());
     expect(screen.queryByRole("heading", { name: /Registre o ponto/ })).not.toBeInTheDocument();
   });
 
-  it("sem sessão no iOS instalado (navigator.standalone), / leva para /entrar", async () => {
+  it("sem sessão no iOS instalado (navigator.standalone), / leva para /login", async () => {
     Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
     try {
       renderApp("/");
       expect(await screen.findByRole("heading", { level: 1, name: "Entrar" })).toBeInTheDocument();
-      expect(window.location.pathname).toBe("/entrar");
+      expect(window.location.pathname).toBe(paths.login());
     } finally {
       Reflect.deleteProperty(navigator, "standalone");
     }
   });
 
-  it("sem empresa, leva para /bem-vindo", async () => {
+  it("sem empresa, leva para /welcome", async () => {
     seedSession();
     mockFetch([{ url: "/api/companies", response: jsonResponse([]) }]);
 
     renderApp("/");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Olá, Ana" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/bem-vindo");
+    expect(window.location.pathname).toBe(paths.welcome());
   });
 
   it("com empresa, mostra a casca com o nome da empresa ativa sempre visível", async () => {
@@ -118,7 +119,8 @@ describe("App (rotas e guards)", () => {
 
     // Responsável que registra ponto: tela principal com abas, `h1` "Início" e destino "Início" (§12.1)
     expect(await screen.findByRole("heading", { level: 1, name: "Início" })).toBeInTheDocument();
-    // Com sessão, `/` continua sendo a home autenticada (nunca a landing)
+    // Com sessão, `/` leva à tela inicial autenticada `/app` (nunca a landing)
+    expect(window.location.pathname).toBe(paths.app());
     expect(screen.queryByRole("heading", { name: /Registre o ponto/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Meu ponto" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByRole("link", { name: "Início" }).length).toBeGreaterThan(0);
@@ -146,10 +148,10 @@ describe("App (rotas e guards)", () => {
       { url: "/api/companies/3/summary/me", response: jsonResponse(emptySummary) },
     ]);
 
-    renderApp("/empresa/cargos");
+    renderApp(paths.positions());
 
     expect(await screen.findByRole("heading", { level: 1, name: "Ponto" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe(paths.app());
     // Membro comum: sem abas, primeiro destino continua "Ponto"
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Ponto" }).length).toBeGreaterThan(0);

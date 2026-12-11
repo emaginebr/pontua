@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { paths } from "../../routes/paths";
 import { LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "../../utils/assets";
 import { buttonClasses } from "../buttonStyles";
 import { LANDING_LINK, PLANS_ID, SIGN_IN_ROUTE, SIGN_UP_ROUTE, handleAnchorClick } from "./landingLinks";
@@ -13,7 +14,7 @@ export const LandingHeader = () => {
   return (
     <header className="sticky top-0 z-(--z-nav) border-b border-separator bg-surface">
       <div className="mx-auto flex min-h-16 w-full max-w-content items-center gap-1 pr-3 pl-4 lg:min-h-[72px] lg:gap-2 lg:px-6">
-        <Link to="/" className="mr-auto inline-flex min-h-touch items-center rounded-sm">
+        <Link to={paths.home()} className="mr-auto inline-flex min-h-touch items-center rounded-sm">
           <img
             src={LOGO_SRC}
             alt={t("landing:homeLink")}

@@ -11,6 +11,7 @@ import {
 import { offlineCache } from "../../Services/offlineCache";
 import { emptyResponse, errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import { TEST_USER, UNVERIFIED_USER, seedSession } from "../../test/renderWithProviders";
+import { paths } from "../../routes/paths";
 
 const Probe = () => {
   const { user, isAuthenticated, sessionExpired, login, logout } = useAuth();
@@ -103,7 +104,7 @@ describe("AuthContext", () => {
     seedSession();
     localStorage.setItem(COMPANY_STORAGE_KEY, JSON.stringify({ userId: 7, companyId: 3 }));
     await offlineCache.set(7, "/api/companies", [{ companyId: 3 }]);
-    window.history.replaceState({}, "", "/historico?month=2026-10");
+    window.history.replaceState({}, "", paths.history({ month: "2026-10" }));
     mockFetch([{ url: "/api/auth/me", response: errorResponse(401, "Token expirado.") }]);
     renderAuth();
 
@@ -115,7 +116,7 @@ describe("AuthContext", () => {
     expect(screen.getByTestId("expired")).toHaveTextContent("expirou");
     expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(COMPANY_STORAGE_KEY)).toBeNull();
-    expect(sessionStorage.getItem(RETURN_TO_STORAGE_KEY)).toBe("/historico?month=2026-10");
+    expect(sessionStorage.getItem(RETURN_TO_STORAGE_KEY)).toBe(paths.history({ month: "2026-10" }));
     await waitFor(async () => expect(await offlineCache.get(7, "/api/companies")).toBeUndefined());
   });
 

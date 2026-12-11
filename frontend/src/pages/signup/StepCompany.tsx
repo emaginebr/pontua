@@ -11,6 +11,7 @@ import { TextField } from "../../components/TextField";
 import { useAuth } from "../../hooks/useAuth";
 import { useConnectivity } from "../../hooks/useConnectivity";
 import { useInvitations } from "../../hooks/useInvitations";
+import { paths } from "../../routes/paths";
 import { isApiError, toErrorMessage } from "../../Services/apiClient";
 import { savePendingInvite } from "../../Services/authSession";
 import type { CompanyInfo } from "../../types/company";
@@ -19,10 +20,10 @@ import { attachCompany, readPlanIntent } from "../../utils/planIntent";
 import { SignupLayout } from "./SignupLayout";
 
 /**
- * Passo 3 do assistente (`/cadastro/empresa`, components.md §17.4): o formulário de nova empresa
- * (`CompanyForm`, o mesmo de `/empresas/nova`) e, recolhido abaixo, "Tenho um convite" — aceita o
- * link inteiro (`…/convite/<token>`) ou só o código, confere o convite (`GET /api/invitations/
- * {token}`) e, valendo, encerra o assistente e segue para o aceite (`/convite/:token`).
+ * Passo 3 do assistente (`/signup/company`, components.md §17.4): o formulário de nova empresa
+ * (`CompanyForm`, o mesmo de `/companies/new`) e, recolhido abaixo, "Tenho um convite" — aceita o
+ * link inteiro (`…/invite/<token>`) ou só o código, confere o convite (`GET /api/invitations/
+ * {token}`) e, valendo, encerra o assistente e segue para o aceite (`/invite/:code`).
  */
 const StepCompany = () => {
   const { t } = useTranslation();
@@ -45,7 +46,7 @@ const StepCompany = () => {
     // Sem esperar o `GET me`: o passo 4 já vale; a leitura do servidor confirma em seguida
     updateOnboarding({ step: "plan", companyId: info.companyId });
     void refreshMe().catch(() => undefined);
-    navigate("/cadastro/plano", { replace: true });
+    navigate(paths.signupPlan(), { replace: true });
   };
 
   const openInvite = () => {
@@ -75,7 +76,7 @@ const StepCompany = () => {
       // A tela do convite aceita sozinha o convite pendente (fluxo atual)
       savePendingInvite(token);
       await completeOnboarding();
-      setInviteTarget(`/convite/${encodeURIComponent(token)}`);
+      setInviteTarget(paths.invite(token));
     } catch (err) {
       setChecking(false);
       setInviteError(

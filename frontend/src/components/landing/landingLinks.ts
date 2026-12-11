@@ -1,9 +1,10 @@
 import type { MouseEvent } from "react";
+import { PLANS_ANCHOR, paths } from "../../routes/paths";
 import { prefersReducedMotion } from "../../utils/displayMode";
 
 /** Destinos da landing pública (components.md §14). */
-export const SIGN_UP_ROUTE = "/cadastro";
-export const SIGN_IN_ROUTE = "/entrar";
+export const SIGN_UP_ROUTE = paths.signup();
+export const SIGN_IN_ROUTE = paths.login();
 
 /**
  * Link de texto da landing (cabeçalho e rodapé): alvo de 44 px. Sem `display`, peso nem cor —
@@ -13,10 +14,10 @@ export const LANDING_LINK =
   "min-h-touch items-center rounded-control px-2.5 text-[0.9375rem] no-underline hover:bg-surface-2";
 
 /** Âncora da seção de planos. */
-export const PLANS_ID = "planos";
+export const PLANS_ID = PLANS_ANCHOR;
 
 /**
- * Clique em âncora interna (`#planos`): rola até a seção — suave só sem `prefers-reduced-motion`
+ * Clique em âncora interna (`#plans`): rola até a seção — suave só sem `prefers-reduced-motion`
  * (§14.1) — e leva o foco para ela, para o teclado continuar dali. Sem JS, o `href` resolve.
  */
 export const handleAnchorClick = (event: MouseEvent<HTMLAnchorElement>, id: string): void => {

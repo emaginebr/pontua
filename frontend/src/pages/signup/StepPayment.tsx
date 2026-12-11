@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronLeft, CircleCheck, Info, RefreshCw } from "lucide-react";
 import "../../i18n/cadastro";
 import "../../i18n/pagamento";
+import "../../i18n/plano";
 import { BillingProfileForm } from "../../components/BillingProfileForm";
 import { Button } from "../../components/Button";
 import { buttonClasses } from "../../components/buttonStyles";
@@ -39,7 +40,8 @@ import type { PaymentDetailInfo, PaymentInfo, PaymentInsertInfo, PaymentMethod }
 import type { PlanChangeResult, PlanPreviewInfo } from "../../types/plan";
 import { isInvalidPayment, isPaymentOff } from "../../utils/payment";
 import { formatCents, priceCents } from "../../utils/plan";
-import { isPaidPlanCode, parsePlanParams, planChoiceSearch } from "../../utils/planIntent";
+import { isPaidPlanCode, parsePlanParams, planChoiceQuery } from "../../utils/planIntent";
+import { paths } from "../../routes/paths";
 import type { PlanChoice } from "../../utils/planIntent";
 import { SignupLayout } from "./SignupLayout";
 import { useSignupCompany } from "./useSignupCompany";
@@ -51,7 +53,7 @@ type Section = "profile" | "method" | "card" | "payment" | "confirmed";
 const OFFLINE_HINT_ID = "pagamento-offline";
 
 /**
- * Passo 5 do assistente (`/cadastro/pagamento?plano&periodo`, components.md §17.6): as etapas do
+ * Passo 5 do assistente (`/signup/payment?plan&period`, components.md §17.6): as etapas do
  * `PlanChangeModal` (dados de cobrança, forma de pagamento, instruções com espera) como seções
  * com `h2`, sem "Passo X de Y" interno. "Pagar depois" e "Continuar" (com a cobrança gerada)
  * levam à conclusão; a empresa usa o Grátis até a confirmação.
@@ -190,7 +192,7 @@ const StepPayment = () => {
 
   // Sem plano pago escolhido (URL inválida, sem cobrança gerada): volta à escolha do plano
   if (overview && section !== null && catalogPlan === null) {
-    return <Navigate to="/cadastro/plano" replace />;
+    return <Navigate to={paths.signupPlan()} replace />;
   }
 
   const planName = choice ? (catalogPlan?.name ?? t(`plano:names.${choice.plan}`)) : "";
@@ -210,7 +212,7 @@ const StepPayment = () => {
       // Cartão: o passo 6 mostra a linha "costumam ser confirmados em poucos minutos" (§18.4)
       card: payment?.method === "creditCard" || undefined,
     };
-    navigate("/cadastro/concluir", { state: next });
+    navigate(paths.signupDone(), { state: next });
   };
 
   /** Resposta da contratação: espera (PIX/boleto/cartão em análise) ou confirmado. */
@@ -538,7 +540,7 @@ const StepPayment = () => {
               </p>
               {section !== "payment" && section !== "confirmed" && (
                 <Link
-                  to={`/cadastro/plano?${planChoiceSearch(choice)}`}
+                  to={paths.signupPlan(planChoiceQuery(choice))}
                   className={buttonClasses({ variant: "tertiary", size: "sm" })}
                 >
                   <ChevronLeft aria-hidden="true" className="size-4" />

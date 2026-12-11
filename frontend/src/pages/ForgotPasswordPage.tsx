@@ -12,6 +12,7 @@ import { PublicLayout } from "../components/PublicLayout";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../hooks/useAuth";
 import { useConnectivity } from "../hooks/useConnectivity";
+import { paths } from "../routes/paths";
 import { NETWORK_ERROR_STATUS, isApiError, toErrorMessage } from "../Services/apiClient";
 import { isValidEmail } from "../utils/validation";
 
@@ -30,7 +31,7 @@ const readEmail = (state: unknown): string => {
 type FormNotice = { kind: "tooMany"; minutes: number } | { kind: "error"; message: string } | null;
 
 /**
- * Esqueci minha senha (`/esqueci-senha`, components.md §17.9; US2, FR-017): pede o link de
+ * Esqueci minha senha (`/forgot-password`, components.md §17.9; US2, FR-017): pede o link de
  * redefinição. A API responde sempre `202` (exista ou não a conta), então a tela "Confira seu
  * email" é a mesma para qualquer email. Chunk fora do precache (só funciona com conexão).
  */
@@ -113,7 +114,7 @@ const ForgotPasswordPage = () => {
   const offlineId = "esqueci-offline";
   const backLink = (variant: "secondary" | "tertiary") => (
     <Link
-      to="/entrar"
+      to={paths.login()}
       state={sentTo || email.trim() ? { email: sentTo ?? email.trim() } : undefined}
       className={buttonClasses({ variant, fullWidth: true })}
     >

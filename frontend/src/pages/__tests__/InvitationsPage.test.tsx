@@ -17,6 +17,7 @@ import type { InvitationInfo } from "../../types/invitation";
 import type { CompanyPlanSummary } from "../../types/plan";
 import type { PositionInfo } from "../../types/position";
 import type { TeamInfo } from "../../types/team";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const URL_ATENDENTE = "https://pontua.site/convite/q3Xy_8-abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -56,7 +57,7 @@ const setup = async (
     { method: "GET", url: "/api/companies/3/positions", response: jsonResponse(positions) },
   ]);
   const user = userEvent.setup();
-  const view = await renderRouteReady(<InvitationsPage />, { path: "/empresa/convites", initialEntry: "/empresa/convites" });
+  const view = await renderRouteReady(<InvitationsPage />, { path: ROUTE_PATTERNS.invitations, initialEntry: paths.invitations() });
   return { api, user, view };
 };
 
@@ -245,7 +246,7 @@ describe("InvitationsPage", () => {
       "Sem vagas: 8 colaboradores e 2 vagas em convites ocupam o limite de 10.",
     );
     const upgrade = screen.getByRole("link", { name: "Fazer upgrade" });
-    expect(upgrade).toHaveAttribute("href", "/empresa/plano");
+    expect(upgrade).toHaveAttribute("href", paths.plan());
     // Motivo e upgrade na mesma coluna do botão bloqueado, no cabeçalho (A-4)
     const header = button.closest("header") as HTMLElement;
     expect(within(header).getByText(/^Sem vagas:/)).toBeInTheDocument();

@@ -22,7 +22,12 @@ import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
+import { QUERY_VALUES, paths } from "../routes/paths";
 import { isApiError, isPlanLimitError, isPositionArchivedError, toErrorMessage } from "../Services/apiClient";
+
+/** Lista de cargos e a aba "Arquivados" (`?status=archived`). */
+const POSITIONS_PATH = paths.positions();
+const ARCHIVED_POSITIONS_PATH = paths.positions({ status: QUERY_VALUES.archived });
 import type { PositionInfo } from "../types/position";
 import type { NoPunchScheduleInput, ScheduleInfo } from "../types/schedule";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, isValidYmd, todayInZone } from "../utils/dateTime";
@@ -53,7 +58,7 @@ const NO_PUNCH_FROM_ID = "cargo-sem-ponto-vigencia";
 const recordsPunches = (version: ScheduleInfo | null | undefined): boolean => version?.recordsPunches !== false;
 
 /**
- * Editor de cargo e jornada (`/empresa/cargos/novo` e `/empresa/cargos/:positionId`, mockup
+ * Editor de cargo e jornada (`/company/positions/new` e `/company/positions/:positionId`, mockup
  * position-editor.html; US3, FR-018): nome, jornada semanal/diária, vigência, histórico de
  * versões e exclusão com explicação de 422/409. Feature 003 (FR-001/FR-004): interruptor
  * "Não registra ponto" — ligado, a jornada sai do DOM e só a data de vigência é enviada
@@ -239,7 +244,7 @@ const PositionEditorPage = () => {
         else if (mustSaveSchedule) await saveSchedule(positionId, toScheduleInput(draft));
         notifySuccess(t("cargos:saved", { name: name.trim() }));
       }
-      navigate("/empresa/cargos");
+      navigate(POSITIONS_PATH);
     } catch (err) {
       // Adendo de cargos: sem vaga no plano (corrida com outra aba) → recusa em linha com upgrade
       if (isPlanLimitError(err)) {
@@ -287,7 +292,7 @@ const PositionEditorPage = () => {
   /** Arquivado ou excluído: volta para a lista (aba Ativos; o `h1` dela recebe o foco). */
   const leaveToList = (archivedTab = false) => {
     void reloadActiveCompany();
-    navigate(archivedTab ? "/empresa/cargos?situacao=arquivados" : "/empresa/cargos");
+    navigate(archivedTab ? ARCHIVED_POSITIONS_PATH : POSITIONS_PATH);
   };
 
   const handleUnarchive = async () => {
@@ -361,7 +366,7 @@ const PositionEditorPage = () => {
   if (invalidId) {
     return (
       <>
-        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
+        <PageHeader title={t("cargos:editorTitle")} backTo={POSITIONS_PATH} backLabel={t("cargos:title")} />
         <ErrorState title={t("cargos:notFound")} message={t("cargos:notFoundText")} />
       </>
     );
@@ -370,7 +375,7 @@ const PositionEditorPage = () => {
   if (!isNew && loadingPosition && !position) {
     return (
       <>
-        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
+        <PageHeader title={t("cargos:editorTitle")} backTo={POSITIONS_PATH} backLabel={t("cargos:title")} />
         <LoadingState lines={8} />
       </>
     );
@@ -379,7 +384,7 @@ const PositionEditorPage = () => {
   if (!isNew && loadError && !position) {
     return (
       <>
-        <PageHeader title={t("cargos:editorTitle")} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
+        <PageHeader title={t("cargos:editorTitle")} backTo={POSITIONS_PATH} backLabel={t("cargos:title")} />
         <ErrorState message={loadError} onRetry={() => void load()} retrying={loadingPosition} />
       </>
     );
@@ -392,7 +397,7 @@ const PositionEditorPage = () => {
         <PageHeader
           title={position.name}
           subtitle={<ArchivedBadge />}
-          backTo="/empresa/cargos?situacao=arquivados"
+          backTo={ARCHIVED_POSITIONS_PATH}
           backLabel={t("cargos:title")}
         />
         <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} className="mb-4" />
@@ -440,7 +445,7 @@ const PositionEditorPage = () => {
 
   return (
     <>
-      <PageHeader title={title} backTo="/empresa/cargos" backLabel={t("cargos:title")} />
+      <PageHeader title={title} backTo={POSITIONS_PATH} backLabel={t("cargos:title")} />
       {!isNew && <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} className="mb-4" />}
       {createAtLimit && maxPositions !== null && (
         <PlanLimitError
@@ -636,7 +641,7 @@ const PositionEditorPage = () => {
                     {t("cargos:manage.hasMembers", { count: membersCount })}
                   </p>
                   <Link
-                    to="/empresa/membros"
+                    to={paths.members()}
                     className="inline-flex min-h-touch items-center gap-1.5 self-start text-body-sm font-[650] text-primary underline underline-offset-2"
                   >
                     <Users aria-hidden="true" className="size-4 shrink-0" />

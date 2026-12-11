@@ -1,5 +1,6 @@
 import { Building2, ClipboardCheck, Clock, History, House, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { COLLABORATOR_PUNCHES_PREFIX, isPathUnder, paths } from "../routes/paths";
 
 /** Destino da navegação principal (research R-10, contracts/ui-routes.md). */
 export interface NavItem {
@@ -10,38 +11,43 @@ export interface NavItem {
   supervisorsOnly: boolean;
   /**
    * Só no menu lateral (≥ 1024 px): a barra inferior fica com no máximo 4 destinos; no celular
-   * "Equipes" é acessado pelo hub `/empresa` (components.md §12.1)
+   * "Equipes" é acessado pelo hub `/company` (components.md §12.1)
    */
   sideOnly: boolean;
   /** Ativo só na rota exata */
   end: boolean;
   /**
-   * Outras áreas em que o destino também fica ativo (prefixos). Ex.: os pontos do colaborador
-   * (`/equipes/...`) são abertos pela aba "Equipes" da tela principal, então "Início" fica ativo
-   * (REVIEW T065, A-1)
+   * Outras áreas em que o destino também fica ativo (prefixos). Ex.: a aba "Equipes" (`/app/teams`)
+   * e os pontos do colaborador (`/teams/...`), abertos por ela, deixam "Início" ativo
+   * (REVIEW T065, A-1; feature 009 R-04)
    */
   activeAlso?: string[];
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: "clock", to: "/", icon: Clock, supervisorsOnly: false, sideOnly: false, end: true, activeAlso: ["/equipes"] },
-  { key: "history", to: "/historico", icon: History, supervisorsOnly: false, sideOnly: false, end: false },
-  { key: "approvals", to: "/aprovacoes", icon: ClipboardCheck, supervisorsOnly: true, sideOnly: false, end: false },
-  { key: "teams", to: "/empresa/equipes", icon: Users, supervisorsOnly: true, sideOnly: true, end: false },
-  { key: "company", to: "/empresa", icon: Building2, supervisorsOnly: false, sideOnly: false, end: false },
+  {
+    key: "clock",
+    to: paths.app(),
+    icon: Clock,
+    supervisorsOnly: false,
+    sideOnly: false,
+    end: true,
+    activeAlso: [paths.app(), COLLABORATOR_PUNCHES_PREFIX],
+  },
+  { key: "history", to: paths.history(), icon: History, supervisorsOnly: false, sideOnly: false, end: false },
+  { key: "approvals", to: paths.approvals(), icon: ClipboardCheck, supervisorsOnly: true, sideOnly: false, end: false },
+  { key: "teams", to: paths.teams(), icon: Users, supervisorsOnly: true, sideOnly: true, end: false },
+  { key: "company", to: paths.company(), icon: Building2, supervisorsOnly: false, sideOnly: false, end: false },
 ];
 
-/** `pathname` é `base` ou fica abaixo dele. */
-const isUnder = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`);
-
 /**
- * Destino ativo na rota atual. `side` = menu lateral, onde "Equipes" (`/empresa/equipes…`) tem
+ * Destino ativo na rota atual. `side` = menu lateral, onde "Equipes" (`/company/teams…`) tem
  * destino próprio e "Empresa" deixa de ficar ativo ali; na barra inferior "Empresa" cobre as duas.
  */
 export const isNavItemActive = (item: NavItem, pathname: string, side: boolean): boolean => {
-  const own = item.end ? pathname === item.to : isUnder(pathname, item.to);
+  const own = item.end ? pathname === item.to : isPathUnder(pathname, item.to);
   const also = (item.activeAlso ?? []).some((base) => pathname.startsWith(`${base}/`));
-  if (item.key === "company" && side && isUnder(pathname, "/empresa/equipes")) return false;
+  if (item.key === "company" && side && isPathUnder(pathname, paths.teams())) return false;
   return own || also;
 };
 
@@ -53,7 +59,7 @@ export const visibleNavItems = (canSupervise: boolean, side = false): NavItem[] 
   NAV_ITEMS.filter((item) => (!item.supervisorsOnly || canSupervise) && (side || !item.sideOnly));
 
 /**
- * Primeiro destino (`/`, components.md §12.1): "Ponto" (`Clock`) só para quem registra ponto e
+ * Primeiro destino (`/app`, components.md §12.1): "Ponto" (`Clock`) só para quem registra ponto e
  * não tem visão de equipes; nos outros casos a tela principal é "Início" (`House`).
  */
 export const homeNavIsClock = (hasClock: boolean, hasTeamsView: boolean): boolean => hasClock && !hasTeamsView;

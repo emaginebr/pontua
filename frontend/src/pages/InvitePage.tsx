@@ -12,6 +12,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PublicLayout } from "../components/PublicLayout";
 import { useAuth } from "../hooks/useAuth";
 import { useInvitations } from "../hooks/useInvitations";
+import { QUERY, paths } from "../routes/paths";
 import { isApiError, isPlanLimitError, toErrorMessage } from "../Services/apiClient";
 import { clearPendingInvite, readPendingInvite, savePendingInvite } from "../Services/authSession";
 import type { InvitationPublicInfo } from "../types/invitation";
@@ -52,7 +53,7 @@ const UnavailableInvite = ({ icon: Icon, title, text, caption, tone = "danger" }
       <PageHeader title={title} centered className="mb-0" />
       <p className="max-w-prose text-body-sm text-muted">{text}</p>
       {caption && <p className="text-caption text-muted">{caption}</p>}
-      <Link to="/" className={buttonClasses({ variant: "secondary", fullWidth: true, className: "mt-2" })}>
+      <Link to={paths.app()} className={buttonClasses({ variant: "secondary", fullWidth: true, className: "mt-2" })}>
         {t("convites:public.goToApp")}
       </Link>
     </div>
@@ -60,7 +61,7 @@ const UnavailableInvite = ({ icon: Icon, title, text, caption, tone = "danger" }
 };
 
 /**
- * Convite público (`/convite/:token`, mockup invite.html §1–2; US4, FR-021, research R-12):
+ * Convite público (`/invite/:code`, mockup invite.html §1–2; US4, FR-021, research R-12):
  * mostra empresa, cargo e a equipe (quando houver); sem sessão guarda `pontua:pendingInvite` e leva a criar conta/entrar;
  * depois de autenticar (convite pendente igual a este) aceita sozinho. 409 = já é membro → abre
  * a empresa. Aceite → empresa selecionada e tela de ponto.
@@ -68,7 +69,8 @@ const UnavailableInvite = ({ icon: Icon, title, text, caption, tone = "danger" }
 const InvitePage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { token = "" } = useParams();
+  // `:code` da rota `/invite/:code` (o token do convite)
+  const { code: token = "" } = useParams();
   const { isAuthenticated, user } = useAuth();
   const { getPublic, accept } = useInvitations();
   const [info, setInfo] = useState<InvitationPublicInfo | null>(null);
@@ -118,7 +120,7 @@ const InvitePage = () => {
       const name = outcome.companyName ?? "";
       if (outcome.kind === "accepted") notifySuccess(t("convites:public.welcome", { name }));
       else notifyInfo(t("convites:public.alreadyMember", { name }));
-      navigate("/", { replace: true });
+      navigate(paths.app(), { replace: true });
     } catch (err) {
       setAccepting(false);
       if (isPlanLimitError(err)) {
@@ -269,7 +271,7 @@ const InvitePage = () => {
             <h2 className="text-title-sm text-text">{t("convites:public.createToAccept")}</h2>
             {/* Feature 007 (R-09): assistente em modo convite (passos 1–2, email sugerido pelo convite) */}
             <Link
-              to={{ pathname: "/cadastro", search: `?convite=${encodeURIComponent(token)}` }}
+              to={paths.signup({ [QUERY.invite]: token })}
               className={buttonClasses({ fullWidth: true })}
             >
               <UserPlus aria-hidden="true" className="size-5" />
@@ -277,7 +279,7 @@ const InvitePage = () => {
             </Link>
             <p className="text-center text-body-sm">
               {t("convites:public.haveAccount")}{" "}
-              <Link to="/entrar" className="inline-flex min-h-touch items-center gap-1 font-bold text-primary underline-offset-2 hover:underline">
+              <Link to={paths.login()} className="inline-flex min-h-touch items-center gap-1 font-bold text-primary underline-offset-2 hover:underline">
                 <LogIn aria-hidden="true" className="size-4" />
                 {t("convites:public.login")}
               </Link>

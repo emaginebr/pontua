@@ -14,6 +14,7 @@ import {
 } from "../../test/renderWithProviders";
 import type { CompanySummary } from "../../types/company";
 import { attachCompany, readPlanIntent, savePlanIntent } from "../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 /** Rotas de uma empresa da lista (dados + membro). */
 const companyRoutes = (summary: CompanySummary): MockRoute[] => [
@@ -42,18 +43,18 @@ const setup = (companies: CompanySummary[]) => {
     ...companies.flatMap(companyRoutes),
   ]);
   const view = renderRoute(<ContractPlanPage />, {
-    path: "/contratar",
+    path: ROUTE_PATTERNS.subscribe,
     extraRoutes: [
-      { path: "/", element: <p>Tela de ponto</p> },
-      { path: "/empresas/nova", element: <p>Criar empresa</p> },
-      { path: "/empresa/plano", element: <p>Página do plano</p> },
+      { path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> },
+      { path: ROUTE_PATTERNS.companyNew, element: <p>Criar empresa</p> },
+      { path: ROUTE_PATTERNS.planChange, element: <p>Página do plano</p> },
     ],
   });
   return { api, view, user: userEvent.setup() };
 };
 
-describe("ContractPlanPage (/contratar, feature 006 R-03)", () => {
-  it("sem plano escolhido, volta para /", async () => {
+describe("ContractPlanPage (/subscribe, feature 006 R-03)", () => {
+  it("sem plano escolhido, volta para /app", async () => {
     setup([companySummary()]);
     expect(await screen.findByText("Tela de ponto")).toBeInTheDocument();
   });
@@ -78,7 +79,7 @@ describe("ContractPlanPage (/contratar, feature 006 R-03)", () => {
 
     expect(await screen.findByText("Página do plano")).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent(
-      "/empresa/plano?contratar=business&periodo=anual&origem=cadastro",
+      "/company/plan/change?plan=business&period=yearly&origin=signup",
     );
     expect(readPlanIntent()).toMatchObject({ plan: "business", period: "yearly", companyId: 3 });
   });
@@ -100,7 +101,7 @@ describe("ContractPlanPage (/contratar, feature 006 R-03)", () => {
     const options = within(list).getAllByRole("button");
     expect(options.map((option) => option.textContent)).toEqual(["Café Lua", "Padaria Sol"]);
     expect(within(list).queryByText("Mercado Bom")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Criar outra empresa com este plano" })).toHaveAttribute("href", "/empresas/nova");
+    expect(screen.getByRole("link", { name: "Criar outra empresa com este plano" })).toHaveAttribute("href", paths.companyNew());
     await waitFor(() => expect(heading).toHaveFocus());
     expect(await axeInAct(view.container)).toHaveNoViolations();
 
@@ -109,7 +110,7 @@ describe("ContractPlanPage (/contratar, feature 006 R-03)", () => {
     await user.keyboard("{Enter}");
 
     expect(await screen.findByText("Página do plano")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent("/empresa/plano?contratar=team&periodo=mensal&origem=cadastro");
+    expect(screen.getByTestId("location")).toHaveTextContent("/company/plan/change?plan=team&period=monthly&origin=signup");
     expect(readPlanIntent()?.companyId).toBe(5);
     await waitFor(() => expect(api.requestsTo("/api/companies/5", "GET").length).toBeGreaterThan(0));
   });
@@ -158,8 +159,8 @@ describe("ContractPlanPage (/contratar, feature 006 R-03)", () => {
       { method: "GET", url: "/api/companies/5", response: errorResponse(500, "Erro inesperado.") },
     ]);
     renderRoute(<ContractPlanPage />, {
-      path: "/contratar",
-      extraRoutes: [{ path: "/", element: <p>Tela de ponto</p> }],
+      path: ROUTE_PATTERNS.subscribe,
+      extraRoutes: [{ path: ROUTE_PATTERNS.app, element: <p>Tela de ponto</p> }],
     });
     const user = userEvent.setup();
 

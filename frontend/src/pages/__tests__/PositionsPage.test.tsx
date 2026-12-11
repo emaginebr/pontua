@@ -13,6 +13,7 @@ import {
   seedSession,
 } from "../../test/renderWithProviders";
 import type { PositionInfo } from "../../types/position";
+import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const schedule = {
   scheduleId: 9,
@@ -74,8 +75,8 @@ const setup = async (lists: Lists, routes: MockRoute[] = [], search = "") => {
   ]);
   const user = userEvent.setup();
   const view = await renderRouteReady(<PositionsPage />, {
-    path: "/empresa/cargos",
-    initialEntry: `/empresa/cargos${search}`,
+    path: ROUTE_PATTERNS.positions,
+    initialEntry: `${paths.positions()}${search}`,
   });
   await screen.findByRole("radio", { name: `Arquivados (${lists.archived.length})` });
   return { api, user, view };
@@ -96,29 +97,29 @@ describe("PositionsPage", () => {
     const newButton = screen.getByRole("button", { name: "Novo cargo" });
     expect(newButton).toHaveAttribute("aria-disabled", "true");
     expect(newButton).toHaveAccessibleDescription("Seu plano permite até 3 cargos.");
-    expect(screen.getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(screen.getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
     expect(screen.queryByRole("link", { name: "Novo cargo" })).not.toBeInTheDocument();
 
     expect(screen.getByRole("radiogroup", { name: "Situação dos cargos" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Ativos (3)" })).toBeChecked();
     expect(screen.getByText("Nenhum membro hoje")).toBeInTheDocument();
     // Lista de ativos com `status=active`; aba de arquivados com `status=archived`
-    const paths = api.requestsTo("/api/companies/3/positions", "GET").map((request) => request.path);
-    expect(paths).toEqual(expect.arrayContaining(["/api/companies/3/positions?status=active", "/api/companies/3/positions?status=archived"]));
+    const requested = api.requestsTo("/api/companies/3/positions", "GET").map((request) => request.path);
+    expect(requested).toEqual(expect.arrayContaining(["/api/companies/3/positions?status=active", "/api/companies/3/positions?status=archived"]));
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 
   it("abaixo do limite: 'Novo cargo' é o link de sempre", async () => {
     await setup({ active: ACTIVE.slice(0, 2), archived: [] });
-    expect(screen.getByRole("link", { name: "Novo cargo" })).toHaveAttribute("href", "/empresa/cargos/novo");
+    expect(screen.getByRole("link", { name: "Novo cargo" })).toHaveAttribute("href", paths.positionNew());
     expect(screen.getByRole("group", { name: "Cargos: 2 de 3 usados" })).toBeInTheDocument();
   });
 
-  it("aba Arquivados: aviso, selo, datas e 'Excluir' só no que nunca teve colaborador; URL com ?situacao=arquivados", async () => {
+  it("aba Arquivados: aviso, selo, datas e 'Excluir' só no que nunca teve colaborador; URL com ?status=archived", async () => {
     const { user, view } = await setup({ active: ACTIVE, archived: [PADEIRO, ESTOQUISTA] });
 
     await user.click(screen.getByRole("radio", { name: "Arquivados (2)" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("/empresa/cargos?situacao=arquivados");
+    expect(screen.getByTestId("location")).toHaveTextContent("/company/positions?status=archived");
     expect(
       screen.getByText(
         "Cargos arquivados não contam no limite e não aparecem na escolha de cargo. Desarquivar volta a contar: com 3 de 3 cargos, libere uma vaga ou faça upgrade antes.",
@@ -129,7 +130,7 @@ describe("PositionsPage", () => {
     expect(within(padeiro).getByText("Arquivado")).toBeInTheDocument();
     expect(within(padeiro).getByText(/^Arquivado em 15\/11\/2026 · Seg–Sex/)).toBeInTheDocument();
     expect(within(padeiro).getByText("Já teve colaboradores, por isso não pode ser excluído.")).toBeInTheDocument();
-    expect(within(padeiro).getByRole("link", { name: /Padeiro/ })).toHaveAttribute("href", "/empresa/cargos/12");
+    expect(within(padeiro).getByRole("link", { name: /Padeiro/ })).toHaveAttribute("href", paths.position(12));
     expect(within(padeiro).queryByRole("button", { name: /^Excluir/ })).not.toBeInTheDocument();
 
     const estoquista = cardOf("Estoquista");
@@ -148,14 +149,14 @@ describe("PositionsPage", () => {
           response: codedErrorResponse(422, "Seu plano permite até 3 cargos.", "plan_limit_positions"),
         },
       ],
-      "?situacao=arquivados",
+      "?status=archived",
     );
 
     await user.click(screen.getByRole("button", { name: "Desarquivar o cargo Padeiro" }));
 
     const alert = await within(cardOf("Padeiro")).findByRole("alert");
     expect(alert).toHaveTextContent("Seu plano permite até 3 cargos.");
-    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(within(alert).getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/positions/12/unarchive", "POST")).toHaveLength(1);
     // O outro cartão não mostra a recusa
@@ -177,7 +178,7 @@ describe("PositionsPage", () => {
           },
         },
       ],
-      "?situacao=arquivados",
+      "?status=archived",
     );
 
     await user.click(screen.getByRole("button", { name: "Desarquivar o cargo Padeiro" }));
@@ -197,7 +198,7 @@ describe("PositionsPage", () => {
           response: errorResponse(409, "Este cargo já teve colaboradores e não pode ser excluído. Arquive-o para tirá-lo do limite."),
         },
       ],
-      "?situacao=arquivados",
+      "?status=archived",
     );
 
     await user.click(screen.getByRole("button", { name: "Excluir o cargo Estoquista" }));

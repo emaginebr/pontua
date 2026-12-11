@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useRole } from "../hooks/useRole";
+import { paths } from "../routes/paths";
 import { LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "../utils/assets";
 import { cn } from "../utils/cn";
 import { CompanySwitcher } from "./CompanySwitcher";
@@ -25,8 +26,8 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
   const { canSupervise, hasClock, hasTeamsView } = useRole();
   const items = visibleNavItems(canSupervise, true);
   const homeIsClock = homeNavIsClock(hasClock, hasTeamsView);
-  // Em "Equipes" (`/empresa/equipes…`) só esse destino fica ativo, não também "Empresa"; nos pontos
-  // do colaborador (`/equipes/…`) fica ativo "Início" (A-1)
+  // Em "Equipes" (`/company/teams…`) só esse destino fica ativo, não também "Empresa"; na aba
+  // "Equipes" (`/app/teams`) e nos pontos do colaborador (`/teams/…`) fica ativo "Início" (A-1)
   const { pathname } = useLocation();
 
   return (
@@ -38,7 +39,7 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
         className,
       )}
     >
-      <Link to="/" className="mx-2 mb-3 self-start rounded-control">
+      <Link to={paths.app()} className="mx-2 mb-3 self-start rounded-control">
         <img src={LOGO_SRC} alt={t("comum:appName")} width={LOGO_WIDTH} height={LOGO_HEIGHT} className="h-9 w-auto" />
       </Link>
       <CompanySwitcher className="mb-2 border border-separator" />
@@ -78,7 +79,7 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
       <div className="flex-1" />
       <InstallAppButton variant="nav" />
       <NavLink
-        to="/conta"
+        to={paths.account()}
         className={({ isActive }) =>
           cn(
             "flex min-h-14 items-center gap-2.5 rounded-control border-t border-separator p-2 text-text",

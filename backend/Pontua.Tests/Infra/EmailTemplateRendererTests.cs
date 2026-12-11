@@ -19,14 +19,14 @@ public class EmailTemplateRendererTests
     public static Dictionary<string, string> FullValues(EmailType type) => type switch
     {
         EmailType.VerificationCode => new() { ["firstName"] = "Ana", ["code"] = "482913" },
-        EmailType.PasswordReset => new() { ["firstName"] = "Ana", ["resetUrl"] = APP_URL + "/redefinir-senha#token=abc_DEF-123" },
+        EmailType.PasswordReset => new() { ["firstName"] = "Ana", ["resetUrl"] = APP_URL + "/reset-password#token=abc_DEF-123" },
         EmailType.PasswordResetGoogle => new() { ["firstName"] = "Ana" },
         EmailType.PasswordChanged => new() { ["firstName"] = "Ana", ["changedAt"] = "04/12/2026 às 09:15" },
         EmailType.AccountCreated => new() { ["firstName"] = "Ana" },
         EmailType.Invitation => new()
         {
             ["inviterName"] = "Carlos Lima", ["companyName"] = "Padaria Pão Quente", ["positionName"] = "Atendente",
-            ["teamName"] = "Balcão", ["inviteUrl"] = APP_URL + "/convite/tok123", ["expiresAt"] = "11/12/2026"
+            ["teamName"] = "Balcão", ["inviteUrl"] = APP_URL + "/invite/tok123", ["expiresAt"] = "11/12/2026"
         },
         EmailType.PlanUpgraded => new()
         {
@@ -176,13 +176,13 @@ public class EmailTemplateRendererTests
     public void Render_ShouldEncodeValuesInsideHref()
     {
         var values = FullValues(EmailType.PasswordReset);
-        values["resetUrl"] = APP_URL + "/redefinir-senha#token=a\"b&c";
+        values["resetUrl"] = APP_URL + "/reset-password#token=a\"b&c";
 
         var content = Sut().Render("password-reset", RECIPIENT, values);
 
-        content.Html.Should().Contain("href=\"https://pontua.app/redefinir-senha#token=a&quot;b&amp;c\"")
+        content.Html.Should().Contain("href=\"https://pontua.app/reset-password#token=a&quot;b&amp;c\"")
             .And.NotContain("token=a\"b");
-        content.Text.Should().Contain("https://pontua.app/redefinir-senha#token=a\"b&c");
+        content.Text.Should().Contain("https://pontua.app/reset-password#token=a\"b&c");
     }
 
     [Fact]
@@ -279,8 +279,8 @@ public class EmailTemplateRendererTests
     {
         var content = Sut().Render(type.TemplateName(), RECIPIENT, FullValues(type));
 
-        content.Html.Should().Contain("href=\"https://pontua.app/empresa/plano\"");
-        content.Text.Should().Contain("https://pontua.app/empresa/plano");
+        content.Html.Should().Contain("href=\"https://pontua.app/company/plan\"");
+        content.Text.Should().Contain("https://pontua.app/company/plan");
         foreach (var part in new[] { content.Subject, content.Html, content.Text })
             part.Should().NotContainEquivalentOf("asaas");
     }

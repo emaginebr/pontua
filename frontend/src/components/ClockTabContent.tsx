@@ -7,6 +7,7 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { usePunch } from "../hooks/usePunch";
 import { usePunchQueue } from "../hooks/usePunchQueue";
 import { useServerNow } from "../hooks/useServerNow";
+import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { cn } from "../utils/cn";
 import {
@@ -43,9 +44,9 @@ const PULSE_WINDOW_MINUTES = 10;
 /** Destaque da linha nova. */
 const HIGHLIGHT_MS = 2_000;
 
-/** Atalho do PWA: `/?acao=registrar` abre a confirmação de ponto. */
-export const ACTION_PARAM = "acao";
-export const ACTION_REGISTER = "registrar";
+/** Atalho do PWA: `/app?action=punch` abre a confirmação de ponto. */
+export const ACTION_PARAM = QUERY.action;
+export const ACTION_REGISTER = QUERY_VALUES.actionPunch;
 
 /** Hora prevista (`HH:mm`) em minutos do dia. */
 const minutesOfDay = (value: string | null): number | null => (value ? hhmmToMinutes(value) : null);
@@ -124,7 +125,7 @@ export const ClockTabContent = () => {
     [onReconnected, loadToday, loadWeek],
   );
 
-  // Atalho do PWA: `?acao=registrar` abre a confirmação direto
+  // Atalho do PWA: `?action=punch` abre a confirmação direto
   useEffect(() => {
     if (searchParams.get(ACTION_PARAM) !== ACTION_REGISTER) return;
     if (!companyBlocked) setConfirmOpen(true);
@@ -406,7 +407,7 @@ export const ClockTabContent = () => {
               <h2 id="hoje-titulo" className="text-title-sm text-text">
                 {t("ponto:today.title")}
               </h2>
-              <Link to="/historico" className={buttonClasses({ variant: "tertiary", size: "sm" })}>
+              <Link to={paths.history()} className={buttonClasses({ variant: "tertiary", size: "sm" })}>
                 {t("ponto:today.history")}
               </Link>
             </div>

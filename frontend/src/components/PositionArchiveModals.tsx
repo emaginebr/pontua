@@ -5,6 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Archive, ArchiveRestore, Ban, CircleArrowDown, EyeOff, History, Trash2, TriangleAlert, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { usePositions } from "../hooks/usePositions";
+import { paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { notifySuccess } from "../utils/notify";
 import { ConfirmModal } from "./ConfirmModal";
@@ -45,7 +46,7 @@ const ArchiveRefusal = ({ message }: { message: string }) => {
   return (
     <Notice variant="danger" role="alert">
       <p className="font-semibold">{message}</p>
-      <Link to="/empresa/membros" className={MEMBERS_LINK}>
+      <Link to={paths.members()} className={MEMBERS_LINK}>
         <Users aria-hidden="true" className="size-4 shrink-0" />
         {t("cargos:archive.goMembers")}
       </Link>

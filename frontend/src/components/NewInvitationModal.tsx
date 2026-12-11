@@ -47,7 +47,7 @@ export interface NewInvitationModalProps {
   onOpenChange: (open: boolean) => void;
   /** Equipe fixa (gestão da equipe): campo somente leitura "Equipe" */
   team?: TeamRef | null;
-  /** Equipes da seleção opcional "Equipe" (responsável em `/empresa/convites`) */
+  /** Equipes da seleção opcional "Equipe" (responsável em `/company/invitations`) */
   teamOptions?: TeamRef[];
 }
 

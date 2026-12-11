@@ -5,6 +5,7 @@ import { axe } from "vitest-axe";
 import { PlanLimitError } from "../PlanLimitError";
 import { PlanUsage } from "../PlanUsage";
 import { UpgradeLink } from "../UpgradeLink";
+import { paths } from "../../routes/paths";
 
 const inRouter = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
@@ -51,9 +52,9 @@ describe("PlanUsage", () => {
 });
 
 describe("UpgradeLink", () => {
-  it("responsável: link 'Fazer upgrade' para /empresa/plano, sem violações", async () => {
+  it("responsável: link 'Fazer upgrade' para /company/plan, sem violações", async () => {
     const { container } = inRouter(<UpgradeLink canManage />);
-    expect(screen.getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", "/empresa/plano");
+    expect(screen.getByRole("link", { name: "Fazer upgrade" })).toHaveAttribute("href", paths.plan());
     expect(await axe(container)).toHaveNoViolations();
   });
 

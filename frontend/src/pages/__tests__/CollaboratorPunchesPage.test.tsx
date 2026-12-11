@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CollaboratorPunchesPage from "../CollaboratorPunchesPage";
 import { AppShell } from "../../components/AppShell";
+import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute, RecordedRequest } from "../../test/fetchMock";
 import { YESTERDAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
@@ -19,7 +20,7 @@ import type { MemberInfo } from "../../types/member";
 import type { DayRecord, PunchInfo } from "../../types/punch";
 import type { CollaboratorStatus } from "../../types/team";
 
-const ROUTE = "/equipes/:teamId/colaboradores/:memberId";
+const ROUTE = ROUTE_PATTERNS.collaboratorPunches;
 
 /** Gerente da Loja Centro (memberId 30), não responsável. */
 const MANAGER: Partial<MyAccessInfo> = { memberId: 30, isOwner: false, managedTeams: [{ teamId: 3, name: "Loja Centro" }] };
@@ -95,7 +96,7 @@ const setup = async ({
   access = MANAGER,
   member = bia(),
   collaborators = [collaborator()],
-  initialEntry = `/equipes/3/colaboradores/${member.memberId}`,
+  initialEntry = paths.collaboratorPunches(3, member.memberId),
   routes = [],
   daysFor = (filter) => (filter === "manual" ? [] : [dayWith(pendingExit())]),
   shell = false,
@@ -143,7 +144,7 @@ describe("CollaboratorPunchesPage", () => {
   it("mostra cabeçalho, situação de hoje, totais, filtros e a pendência com aprovar/rejeitar, sem violações", async () => {
     const { view } = await setup();
 
-    expect(screen.getByRole("link", { name: "Loja Centro" })).toHaveAttribute("href", "/?aba=equipes&equipe=3");
+    expect(screen.getByRole("link", { name: "Loja Centro" })).toHaveAttribute("href", paths.appTeams({ [QUERY.team]: 3 }));
     expect(screen.getByText("Atendente · Loja Centro")).toBeInTheDocument();
     expect(await screen.findByText("Em jornada")).toBeInTheDocument();
     // A-3: selo de pendências ao lado da situação de hoje (ícone + texto)
@@ -163,7 +164,7 @@ describe("CollaboratorPunchesPage", () => {
     const home = screen.getAllByRole("link", { name: "Início" });
     expect(home).toHaveLength(2);
     home.forEach((link) => {
-      expect(link).toHaveAttribute("href", "/");
+      expect(link).toHaveAttribute("href", paths.app());
       expect(link).toHaveAttribute("aria-current", "page");
     });
     screen.getAllByRole("link", { name: /^(Histórico|Aprovações|Equipes|Empresa)/ }).forEach((link) => {
@@ -178,16 +179,16 @@ describe("CollaboratorPunchesPage", () => {
     expect(filterOf(punchRequests(api)[0] as RecordedRequest)).toBeNull();
 
     await user.click(screen.getByRole("radio", { name: "Pendentes" }));
-    expect(location()).toContain("filtro=pendentes");
+    expect(location()).toContain(`${QUERY.filter}=pending`);
     await waitFor(() => expect(punchRequests(api).some((request) => filterOf(request) === "pending")).toBe(true));
 
     await user.click(screen.getByRole("radio", { name: "Manuais" }));
-    expect(location()).toContain("filtro=manuais");
+    expect(location()).toContain(`${QUERY.filter}=manual`);
     expect(await screen.findByRole("heading", { name: "Nenhuma marcação manual neste período." })).toBeInTheDocument();
     expect(punchRequests(api).some((request) => filterOf(request) === "manual")).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Ver todas" }));
-    expect(location()).not.toContain("filtro=");
+    expect(location()).not.toContain(`${QUERY.filter}=`);
     expect(screen.getByRole("radio", { name: "Todas" })).toBeChecked();
     expect(await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" })).toBeInTheDocument();
   });
@@ -319,7 +320,7 @@ describe("CollaboratorPunchesPage", () => {
     const { api } = await setup({
       access: {},
       member: bia({ teams: [] }),
-      initialEntry: "/equipes/sem-equipe/colaboradores/21",
+      initialEntry: paths.collaboratorPunches(QUERY_VALUES.noTeam, 21),
       routes: [
         {
           method: "GET",
@@ -334,12 +335,12 @@ describe("CollaboratorPunchesPage", () => {
     });
 
     const back = await screen.findByRole("link", { name: expected });
-    expect(back).toHaveAttribute("href", "/?aba=equipes&equipe=sem-equipe");
+    expect(back).toHaveAttribute("href", paths.appTeams({ [QUERY.team]: QUERY_VALUES.noTeam }));
     expect(screen.getByText(`Atendente · ${expected}`)).toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/teams/overview", "GET")).toHaveLength(1);
   });
 
-  it("\"sem-equipe\" na rota só vale para o responsável", async () => {
+  it("\"no-team\" na rota só vale para o responsável", async () => {
     seedSession();
     mockFetch([
       {
@@ -350,7 +351,7 @@ describe("CollaboratorPunchesPage", () => {
       { method: "GET", url: "/api/companies/3", response: jsonResponse(companyInfo({ myAccess: myAccessInfo(MANAGER) })) },
       { method: "GET", url: "/api/companies/3/members/me", response: jsonResponse(memberInfo({ memberId: 30, isOwner: false })) },
     ]);
-    await renderRouteReady(<CollaboratorPunchesPage />, { path: ROUTE, initialEntry: "/equipes/sem-equipe/colaboradores/21" });
+    await renderRouteReady(<CollaboratorPunchesPage />, { path: ROUTE, initialEntry: paths.collaboratorPunches(QUERY_VALUES.noTeam, 21) });
 
     expect(await screen.findByText("Colaborador não encontrado")).toBeInTheDocument();
   });

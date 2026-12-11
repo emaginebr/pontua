@@ -37,7 +37,7 @@ const readSendFailed = (state: unknown): boolean =>
 type SendNotice = { kind: "sendFailed" } | { kind: "hourly"; minutes: number } | null;
 
 /**
- * Passo 2 do assistente (`/cadastro/verificar`, components.md §17.3): código de 6 dígitos num
+ * Passo 2 do assistente (`/signup/verify`, components.md §17.3): código de 6 dígitos num
  * campo só (`one-time-code`, sem envio automático), email completo, "Reenviar código" com contagem
  * de 60 s (ou `retryAfterSeconds`), "Alterar email" e erros com as tentativas restantes. Validou:
  * o token novo (sem restrição) entra na sessão e o assistente segue.

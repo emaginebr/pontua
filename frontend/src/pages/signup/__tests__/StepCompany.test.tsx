@@ -7,6 +7,7 @@ import type { MockRoute } from "../../../test/fetchMock";
 import { axeInAct, renderRouteReady, seedSession } from "../../../test/renderWithProviders";
 import { COMPANY_STEP_USER, NEW_COMPANY, PLAN_STEP_USER, companyRoutes } from "../../../test/signupFixtures";
 import { readPlanIntent, savePlanIntent } from "../../../utils/planIntent";
+import { ROUTE_PATTERNS, paths } from "../../../routes/paths";
 
 const TOKEN = "k7Qm2xR9vLp4abcdEFGH_ijkl-mnop";
 
@@ -14,10 +15,10 @@ const setup = async (routes: MockRoute[] = []) => {
   seedSession(COMPANY_STEP_USER);
   const api = mockFetch([...routes, { method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
   const view = await renderRouteReady(<StepCompany />, {
-    path: "/cadastro/empresa",
+    path: ROUTE_PATTERNS.signupCompany,
     extraRoutes: [
-      { path: "/cadastro/plano", element: <p>Passo 4</p> },
-      { path: "/convite/:token", element: <p>Tela do convite</p> },
+      { path: ROUTE_PATTERNS.signupPlan, element: <p>Passo 4</p> },
+      { path: ROUTE_PATTERNS.invite, element: <p>Tela do convite</p> },
     ],
   });
   return { api, view, user: userEvent.setup() };
@@ -85,7 +86,7 @@ describe("StepCompany — passo 3 do assistente (§17.4)", () => {
     await user.click(screen.getByRole("button", { name: "Usar convite" }));
 
     expect(await screen.findByText("Tela do convite")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent(`/convite/${TOKEN}`);
+    expect(screen.getByTestId("location")).toHaveTextContent(paths.invite(TOKEN));
     expect(api.requestsTo("/api/auth/onboarding/complete", "POST")).toHaveLength(1);
     expect(sessionStorage.getItem(PENDING_INVITE_STORAGE_KEY)).toBe(TOKEN);
   });
@@ -109,7 +110,7 @@ describe("StepCompany — passo 3 do assistente (§17.4)", () => {
     await user.click(screen.getByRole("button", { name: "Usar convite" }));
 
     expect(screen.getByLabelText("Link ou código do convite")).toHaveAccessibleDescription(
-      "Cole o link inteiro, como pontua.app/convite/k7Qm2xR9vLp4, ou só o código. Não reconhecemos este link. Confira se copiou o link inteiro.",
+      "Cole o link inteiro, como pontua.app/invite/k7Qm2xR9vLp4, ou só o código. Não reconhecemos este link. Confira se copiou o link inteiro.",
     );
     expect(api.requests.filter((request) => request.path.startsWith("/api/invitations"))).toHaveLength(0);
   });
@@ -127,7 +128,7 @@ describe("StepCompany — passo 3 do assistente (§17.4)", () => {
         "Este convite não vale mais. Peça um novo link a quem convidou você ou crie sua empresa acima.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent("/cadastro/empresa");
+    expect(screen.getByTestId("location")).toHaveTextContent(paths.signupCompany());
     expect(api.requestsTo("/api/auth/onboarding/complete")).toHaveLength(0);
   });
 

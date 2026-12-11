@@ -14,7 +14,7 @@ export interface InviteSharing {
   shareSupported: boolean;
 }
 
-/** Compartilhar e copiar links de convite (usado em `/empresa/convites` e na gestão da equipe). */
+/** Compartilhar e copiar links de convite (usado em `/company/invitations` e na gestão da equipe). */
 export const useInviteSharing = (): InviteSharing => {
   const { t } = useTranslation();
   const { activeCompany } = useCompany();

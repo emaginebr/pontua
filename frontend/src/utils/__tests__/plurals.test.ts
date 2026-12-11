@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import i18n from "../../i18n";
+import planoPtBR from "../../i18n/plano.pt-BR.json";
 import ptBR from "../../i18n/pt-BR.json";
 import { durationSpeech } from "../speech";
 
@@ -39,7 +40,8 @@ describe("plurais pt-BR (N-05)", () => {
   });
 
   it("toda chave com `_one` tem `_zero` (pt-BR trata 0 como `one`)", () => {
-    const keys = flatten(ptBR, "", []);
+    // Inclui os textos da tela de plano, fora de `pt-BR.json` (feature 009, R-08)
+    const keys = [...flatten(ptBR, "", []), ...flatten(planoPtBR, "", [])];
     const ones = keys.filter((key) => key.endsWith("_one"));
     expect(ones.length).toBeGreaterThan(0);
     const missingZero = ones.filter((key) => !keys.includes(key.replace(/_one$/, "_zero")));

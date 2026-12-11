@@ -107,3 +107,15 @@ Google Fonts, com fallback do sistema sem internet).
 
 Breakpoint de navegação: os mockups usam *container queries* em 1024 px para mostrar o mesmo
 conteúdo nas duas molduras; no app isso é `@media`/variante `lg:` do Tailwind.
+
+## Feature `009-rotas-por-pagina` (US4, T033)
+
+| Artefato | Finalidade | Tarefa | Origem |
+|---|---|---|---|
+| [`components.md` §20](./components.md#20-formulários-em-página-própria--feature-009) | `FormPageLayout` (cabeçalho com volta para a origem, corpo, barra de ações fixa no celular/em linha no computador, larguras, estados, foco), encaixe no AppShell (BottomNav escondida nas páginas de formulário), o que muda em cada formulário, `StepIndicator`, `PlanChangePage`, `PlanPaymentPage`, `BillingProfilePage`, `PaymentMethodPage`, chaves novas | T033 | ux-designer (`ui-styling`) |
+| [`screens/form-pages-009.html`](./screens/form-pages-009.html) | 15 variantes em 360 e 1280 px | T033 | ux-designer |
+| `screens/mockup.css`, `screens/mockup.js` | Classes `.fp-*`, `.stp-*`, `.ordbar`, `.inv-share` e opção `data-form="1"` (só mockup) | T033 | ux-designer |
+| [`screens/index.html`](./screens/index.html) | Link da tela nova | T033 | ux-designer |
+| [`emails/`](./emails/README.md) | Links dos templates nas rotas novas (`/company/plan`, `/login`, `/forgot-password`), idênticos a `backend/Pontua.Infra/EmailTemplates/` | T048 (parte) | ux-designer |
+
+Nenhum token novo, nenhuma cor nova, nenhum ícone novo.

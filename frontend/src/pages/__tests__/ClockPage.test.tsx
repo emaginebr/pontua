@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 // T058: o conteúdo da antiga `ClockPage` vive em `ClockTabContent`; a regra "sem ponto" está na `HomePage`
 import { ClockTabContent } from "../../components/ClockTabContent";
 import HomePage from "../HomePage";
+import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { punchQueue } from "../../Services/punchQueue";
 import { errorResponse, jsonResponse, mockFetch, networkError } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
@@ -285,7 +286,7 @@ describe("ClockTabContent (conteúdo da tela de ponto)", () => {
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 
-  it("cargo sem ponto hoje: sem relógio, botão e jornada; mostra o aviso e ignora ?acao=registrar, sem violações", async () => {
+  it("cargo sem ponto hoje: sem relógio, botão e jornada; mostra o aviso e ignora ?action=punch, sem violações", async () => {
     seedSession();
     const api = mockFetch([
       {
@@ -303,15 +304,18 @@ describe("ClockTabContent (conteúdo da tela de ponto)", () => {
       { method: "GET", url: "/api/companies/3/punches/me", response: jsonResponse([]) },
       { method: "GET", url: "/api/companies/3/summary/me", response: jsonResponse(weekSummary) },
     ]);
-    const view = await renderRouteReady(<HomePage />, { initialEntry: "/?acao=registrar" });
+    const view = await renderRouteReady(<HomePage />, {
+      path: ROUTE_PATTERNS.app,
+      initialEntry: paths.app({ [QUERY.action]: QUERY_VALUES.actionPunch }),
+    });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Seu cargo não registra ponto" })).toBeInTheDocument();
     expect(screen.getByText("Diretoria")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Registrar ponto/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Marcações de hoje" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver histórico" })).toHaveAttribute("href", "/historico");
-    expect(screen.getByRole("link", { name: "Empresa" })).toHaveAttribute("href", "/empresa");
+    expect(screen.getByRole("link", { name: "Ver histórico" })).toHaveAttribute("href", paths.history());
+    expect(screen.getByRole("link", { name: "Empresa" })).toHaveAttribute("href", paths.company());
     expect(api.requestsTo("/api/companies/3/punches", "POST")).toHaveLength(0);
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });

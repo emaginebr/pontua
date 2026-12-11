@@ -174,7 +174,7 @@ export const paymentOfError = (value: unknown): PaymentDetailInfo | null => {
 
 /**
  * Feature 007 (contracts/api.md): token com `email_verified=false` fora de `api/auth/*` → 403.
- * Os guardas levam a `/cadastro/verificar`.
+ * Os guardas levam a `/signup/verify`.
  */
 export const EMAIL_NOT_VERIFIED = "email_not_verified";
 

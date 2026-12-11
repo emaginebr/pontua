@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import "../i18n/plano";
 import { Ban, Briefcase, CalendarClock, Check, CircleArrowDown, CircleArrowUp, InfinityIcon, LayoutGrid, Percent, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { BillingPeriod, PlanCatalogItem, SubscriptionInfo } from "../types/plan";
@@ -28,7 +29,7 @@ interface PlanCardCommonProps {
   period: BillingPeriod;
 }
 
-/** Cartão do app (`/empresa/plano`): plano atual, troca agendada e ações do responsável. */
+/** Cartão do app (`/company/plan`): plano atual, troca agendada e ações do responsável. */
 export interface AppPlanCardProps extends PlanCardCommonProps {
   variant?: "app";
   subscription: SubscriptionInfo;
@@ -56,7 +57,7 @@ export interface PublicPlanCardProps extends PlanCardCommonProps {
   variant: "public";
   /**
    * Destino do CTA ("Contratar" nos pagos, "Criar conta grátis" no Grátis): `signUpPathForPlan`
-   * (utils/planIntent) — planos pagos levam `?plano&periodo` (006, R-01), o Grátis vai a `/cadastro`
+   * (utils/planIntent) — planos pagos levam `?plan&period` (006, R-01), o Grátis vai a `/signup`
    */
   to: string;
 }

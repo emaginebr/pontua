@@ -26,6 +26,8 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/pages\/signup\/Step\w+\.tsx$/,
   // Recuperação de senha (007, US2)
   /\/src\/pages\/(ForgotPassword|ResetPassword)Page\.tsx$/,
+  // Aceite de convite (009, R-08): consulta e aceita o convite na API, só com conexão
+  /\/src\/pages\/InvitePage\.tsx$/,
 ];
 
 /**
@@ -136,7 +138,7 @@ export default defineConfig(({ mode }) => {
             // guardado pelo cache HTTP. Saiu no adendo de cargos da 004 para manter o teto de 900 KiB.
             "assets/*-latin-ext-*.woff2",
             // Landing pública (`/` sem sessão): só para o visitante com conexão no navegador — o PWA
-            // instalado sem sessão vai direto a `/entrar`, e sem rede o app cai no login. Fica fora
+            // instalado sem sessão vai direto a `/login`, e sem rede o app cai no login. Fica fora
             // do precache para não pesar na casca (teto de 900 KiB); baixada sob demanda e guardada
             // pelo cache HTTP (nome com hash). Os textos dela vão junto (src/i18n/landing.pt-BR.json).
             "assets/LandingPage-*.js",
@@ -145,14 +147,14 @@ export default defineConfig(({ mode }) => {
             // `pagamento` (src/i18n/pagamento.pt-BR.json). Sem rede e sem o chunk, a rota mostra
             // `PlanPageUnavailable` (routes.tsx); com rede, baixada e guardada pelo cache HTTP.
             "assets/PlanPage-*.js",
-            // Contratação a partir do cadastro (feature 006): `/contratar` e o cartão "Plano escolhido"
+            // Contratação a partir do cadastro (feature 006): `/subscribe` e o cartão "Plano escolhido"
             // (cadastro, login, nova empresa) com os textos `contratacao` (src/i18n/contratacao.pt-BR.json).
             // Só servem a quem chegou pela landing, com conexão; sem o chunk, o cartão não aparece
-            // (LazyChosenPlanCard) e `/contratar` mostra o aviso offline do plano.
+            // (LazyChosenPlanCard) e `/subscribe` mostra o aviso offline do plano.
             "assets/ContractPlanPage-*.js",
             "assets/ChosenPlanCard-*.js",
             "assets/contratacao-*.js",
-            // Aviso de contratação pendente/adiada (Home e /empresa, só o responsável). Só o corpo e
+            // Aviso de contratação pendente/adiada (Home e /company, só o responsável). Só o corpo e
             // os textos ficam de fora; a decisão de exibir (PlanIntentNoticeSlot) está na casca.
             // Offline sem o chunk no cache HTTP, o aviso não aparece (a PlanPage exige conexão).
             "assets/PlanIntentNotice-*.js",
@@ -193,7 +195,9 @@ export default defineConfig(({ mode }) => {
           description: "Registre seu ponto e acompanhe suas horas.",
           lang: "pt-BR",
           dir: "ltr",
-          start_url: "/?source=pwa",
+          // Feature 009 (contracts/ui-routes.md §3): abre direto na tela inicial `/app`; o `id`
+          // continua `/` (mudar o `id` faria o navegador tratar como outro app e perder a instalação)
+          start_url: "/app?source=pwa",
           scope: "/",
           display: "standalone",
           display_override: ["standalone"],
@@ -213,7 +217,7 @@ export default defineConfig(({ mode }) => {
               name: "Registrar ponto",
               short_name: "Registrar",
               description: "Abrir o app pronto para registrar o ponto",
-              url: "/?acao=registrar",
+              url: "/app?action=punch",
               icons: [{ src: "/shortcut-punch-96.png", sizes: "96x96", type: "image/png" }],
             },
           ],

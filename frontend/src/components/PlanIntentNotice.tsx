@@ -7,12 +7,11 @@ import { CircleArrowUp, Hourglass, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "../utils/cn";
 import { notifyInfo } from "../utils/notify";
-import { PLAN_ROUTE } from "../utils/plan";
+import { paths } from "../routes/paths";
 import { clearPlanIntent, contractPathFor } from "../utils/planIntent";
 import type { PlanIntentNoticeState } from "../utils/planIntent";
 import { Button } from "./Button";
 import { buttonClasses } from "./buttonStyles";
-import { PLAN_PAY_PARAM } from "./CompanyBlockedBanner";
 
 export interface PlanIntentNoticeProps {
   notice: PlanIntentNoticeState;
@@ -32,7 +31,7 @@ const ICONS: Record<PlanIntentNoticeState["kind"], LucideIcon> = {
 };
 
 /**
- * Aviso de contratação pendente na Home e em `/empresa` (feature 006, components.md §16.6):
+ * Aviso de contratação pendente na Home e em `/company` (feature 006, components.md §16.6):
  * pagamento pendente/vencido → "Ver pagamento"; contratação adiada → "Continuar contratação" e
  * "Dispensar". `role="status"` (nunca `alert`). Chunk sob demanda, fora do precache
  * (`PlanIntentNoticeSlot` decide se aparece).
@@ -58,7 +57,7 @@ export const PlanIntentNotice = ({ notice, offline, autoFocus, onFocused, classN
 
   const target = deferred
     ? contractPathFor({ plan: notice.plan, period: notice.period }, false)
-    : `${PLAN_ROUTE}?${PLAN_PAY_PARAM}=1`;
+    : paths.planPay();
   const actionText = deferred ? t("plano:intent.continue") : t("plano:intent.viewPayment");
   const actionLabel = t(
     deferred ? "plano:intent.continueLabel" : notice.kind === "overdue" ? "plano:intent.viewOverdueLabel" : "plano:intent.viewPendingLabel",

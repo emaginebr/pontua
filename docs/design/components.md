@@ -391,6 +391,10 @@ envio).
 
 ### 8.1 Modal / Sheet
 
+> **Feature 009:** formulários e fluxos (marcação manual, equipe, picker de membros, convite, troca de
+> cargo, plano e pagamento) **não** usam mais `Modal`: viraram páginas com o `FormPageLayout` (§20).
+> `Modal`/`Sheet` continua para confirmações simples, filtros, folhas de ações e `CompanySwitcher`.
+
 - < 1024: **folha inferior** — largura total, `rounded-t-sheet`, alça decorativa 36 × 4 px,
   altura máx. 90 dvh com rolagem interna, rodapé de ações fixo, `padding-bottom` safe-area;
   entra com `animate-sheet-in`.
@@ -3117,3 +3121,307 @@ Mockup var. 19–21.
   `prefers-reduced-motion`.
 - **Privacidade**: dados do cartão só no estado local do formulário; limpos no envio e ao desmontar;
   telas de pagamento fora do cache offline.
+
+---
+
+## 20. Formulários em página própria — feature 009
+
+Tarefa T033 da feature [`009-rotas-por-pagina`](../../specs/009-rotas-por-pagina/spec.md) (US4,
+FR-010–FR-018) · rotas finais em [`contracts/ui-routes.md`](../../specs/009-rotas-por-pagina/contracts/ui-routes.md)
+e [`research.md`](../../specs/009-rotas-por-pagina/research.md) (R-06, R-07) · mockup
+[`screens/form-pages-009.html`](./screens/form-pages-009.html) (360 e 1280 px, var. 1–15).
+
+Os formulários que abriam em `Modal`/folha passam a ser **páginas** com endereço. A regra de ouro:
+**o corpo é o mesmo** — campos, ordem, validações, mensagens de erro, avisos, textos dos botões de
+envio, respostas da API e toasts de sucesso continuam exatamente como no modal (FR-011). Muda só a
+**moldura**: a folha/diálogo vira o `FormPageLayout` descrito aqui. Confirmações simples (excluir,
+arquivar, remover, cancelar cobrança, revogar, sair, "tem certeza?") **continuam** `ConfirmModal`
+(§8.2), sem endereço (FR-014).
+
+Direção **Expediente**, sem token novo, sem cor nova, sem ícone novo (todos os ícones citados já
+estão no sprite). Nenhum texto, chave ou nome de arquivo cita a instituição de pagamento (regra da 008).
+
+### 20.0 O que esta seção substitui
+
+| Antes (modal) | Agora (página) | Rota |
+|---|---|---|
+| §3.5 `ManualPunchForm` em folha ("Incluir marcação" / "Corrigir horário") | `ManualPunchPage` | `/history/manual-punch?date=` · `/history/punches/:punchId/correct` |
+| §12.11 `TeamFormModal` ("Nova equipe" / "Renomear equipe") | `TeamFormPage` | `/company/teams/new` · `/company/teams/:teamId/edit` |
+| §12.7 `MemberPickerModal` (`multiple` e `single`) | `TeamMembersPickerPage` | `/company/teams/:teamId/members/add` · `/company/teams/:teamId/manager` |
+| `NewInvitationModal` (§17.11, §12.11 item 3) e `ShareInvite` | `NewInvitationPage` (fases "formulário" e "criado") | `/company/invitations/new[?team=]` |
+| `ChangePositionModal` (troca de cargo, §12.11 e detalhe do membro) | `ChangePositionPage` | `/company/members/:memberId/position` |
+| §13.9 / §15.5 / §16.5 / §19.13 `PlanChangeModal` → `PaymentSteps` | `PlanChangePage` (§20.6) | `/company/plan/change?plan&period[&origin=signup]` |
+| "Pagar" da cobrança pendente / da lista (§15.6, §19.11) abrindo o modal no passo de pagamento | `PlanPaymentPage` (§20.7) | `/company/plan/payments/:paymentId` (atalho `/company/plan/pay`) |
+| §15.2 edição dos dados de cobrança em modal | `BillingProfilePage` (§20.8) | `/company/plan/billing` |
+| §15.3 uso 2 / §19.11 "Forma de pagamento das renovações" em modal | `PaymentMethodPage` (§20.8) | `/company/plan/payment-method` |
+
+Tudo o que as seções antigas dizem sobre **conteúdo** continua valendo; o que dizem sobre `X`, `Esc`,
+scrim, "foco volta ao gatilho", largura 480/640 px e "o modal fecha" é substituído pela §20.1–§20.4.
+
+### 20.1 FormPageLayout — estrutura
+
+Componente de moldura (sem regra de negócio). Composição: `PageHeader` (§1.2, já faz o `h1`, o
+`document.title` e o foco) + corpo + barra de ações.
+
+```
+<FormPageLayout>                       ← <div class="flex min-h-full flex-col">, dentro do <main> do AppShell
+  ├─ header   PageHeader com backTo/backLabel (link "Voltar") + h1 (+ subtítulo opcional)
+  ├─ [above]  slot opcional acima do corpo (StepIndicator, resumo do pedido no celular)
+  ├─ body     <div> com o formulário (form id="…"), ou o estado (carregando, não encontrado…)
+  └─ footer   barra de ações (botões com form="…")
+</FormPageLayout>
+```
+
+Props sugeridas (o `react-developer` pode renomear, não mudar o comportamento):
+
+| Prop | Tipo | Uso |
+|---|---|---|
+| `title` | `string` | `h1` e `document.title` "{título} · Pontua" |
+| `subtitle?` | `ReactNode` | linha `body-sm text-muted` abaixo do `h1` (ex.: "Equipe Loja Centro") |
+| `eyebrow?` | `ReactNode` | linha `caption` 650 acima do `h1` (ex.: "Conta e empresa criadas" no modo boas-vindas) |
+| `back` | `{ label: string; onBack(): void } \| null` | link de volta; `null` esconde (só modo boas-vindas, §20.6) |
+| `width` | `"form" \| "wide"` | `form` = `max-w-form` (560 px); `wide` = `max-w-content` com coluna lateral (só plano/pagamento) |
+| `aside?` | `ReactNode` | coluna lateral ≥ 1024 em `wide` (resumo do pedido) |
+| `above?` | `ReactNode` | entre o cabeçalho e o corpo (indicador de passos, resumo compacto) |
+| `actions?` | `ReactNode` | botões da barra de ações; ausente = sem barra |
+| `actionsNote?` | `ReactNode` | `caption` na barra (ex.: "Disponível com conexão"), com `id` para `aria-describedby` |
+| `state?` | `"ready" \| "loading" \| "notFound" \| "unavailable" \| "offline"` | §20.3 |
+
+#### Cabeçalho
+
+- **Link de volta** acima do `h1`: `ChevronLeft` 20 + **nome da página de origem** ("Histórico",
+  "Equipes", "Loja Centro", "Convites", "Bia Souza", "Plano") — o mesmo padrão "Voltar · Equipes" já
+  usado em detalhes (§12.11). Nome acessível: `sr-only` "Voltar para " + nome → "Voltar para Plano".
+  É um `<a href>` real (para abrir em nova aba e ser lido como link) com `onClick` que chama
+  `close()` do `useFormPageOrigin` (`navigate(-1)` quando a entrada anterior é a origem; senão
+  `navigate(origem, { replace: true })`). Sem `state.from` (link direto) → origem natural da tabela
+  da R-06 e o rótulo é o nome da origem natural. Alvo 44 px.
+- **Por que o nome da origem e não "Voltar"**: nos fluxos em passos (§20.6) o rodapé tem o botão
+  "Voltar" do passo anterior; dois "Voltar" com destinos diferentes confundiriam. O nome da origem
+  diz para onde vai.
+- `h1` `title-lg` 700, `tabIndex=-1`, recebe o foco ao chegar (o `PageHeader` já faz isso a cada
+  troca de rota — FR-018). Sem `X`: a página não "fecha", volta.
+- **Título = título do modal** de hoje ("Incluir marcação", "Corrigir horário", "Nova equipe",
+  "Renomear equipe", "Incluir colaboradores", "Designar gerente", "Novo convite", "Trocar cargo",
+  "Dados de cobrança", "Forma de pagamento das renovações"). A descrição do modal
+  (`ModalDescription`) vira o `subtitle`.
+
+#### Corpo
+
+- `form` com `id`, `noValidate`, campos exatamente como no modal. Em `width="form"`, o corpo fica
+  dentro de um `card` (`surface`, borda `separator`, `rounded-lg`, padding 16 < 1024 / 24 ≥ 1024),
+  para os campos `surface` não se perderem no fundo `bg`.
+- Espaço vertical entre blocos 16 px (igual ao modal).
+
+#### Barra de ações
+
+| Faixa | Comportamento |
+|---|---|
+| `< 1024` | **fixa no rodapé da tela**: `sticky bottom-0`, largura total da coluna (sangra o padding do `main` com `-mx-4`), fundo `surface`, sombra `shadow-nav` (a mesma da BottomNav), padding 12 px 16 px + `env(safe-area-inset-bottom)`, `z-(--z-sticky)`. Como o layout é `flex-col min-h-full` e o corpo é `flex-1`, a barra fica sempre colada embaixo, mesmo em formulário curto, e **nunca cobre o fim do conteúdo** (ela é o último item do fluxo, não um `fixed` por cima) |
+| `≥ 1024` | **em linha**, logo abaixo do card, sem fundo nem sombra, botões alinhados à direita (`justify-end`, `gap-3`, largura automática). O botão "Voltar" de passo (§20.6) fica à esquerda (`mr-auto`), como no rodapé dos modais |
+
+- Ordem no DOM igual à do modal: ação secundária ("Cancelar", "Voltar") **antes** da primária;
+  a primária é sempre a última (a mais à direita / a de cima quando quebra).
+- `< 1024`: os botões ficam **lado a lado** (`flex flex-wrap-reverse gap-2`; primária
+  `flex-[1_1_12rem]`, secundária `flex-[1_1_auto]`). Quando não cabem (rótulo longo, texto em 200 %),
+  quebram e a primária fica **em cima**, largura total. Uma ação só → largura total.
+- "Cancelar" (terciário) **continua** no rodapé dos formulários (o usuário procura ao lado de
+  "Enviar"); faz o mesmo que o link de volta.
+- `actionsNote` aparece acima dos botões, `caption text-muted`, ligado à primária por
+  `aria-describedby` (padrão "Disponível com conexão" da §0).
+- **Rolagem até o campo focado**: o contêiner de rolagem recebe
+  `scroll-padding-bottom: calc(var(--pt-control-h) + 24px + env(safe-area-inset-bottom))` enquanto o
+  layout estiver montado, para que o foco por `Tab` ou o "foco no primeiro campo com erro" nunca
+  deixe o campo escondido atrás da barra (WCAG 2.4.11).
+
+### 20.2 Encaixe no AppShell
+
+| Parte | `< 1024` | `≥ 1024` |
+|---|---|---|
+| TopBar (símbolo, `CompanySwitcher`, "Minha conta") | **continua** (diz em qual empresa a ação acontece) | — |
+| `OfflineBanner`, `CompanyBlockedBanner`, `UpdatePrompt` | continuam | continuam |
+| **BottomNav** | **escondida** nas páginas de formulário: a barra de ações ocupa o mesmo lugar (zona do polegar). Duas barras fixas (64 + 72 px) mais a TopBar deixariam ~400 px para o formulário num celular de 640 px, e menos ainda com o teclado aberto. A saída é o link de volta, o "Cancelar" e o "voltar" do navegador | — |
+| SideNav | — | **continua** visível, com o destino da origem marcado (`aria-current`): "Histórico" na marcação manual, "Equipes"/"Empresa" nas de equipe, "Empresa" no plano |
+| `<main>` | sem o `padding-bottom` da BottomNav (a barra de ações já reserva o espaço) | igual às demais páginas |
+
+Implementação sugerida: `AppShell` ganha `hideBottomNav` (ou um contexto `useShellChrome` que o
+`FormPageLayout` liga ao montar e desliga ao desmontar). Não usar `useMatches`/`handle` (o roteador
+não é de dados). O `UpdatePrompt` (§9.4) sobe para ficar **acima da barra de ações** em vez de acima
+da BottomNav.
+
+Largura (`≥ 1024`): `form` = coluna de **560 px** (`max-w-form`) **alinhada à esquerda** da área de
+conteúdo, como o `PageHeader` das outras páginas — o link de volta e o título não "pulam" de lugar
+ao vir da origem. `wide` = `max-w-content` (1120 px) em grade `minmax(0,1fr) 340px`, gap 24 px
+(§20.6).
+
+### 20.3 Estados do FormPageLayout
+
+O cabeçalho (link de volta + `h1`) aparece **em todos os estados**, com o título fixo da rota
+("Renomear equipe", mesmo antes de saber o nome), e o foco vai ao `h1` ao chegar.
+
+| Estado | Corpo | Barra de ações |
+|---|---|---|
+| **Carregando** (a página busca pelo id da rota) | `LoadingState` (§10.1) com a forma do formulário (2–3 campos de 48 px em skeleton) depois de 300 ms; `aria-busy` no corpo | primária visível e `aria-disabled` (sem texto de motivo); "Cancelar" ativo |
+| **Não encontrado** (id inexistente, de outra empresa, cobrança que não é da empresa) | `EmptyState` (§10.2) com `Search` 40 em círculo `primary-soft`, título **o mesmo texto que a página de origem usa hoje** para o caso ("Equipe não encontrada.", "Marcação não encontrada.", "Membro não encontrado.", "Cobrança não encontrada.") + botão `secondary` "Voltar para {origem}" | **sem barra** (a única ação está no corpo) |
+| **Sem permissão** (papel) | não renderiza: a guarda da rota faz o que faz hoje — toast de falta de permissão + `/app` (FR-013, `ui-routes.md`) | — |
+| **Ação indisponível** (permissão ou regra que só se sabe depois de carregar: período fechado, empresa bloqueada, limite do plano, gerente tentando trocar cargo de outro gerente, pagamento desligado, cobrança já paga/cancelada) | `Notice` com **o mesmo texto e a mesma variante** que a origem mostra hoje ao lado do botão desabilitado (`warning` para regra/limite, `danger` + `Lock` para bloqueio, `warning` `TriangleAlert` para pagamento desligado) + o que já existir de ajuda (ex.: `UpgradeLink`). O formulário **não** aparece | só `secondary` "Voltar para {origem}" |
+| **Sem conexão** (formulário já carregado) | campos continuam editáveis (nada do que foi digitado se perde) | primária `aria-disabled` + `actionsNote` "Disponível com conexão" (`aria-describedby`); ao reconectar, volta sozinha |
+| **Sem conexão sem dados** (abriu offline e não há cache) | `ErrorState` (§10.3) "Não foi possível carregar" + "Verifique sua conexão e tente de novo." + "Tentar de novo" | sem barra |
+| **Página de pagamento offline** (fora do precache, FR-017) | o `PlanPageUnavailable` atual, dentro do `AppShell` | — |
+| **Enviando** | campos `readOnly`, `aria-busy` no `form` | primária em gerúndio + `LoaderCircle` (estado do Button); "Cancelar" e o link de volta `aria-disabled` (o "voltar" do navegador não pode ser bloqueado: se a pessoa sair, o pedido termina sozinho e a origem mostra o resultado ao recarregar) |
+| **Erro de envio** | `Notice danger role="alert"` no mesmo lugar do modal; erros de campo como §7.1 (foco no primeiro campo com erro) | primária volta ao normal ("Tentar de novo" onde o modal já fazia isso) |
+| **Sucesso** | — | toast de sucesso **igual ao de hoje**, disparado antes de navegar; `close()` volta à origem; o foco vai ao `h1` da origem (padrão de troca de rota) |
+
+Sem confirmação de "descartar alterações" ao sair (os modais também não tinham). Recarregar a página
+mostra o formulário **vazio** de novo (ou carregado do servidor, em edição) — o que foi digitado não
+é guardado (e cartão nunca é, FR-016).
+
+### 20.4 O que muda em cada formulário
+
+Só a moldura. A coluna "Muda" lista **tudo** o que é diferente do modal; o resto é igual.
+
+| Página | `h1` · link de volta | Corpo | Barra de ações | Muda |
+|---|---|---|---|---|
+| **ManualPunchPage — incluir** (`/history/manual-punch?date=`) | "Incluir marcação" · "Histórico" | §3.5: Data (pré-preenchida com `?date=`), Horário, Justificativa, `Notice info` "O pedido fica pendente…" | "Cancelar" · "Enviar pedido" | `?date` inválido ou fora do intervalo → campo vazio (sem erro ao chegar). Período fechado → estado "ação indisponível" com o texto atual |
+| **ManualPunchPage — corrigir** (`…/punches/:punchId/correct`) | "Corrigir horário" · "Histórico" (ou "Detalhe da marcação" quando `state.from` for o detalhe) | bloco somente leitura "Original: Saída · 17:04" + os mesmos campos | "Cancelar" · "Enviar pedido" | marcação inexistente → "não encontrado"; marcação que não pode ser corrigida → "ação indisponível" |
+| **TeamFormPage** (`/company/teams/new`, `…/:teamId/edit`) | "Nova equipe" / "Renomear equipe" · "Equipes" / nome da equipe | campo "Nome da equipe" (contador /80) + ajuda "Depois de criar, inclua colaboradores e escolha os gerentes." | "Cancelar" · "Criar equipe" / "Salvar nome" | criar com sucesso → volta à origem (a lista; o detalhe da equipe nova **não** abre sozinho — igual a hoje). Limite de equipes → "ação indisponível" com `PlanLimitError` (§13.4) |
+| **TeamMembersPickerPage — colaboradores** (`…/members/add`) | "Incluir colaboradores" · nome da equipe; `subtitle` "Equipe Loja Centro" | §12.7 inteiro: busca (foco **não** vai mais para a busca ao chegar — vai para o `h1`; a busca é o próximo `Tab`), chips de selecionados, lista, aviso dos 50, região viva "3 selecionadas" | "Cancelar" · "Incluir 3 pessoas" (0 → desabilitado + "Selecione ao menos uma pessoa." como `actionsNote`) | a lista **não tem rolagem interna**: rola a página inteira, e a barra fixa mostra sempre a contagem no botão. "Gerar convite" do vazio leva a `/company/invitations/new?team=` com `state.from` = esta página |
+| **TeamMembersPickerPage — gerente** (`…/manager`) | "Designar gerente" · nome da equipe | §12.7 modo `single` (rádios) | "Cancelar" · "Designar gerente" | idem |
+| **NewInvitationPage — formulário** (`/company/invitations/new[?team=]`) | "Novo convite" · "Convites" (ou o nome da equipe quando `?team=`); `subtitle` = descrição atual ("Quem abrir o link entra na empresa com o cargo escolhido.") | equipe (fixa e somente leitura com `?team=`), cargo, validade (dias), "Quantas pessoas podem usar este convite", "Email do convidado (opcional)", prévia da equipe | "Cancelar" · "Gerar link" / "Gerar e enviar convite" | `?team=` de equipe inexistente → ignora a equipe (formulário normal). Sem vagas → "ação indisponível" com o texto de limite atual |
+| **NewInvitationPage — criado** (mesma rota; fase em estado local) | o `h1` **troca** para "Convite criado" e recebe o foco (anunciado); `document.title` acompanha; link de volta igual | `subtitle` = texto atual ("Quem abrir este link entra na Padaria Sol como Atendente, na equipe Loja Centro. Vale até 02/12/2026."); `Notice success` do email (quando houver); `ShareInvite` num cartão `primary-soft`: "Link do convite" (somente leitura, mono, seleciona tudo no foco), **"Compartilhar"** (`primary`, `Share2`, só com Web Share) e **"Copiar link"** (`secondary`, vira "Copiado" com `Check` por 2 s + `role="status"`; sem Web Share é o único botão e vira `primary`) — **os dois dentro do corpo**, logo abaixo do link | uma ação só: `secondary` **"Concluir"** (volta à origem; `secondary` porque "Compartilhar" já é a primária do corpo) | o modal fechava no `X`; a página precisa de uma saída explícita → botão **"Concluir"** (texto novo: `comum:done`, se não existir). Recarregar nesta fase mostra o formulário vazio (o convite já existe e aparece na lista) |
+| **ChangePositionPage** (`/company/members/:memberId/position`) | "Trocar cargo" · nome do membro (ou nome da equipe quando `state.from` for a equipe) | igual ao `ChangePositionModal` (cargo atual somente leitura, `Select` de cargo, avisos de cargo sem ponto/arquivado) | "Cancelar" · botão de envio atual | trocar o próprio cargo, de outro gerente ou do responsável → "ação indisponível" com os textos da §12.11 |
+
+Sucesso em todas: mesmo toast de hoje; a origem recarrega o que precisa (os contextos já atualizam).
+
+### 20.5 StepIndicator (passos do fluxo de plano)
+
+Generaliza o `SignupStepper` (§17.1) para fundo claro. `nav aria-label="Etapas da contratação"` >
+`ol` com os passos **que se aplicam** (o de dados de cobrança só aparece quando faltam dados).
+Props: `steps: { id, label }[]`, `current`, `variant: "compact" | "bar"` (o layout escolhe por
+largura).
+
+| Passo | Rótulo (chave sugerida `pagamento.steps.*`) |
+|---|---|
+| Resumo | Resumo |
+| Dados de cobrança | Dados de cobrança |
+| Forma | Forma de pagamento |
+| Pagamento | Pagamento |
+
+| Variante | Visual |
+|---|---|
+| `compact` (`< 1024`) | a `ol` fica `sr-only` (leitor de tela recebe a lista inteira) e aparece o resumo `aria-hidden`: `caption` 650 `text-muted` **"Passo 2 de 3"** + `title-sm` 700 nome do passo + barra de N segmentos (6 px, `rounded-full`, gap 4 px; concluídos e atual `primary`, a fazer `surface-3`) — a mesma peça `.wz-prog` do cadastro, sem a borda inferior (fica dentro da página, abaixo do `h1`) |
+| `bar` (`≥ 1024`) | `ol` horizontal visível, um `li` por passo, `flex-1`: marcador 28 px + nome `body-sm` 650 + situação `caption`. Concluído: círculo `primary` com `Check` 16 branco, nome `text`, legenda "Concluído". Atual: círculo `primary-soft` com borda 2 px `primary` e número `primary` 800, nome `text` 750, legenda "Agora", `aria-current="step"`. A fazer: anel 2 px `border`, número e nome `text-muted`. Conector de 2 px entre marcadores (`separator`; `primary` depois de concluído; decorativo) |
+
+Nada só por cor: situação sempre escrita (ou contada em "Passo X de Y"). Sem animação. Os passos
+**não são links** (não se pula passo); voltar é o botão "Voltar" do rodapé.
+
+No estado confirmado todos ficam "Concluído" e o resumo compacto mostra "Concluído" no lugar de
+"Passo X de Y".
+
+### 20.6 PlanChangePage (`/company/plan/change?plan&period[&origin=signup]`)
+
+Corpo = `PaymentSteps` de hoje (§15.5, §19.3–§19.10, §16.5), com os passos em **estado local** (fora
+da URL, R-07). `FormPageLayout width="wide"`.
+
+| Parte | `< 1024` | `≥ 1024` |
+|---|---|---|
+| Cabeçalho | link "Plano" + `h1` = **título do fluxo** ("Fazer upgrade para o plano Empresa", "Mudar o plano Equipe para anual", "Contratar o plano Equipe" no modo boas-vindas) — fixo do começo ao fim | igual, sobre a grade inteira |
+| Indicador | `StepIndicator compact` logo abaixo do `h1` | `StepIndicator bar` abaixo do `h1`, sobre a coluna principal |
+| Título do passo | `h2` `title` 700 com o título do modal daquele passo ("Resumo" no passo 1; "Dados de cobrança"; "Como você quer pagar?"; "Pague com cartão de crédito"/"Pague com PIX"/"Pague com boleto"; "Pagamento confirmado"); `tabIndex=-1`; ao trocar de passo **o foco vai para o `h2`** (como no modal); o `h1` só recebe foco ao chegar | igual |
+| **Resumo do pedido** | passo 1: `ProrationSummary` (§19.3) completo **no corpo**, no lugar de sempre. Passos 2+: **barra de resumo** (`OrderSummaryBar`) entre o indicador e o `h2`: `surface-2`, `rounded-md`, 48 px: "**Empresa mensal** · R$ 73,30 agora" + botão `tertiary sm` "Ver resumo" `ChevronDown` (`aria-expanded`, `aria-controls`) que abre o `ProrationSummary` logo abaixo (fechado por padrão) | coluna lateral de 340 px, `sticky top-6`: `section.card` com `h2` `title-sm` "Seu pedido" + `ProrationSummary` completo + linha de ganho ("Até 15 equipes, 100 colaboradores e 25 cargos") + legenda do crédito. **Presente em todos os passos**; no passo 1 o `ProrationSummary` **não** se repete no corpo (o corpo traz o título "Resumo", os avisos, o `TestEnvironmentNotice`) |
+| Corpo | uma coluna, card `surface` padding 16 | coluna principal (`minmax(0,1fr)`, ~588 px a 1280), card padding 24. `CreditCardForm` com o titular em 2 colunas (como no modal de 640 px); `PixPanel` com QR à esquerda |
+| Barra de ações | fixa (§20.1): passo 1 "Cancelar" · "Continuar"; passo 2 "Voltar" · "Continuar"; passo 3 "Voltar" · "Continuar para pagamento"; cartão "Voltar" · `Lock` "Pagar R$ 73,30"; confirmado só "Concluir" | em linha, à direita, "Voltar" à esquerda |
+
+Regras do fluxo em página:
+
+- **Cancelar / link "Plano" / voltar do navegador** antes de gerar a cobrança: volta a
+  `/company/plan` sem efeito (antes: `X`/`Esc`). Os passos não estão no histórico, então o "voltar"
+  do navegador **sai do fluxo** (não volta um passo) — por isso o botão "Voltar" de passo fica no
+  rodapé, sempre visível.
+- **Recarregar** no meio volta ao passo 1 (dados do cartão descartados, FR-016). Nada de cartão em
+  `state`, query ou `sessionStorage`.
+- **PIX/boleto gerados** no "Continuar para pagamento": `navigate("/company/plan/payments/{id}",
+  { replace: true })` → a `PlanPaymentPage` (§20.7) assume. O indicador não acompanha (a página da
+  cobrança não tem passos); a transição é: passo "Forma" → página "Pague com PIX" com o mesmo
+  link "Plano".
+- **Cartão**: o pagamento acontece nesta página (passo "Pagamento"); espera e confirmado (§19.8)
+  ficam aqui. Durante "Pagando…" o link "Plano", "Voltar" e "Cancelar" ficam `aria-disabled`.
+- **Confirmado**: `h2` "Pagamento confirmado" + corpo §15.4/§19.8; rodapé só `primary` "Concluir"
+  (foco nele) → `/company/plan` com o toast de hoje. A coluna "Seu pedido" continua visível.
+- **Downgrade / agendado / Grátis / bloqueado** (§13.9 B e C): sem indicador e sem coluna lateral
+  (`width="form"`), um passo só com o conteúdo de hoje; rodapé "Cancelar" · "Confirmar" (B) ou só
+  `secondary` "Voltar para Plano" (C — antes "Fechar"). Os links de C ("Ir para Equipes" etc.)
+  navegam normalmente.
+- **Modo boas-vindas** (`origin=signup`, §16.5): `back = null` (sem link de volta — não há para onde
+  voltar); `eyebrow` com `CircleCheck` 16 `success` "Conta e empresa criadas" no passo 1;
+  rodapé com `tertiary` "Pagar depois" no lugar de "Cancelar" (passos 1–3) e "Ir para o app" no
+  lugar de "Fechar"; "Começar a usar" no confirmado. As saídas e focos da §16.5 continuam (vão para
+  `/app`, com `replace`).
+- **Pagamento desligado** ao abrir (`paymentMode = disabled`): estado "ação indisponível" com o
+  `Notice warning` da §19.10 e "Voltar para Plano".
+- Quem não é responsável abre a rota: vê o estado "ação indisponível" com a explicação da §13.8
+  ("Só o responsável pode trocar o plano.") — a rota é `comp`, a ação é `owner`.
+
+### 20.7 PlanPaymentPage (`/company/plan/payments/:paymentId`)
+
+Página da **cobrança existente**: recarregar mostra a mesma cobrança e nunca cria outra (US4-7).
+`FormPageLayout width="wide"`, sem indicador de passos.
+
+| Parte | Especificação |
+|---|---|
+| Cabeçalho | link "Plano" + `eyebrow` `caption` 650 `text-muted` com o tipo e o plano ("Troca de plano · Empresa mensal" / "Renovação · Equipe mensal") + `h1` = título do painel de hoje: **"Pague com PIX"**, **"Pague com boleto"**, **"Pague com cartão de crédito"** ou **"Pagar a renovação"** (§19.11) |
+| Corpo | `PixPanel` (§19.6) / `BoletoPanel` (§19.7) / `SavedCardOption` + `CreditCardForm` (§19.4, §19.5, com "Pagar de outra forma" → mostra o `PaymentMethodPicker` no mesmo corpo) + `PaymentStatusLive` (§19.8), sem mudança de conteúdo. A consulta a cada 3 s vale enquanto **esta página** estiver aberta e visível |
+| Coluna lateral (`≥ 1024`) / bloco do topo (`< 1024`) | `section.card` "Cobrança": `dl` **Plano** "Empresa mensal" · **Valor** "R$ 73,30" · **Vencimento**/"Válido até" · **Forma** "PIX" — os dados que a `PaymentsList` já mostra. No celular este bloco **não** aparece separado: o valor + legenda do painel já fazem esse papel (evita repetir o valor duas vezes na primeira tela) |
+| Barra de ações | PIX/boleto aguardando: `tertiary` "Cancelar cobrança" (só `canCancel`, abre o `ConfirmModal` de hoje; depois de cancelar → `/company/plan` com o toast "Cobrança cancelada.") · `secondary` **"Voltar para Plano"** (antes "Fechar"; sai sem cancelar, com o toast `info` de hoje "A cobrança continua pendente…"). Cartão: "Voltar para Plano" · `Lock` "Pagar R$ 39,90". Confirmado: só `primary` "Concluir" |
+| Estados próprios | cobrança **paga** ao abrir → corpo do confirmado direto; **cancelada/vencida/expirada** → `Notice danger` da §15.4 "Esta cobrança não vale mais…" + "Gerar nova cobrança" (vai para `/company/plan/change?plan&period` da mesma troca) ou, em renovação, "Voltar para Plano"; **não é da empresa / não existe** → "não encontrado" (§20.3) |
+| `/company/plan/pay` | sem UI própria: enquanto resolve, `LoadingState` dentro do `FormPageLayout` com `h1` "Pagar cobrança"; depois `replace` |
+
+### 20.8 BillingProfilePage e PaymentMethodPage
+
+| Página | `h1` · volta | Corpo | Barra de ações |
+|---|---|---|---|
+| **BillingProfilePage** (`/company/plan/billing`) | "Dados de cobrança" · "Plano" | `BillingProfileForm` (§15.2, nota de privacidade da §19.0) | "Cancelar" · "Salvar dados" ("Salvando…") |
+| **PaymentMethodPage** (`/company/plan/payment-method`) | "Forma de pagamento das renovações" · "Plano" | `PaymentMethodPicker` (§15.3/§19.10) + `caption` "Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto."; com "Cartão de crédito" marcado, logo abaixo do picker: `SavedCardOption` ou `CreditCardForm` em modo renovação (§19.5) | PIX/boleto: "Cancelar" · "Salvar"; cartão salvo: "Cancelar" · "Usar o Visa •••• 4242 nas renovações"; cartão novo: "Cancelar" · "Usar este cartão nas renovações" |
+
+`width="form"` nas duas (sem coluna lateral). Sucesso: toasts de hoje ("Dados de cobrança salvos.",
+"Forma de pagamento alterada.") e volta a `/company/plan`.
+
+### 20.9 Chaves novas (sugestão)
+
+| Chave | Texto |
+|---|---|
+| `comum:backTo` | Voltar para {{page}} (nome acessível do link e texto do botão nos estados) |
+| `comum:done` | Concluir (se ainda não existir) |
+| `pagamento.steps.label` | Etapas da contratação |
+| `pagamento.steps.summary` · `billing` · `method` · `payment` | Resumo · Dados de cobrança · Forma de pagamento · Pagamento |
+| `pagamento.steps.done` · `current` | Concluído · Agora |
+| `pagamento.order.title` | Seu pedido |
+| `pagamento.order.bar` | {{plan}} · {{value}} agora |
+| `pagamento.order.show` · `hide` | Ver resumo · Ocultar resumo |
+| `pagamento.charge.title` | Cobrança |
+| `pagamento.charge.kindChange` · `kindRenewal` · `kindContract` | Troca de plano · Renovação · Contratação |
+| `pagamento.payPending.title` | Pagar cobrança |
+
+"Passo {{current}} de {{total}}" reaproveita a chave da 005.
+
+### 20.10 Acessibilidade (Princípio IX)
+
+- **Título e foco** (FR-018): `h1` focado ao chegar, `document.title` "{título} · Pontua"; troca de
+  passo foca o `h2` do passo; fase "Convite criado" foca o novo `h1`; erro de envio foca o primeiro
+  campo com erro; sucesso foca o `h1` da origem e o toast anuncia.
+- **Landmarks**: o `FormPageLayout` fica dentro do `main#conteudo`; a barra de ações **não** é
+  `footer` de página nem `nav` — é parte do `form` (botões com `form="id"`); o "Pular para o
+  conteúdo" continua funcionando.
+- **Alvos ≥ 44 px**: link de volta 44 px, botões 48 px, "Ver resumo" 44 px.
+- **Foco não encoberto** (2.4.11): `scroll-padding-bottom` da §20.1; a TopBar já é `sticky`, então
+  `scroll-padding-top: var(--pt-topbar-h)` também.
+- **Teclado**: ordem = visual (link de volta → `h1` → indicador (só leitura) → campos → secundária →
+  primária). Sem foco preso (é página, não diálogo); `Esc` não faz nada.
+- **Zoom 200 %**: barra de ações quebra os botões em linhas; o resumo compacto do pedido quebra o
+  texto; nada some.
+- **Contraste**: só combinações já validadas (barra de ações = `surface` + `shadow-nav`, como a
+  BottomNav; indicador `bar` usa `primary` sobre `surface` 5,18:1, `text-muted` sobre `surface`,
+  anel `border` ≥ 3:1). Nenhuma cor nova.
+- **Movimento**: troca de passo e de página sem animação; spinners só nos botões.
+- **Privacidade**: nada de cartão em URL, `state`, histórico ou armazenamento; os passos ficam fora
+  da URL.

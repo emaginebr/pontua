@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import "../../i18n/cadastro";
+import "../../i18n/plano";
 import { BillingPeriodToggle } from "../../components/BillingPeriodToggle";
 import { Button } from "../../components/Button";
 import { ErrorState } from "../../components/ErrorState";
@@ -13,7 +14,8 @@ import { usePlan } from "../../hooks/usePlan";
 import type { BillingPeriod, PlanCatalogItem, PlanCode } from "../../types/plan";
 import { cn } from "../../utils/cn";
 import { formatCents, isFreePlan, maxDiscountPercent, monthlyEquivalentCents } from "../../utils/plan";
-import { parsePlanParams, planChoiceSearch, readPlanIntent } from "../../utils/planIntent";
+import { parsePlanParams, planChoiceQuery, readPlanIntent } from "../../utils/planIntent";
+import { paths } from "../../routes/paths";
 import { PUBLIC_PLANS } from "../../utils/publicPlans";
 import { SignupLayout } from "./SignupLayout";
 import { useSignupCompany } from "./useSignupCompany";
@@ -26,7 +28,7 @@ interface Choice {
 
 /**
  * Pré-seleção (components.md §17.5): a escolha que voltou do passo 5 ("Trocar plano",
- * `?plano&periodo`) → a intenção da landing (006) → Grátis mensal.
+ * `?plan&period`) → a intenção da landing (006) → Grátis mensal.
  */
 const initialChoice = (searchParams: URLSearchParams): Choice => {
   const fromUrl = parsePlanParams(searchParams);
@@ -37,10 +39,10 @@ const initialChoice = (searchParams: URLSearchParams): Choice => {
 };
 
 /**
- * Passo 4 do assistente (`/cadastro/plano`, components.md §17.5): seletor Mensal/Anual e os planos
+ * Passo 4 do assistente (`/signup/plan`, components.md §17.5): seletor Mensal/Anual e os planos
  * como cartões de rádio (um grupo nativo, setas trocam a escolha). Grátis não chama a API (a
  * empresa já nasce no Grátis) e vai direto à conclusão, com o passo 5 "Não se aplica" na hora;
- * pago segue para o pagamento (`/cadastro/pagamento?plano&periodo`).
+ * pago segue para o pagamento (`/signup/payment?plan&period`).
  */
 const StepPlan = () => {
   const { t } = useTranslation();
@@ -68,10 +70,10 @@ const StepPlan = () => {
     event.preventDefault();
     if (choice.plan === "free") {
       const state: DoneStepState = { payment: "free", plan: "free", period: null };
-      navigate("/cadastro/concluir", { state });
+      navigate(paths.signupDone(), { state });
       return;
     }
-    navigate(`/cadastro/pagamento?${planChoiceSearch({ plan: choice.plan, period: choice.period })}`);
+    navigate(paths.signupPayment(planChoiceQuery({ plan: choice.plan, period: choice.period })));
   };
 
   const limitsOf = (plan: PlanCatalogItem): string => {

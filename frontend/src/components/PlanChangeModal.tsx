@@ -15,6 +15,8 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import "../i18n/pagamento";
+import "../i18n/plano";
+import { paths } from "../routes/paths";
 import { useAuth } from "../hooks/useAuth";
 import { useBilling } from "../hooks/useBilling";
 import { useCompany } from "../hooks/useCompany";
@@ -103,9 +105,9 @@ export interface PlanChangeModalProps {
    */
   companyBlocked?: boolean;
   /**
-   * Modo boas-vindas (feature 006, components.md §16.5 — `origem=cadastro`): fim do cadastro com
+   * Modo boas-vindas (feature 006, components.md §16.5 — `origin=signup`): fim do cadastro com
    * plano escolhido. Título "Contratar o plano X", "Pagar depois" no lugar de "Cancelar", "Ir para
-   * o app" na espera e "Começar a usar" no confirmado; toda saída leva a `/`
+   * o app" na espera e "Começar a usar" no confirmado; toda saída leva a `/app`
    */
   welcome?: boolean;
 }
@@ -409,7 +411,7 @@ export const PlanChangeModal = ({
       if (settled) discardIntent();
       else markDeferred();
       onOpenChange(false);
-      navigate("/", { replace: true, state: step === "confirmed" ? undefined : { focusPlanNotice: true } });
+      navigate(paths.app(), { replace: true, state: step === "confirmed" ? undefined : { focusPlanNotice: true } });
       return;
     }
     if (step === "payment" && !invalid) {
@@ -640,7 +642,7 @@ export const PlanChangeModal = ({
                       limit: destination.maxTeams ?? 0,
                     })}
               </p>
-              <Link to="/empresa/equipes" className={STEP_LINK} onClick={() => onOpenChange(false)}>
+              <Link to={paths.teams()} className={STEP_LINK} onClick={() => onOpenChange(false)}>
                 <ArrowRight aria-hidden="true" className="size-4" />
                 {t("plano:modal.blocked.goTeams")}
               </Link>
@@ -656,7 +658,7 @@ export const PlanChangeModal = ({
                   limit: destination.maxPositions ?? 0,
                 })}
               </p>
-              <Link to="/empresa/cargos" className={STEP_LINK} onClick={() => onOpenChange(false)}>
+              <Link to={paths.positions()} className={STEP_LINK} onClick={() => onOpenChange(false)}>
                 <ArrowRight aria-hidden="true" className="size-4" />
                 {t("plano:modal.blocked.goPositions")}
               </Link>
@@ -679,12 +681,12 @@ export const PlanChangeModal = ({
                     })}
               </p>
               <div className="flex flex-wrap gap-x-4">
-                <Link to="/empresa/membros" className={STEP_LINK} onClick={() => onOpenChange(false)}>
+                <Link to={paths.members()} className={STEP_LINK} onClick={() => onOpenChange(false)}>
                   <ArrowRight aria-hidden="true" className="size-4" />
                   {t("plano:modal.blocked.goMembers")}
                 </Link>
                 {gap.seatsInInvitations > 0 && (
-                  <Link to="/empresa/convites" className={STEP_LINK} onClick={() => onOpenChange(false)}>
+                  <Link to={paths.invitations()} className={STEP_LINK} onClick={() => onOpenChange(false)}>
                     <ArrowRight aria-hidden="true" className="size-4" />
                     {t("plano:modal.blocked.revokeInvites")}
                   </Link>

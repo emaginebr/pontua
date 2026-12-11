@@ -9,7 +9,7 @@ import { DaySituationBadge } from "./DaySituationBadge";
 export interface CollaboratorRowProps {
   /** Colaborador com a situação de hoje */
   item: CollaboratorStatus;
-  /** Pontos do colaborador: `/equipes/:teamId/colaboradores/:memberId` (`sem-equipe` no grupo sem equipe) */
+  /** Pontos do colaborador: `/teams/:teamId/members/:memberId` (`no-team` no grupo sem equipe) */
   href: string;
   /** É o próprio usuário: mostra "(você)" */
   isSelf: boolean;

@@ -38,7 +38,7 @@ export interface MockRoute {
   method?: string;
   /** String = `path` exato (com ou sem query); RegExp = testada contra a URL completa */
   url: string | RegExp;
-  /** Resposta fixa ou função; respostas são clonadas, então a rota pode responder várias vezes */
+  /** Resposta fixa ou função; a fixa vira uma cópia nova a cada chamada, então a rota pode responder várias vezes */
   response: Response | MockHandler;
   /** Responde só uma vez; depois a rota é ignorada (útil para sequências 503 → 200) */
   once?: boolean;
@@ -124,6 +124,31 @@ const routeMatches = (route: MockRoute, request: RecordedRequest): boolean => {
   return route.url === request.path || route.url === pathname || route.url === request.url;
 };
 
+/** Corpo de cada `Response` fixa, lido uma única vez (a mesma resposta pode servir a vários testes). */
+const fixedBodies = new WeakMap<Response, Promise<ArrayBuffer | null>>();
+
+/**
+ * Cópia nova de uma resposta fixa a cada chamada, sem `Response.clone()`. O `clone()` divide o
+ * stream do corpo (tee) e o undici cancela esse stream quando uma cópia não lida é coletada pelo
+ * GC; daí em diante todo `clone()` da original lança "Body has already been consumed", o `fetch`
+ * simulado rejeita e o `apiClient` trata como falha de rede (empresa não carrega, tela presa em
+ * "Carregando…"). Dependia do momento do GC: intermitente na suíte completa, nunca no arquivo
+ * isolado. Ler o corpo uma vez e montar respostas novas torna o resultado determinístico.
+ */
+const replayResponse = async (fixed: Response): Promise<Response> => {
+  let body = fixedBodies.get(fixed);
+  if (!body) {
+    body = fixed.body === null ? Promise.resolve(null) : fixed.arrayBuffer();
+    fixedBodies.set(fixed, body);
+  }
+  const bytes = await body;
+  return new Response(bytes === null ? null : bytes.slice(0), {
+    status: fixed.status,
+    statusText: fixed.statusText,
+    headers: new Headers(fixed.headers),
+  });
+};
+
 export interface FetchMock {
   /** O `vi.fn` instalado em `globalThis.fetch` */
   fn: Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>;
@@ -163,7 +188,7 @@ export const mockFetch = (initialRoutes: MockRoute[] = []): FetchMock => {
 
     return typeof route.response === "function"
       ? route.response(request)
-      : route.response.clone();
+      : replayResponse(route.response);
   });
 
   vi.stubGlobal("fetch", fn);
