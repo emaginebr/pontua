@@ -20,6 +20,7 @@ import { METHOD_UNAVAILABLE_NOTICE_ID } from "../../components/PaymentMethodPick
 import { PaymentMethodStep, PaymentWaitStep } from "../../components/PaymentSteps";
 import type { PaymentChangeError } from "../../components/PaymentSteps";
 import { ProrationSummary } from "../../components/ProrationSummary";
+import { BillingProvider } from "../../Contexts/BillingContext";
 import { useAuth } from "../../hooks/useAuth";
 import { useBilling } from "../../hooks/useBilling";
 import { useConnectivity } from "../../hooks/useConnectivity";
@@ -563,4 +564,11 @@ const StepPayment = () => {
   );
 };
 
-export default StepPayment;
+/** `BillingProvider` local (como na `PlanPage`): contexto de cobrança fora da casca/precache. */
+const StepPaymentWithBilling = () => (
+  <BillingProvider>
+    <StepPayment />
+  </BillingProvider>
+);
+
+export default StepPaymentWithBilling;

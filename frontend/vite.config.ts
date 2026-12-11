@@ -28,6 +28,17 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/pages\/(ForgotPassword|ResetPassword)Page\.tsx$/,
 ];
 
+/**
+ * Código de cobrança/pagamento (005/008), usado só pela `PlanPage` e pelo `StepPayment` (inclui o
+ * `BillingContext` e os services, registrados nessas duas telas, não em `main.tsx`). O Rollup o
+ * põe em chunks compartilhados com nome sorteado (ex.: `ProrationSummary-*`), então a barreira não
+ * depende de nome: o `onlineOnlyChunksPlugin` falha o build se algum destes módulos cair num chunk
+ * alcançável pela casca (precache). Não usar `manualChunks` aqui: o Rollup arrasta React/i18next
+ * para o chunk manual e a casca inteira passa a importá-lo.
+ */
+const PAYMENT_MODULES =
+  /\/src\/(?:Contexts\/BillingContext|Services\/(?:billing|payment)Service|hooks\/(?:useBilling|usePaymentStatus|useSavedCard)|utils\/(?:cardRules|cardDisplay|payment)|i18n\/pagamento(?:\.pt-BR\.json)?|components\/(?:BillingProfileForm|BoletoPanel|CardCheckout|CardName|CreditCardForm|PaymentMethodPicker|PaymentModeNotice|PaymentStatusBadge|PaymentSteps|PixPanel|ProrationSummary|SavedCardOption))(?:\.tsx?)?$/;
+
 /** Chunks alcançáveis só pelas telas de `ONLINE_ONLY_PAGES` (preenchido no build). */
 const onlineOnlyChunks = new Set<string>();
 
@@ -56,6 +67,19 @@ const onlineOnlyChunksPlugin = (): Plugin => ({
       if (!chunk || reachable.has(chunk.fileName) || isOnlineOnlyPage(chunk)) continue;
       reachable.add(chunk.fileName);
       pending.push(...chunk.imports, ...chunk.dynamicImports);
+    }
+    // Feature 008: nenhum módulo de pagamento pode ir para a casca (precache), seja qual for o nome
+    // do chunk. Se cair, o build falha em vez de pôr pagamento no aparelho.
+    const leaks = chunks
+      .filter((chunk) => reachable.has(chunk.fileName))
+      .flatMap((chunk) =>
+        chunk.moduleIds
+          .map((id) => id.replace(/\\/g, "/"))
+          .filter((id) => PAYMENT_MODULES.test(id))
+          .map((id) => `${id.slice(id.lastIndexOf("/src/") + 1)} em ${chunk.fileName}`),
+      );
+    if (leaks.length > 0) {
+      this.error(`Código de pagamento na casca (precache): ${leaks.join(", ")}. Ver PAYMENT_MODULES.`);
     }
     onlineOnlyChunks.clear();
     chunks.filter((chunk) => !reachable.has(chunk.fileName)).forEach((chunk) => onlineOnlyChunks.add(chunk.fileName));
