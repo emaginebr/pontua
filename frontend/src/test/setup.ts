@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import "@testing-library/jest-dom/vitest";
 import { IDBFactory as FakeIDBFactory } from "fake-indexeddb";
 import { cleanup, configure } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import * as axeMatchers from "vitest-axe/matchers";
 import "../i18n";
@@ -31,6 +32,10 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
+  // O sonner guarda os toasts num estado de módulo e o próximo `Toaster` montado repete os ainda
+  // ativos: um toast de 4 s que não expirou antes do fim do teste reaparecia no teste seguinte
+  // (texto duplicado em CI rápido). Dispensar tudo depois do `cleanup` isola os testes.
+  toast.dismiss();
   // Estado de módulo do cliente HTTP (conectividade, handlers) e conexão do cache
   resetApiClientState();
   await closeOfflineCache();
