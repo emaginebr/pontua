@@ -24,7 +24,7 @@ public class SubscriptionInfo
     public string? PaymentMethod { get; set; }
 
     /// <summary>
-    /// Plano pago sem assinatura no Asaas (herdado do simulado da 004, R-10) a menos de 7 dias do fim (ou vencido): o
+    /// Plano pago sem assinatura no provedor de pagamento (herdado do simulado da 004, R-10) a menos de 7 dias do fim (ou vencido): o
     /// responsável precisa pagar a renovação com <c>POST plan/change</c> no plano e periodicidade atuais.
     /// </summary>
     [JsonPropertyName("renewalPaymentRequired")]
@@ -33,6 +33,10 @@ public class SubscriptionInfo
     /// <summary>Bloqueio por falta de pagamento (005, R-06); nulo quando não bloqueada.</summary>
     [JsonPropertyName("blocked")]
     public BlockedInfo? Blocked { get; set; }
+
+    /// <summary>Cartão das renovações (008): bandeira e final; nulo fora do cartão.</summary>
+    [JsonPropertyName("card")]
+    public Pontua.DTO.Billing.CardInfo? Card { get; set; }
 
     [JsonPropertyName("scheduledChange")]
     public ScheduledChangeInfo? ScheduledChange { get; set; }

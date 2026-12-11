@@ -1,0 +1,15 @@
+Pagamento confirmado
+
+{{#firstName}}Olá, {{firstName}}.{{/firstName}}{{^firstName}}Olá.{{/firstName}}
+
+Recebemos o pagamento da renovação do plano {{planName}} da empresa {{companyName}}. Obrigado!
+
+Empresa: {{companyName}}
+Plano: {{planName}}
+Valor pago: {{amount}}
+{{#validUntil}}Vigência até: {{validUntil}}
+{{/validUntil}}
+Ver o plano da empresa:
+{{appUrl}}/empresa/plano
+
+Você recebeu este email porque é responsável ou contato de cobrança da empresa {{companyName}} no Pontua.

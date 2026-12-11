@@ -16,7 +16,7 @@ using Pontua.Infra.Interfaces.AppServices;
 namespace Pontua.Tests.Integration;
 
 /// <summary>
-/// Webhook do Asaas contra PostgreSQL real (<c>PONTUA_TEST_DB</c>, 005 T019): o id do evento é único e a assinatura é
+/// Webhook do provedor de pagamento contra PostgreSQL real (<c>PONTUA_TEST_DB</c>, 005 T019): o id do evento é único e a assinatura é
 /// travada (<c>FOR UPDATE</c>) — entregas simultâneas do mesmo evento, ou webhook e reconciliação ao mesmo tempo,
 /// produzem uma única troca de plano e uma única linha no histórico (FR-015, SC-003). O provedor é um falso que
 /// confirma a cobrança (nada sai da máquina).
@@ -32,6 +32,12 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
         if (string.IsNullOrWhiteSpace(connectionString))
             return;
 
+        _provider = await BuildProviderAsync(connectionString);
+    }
+
+    /// <summary>Contêiner da API contra o banco de teste, com o provedor falso que confirma (migrations aplicadas).</summary>
+    internal static async Task<ServiceProvider> BuildProviderAsync(string connectionString)
+    {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -47,10 +53,11 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
         services.AddLogging();
         services.ConfigurePontua(configuration, new TestHostEnvironment());
         services.AddScoped<IPaymentGatewayAppService, ConfirmingGateway>(); // substitui o simulado
-        _provider = services.BuildServiceProvider();
+        var provider = services.BuildServiceProvider();
 
-        using var scope = _provider.CreateScope();
+        using var scope = provider.CreateScope();
         await scope.ServiceProvider.GetRequiredService<PontuaContext>().Database.MigrateAsync();
+        return provider;
     }
 
     public async Task DisposeAsync()
@@ -105,7 +112,7 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
                     Status = GatewayCodes.STATUS_CONFIRMED,
                     ReleasesAccess = true
                 });
-            return await events.ApplyAsync(providerPaymentId, GatewayCodes.STATUS_CONFIRMED, synced: true);
+            return await events.ApplyAsync(providerPaymentId);
         }));
         var outcomes = await Task.WhenAll(tasks);
 
@@ -127,9 +134,11 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
             .Should().Contain(PontuaContext.PAYMENTS_COMPANY_PENDING_CHANGE_INDEX);
     }
 
-    private async Task AssertActivatedOnceAsync(long companyId, long paymentId)
+    private Task AssertActivatedOnceAsync(long companyId, long paymentId) => AssertActivatedOnceAsync(_provider!, companyId, paymentId);
+
+    internal static async Task AssertActivatedOnceAsync(ServiceProvider provider, long companyId, long paymentId)
     {
-        using var scope = _provider!.CreateScope();
+        using var scope = provider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PontuaContext>();
         var subscription = await context.CompanySubscriptions.AsNoTracking().SingleAsync(s => s.CompanyId == companyId);
         subscription.Plan.Should().Be(PlanCode.Team);
@@ -140,9 +149,12 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
         (await context.Payments.AsNoTracking().SingleAsync(p => p.PaymentId == paymentId)).Status.Should().Be(PaymentStatus.Confirmed);
     }
 
-    private async Task<(long CompanyId, long PaymentId, string ProviderPaymentId)> CreatePendingContractAsync()
+    private Task<(long CompanyId, long PaymentId, string ProviderPaymentId)> CreatePendingContractAsync() =>
+        CreatePendingContractAsync(_provider!);
+
+    internal static async Task<(long CompanyId, long PaymentId, string ProviderPaymentId)> CreatePendingContractAsync(ServiceProvider provider)
     {
-        using var scope = _provider!.CreateScope();
+        using var scope = provider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PontuaContext>();
         var now = DateTime.UtcNow;
         var owner = new User
@@ -172,7 +184,7 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
             Kind = PaymentKind.Contract,
             Plan = PlanCode.Team,
             BillingPeriod = BillingPeriod.Monthly,
-            AmountCents = 3990,
+            AmountCents = ConfirmingGateway.AMOUNT_CENTS,
             Method = PaymentMethod.Pix,
             Status = PaymentStatus.Pending,
             DueDate = DateOnly.FromDateTime(now),
@@ -183,8 +195,8 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
         };
     }
 
-    /// <summary>Provedor falso que confirma toda cobrança consultada (modo sandbox, sem rede).</summary>
-    private sealed class ConfirmingGateway : IPaymentGatewayAppService
+    /// <summary>Provedor falso que confirma toda cobrança consultada com o valor cobrado (modo sandbox, sem rede).</summary>
+    internal sealed class ConfirmingGateway : IPaymentGatewayAppService
     {
         public string Mode => GatewayCodes.MODE_SANDBOX;
         public Task<string> EnsureCustomerAsync(GatewayCustomerRequest request) => Task.FromResult("cus_test");
@@ -193,16 +205,29 @@ public sealed class PaymentWebhookConcurrencyTests : IAsyncLifetime
         public Task CancelSubscriptionAsync(string providerSubscriptionId) => Task.CompletedTask;
         public Task<List<GatewayPaymentInfo>> ListSubscriptionPaymentsAsync(string providerSubscriptionId) =>
             Task.FromResult(new List<GatewayPaymentInfo>());
+        public const int AMOUNT_CENTS = 3990;
+
+        public Task<GatewaySubscriptionInfo?> GetSubscriptionAsync(string providerSubscriptionId) =>
+            Task.FromResult<GatewaySubscriptionInfo?>(null);
         public Task<GatewayPaymentInfo?> GetPaymentAsync(string providerPaymentId) =>
-            Task.FromResult<GatewayPaymentInfo?>(new GatewayPaymentInfo { ProviderPaymentId = providerPaymentId, Status = GatewayCodes.STATUS_CONFIRMED });
+            Task.FromResult<GatewayPaymentInfo?>(new GatewayPaymentInfo
+            {
+                ProviderPaymentId = providerPaymentId, Status = GatewayCodes.STATUS_CONFIRMED, AmountCents = AMOUNT_CENTS
+            });
         public Task CancelPaymentAsync(string providerPaymentId) => Task.CompletedTask;
         public Task RefundPaymentAsync(string providerPaymentId) => Task.CompletedTask;
         public Task<GatewayPaymentInstructions> GetPaymentInstructionsAsync(string providerPaymentId, string method) =>
             Task.FromResult(new GatewayPaymentInstructions());
         public Task<GatewayPaymentInfo?> ChargeRenewalAsync(GatewaySubscriptionRequest request) => Task.FromResult<GatewayPaymentInfo?>(null);
+        public Task<GatewayCardToken> TokenizeCardAsync(GatewayTokenizeRequest request) => throw new NotSupportedException();
+        public Task<GatewayCardResult> PayWithCardAsync(string providerPaymentId, GatewayCardPayment card) => throw new NotSupportedException();
+        public Task<GatewayCardResult> UpdateSubscriptionCardAsync(string providerSubscriptionId, GatewayCardPayment card) =>
+            throw new NotSupportedException();
+        public Task<byte[]?> GetBankSlipPdfAsync(string providerPaymentId) => Task.FromResult<byte[]?>(null);
+        public Task DisableCustomerNotificationsAsync(string providerCustomerId) => Task.CompletedTask;
     }
 
-    private sealed class TestHostEnvironment : IHostEnvironment
+    internal sealed class TestHostEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = "Testing";
         public string ApplicationName { get; set; } = "Pontua.Tests";

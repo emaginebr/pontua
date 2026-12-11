@@ -5,6 +5,13 @@
 Valem as regras gerais (JSON camelCase, envelope de erro com `codigo` opcional, 404 para empresa
 sem vínculo). Legenda: 👤 membro ativo · 👑 só o responsável · 🌐 anônimo com token do Asaas.
 
+> **Substituído em parte pela feature 008** ([contracts/api.md](../../008-pagamento-padrao-skill/contracts/api.md)):
+> `invoiceUrl`/`bankSlipUrl` removidos das respostas (boleto via `GET payments/{id}/boleto.pdf`);
+> `pix.payload` → `copyPaste`, `boleto.identificationField` → `digitableLine`; `payment_gateway_unavailable`
+> → `payment_unavailable` (503) e `payment_declined` → `payment_refused` (402); webhook em
+> `/api/webhooks/payments` (a rota `/api/webhooks/asaas` deixou de existir); cartão enviado no corpo de
+> `plan/change` (`payment`); 400 do provedor sobre o pagador → `payer_invalid` com mensagem fixa.
+
 ## Envelope de erro — códigos novos
 
 | `codigo` | Status | Quando | Mensagem |

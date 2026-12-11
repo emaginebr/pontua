@@ -1,4 +1,4 @@
-# Emails transacionais — feature 007 (T005)
+# Emails transacionais — features 007 (T005) e 008 (T044)
 
 Fonte visual e de texto dos emails do Pontua. O `dotnet-developer` copia estes arquivos **sem
 alterar o texto** para `backend/Pontua.Infra/EmailTemplates/` (T007, R-04) e os embute como
@@ -57,6 +57,16 @@ o nome inteiro).
 | `plan-upgraded` | {{companyName}} agora está no plano {{newPlan}} | `firstName`, `companyName`, `previousPlan`, `newPlan`, `amount`, `validUntil` | Para `Upgrade` e `PeriodChange` (R-10): periodicidade vai no nome do plano (`Equipe mensal` → `Equipe anual`). `amount` com periodicidade. `validUntil` no fuso da empresa |
 | `plan-downgrade-scheduled` | Mudança para o plano {{newPlan}} confirmada | `firstName`, `companyName`, `currentPlan`, `newPlan`, `effectiveDate` (opcional) | `effectiveDate` vazio = mudança imediata (Grátis com empresa bloqueada, R-10): o texto diz "agora" |
 | `plan-downgrade-canceled` | Mudança de plano cancelada: {{companyName}} continua no plano {{currentPlan}} | `firstName`, `companyName`, `currentPlan`, `canceledPlan` | `canceledPlan` = plano do downgrade que foi cancelado |
+| `payment-created` | Nova cobrança do plano {{planName}}: {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount`, `methodLabel`, `dueDate` | 008 (R-06). Só renovação por PIX/boleto (cartão não recebe). `methodLabel` em minúscula: `PIX` ou `boleto` ("Pague pelo boleto"). Botão "Pagar no Pontua" → `{{appUrl}}/empresa/plano` |
+| `payment-confirmed` | Pagamento confirmado: plano {{planName}} de {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount`, `validUntil` (opcional) | 008 (R-06). `validUntil` no fuso da empresa; sem valor, a linha "Vigência até" some |
+| `payment-overdue` | Cobrança vencida: {{companyName}} está com o uso suspenso | `firstName` (opcional), `companyName`, `planName`, `amount`, `dueDate` | 008 (R-06). Uma vez por cobrança. Botão "Pagar agora no Pontua" |
+| `payment-refused` | Cartão recusado na renovação do plano {{planName}}: {{companyName}} | `firstName` (opcional), `companyName`, `planName`, `amount` | 008 (R-06). Botão "Atualizar o pagamento" |
+
+Avisos de cobrança (`payment-*`, feature 008): vão ao responsável **e** ao email de cobrança da empresa
+(sem repetir); só o responsável recebe `firstName` — o email de cobrança é saudado com "Olá." (seção
+`{{^firstName}}`). `planName` com periodicidade; `amount` **sem** periodicidade (valor da cobrança).
+**Nenhum** texto, assunto ou link cita a instituição de pagamento: a ação é sempre a página do plano
+do próprio Pontua (`{{appUrl}}/empresa/plano`) — o teste do backend reprova qualquer menção.
 
 ## Decisões de design
 

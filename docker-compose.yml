@@ -47,8 +47,9 @@ services:
       Payment__SimulatedResult: ${PAYMENT_SIMULATED_RESULT:-approve}
       Payment__Provider: ${PAYMENT_PROVIDER:-simulated}
       Asaas__Environment: ${ASAAS_ENVIRONMENT:-Sandbox}
-      Asaas__ApiKey: ${PONTUA_ASAAS_API_KEY:-}
-      Asaas__WebhookToken: ${PONTUA_ASAAS_WEBHOOK_TOKEN:-}
+      Asaas__ApiKey: ${PONTUA_HOMOLOG_PAYMENT_API_KEY:-}
+      Asaas__WebhookToken: ${PONTUA_HOMOLOG_PAYMENT_WEBHOOK_TOKEN:-}
+      Security__SecretEncryptionKey: ${PONTUA_HOMOLOG_SECRET_ENCRYPTION_KEY:-}
       Email__Provider: ${EMAIL_PROVIDER:-log}
       MailerSend__ApiToken: ${PONTUA_MAILERSEND_API_TOKEN:-}
       MailerSend__FromEmail: ${MAILERSEND_FROM_EMAIL:-}

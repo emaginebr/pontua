@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagamento no Pontua (feature 008) · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<!-- Ícone extra só desta página (lucide ScanSearch, ISC): selo "Em revisão". -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-scan-search" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></symbol></svg>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Pagamento no próprio Pontua (feature 008)</h1><p class="lead">US1, US2, US6, US7 · <code>contracts/ui-routes.md</code> da 008 é a fonte dos textos. Cartão de crédito em formulário próprio, cartão salvo, PIX (QR + copia e cola) e boleto (linha digitável + PDF baixado pela API do Pontua) acontecem dentro do app: <strong>nada abre página externa</strong> e nenhum texto cita a instituição de pagamento. Upgrade com prévia de crédito proporcional. Substitui o cartão das telas <a href="payment.html">payment.html</a> (variante 8, links "Ver fatura" e "Abrir boleto") e toda a <a href="card-return.html">card-return.html</a>. Especificação em <a href="../components.md#19-pagamento--feature-008">components.md §19</a>; contraste e foco em <a href="../REVIEW.md#feature-008--revisão-de-contraste-e-foco-t005">REVIEW.md</a>. Nenhum token novo; um ícone novo (<code>ScanSearch</code>, selo "Em revisão").</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="plan.html">Plano</a><a href="payment.html">Pagamento (005)</a><a href="payment-008.html" aria-current="page">Pagamento (008)</a><a href="signup-wizard.html">Assistente de cadastro</a><a href="states.html">Estados e PWA</a></nav>
+
+  <p class="sm muted" style="max-width:90ch">Cenário de todas as variantes: hoje é 10/12/2026; a Padaria Sol está no Equipe mensal (R$&nbsp;39,90) pago em 20/11 e faz upgrade para o Empresa mensal (R$&nbsp;99,90). Faltam 20 dias da vigência, então o crédito é 20/30 × R$&nbsp;39,90 = R$&nbsp;26,60 e o total agora é R$&nbsp;73,30. Dados de cobrança já existem, então o fluxo tem 3 passos (resumo → forma → pagamento).</p>
+
+  <h2 style="font-size:1.375rem;margin-top:32px">A. Troca de plano em passos (<code>PlanChangeModal</code> → <code>PaymentSteps</code>)</h2>
+
+  <section class="variant" data-tpl="t-sum" data-sizes="360x900,1280x860">
+    <h2>1. Passo 1 — Resumo com crédito proporcional (<code>ProrationSummary</code>)</h2>
+    <p>Preço cheio, crédito pelos dias não usados com sinal "−" (U+2212; o leitor de tela ouve "menos"), total agora em destaque e próxima cobrança com valor cheio e data. Dados de <code>GET plan/preview</code>. Foco inicial em "Continuar".</p>
+  </section>
+  <section class="variant" data-tpl="t-pick" data-sizes="360x900,1280x860">
+    <h2>2. Passo 2 — Forma de pagamento (<code>PaymentMethodPicker</code>)</h2>
+    <p>Mesmo grupo de rádio da 005. Com cartão salvo, a descrição do cartão de crédito cita a bandeira e o final. Foco demonstrado em "Cartão de crédito" (selecionado: borda 2 px + fundo suave + rádio cheio).</p>
+  </section>
+  <section class="variant" data-tpl="t-saved" data-sizes="360x760,1280x760">
+    <h2>3. Passo 3 — Cartão salvo selecionado (<code>SavedCardOption</code>)</h2>
+    <p>O cartão salvo vem selecionado e não pede o código de segurança. O botão diz valor e cartão. "Usar outro cartão" abre o formulário. Foco demonstrado no botão de pagar.</p>
+  </section>
+  <section class="variant" data-tpl="t-form" data-sizes="360x1760,1280x1240">
+    <h2>4. Passo 3 — Cartão novo (<code>CreditCardForm</code>), padrão e foco</h2>
+    <p>Rótulos visíveis, <code>autocomplete</code> de cartão, teclado numérico. Bandeira detectada pelo prefixo aparece como selo com ícone + texto ao lado do rótulo (nunca só logo ou cor). Titular pré-preenchido dos dados de cobrança. "Salvar este cartão…" desmarcada; como já há um cartão salvo, a ajuda avisa a substituição. No computador, o modal usa 640 px e o titular fica em duas colunas. Foco demonstrado no número.</p>
+  </section>
+  <section class="variant" data-tpl="t-ferr" data-sizes="360x1880">
+    <h2>5. Cartão — erros de campo (validação local, antes de qualquer cobrança)</h2>
+    <p>Cada erro: borda 2 px <code>danger</code> + ícone + mensagem fixa da API ligada por <code>aria-describedby</code>, <code>aria-invalid="true"</code>. Ao enviar, foco no primeiro campo com erro. Nenhuma mensagem repete o valor digitado.</p>
+  </section>
+  <section class="variant" data-tpl="t-busy" data-sizes="360x1000">
+    <h2>6. Cartão — enviando</h2>
+    <p>"Pagando…" com <code>aria-busy</code>; campos <code>readonly</code>; "Voltar", <code>X</code> e <code>Esc</code> desabilitados (não dá para fechar no meio da cobrança). Dados do titular omitidos no mockup (iguais à variante 4).</p>
+  </section>
+  <section class="variant" data-tpl="t-refused" data-sizes="360x1120,1280x1000">
+    <h2>7. Recusado — cartão digitado (<code>402 payment_refused</code>)</h2>
+    <p>Aviso <code>role="alert"</code> no topo do formulário; número, validade e código de segurança limpos; titular mantido; foco no número. O botão volta a "Pagar R$ 73,30". O plano não mudou.</p>
+  </section>
+  <section class="variant" data-tpl="t-srefused" data-sizes="360x1120">
+    <h2>8. Recusado — cartão salvo</h2>
+    <p>"O cartão salvo foi recusado. Use outro cartão." O cartão continua salvo; o formulário de outro cartão abre com foco no número, e o link volta ao cartão salvo se a pessoa quiser tentar de novo depois.</p>
+  </section>
+  <section class="variant" data-tpl="t-invalid" data-sizes="360x1120">
+    <h2>9. Dados do cartão não aceitos (<code>400 card_invalid</code>)</h2>
+    <p>"Não foi possível processar o cartão. Confira os dados." Campos mantidos para correção, exceto o código de segurança (limpo). Nunca há reenvio automático.</p>
+  </section>
+  <section class="variant" data-tpl="t-nosaved" data-sizes="360x1120">
+    <h2>10. Cartão salvo indisponível (<code>400 saved_card_unavailable</code>)</h2>
+    <p>O plano é recarregado (sem cartão salvo) e o formulário abre com a mensagem da API. Sem link "Usar o cartão salvo" e sem a ajuda de substituição.</p>
+  </section>
+  <section class="variant" data-tpl="t-unav" data-sizes="360x1120,1280x1000">
+    <h2>11. Pagamento indisponível (<code>503 payment_unavailable</code>)</h2>
+    <p>Mensagem fixa + "Nada foi cobrado e seu plano não mudou." O botão principal vira "Tentar de novo" e reenvia os mesmos dados (nada foi recusado, então os campos ficam).</p>
+  </section>
+  <section class="variant" data-tpl="t-review" data-sizes="360x760,1280x760">
+    <h2>12. Cartão em análise (<code>202 pending</code>) — aguardando confirmação</h2>
+    <p>Sem campos de cartão (já foram limpos). Caixa de espera em <code>role="status"</code>, sem spinner contínuo; consulta a cada 3 s por até 30 min com o passo aberto.</p>
+  </section>
+  <section class="variant" data-tpl="t-paid" data-sizes="360x760,1280x760">
+    <h2>13. Confirmado — cartão aprovado e salvo</h2>
+    <p>Resultado na mesma tela, sem sair do Pontua. "Pago com Visa •••• 4242." e o aviso de cartão salvo (<code>cardSavedMessage</code>). Foco em "Concluir".</p>
+  </section>
+  <section class="variant" data-tpl="t-paidns" data-sizes="360x760" data-caption="cardSaved = false">
+    <h2>14. Confirmado — o cartão não pôde ser salvo</h2>
+    <p>Aviso neutro (cinza, <code>Info</code>), não de erro: a compra foi concluída.</p>
+  </section>
+  <section class="variant" data-tpl="t-pix" data-sizes="360x1180,1280x900">
+    <h2>15. Passo 3 — PIX (<code>PixPanel</code>), aguardando pagamento</h2>
+    <p>Igual à 005 no arranjo (no celular, "Copiar código PIX" antes do QR; no computador, QR à esquerda em 640 px), com validade de 24 horas. "Cancelar cobrança" permite voltar e escolher outra forma.</p>
+  </section>
+  <section class="variant" data-tpl="t-boleto" data-sizes="360x1000,1280x900">
+    <h2>16. Passo 3 — Boleto (<code>BoletoPanel</code>), baixando o PDF</h2>
+    <p>"Baixar boleto (PDF)" é um botão que baixa o arquivo pela API do Pontua com o token (nunca link externo, sem "abre em nova aba"). Estado "Baixando…" demonstrado.</p>
+  </section>
+  <section class="variant" data-tpl="t-long" data-sizes="360x900">
+    <h2>17. Espera passou de 30 minutos</h2>
+    <p>A consulta automática para; o texto muda uma vez e aparece "Verificar de novo", que consulta na hora e reinicia a espera.</p>
+  </section>
+  <section class="variant" data-tpl="t-off" data-sizes="360x900,1280x860">
+    <h2>18. Pagamento desligado (<code>paymentMode = disabled</code>) — forma desabilitada</h2>
+    <p>Opções com <code>aria-disabled</code> e o motivo escrito logo abaixo (ligado ao grupo por <code>aria-describedby</code>); "Continuar para pagamento" desabilitado.</p>
+  </section>
+
+  <h2 style="font-size:1.375rem;margin-top:48px">B. Página do plano (responsável)</h2>
+
+  <section class="variant" data-tpl="t-plan" data-sizes="360x2300,1280x1360">
+    <h2>19. Empresa mensal com cartão salvo e renovações no cartão — "Cobranças" aberta</h2>
+    <p>"Seu plano" mostra "Renovação no Cartão Visa •••• 4242" com "Alterar". "Dados de cobrança" e "Cartão salvo" lado a lado no computador. "Cobranças" sem nenhum link externo: valor com crédito quando houver, forma com o final do cartão, situações escritas com ícone (inclui "Em revisão" e "Expirada"); pendentes com "Ver PIX"/"Ver boleto" e "Cancelar". A grade de planos (igual a <a href="plan.html">plan.html</a>) foi omitida.</p>
+  </section>
+  <section class="variant" data-tpl="t-remove" data-sizes="360x860,1280x640">
+    <h2>20. Remover cartão salvo — confirmação em linha</h2>
+    <p>O bloco troca de conteúdo (sem modal): pergunta, "Cancelar" e "Remover cartão". Foco vai para a pergunta; "Cancelar" devolve o foco a "Remover cartão".</p>
+  </section>
+  <section class="variant" data-tpl="t-plan-off" data-sizes="360x2000,1280x1100">
+    <h2>21. Pagamento desligado na página + nenhum cartão salvo</h2>
+    <p><code>PaymentModeNotice</code> no modo <code>disabled</code> no topo; botões de planos pagos, "Alterar" e "Pagar" ficam com <code>aria-disabled</code> apontando para o aviso. "Cartão salvo" vazio com a explicação. "Mudar para Grátis" e "Remover cartão" continuam permitidos.</p>
+  </section>
+  <section class="variant" data-tpl="t-method" data-sizes="360x1300,1280x1060">
+    <h2>22. Alterar a forma das renovações para um cartão novo</h2>
+    <p>Mesmo picker + <code>CreditCardForm</code> sem valor a pagar. O botão diz o efeito ("Usar este cartão nas renovações") e a legenda avisa que nada é cobrado agora. Titular omitido no mockup (igual à variante 4).</p>
+  </section>
+  <section class="variant" data-tpl="t-renew" data-sizes="360x860">
+    <h2>23. Pagar renovação vencida com o cartão salvo (<code>POST payments/{id}/pay</code>)</h2>
+    <p>"Pagar" do bloco "Cobrança pendente" abre direto o passo de pagamento da própria cobrança; "Pagar de outra forma" leva ao picker. Permitido com a empresa bloqueada.</p>
+  </section>
+</div>
+
+<!-- ======================= Fundo comum dos modais ======================= -->
+<!-- Cada variante de modal usa uma casca mínima da página de plano. -->
+
+<!-- ======================= 1. Resumo com crédito ======================= -->
+<template id="t-sum" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-sum">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-sum">
+  <p class="stepnum">Passo 1 de 3</p>
+  <div class="sheet-h"><h2 id="{T}">Fazer upgrade para o plano Empresa</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <dl class="prorate">
+    <dt>Plano</dt><dd>Empresa</dd>
+    <dt>Periodicidade</dt><dd>Mensal</dd>
+    <dt>Preço cheio</dt><dd>R$&nbsp;99,90</dd>
+    <dt>Crédito de 20 dias do plano Equipe</dt><dd class="credit"><span aria-hidden="true">−&nbsp;</span><span class="sr">menos </span>R$&nbsp;26,60</dd>
+    <dt class="tot">Total agora</dt><dd class="tot">R$&nbsp;73,30</dd>
+    <dt>Próxima cobrança</dt><dd>R$&nbsp;99,90<span class="cap">em 10/01/2027</span></dd>
+  </dl>
+  <p class="cap muted">O crédito vale pelos dias não usados do plano atual e só entra nesta cobrança. O plano muda assim que o pagamento for confirmado, com vigência de 1 mês a partir da confirmação.</p>
+  <p class="row sm"><i data-i="circle-arrow-up" class="s16" style="color:var(--pt-primary)"></i>Até 15 equipes, 100 colaboradores e 25 cargos</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block demo-focus">Continuar</button></div>
+</template>
+
+<!-- ======================= 2. Forma de pagamento ======================= -->
+<template id="t-pick" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-pick">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-pick">
+  <p class="stepnum">Passo 2 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa mensal</strong> · R$&nbsp;73,30 agora</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method"><input type="radio" name="pm2"><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm2"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method on demo-focus"><input type="radio" name="pm2" checked><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Aprovação na hora. Visa •••• 4242 salvo.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <p class="cap muted">O mesmo meio será usado nas renovações. Dá para trocar depois em Plano.</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block">Continuar para pagamento</button></div>
+</template>
+
+<!-- ======================= 3. Cartão salvo ======================= -->
+<template id="t-saved" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-saved">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-saved">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <div class="savedopt" role="group" aria-label="Cartão selecionado"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Visa •••• 4242</span><span class="md">Cartão salvo em 10/11/2026. Não precisa digitar nada.</span></span><i data-i="circle-check" class="sel"></i><span class="sr">selecionado</span></div>
+  <div class="stack" style="gap:4px">
+    <button class="btn btn-primary btn-block demo-focus"><i data-i="lock"></i>Pagar R$&nbsp;73,30 com Visa •••• 4242</button>
+    <button class="btn btn-tertiary" style="align-self:flex-start;margin-left:-12px"><i data-i="credit-card"></i>Usar outro cartão</button>
+  </div>
+  <p class="secnote"><i data-i="shield-check"></i><span>Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir.</span></p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button></div>
+</template>
+
+<!-- ======================= 4. Cartão novo — padrão ======================= -->
+<template id="t-form" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-form">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-form" data-wide="1">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <button class="btn btn-tertiary" style="align-self:flex-start;margin:-8px 0 -8px -12px"><i data-i="chevron-left"></i>Usar o Visa •••• 4242 salvo</button>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn4">Número do cartão</label><span class="badge bg-brand" id="cn4-b"><i data-i="credit-card"></i>Visa</span></div>
+        <input class="input mono demo-focus" id="cn4" inputmode="numeric" autocomplete="cc-number" value="4242 4242 4242 4242" aria-describedby="cn4-b"></div>
+      <div class="field"><label for="nm4">Nome impresso no cartão</label><input class="input" id="nm4" autocomplete="cc-name" autocapitalize="characters" spellcheck="false" value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex4">Validade</label><input class="input tnum" id="ex4" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" value="08/29" aria-describedby="ex4-h"><p class="help" id="ex4-h">Mês e ano (MM/AA).</p></div>
+        <div class="field"><label for="cv4">Código de segurança</label><input class="input tnum" id="cv4" inputmode="numeric" autocomplete="cc-csc" value="123" aria-describedby="cv4-h"><p class="help" id="cv4-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <fieldset class="fs"><legend>Titular do cartão</legend><p class="cap muted">Preenchido com os dados de cobrança. Altere se o titular for outra pessoa.</p>
+      <div class="fields-2d">
+        <div class="field"><label for="hn4">Nome do titular</label><input class="input" id="hn4" autocomplete="name" value="Padaria Sol Ltda"></div>
+        <div class="field"><label for="he4">E-mail</label><input class="input" type="email" id="he4" autocomplete="email" value="financeiro@padariasol.com.br"></div>
+        <div class="field"><label for="hd4">CPF ou CNPJ</label><input class="input tnum" id="hd4" inputmode="numeric" autocomplete="off" value="12.345.678/0001-95" aria-describedby="hd4-h"><p class="help" id="hd4-h">CNPJ.</p></div>
+        <div class="field"><label for="hp4">Telefone</label><input class="input tnum" type="tel" id="hp4" autocomplete="tel" value="(11) 3456-7890" aria-describedby="hp4-h"><p class="help" id="hp4-h">Com DDD.</p></div>
+      </div>
+      <div class="fields-2">
+        <div class="field"><label for="hz4">CEP</label><input class="input tnum" id="hz4" inputmode="numeric" autocomplete="postal-code" value="01310-100"></div>
+        <div class="field"><label for="ha4">Número do endereço</label><input class="input" id="ha4" value="1578"></div>
+      </div>
+    </fieldset>
+    <label class="chk"><input type="checkbox" aria-describedby="sv4-h"><span>Salvar este cartão para as próximas compras<span class="help" id="sv4-h">Este cartão vai substituir o Visa •••• 4242 salvo.</span></span></label>
+    <p class="secnote"><i data-i="shield-check"></i><span>Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir.</span></p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div>
+</template>
+
+<!-- ======================= 5. Cartão — erros de campo ======================= -->
+<template id="t-ferr" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-ferr">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-ferr" data-wide="1">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field invalid"><div class="lblrow"><label for="cn5">Número do cartão</label></div>
+        <input class="input mono demo-focus" id="cn5" inputmode="numeric" autocomplete="cc-number" value="4242 4242 4242 4241" aria-invalid="true" aria-describedby="cn5-e"><p class="err" id="cn5-e"><i data-i="circle-alert" class="s16"></i>Número do cartão inválido.</p></div>
+      <div class="field"><label for="nm5">Nome impresso no cartão</label><input class="input" id="nm5" autocomplete="cc-name" value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field invalid"><label for="ex5">Validade</label><input class="input tnum" id="ex5" inputmode="numeric" autocomplete="cc-exp" value="11/26" aria-invalid="true" aria-describedby="ex5-e ex5-h"><p class="err" id="ex5-e"><i data-i="circle-alert" class="s16"></i>Validade do cartão vencida.</p><p class="help" id="ex5-h">Mês e ano (MM/AA).</p></div>
+        <div class="field invalid"><label for="cv5">Código de segurança</label><input class="input tnum" id="cv5" inputmode="numeric" autocomplete="cc-csc" value="12" aria-invalid="true" aria-describedby="cv5-e cv5-h"><p class="err" id="cv5-e"><i data-i="circle-alert" class="s16"></i>Código de segurança inválido.</p><p class="help" id="cv5-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <fieldset class="fs"><legend>Titular do cartão</legend><p class="cap muted">Preenchido com os dados de cobrança. Altere se o titular for outra pessoa.</p>
+      <div class="fields-2d">
+        <div class="field"><label for="hn5">Nome do titular</label><input class="input" id="hn5" autocomplete="name" value="Padaria Sol Ltda"></div>
+        <div class="field"><label for="he5">E-mail</label><input class="input" type="email" id="he5" autocomplete="email" value="financeiro@padariasol.com.br"></div>
+        <div class="field"><label for="hd5">CPF ou CNPJ</label><input class="input tnum" id="hd5" inputmode="numeric" autocomplete="off" value="12.345.678/0001-95"></div>
+        <div class="field invalid"><label for="hp5">Telefone</label><input class="input tnum" type="tel" id="hp5" autocomplete="tel" value="(11) 3456-789" aria-invalid="true" aria-describedby="hp5-e hp5-h"><p class="err" id="hp5-e"><i data-i="circle-alert" class="s16"></i>Telefone inválido.</p><p class="help" id="hp5-h">Com DDD.</p></div>
+      </div>
+      <div class="fields-2">
+        <div class="field invalid"><label for="hz5">CEP</label><input class="input tnum" id="hz5" inputmode="numeric" autocomplete="postal-code" value="01310-10" aria-invalid="true" aria-describedby="hz5-e"><p class="err" id="hz5-e"><i data-i="circle-alert" class="s16"></i>CEP inválido.</p></div>
+        <div class="field"><label for="ha5">Número do endereço</label><input class="input" id="ha5" value="1578"></div>
+      </div>
+    </fieldset>
+    <label class="chk"><input type="checkbox" aria-describedby="sv5-h"><span>Salvar este cartão para as próximas compras<span class="help" id="sv5-h">Este cartão vai substituir o Visa •••• 4242 salvo.</span></span></label>
+    <p class="secnote"><i data-i="shield-check"></i><span>Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir.</span></p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div>
+</template>
+
+<!-- ======================= 6. Cartão — enviando ======================= -->
+<template id="t-busy" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-busy">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-busy">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar" disabled style="color:var(--pt-text-disabled)"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <form class="cardform" novalidate aria-label="Cartão de crédito" aria-busy="true">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn6">Número do cartão</label><span class="badge bg-brand" id="cn6-b"><i data-i="credit-card"></i>Mastercard</span></div>
+        <input class="input mono" id="cn6" readonly value="5555 5555 5555 4444" aria-describedby="cn6-b"></div>
+      <div class="field"><label for="nm6">Nome impresso no cartão</label><input class="input" id="nm6" readonly value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex6">Validade</label><input class="input tnum" id="ex6" readonly value="08/29"></div>
+        <div class="field"><label for="cv6">Código de segurança</label><input class="input tnum" id="cv6" readonly value="123"></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão, "Salvar este cartão…" e nota de segurança: como na variante 4, todos <code>readonly</code>/desabilitados.</p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back" disabled><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block" aria-busy="true"><i data-i="loader-circle" class="spin"></i>Pagando…</button></div>
+</template>
+
+<!-- ======================= 7. Recusado — cartão digitado ======================= -->
+<template id="t-refused" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-refused">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-refused" data-wide="1">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-x"></i><span><strong>O cartão foi recusado. Use outro cartão.</strong> Seu plano continua Equipe. Os dados do titular foram mantidos.</span></div>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn7">Número do cartão</label></div><input class="input mono demo-focus" id="cn7" inputmode="numeric" autocomplete="cc-number" value=""></div>
+      <div class="field"><label for="nm7">Nome impresso no cartão</label><input class="input" id="nm7" autocomplete="cc-name" value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex7">Validade</label><input class="input tnum" id="ex7" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" value="" aria-describedby="ex7-h"><p class="help" id="ex7-h">Mês e ano (MM/AA).</p></div>
+        <div class="field"><label for="cv7">Código de segurança</label><input class="input tnum" id="cv7" inputmode="numeric" autocomplete="cc-csc" value="" aria-describedby="cv7-h"><p class="help" id="cv7-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão (mantido), "Salvar este cartão…" e nota de segurança: como na variante 4.</p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div>
+</template>
+
+<!-- ======================= 8. Recusado — cartão salvo ======================= -->
+<template id="t-srefused" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-srefused">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-srefused">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-x"></i><span><strong>O cartão salvo foi recusado. Use outro cartão.</strong> Seu plano continua Equipe.</span></div>
+  <button class="btn btn-tertiary" style="align-self:flex-start;margin:-8px 0 -8px -12px"><i data-i="chevron-left"></i>Usar o Visa •••• 4242 salvo</button>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn8">Número do cartão</label></div><input class="input mono demo-focus" id="cn8" inputmode="numeric" autocomplete="cc-number" value=""></div>
+      <div class="field"><label for="nm8">Nome impresso no cartão</label><input class="input" id="nm8" autocomplete="cc-name" value=""></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex8">Validade</label><input class="input tnum" id="ex8" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" aria-describedby="ex8-h"><p class="help" id="ex8-h">Mês e ano (MM/AA).</p></div>
+        <div class="field"><label for="cv8">Código de segurança</label><input class="input tnum" id="cv8" inputmode="numeric" autocomplete="cc-csc" aria-describedby="cv8-h"><p class="help" id="cv8-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão (pré-preenchido dos dados de cobrança), "Salvar este cartão…" com a ajuda de substituição e nota de segurança: como na variante 4.</p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div>
+</template>
+
+<!-- ======================= 9. card_invalid ======================= -->
+<template id="t-invalid" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-invalid">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-invalid">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Não foi possível processar o cartão. Confira os dados.</strong> Nada foi cobrado. Digite o código de segurança de novo.</span></div>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn9">Número do cartão</label><span class="badge bg-brand" id="cn9-b"><i data-i="credit-card"></i>Elo</span></div><input class="input mono demo-focus" id="cn9" inputmode="numeric" autocomplete="cc-number" value="6362 9700 0045 7013" aria-describedby="cn9-b"></div>
+      <div class="field"><label for="nm9">Nome impresso no cartão</label><input class="input" id="nm9" autocomplete="cc-name" value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex9">Validade</label><input class="input tnum" id="ex9" inputmode="numeric" autocomplete="cc-exp" value="08/29" aria-describedby="ex9-h"><p class="help" id="ex9-h">Mês e ano (MM/AA).</p></div>
+        <div class="field"><label for="cv9">Código de segurança</label><input class="input tnum" id="cv9" inputmode="numeric" autocomplete="cc-csc" value="" aria-describedby="cv9-h"><p class="help" id="cv9-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão (mantido), "Salvar este cartão…" (mantida) e nota de segurança: como na variante 4.</p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div>
+</template>
+
+<!-- ======================= 10. saved_card_unavailable ======================= -->
+<template id="t-nosaved" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-nosaved">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-nosaved">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>O cartão salvo não vale mais para estes dados de cobrança. Use outro cartão.</strong></span></div>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn10">Número do cartão</label></div><input class="input mono demo-focus" id="cn10" inputmode="numeric" autocomplete="cc-number" value=""></div>
+      <div class="field"><label for="nm10">Nome impresso no cartão</label><input class="input" id="nm10" autocomplete="cc-name" value=""></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex10">Validade</label><input class="input tnum" id="ex10" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" aria-describedby="ex10-h"><p class="help" id="ex10-h">Mês e ano (MM/AA).</p></div>
+        <div class="field"><label for="cv10">Código de segurança</label><input class="input tnum" id="cv10" inputmode="numeric" autocomplete="cc-csc" aria-describedby="cv10-h"><p class="help" id="cv10-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão (pré-preenchido) e nota de segurança como na variante 4. "Salvar este cartão…" sem a ajuda de substituição (não há mais cartão salvo).</p>
+  </form>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;73,30</button></div>
+</template>
+
+<!-- ======================= 11. payment_unavailable ======================= -->
+<template id="t-unav" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-unav">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-unav" data-wide="1">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · depois R$&nbsp;99,90 por mês no cartão</span></div>
+  <form class="cardform" novalidate aria-label="Cartão de crédito">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn11">Número do cartão</label><span class="badge bg-brand" id="cn11-b"><i data-i="credit-card"></i>Visa</span></div><input class="input mono" id="cn11" inputmode="numeric" autocomplete="cc-number" value="4242 4242 4242 4242" aria-describedby="cn11-b"></div>
+      <div class="field"><label for="nm11">Nome impresso no cartão</label><input class="input" id="nm11" autocomplete="cc-name" value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex11">Validade</label><input class="input tnum" id="ex11" inputmode="numeric" autocomplete="cc-exp" value="08/29"></div>
+        <div class="field"><label for="cv11">Código de segurança</label><input class="input tnum" id="cv11" inputmode="numeric" autocomplete="cc-csc" value="123"></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão, "Salvar este cartão…" e nota de segurança: como na variante 4 (mantidos).</p>
+  </form>
+  <div class="notice n-danger" role="alert"><i data-i="circle-alert"></i><span><strong>Pagamento temporariamente indisponível. Tente de novo mais tarde.</strong> Nada foi cobrado e seu plano não mudou.</span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block demo-focus"><i data-i="refresh-cw"></i>Tentar de novo</button></div>
+</template>
+
+<!-- ======================= 12. Em análise ======================= -->
+<template id="t-review" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-review">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-review">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com cartão de crédito</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · <span class="cbrand"><i data-i="credit-card"></i>Visa •••• 4242</span></span></div>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando confirmação…</strong>O pagamento com cartão está em análise. Esta tela se atualiza sozinha. Pode fechar: o plano muda assim que a análise terminar.</div></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 13. Confirmado + salvo ======================= -->
+<template id="t-paid" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-paid" data-toast="success|Pagamento confirmado.|Plano alterado para Empresa.">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-paid">
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pagamento confirmado</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="paid" role="status" aria-live="polite"><span class="circ"><i data-i="circle-check" class="s40"></i></span><span class="sr">Pagamento confirmado.</span><p class="b" style="font-size:1.0625rem">Plano alterado para Empresa.</p><p class="sm muted">Os limites novos já valem: até 15 equipes, 100 colaboradores e 25 cargos.</p><p class="sm">R$&nbsp;73,30 pago com <span class="cbrand"><i data-i="credit-card"></i>Visa •••• 4242</span>.</p><p class="cap muted">Vigência até 10/01/2027. Renovação de R$&nbsp;99,90 no mesmo cartão.</p></div>
+  <div class="notice n-success"><i data-i="circle-check"></i><span>Cartão salvo para as próximas compras.</span></div>
+  <div class="sheet-f"><button class="btn btn-primary btn-block demo-focus">Concluir</button></div>
+</template>
+
+<!-- ======================= 14. Confirmado, cartão não salvo ======================= -->
+<template id="t-paidns" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-paidns">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-paidns">
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pagamento confirmado</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="paid" role="status" aria-live="polite"><span class="circ"><i data-i="circle-check" class="s40"></i></span><span class="sr">Pagamento confirmado.</span><p class="b" style="font-size:1.0625rem">Plano alterado para Empresa.</p><p class="sm muted">Os limites novos já valem: até 15 equipes, 100 colaboradores e 25 cargos.</p><p class="sm">R$&nbsp;73,30 pago com <span class="cbrand"><i data-i="credit-card"></i>Mastercard •••• 4444</span>.</p><p class="cap muted">Vigência até 10/01/2027.</p></div>
+  <div class="notice n-neutral"><i data-i="info"></i><span>Não foi possível salvar o cartão. A compra foi concluída normalmente.</span></div>
+  <div class="sheet-f"><button class="btn btn-primary btn-block demo-focus">Concluir</button></div>
+</template>
+
+<!-- ======================= 15. PIX ======================= -->
+<template id="t-pix" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-pix" data-toast="success|Código copiado.">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-pix" data-wide="1">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com PIX</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="pix">
+    <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal</span></div>
+    <button class="btn btn-primary btn-block"><i data-i="copy"></i>Copiar código PIX</button>
+    <div class="field"><span class="lbl" id="pxl">Código PIX (Copia e Cola)</span><p class="paycode" aria-labelledby="pxl">00020126580014br.gov.bcb.pix0136a3f1c2d4-7e8b-4c19-9a0f-2b6d5e8c1f47520400005303986540573.305802BR5913PADARIA SOL6009SAO PAULO62070503***6304B1C2</p></div>
+    <div class="qrwrap"><svg class="qr" role="img" aria-label="QR code PIX para pagar R$ 73,30" viewBox="0 0 25 25" shape-rendering="crispEdges"></svg><p class="cap muted hide-d">Para pagar de outro aparelho, escaneie o QR code.</p></div>
+    <p class="row sm valid"><i data-i="clock" class="s16 muted"></i>Válido até 11/12/2026 às 14:32.</p>
+  </div>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back">Cancelar cobrança</button><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 16. Boleto ======================= -->
+<template id="t-boleto" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-boleto">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-boleto">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com boleto</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal</span></div>
+  <div class="field"><span class="lbl" id="bll">Linha digitável</span><p class="paycode tnum" aria-labelledby="bll">23793.38128 60082.677132 47000.063306 1 12370000007330</p></div>
+  <div class="stack" style="gap:8px">
+    <button class="btn btn-primary btn-block" aria-label="Copiar linha digitável"><i data-i="copy"></i>Copiar</button>
+    <button class="btn btn-secondary btn-block" aria-busy="true"><i data-i="loader-circle" class="spin"></i>Baixando…</button>
+  </div>
+  <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Vence em 13/12/2026.</p>
+  <p class="cap muted">Depois de pago, o banco leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="hourglass"></i><div><strong>Aguardando pagamento…</strong>Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente.</div></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back">Cancelar cobrança</button><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 17. Espera > 30 min ======================= -->
+<template id="t-long" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-long">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-long">
+  <p class="stepnum">Passo 3 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pague com boleto</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;73,30</span><span class="cap muted">Empresa mensal · vence em 13/12/2026</span></div>
+  <p class="mock-omit">Linha digitável, "Copiar" e "Baixar boleto (PDF)": como na variante 16.</p>
+  <div class="waitbox" role="status" aria-live="polite"><i data-i="clock"></i><div><strong>Ainda não recebemos a confirmação.</strong>Quando o pagamento for compensado, o plano muda sozinho.<span style="display:block;margin-top:8px"><button class="btn btn-secondary btn-sm demo-focus"><i data-i="refresh-cw" class="s16"></i>Verificar de novo</button></span></div></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back">Cancelar cobrança</button><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<!-- ======================= 18. Pagamento desligado — picker ======================= -->
+<template id="t-off" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-off">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-off">
+  <p class="stepnum">Passo 2 de 3</p>
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Como você quer pagar?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>Empresa mensal</strong> · R$&nbsp;73,30 agora</p>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento" aria-disabled="true" aria-describedby="off18">
+    <label class="method off"><input type="radio" name="pm18" disabled><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method off"><input type="radio" name="pm18" disabled><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method off"><input type="radio" name="pm18" disabled><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Aprovação na hora.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <div class="notice n-warning" id="off18"><i data-i="triangle-alert"></i><span><strong>Pagamento temporariamente indisponível. Tente de novo mais tarde.</strong></span></div>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block btn-back"><i data-i="chevron-left"></i>Voltar</button><button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="off18">Continuar para pagamento</button></div>
+</template>
+
+<!-- ======================= 19. PlanPage — cartão salvo ======================= -->
+<template id="t-plan" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <section class="card myplan" aria-labelledby="mp19">
+    <div class="cols">
+      <div class="stack" style="gap:6px">
+        <h2 class="section-t" id="mp19" tabindex="-1">Seu plano</h2>
+        <p class="nm">Empresa</p>
+        <p class="sm muted">Mensal · R$&nbsp;99,90/mês</p>
+        <p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 10/01/2027</p>
+      </div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 31 de 100 usados"><p class="ut" aria-hidden="true">31 de 100 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:31%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 5 de 15 usadas"><p class="ut" aria-hidden="true">5 de 15 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:33%"></span></div></div>
+        <div class="usage" role="group" aria-label="Cargos: 7 de 25 usados"><p class="ut" aria-hidden="true">7 de 25 cargos</p><div class="bar" aria-hidden="true"><span class="fill" style="width:28%"></span></div></div>
+      </div>
+    </div>
+    <div class="paymeth"><p class="row sm"><i data-i="credit-card" class="s16 muted"></i><span>Renovação no <strong>Cartão Visa •••• 4242</strong></span></p><button class="btn btn-secondary btn-sm demo-focus" aria-label="Alterar a forma de pagamento das renovações"><i data-i="pencil" class="s16"></i>Alterar</button></div>
+  </section>
+
+  <div class="billgrid">
+    <section class="card billcard" aria-labelledby="bd19">
+      <div class="bh"><h2 id="bd19">Dados de cobrança</h2><button class="btn btn-secondary btn-sm" aria-label="Editar dados de cobrança"><i data-i="pencil" class="s16"></i>Editar</button></div>
+      <dl class="dl"><dt>Nome</dt><dd>Padaria Sol Ltda</dd><dt>CPF/CNPJ</dt><dd>12.***.***/0001-**</dd><dt>E-mail</dt><dd>financeiro@padariasol.com.br</dd></dl>
+    </section>
+    <section class="card billcard" aria-labelledby="sc19">
+      <div class="bh"><h2 id="sc19" tabindex="-1">Cartão salvo</h2></div>
+      <div class="scard"><span class="mi"><i data-i="credit-card" class="s24"></i></span><p class="grow"><span class="mt">Visa •••• 4242</span><span class="sm muted">Salvo em 10/12/2026</span></p></div>
+      <p class="cap muted">Usado nas próximas compras sem digitar o cartão de novo.</p>
+      <div class="acts"><button class="btn btn-danger-ghost btn-sm" style="margin-left:-12px" aria-label="Remover cartão Visa final 4242"><i data-i="trash-2" class="s16"></i>Remover cartão</button></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <button class="disc" aria-expanded="true" aria-controls="pay19"><i data-i="receipt"></i>Cobranças<i data-i="chevron-down" class="chev"></i></button>
+    <ul class="hist" id="pay19" aria-label="Cobranças">
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">Paga em 10/12/2026 · Cartão •••• 4242</span><span class="meta credit">R$&nbsp;99,90 <span aria-hidden="true">−</span><span class="sr">menos</span> R$&nbsp;26,60 de crédito</span></span><span class="amt">R$&nbsp;73,30<span class="badge bg-approved"><i data-i="circle-check"></i>Paga</span></span></li>
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">10/12/2026 · Cartão •••• 1881</span></span><span class="amt">R$&nbsp;73,30<span class="badge bg-pending"><i data-i="scan-search"></i>Em revisão</span></span></li>
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">Vence em 13/12/2026 · Boleto</span><span class="pact"><button class="btn btn-secondary btn-sm" aria-label="Ver boleto de R$ 73,30, vence em 13/12/2026">Ver boleto</button><button class="btn btn-tertiary btn-sm" aria-label="Cancelar cobrança de R$ 73,30, vence em 13/12/2026">Cancelar</button></span></span><span class="amt">R$&nbsp;73,30<span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando pagamento</span></span></li>
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">Expirada em 09/12/2026 · PIX</span></span><span class="amt">R$&nbsp;73,30<span class="badge bg-neutral"><i data-i="calendar-x"></i>Expirada</span></span></li>
+      <li><span class="grow"><span class="what">Troca de plano · Empresa mensal</span><span class="meta">Recusada em 09/12/2026 · Cartão •••• 0002</span></span><span class="amt">R$&nbsp;73,30<span class="badge bg-rejected"><i data-i="circle-x"></i>Recusada</span></span></li>
+      <li><span class="grow"><span class="what">Renovação · Equipe mensal</span><span class="meta">Paga em 20/11/2026 · PIX</span></span><span class="amt">R$&nbsp;39,90<span class="badge bg-approved"><i data-i="circle-check"></i>Paga</span></span></li>
+      <li><span class="grow"><span class="what">Contratação · Equipe mensal</span><span class="meta">Estornada · Boleto</span></span><span class="amt">R$&nbsp;39,90<span class="badge bg-neutral"><i data-i="undo-2"></i>Estornada</span></span></li>
+    </ul>
+  </section>
+  <section class="card"><button class="disc" aria-expanded="false" aria-controls="h19"><i data-i="history"></i>Histórico de trocas<i data-i="chevron-down" class="chev"></i></button></section>
+</template>
+
+<!-- ======================= 20. Remover cartão — confirmação em linha ======================= -->
+<template id="t-remove" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <div class="billgrid">
+    <section class="card billcard" aria-labelledby="bd20">
+      <div class="bh"><h2 id="bd20">Dados de cobrança</h2><button class="btn btn-secondary btn-sm" aria-label="Editar dados de cobrança"><i data-i="pencil" class="s16"></i>Editar</button></div>
+      <dl class="dl"><dt>Nome</dt><dd>Padaria Sol Ltda</dd><dt>CPF/CNPJ</dt><dd>12.***.***/0001-**</dd><dt>E-mail</dt><dd>financeiro@padariasol.com.br</dd></dl>
+    </section>
+    <section class="card billcard" aria-labelledby="sc20">
+      <div class="bh"><h2 id="sc20">Cartão salvo</h2></div>
+      <div class="scard"><span class="mi"><i data-i="credit-card" class="s24"></i></span><p class="grow"><span class="mt">Visa •••• 4242</span><span class="sm muted">Salvo em 10/12/2026</span></p></div>
+      <div class="inlconfirm" role="group" aria-labelledby="rq20"><p id="rq20" tabindex="-1" class="demo-focus"><strong>Remover o cartão salvo?</strong> As assinaturas já ativas continuam cobrando no cartão delas.</p>
+        <div class="acts"><button class="btn btn-secondary btn-sm">Cancelar</button><button class="btn btn-danger btn-sm"><i data-i="trash-2" class="s16"></i>Remover cartão</button></div></div>
+    </section>
+  </div>
+</template>
+
+<!-- ======================= 21. PlanPage — pagamento desligado, sem cartão salvo ======================= -->
+<template id="t-plan-off" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#/empresa"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+  <div class="notice n-warning" role="note" id="pm21"><i data-i="triangle-alert"></i><span><strong>Pagamento temporariamente indisponível.</strong> Tente de novo mais tarde.</span></div>
+  <section class="card myplan" aria-labelledby="mp21">
+    <div class="cols">
+      <div class="stack" style="gap:6px"><h2 class="section-t" id="mp21" tabindex="-1">Seu plano</h2><p class="nm">Equipe</p><p class="sm muted">Mensal · R$&nbsp;39,90/mês</p><p class="row sm"><i data-i="calendar" class="s16 muted"></i>Renova em 20/12/2026</p></div>
+      <div class="stack" style="gap:14px">
+        <div class="usage" role="group" aria-label="Colaboradores: 12 de 30 usados"><p class="ut" aria-hidden="true">12 de 30 colaboradores</p><div class="bar" aria-hidden="true"><span class="fill" style="width:40%"></span></div></div>
+        <div class="usage" role="group" aria-label="Equipes: 3 de 5 usadas"><p class="ut" aria-hidden="true">3 de 5 equipes</p><div class="bar" aria-hidden="true"><span class="fill" style="width:60%"></span></div></div>
+      </div>
+    </div>
+    <div class="paymeth"><p class="row sm"><i data-i="qr-code" class="s16 muted"></i><span>Renovação por <strong>PIX</strong></span></p><button class="btn btn-secondary btn-sm" aria-disabled="true" aria-describedby="pm21" aria-label="Alterar a forma de pagamento das renovações"><i data-i="pencil" class="s16"></i>Alterar</button></div>
+  </section>
+  <div class="billgrid">
+    <section class="card billcard" aria-labelledby="bd21">
+      <div class="bh"><h2 id="bd21">Dados de cobrança</h2><button class="btn btn-secondary btn-sm" aria-label="Editar dados de cobrança"><i data-i="pencil" class="s16"></i>Editar</button></div>
+      <dl class="dl"><dt>Nome</dt><dd>Padaria Sol Ltda</dd><dt>CPF/CNPJ</dt><dd>12.***.***/0001-**</dd><dt>E-mail</dt><dd>financeiro@padariasol.com.br</dd></dl>
+    </section>
+    <section class="card billcard" aria-labelledby="sc21">
+      <div class="bh"><h2 id="sc21">Cartão salvo</h2></div>
+      <p class="sm muted">Nenhum cartão salvo. Você pode salvar um cartão ao pagar com cartão de crédito.</p>
+    </section>
+  </div>
+  <div class="stack">
+    <h2 class="t" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Escolha o plano</h2>
+  </div>
+  <div class="pgrid">
+    <article class="card plan" aria-labelledby="p21-g"><div class="ph"><h3 id="p21-g">Grátis</h3></div><p class="price"><span class="v">R$&nbsp;0</span><span class="per">sem cobrança</span></p><ul class="lims"><li><i data-i="users"></i>Até 10 colaboradores</li><li><i data-i="ban"></i>Sem equipes</li><li><i data-i="briefcase"></i>Até 3 cargos</li></ul><div class="act"><button class="btn btn-secondary btn-block" aria-label="Mudar para o plano Grátis"><i data-i="circle-arrow-down"></i>Mudar para Grátis</button></div></article>
+    <article class="card plan current" aria-labelledby="p21-e"><div class="ph"><h3 id="p21-e">Equipe</h3><span class="badge bg-current"><i data-i="check"></i>Plano atual</span></div><p class="price"><span class="v">R$&nbsp;39,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 30 colaboradores</li><li><i data-i="layout-grid"></i>Até 5 equipes</li><li><i data-i="briefcase"></i>Até 10 cargos</li></ul><div class="act"><p class="cap">Seu plano hoje</p></div></article>
+    <article class="card plan" aria-labelledby="p21-b"><div class="ph"><h3 id="p21-b">Empresa</h3></div><p class="price"><span class="v">R$&nbsp;99,90</span><span class="per">/mês</span></p><ul class="lims"><li><i data-i="users"></i>Até 100 colaboradores</li><li><i data-i="layout-grid"></i>Até 15 equipes</li><li><i data-i="briefcase"></i>Até 25 cargos</li></ul><div class="act"><button class="btn btn-primary btn-block" aria-disabled="true" aria-describedby="pm21"><i data-i="circle-arrow-up"></i>Fazer upgrade</button></div></article>
+  </div>
+</template>
+
+<!-- ======================= 22. Alterar forma das renovações — cartão ======================= -->
+<template id="t-method" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-method">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-method" data-wide="1">
+  <div class="sheet-h"><h2 id="{T}">Forma de pagamento das renovações</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+    <label class="method"><input type="radio" name="pm22"><span class="mi"><i data-i="qr-code" class="s24"></i></span><span class="grow"><span class="mt">PIX</span><span class="md">Confirmação em instantes.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method"><input type="radio" name="pm22"><span class="mi"><i data-i="barcode" class="s24"></i></span><span class="grow"><span class="mt">Boleto</span><span class="md">Confirmação em até 3 dias úteis.</span></span><span class="rd" aria-hidden="true"></span></label>
+    <label class="method on"><input type="radio" name="pm22" checked><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Cartão de crédito</span><span class="md">Renovações cobradas automaticamente.</span></span><span class="rd" aria-hidden="true"></span></label>
+  </div>
+  <form class="cardform" novalidate aria-label="Cartão das renovações">
+    <fieldset class="fs"><legend>Dados do cartão</legend>
+      <div class="field"><div class="lblrow"><label for="cn22">Número do cartão</label><span class="badge bg-brand" id="cn22-b"><i data-i="credit-card"></i>Mastercard</span></div><input class="input mono" id="cn22" inputmode="numeric" autocomplete="cc-number" value="5555 5555 5555 4444" aria-describedby="cn22-b"></div>
+      <div class="field"><label for="nm22">Nome impresso no cartão</label><input class="input" id="nm22" autocomplete="cc-name" value="MARIANA COSTA"></div>
+      <div class="fields-2">
+        <div class="field"><label for="ex22">Validade</label><input class="input tnum" id="ex22" inputmode="numeric" autocomplete="cc-exp" value="03/30" aria-describedby="ex22-h"><p class="help" id="ex22-h">Mês e ano (MM/AA).</p></div>
+        <div class="field"><label for="cv22">Código de segurança</label><input class="input tnum" id="cv22" inputmode="numeric" autocomplete="cc-csc" value="321" aria-describedby="cv22-h"><p class="help" id="cv22-h">3 ou 4 dígitos.</p></div>
+      </div>
+    </fieldset>
+    <p class="mock-omit">Titular do cartão, "Salvar este cartão…" e nota de segurança: como na variante 4.</p>
+  </form>
+  <p class="cap muted">Nada é cobrado agora. Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto.</p>
+  <div class="sheet-f"><button class="btn btn-tertiary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="lock"></i>Usar este cartão nas renovações</button></div>
+</template>
+
+<!-- ======================= 23. Pagar renovação vencida — cartão salvo ======================= -->
+<template id="t-renew" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-renew">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i>Empresa</a><div class="page-head"><h1>Plano</h1></div></div>
+</template>
+<template id="o-renew">
+  <div class="sheet-h"><h2 id="{T}" tabindex="-1">Pagar a renovação</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <div class="payamt"><span class="v">R$&nbsp;39,90</span><span class="cap muted">Renovação · Equipe mensal · venceu em 03/12/2026</span></div>
+  <div class="savedopt" role="group" aria-label="Cartão selecionado"><span class="mi"><i data-i="credit-card" class="s24"></i></span><span class="grow"><span class="mt">Visa •••• 4242</span><span class="md">Cartão salvo em 10/11/2026. Não precisa digitar nada.</span></span><i data-i="circle-check" class="sel"></i><span class="sr">selecionado</span></div>
+  <div class="stack" style="gap:4px">
+    <button class="btn btn-primary btn-block"><i data-i="lock"></i>Pagar R$&nbsp;39,90 com Visa •••• 4242</button>
+    <button class="btn btn-tertiary" style="align-self:flex-start;margin-left:-12px"><i data-i="credit-card"></i>Usar outro cartão</button>
+    <button class="btn btn-tertiary" style="align-self:flex-start;margin-left:-12px"><i data-i="arrow-left-right"></i>Pagar de outra forma</button>
+  </div>
+  <p class="secnote"><i data-i="shield-check"></i><span>Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir.</span></p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Fechar</button></div>
+</template>
+
+<script src="mockup.js"></script>
+<script>
+/* Só para o mockup: desenha um QR fictício (não decodificável) nos <svg class="qr">. */
+(function () {
+  const N = 25; let seed = 11;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const finder = (x, y, r, c) => (r >= y && r < y + 7 && c >= x && c < x + 7);
+  const zone = (x, y, r, c) => (r >= y - 1 && r <= y + 7 && c >= x - 1 && c <= x + 7);
+  const inFinder = (r, c) => zone(0, 0, r, c) || zone(N - 7, 0, r, c) || zone(0, N - 7, r, c);
+  const finderOn = (r, c) => { for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) { if (finder(x, y, r, c)) { const a = r - y, b = c - x; return a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4); } } return false; };
+  let rects = "";
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const on = inFinder(r, c) ? finderOn(r, c) : (r === 6 || c === 6) ? (r + c) % 2 === 0 : rnd() > 0.52;
+    if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+  }
+  document.querySelectorAll("svg.qr").forEach((s) => { s.innerHTML = `<g fill="#000">${rects}</g>`; });
+})();
+</script>
+</body>
+</html>

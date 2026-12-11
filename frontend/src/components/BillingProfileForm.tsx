@@ -5,7 +5,7 @@ import { Lock } from "lucide-react";
 import "../i18n/pagamento";
 import { useBilling } from "../hooks/useBilling";
 import { useConnectivity } from "../hooks/useConnectivity";
-import { fieldErrorsOf, isPaymentGatewayError, toErrorMessage } from "../Services/apiClient";
+import { fieldErrorsOf, isPaymentUnavailableError, toErrorMessage } from "../Services/apiClient";
 import type { BillingProfileInfo, BillingProfileInsertInfo } from "../types/billing";
 import { CNPJ_LENGTH, CPF_LENGTH, documentDigits, formatCpfCnpj, isValidCpfCnpj } from "../utils/cpfCnpj";
 import { invalidFields, isValidEmail } from "../utils/validation";
@@ -45,7 +45,7 @@ export interface BillingProfileFormProps {
 /**
  * Dados de cobrança (components.md §15.2, FR-001): nome ou razão social, CPF/CNPJ com máscara pela
  * quantidade de dígitos e dígitos verificadores, e-mail de cobrança. Erros por campo (também os
- * 400 da API, inclusive a recusa do Asaas); 503 `payment_gateway_unavailable` em linha. Na edição o
+ * 400 da API, inclusive o `payer_invalid` do cadastro de pagador); 503 `payment_unavailable` em linha. Na edição o
  * documento não volta da API (só mascarado): vazio mantém o atual (contrato da 005).
  */
 export const BillingProfileForm = ({ initial, defaultEmail = "", onSaved, notice, footer, className }: BillingProfileFormProps) => {
@@ -115,7 +115,7 @@ export const BillingProfileForm = ({ initial, defaultEmail = "", onSaved, notice
         ...(byField.cpfcnpj ? { cpfCnpj: byField.cpfcnpj } : {}),
         ...(byField.email ? { email: byField.email } : {}),
       };
-      setFailed(isPaymentGatewayError(err));
+      setFailed(isPaymentUnavailableError(err));
       if (invalidFields(apiErrors, FIELD_ORDER).length > 0) {
         setErrors(apiErrors);
         focusFirst(apiErrors);

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Ban,
@@ -28,9 +28,10 @@ import { PlanCard } from "../components/PlanCard";
 import { PlanChangeModal } from "../components/PlanChangeModal";
 import type { PlanChangeTarget } from "../components/PlanChangeModal";
 import { PlanUsage } from "../components/PlanUsage";
-import { PaymentModeNotice } from "../components/PaymentModeNotice";
+import { PAYMENT_DISABLED_NOTICE_ID, PaymentModeNotice } from "../components/PaymentModeNotice";
 import { PLAN_FREE_PARAM, PLAN_PAY_PARAM } from "../components/CompanyBlockedBanner";
 import { PaymentsSection } from "../components/PaymentsList";
+import { SavedCardPanel } from "../components/SavedCardPanel";
 import {
   BillingProfileCard,
   PendingPaymentCard,
@@ -48,7 +49,7 @@ import type { BillingPeriod, PaymentResult, PlanCatalogItem, PlanChangeInfo, Pla
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
 import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
-import { isPlanPageFocusState } from "../utils/paymentReturn";
+import { isPaymentOff } from "../utils/payment";
 import { formatCents, isCompanyBlocked, maxDiscountPercent } from "../utils/plan";
 import {
   CONTRACT_PARAM,
@@ -73,8 +74,8 @@ const PAYMENT_BADGE: Record<PaymentResult, { icon: LucideIcon; className: string
  * Plano da empresa (`/empresa/plano`, components.md §13.8, mockup plan.html; US2/US3, FR-023):
  * aviso de ambiente de pagamento, "Seu plano" (vigência, uso e troca agendada), seletor de
  * periodicidade, os quatro cartões e o histórico de trocas (responsável). Só o responsável troca
- * o plano; os demais veem tudo sem ações. Sem conexão: aviso, sem cache. Feature 005 (Asaas, só o
- * responsável): "Cobrança pendente" e "Dados de cobrança" (components.md §15.6). O chunk desta
+ * o plano; os demais veem tudo sem ações. Sem conexão: aviso, sem cache. Feature 005 (pagamento
+ * real, só o responsável): "Cobrança pendente" e "Dados de cobrança" (components.md §15.6). O chunk desta
  * página fica fora do precache (`vite.config.ts`): plano e pagamento só funcionam com conexão.
  */
 const PlanPage = () => {
@@ -99,20 +100,6 @@ const PlanPage = () => {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
-
-  // Volta do cartão (`/pagamento/retorno`, components.md §18.5): o toast anuncia o desfecho e o foco
-  // vai para o título "Seu plano" assim que ele aparece (uma vez)
-  const location = useLocation();
-  const focusOnArrival = useRef(isPlanPageFocusState(location.state));
-  const overviewReady = overview !== null;
-  useEffect(() => {
-    if (!overviewReady || !focusOnArrival.current) return;
-    const frame = requestAnimationFrame(() => {
-      focusOnArrival.current = false;
-      myPlanRef.current?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [overviewReady]);
 
   const changeModalOpen = (open: boolean) => {
     setModalOpen(open);
@@ -271,7 +258,7 @@ const PlanPage = () => {
   }
 
   const canManage = overview.canManage;
-  // 005: cobrança real (Asaas) — o simulado segue a 004, sem dados de cobrança nem pendências
+  // 005: cobrança real — o simulado segue a 004, sem dados de cobrança nem pendências
   const billing = canManage && overview.paymentMode !== "simulated";
   const pending = overview.pendingPayment;
   // Renovação ainda não vencida é só um aviso discreto (US2); troca pendente ou renovação vencida
@@ -286,6 +273,11 @@ const PlanPage = () => {
     billing && overview.subscription.renewalPaymentRequired && pending === null && !companyBlocked;
   const currentName =
     overview.plans.find((item) => item.code === overview.subscription.plan)?.name ?? t(`plano:names.${overview.subscription.plan}`);
+  // 008 (§19.10, FR-028): pagamento desligado — só o que cobra ("Pagar", "Alterar" o cartão/meio,
+  // upgrade e mensal → anual) fica `aria-disabled` apontando para o aviso no primeiro bloco da
+  // página; downgrade, cancelar agendamento, Grátis e cancelar cobrança continuam
+  const paymentDisabledId = canManage && isPaymentOff(overview) ? PAYMENT_DISABLED_NOTICE_ID : null;
+  const showSavedCard = billing && overview.payments.savedCardEnabled;
   const pendingCard =
     showPending && pending ? (
       <PendingPaymentCard
@@ -294,6 +286,7 @@ const PlanPage = () => {
         offline={offline}
         onPay={() => openPay(pending)}
         onFree={pendingOnTop ? openFree : undefined}
+        payDisabledReasonId={paymentDisabledId}
       />
     ) : null;
 
@@ -301,6 +294,8 @@ const PlanPage = () => {
     <>
       {header}
       <div className="flex flex-col gap-5">
+        {paymentDisabledId && <PaymentModeNotice mode="disabled" id={paymentDisabledId} showDisabled />}
+
         {pendingOnTop && pendingCard}
 
         <PaymentModeNotice mode={overview.paymentMode} />
@@ -320,6 +315,7 @@ const PlanPage = () => {
             periodEnd={overview.subscription.currentPeriodEnd}
             offline={offline}
             onPay={openRenewal}
+            payDisabledReasonId={paymentDisabledId}
           />
         )}
 
@@ -330,13 +326,17 @@ const PlanPage = () => {
           canceling={canceling}
           onCancelScheduled={() => void handleCancelScheduled()}
           showMethod={billing}
+          paymentDisabledId={paymentDisabledId}
         />
 
+        {billing && !pendingOnTop && pendingCard}
+
         {billing && (
-          // Lado a lado só com os dois cartões; sozinho, "Dados de cobrança" ocupa a largura toda (A-3)
-          <div className={pendingCard && !pendingOnTop ? "grid grid-cols-1 gap-5 lg:grid-cols-2" : "grid grid-cols-1 gap-5"}>
-            {!pendingOnTop && pendingCard}
+          // §19.11: "Dados de cobrança | Cartão salvo" lado a lado ≥ 1024; sozinho, "Dados de
+          // cobrança" ocupa a largura toda (A-3)
+          <div className={showSavedCard ? "grid grid-cols-1 gap-5 lg:grid-cols-2" : "grid grid-cols-1 gap-5"}>
             <BillingProfileCard offline={offline} />
+            {showSavedCard && <SavedCardPanel offline={offline} />}
           </div>
         )}
 
@@ -372,13 +372,22 @@ const PlanPage = () => {
                     offline={offline}
                     onSelect={openChange}
                     lockedReasonId={canManage && companyBlocked ? "plano-bloqueado" : undefined}
+                    chargeLockedReasonId={paymentDisabledId ?? undefined}
                   />
                 </li>
               ))}
           </ul>
         </section>
 
-        {canManage && <PaymentsSection plans={overview.plans} timeZone={timeZone} onPay={openPay} />}
+        {canManage && (
+          <PaymentsSection
+            plans={overview.plans}
+            timeZone={timeZone}
+            onPay={openPay}
+            offline={offline}
+            payDisabledReasonId={paymentDisabledId}
+          />
+        )}
 
         {canManage && <PlanHistory overview={overview} timeZone={timeZone} />}
       </div>
@@ -409,14 +418,24 @@ interface MyPlanProps {
   offline: boolean;
   canceling: boolean;
   onCancelScheduled: () => void;
-  /** 005 (👑, Asaas): linha "Renovação por PIX" + "Alterar" */
+  /** 005 (👑, pagamento real): linha "Renovação por PIX" + "Alterar" */
   showMethod?: boolean;
+  /** Pagamento desligado: "Alterar" aponta para o aviso por este id */
+  paymentDisabledId?: string | null;
 }
 
 const planNameOf = (overview: PlanOverview, code: PlanCode, fallback: string): string =>
   overview.plans.find((plan) => plan.code === code)?.name ?? fallback;
 
-const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled, showMethod = false }: MyPlanProps) => {
+const MyPlan = ({
+  overview,
+  headingRef,
+  offline,
+  canceling,
+  onCancelScheduled,
+  showMethod = false,
+  paymentDisabledId = null,
+}: MyPlanProps) => {
   const { t } = useTranslation();
   const { subscription, usage, limits, canManage } = overview;
   const current = overview.plans.find((plan) => plan.code === subscription.plan) ?? null;
@@ -486,7 +505,13 @@ const MyPlan = ({ overview, headingRef, offline, canceling, onCancelScheduled, s
       </div>
 
       {showMethod && subscription.plan !== "free" && subscription.paymentMethod && (
-        <RenewalMethod method={subscription.paymentMethod} offline={offline} />
+        <RenewalMethod
+          method={subscription.paymentMethod}
+          card={subscription.card}
+          overview={overview}
+          offline={offline}
+          disabledReasonId={paymentDisabledId}
+        />
       )}
 
       {scheduled && (

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Pontua.Application;
+using Pontua.DTO.Payments;
 using Pontua.Infra.AppServices;
 using Pontua.Infra.Interfaces.AppServices;
 
@@ -90,12 +91,80 @@ public class StartupPaymentProviderTests
     }
 
     [Fact]
-    public void Production_WithoutKeyOrToken_ShouldFail()
+    public void Production_WithoutKey_ShouldStartWithPaymentDisabled()
     {
-        var act = () => Build("Production", new Dictionary<string, string?> { ["Payment:Provider"] = "asaas" });
+        // 008 (R-07): sem chave o pagamento fica desligado — a API sobe, as rotas que cobram respondem 503.
+        using var provider = Build("Production", new Dictionary<string, string?> { ["Payment:Provider"] = "asaas" });
+
+        var gateway = Gateway(provider);
+        gateway.Should().BeOfType<DisabledPaymentGatewayAppService>();
+        gateway.Mode.Should().Be("disabled");
+    }
+
+    [Fact]
+    public async Task DisabledGateway_ShouldFailEveryCallAsUnavailable_WithoutCallingAnyProvider()
+    {
+        using var provider = Build("Production", new Dictionary<string, string?> { ["Payment:Provider"] = "asaas" });
+        var gateway = Gateway(provider);
+
+        var act = () => gateway.CreateSubscriptionAsync(new GatewaySubscriptionRequest());
+
+        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Unavailable);
+        (await gateway.ChargeRenewalAsync(new GatewaySubscriptionRequest())).Should().BeNull();
+    }
+
+    [Fact]
+    public void Production_WithKeyButNoToken_ShouldFail()
+    {
+        var act = () => Build("Production", new Dictionary<string, string?>
+        {
+            ["Payment:Provider"] = "asaas", ["Asaas:Environment"] = "Production", ["Asaas:ApiKey"] = PRODUCTION_KEY
+        });
 
         act.Should().Throw<InvalidOperationException>()
-            .Which.Message.Should().Contain("Asaas:ApiKey").And.Contain("Asaas:WebhookToken");
+            .Which.Message.Should().Contain("Asaas:WebhookToken").And.NotContain("PRODSECRET");
+    }
+
+    [Fact]
+    public void SandboxKeyInProduction_ShouldStillFail_WithoutShowingTheKey()
+    {
+        var act = () => Build("Production", new Dictionary<string, string?>
+        {
+            ["Payment:Provider"] = "asaas", ["Asaas:Environment"] = "Production", ["Asaas:ApiKey"] = SANDBOX_KEY,
+            ["Asaas:WebhookToken"] = WEBHOOK_TOKEN
+        });
+
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("chave de Sandbox")
+            .And.NotContain("SANDBOXSECRET").And.NotContain(WEBHOOK_TOKEN);
+    }
+
+    [Theory]
+    [InlineData("not-base64!")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAA==")]
+    public void InvalidSecretEncryptionKey_ShouldFail_WithoutShowingTheValue(string key)
+    {
+        var act = () => Build("Development", new Dictionary<string, string?> { ["Security:SecretEncryptionKey"] = key });
+
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("Security:SecretEncryptionKey")
+            .And.NotContain(key);
+    }
+
+    [Fact]
+    public void ValidSecretEncryptionKey_ShouldStart()
+    {
+        var key = Convert.ToBase64String(new byte[32]);
+
+        using var provider = Build("Development", new Dictionary<string, string?> { ["Security:SecretEncryptionKey"] = key });
+
+        Gateway(provider).Mode.Should().Be("simulated");
+    }
+
+    [Fact]
+    public void InvalidPaymentsRules_ShouldFail()
+    {
+        var act = () => Build("Development", new Dictionary<string, string?> { ["Payments:MinimumChargeCents"] = "0" });
+
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("Payments:MinimumChargeCents");
     }
 
     [Fact]

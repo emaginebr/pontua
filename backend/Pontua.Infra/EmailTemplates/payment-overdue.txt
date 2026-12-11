@@ -1,0 +1,17 @@
+Cobrança vencida
+
+{{#firstName}}Olá, {{firstName}}.{{/firstName}}{{^firstName}}Olá.{{/firstName}}
+
+A cobrança da renovação do plano {{planName}} da empresa {{companyName}} venceu sem pagamento. Enquanto a cobrança não for paga, o uso do Pontua fica suspenso. Os dados da empresa continuam guardados e o acesso volta assim que o pagamento for confirmado.
+
+Empresa: {{companyName}}
+Plano: {{planName}}
+Valor: {{amount}}
+Vencimento: {{dueDate}}
+
+Pagar agora no Pontua:
+{{appUrl}}/empresa/plano
+
+Você pode pagar com cartão, PIX ou boleto na página do plano. Se preferir, mude para o plano Grátis por lá.
+
+Você recebeu este email porque é responsável ou contato de cobrança da empresa {{companyName}} no Pontua.

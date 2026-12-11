@@ -105,7 +105,7 @@ namespace Pontua.Infra.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("CompanyBillingProfileId"));
 
-                    b.Property<string>("AsaasCustomerId")
+                    b.Property<string>("ProviderCustomerId")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("asaas_customer_id");

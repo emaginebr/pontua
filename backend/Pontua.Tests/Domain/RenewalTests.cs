@@ -72,11 +72,12 @@ public class RenewalTests
     }
 
     [Fact]
-    public async Task PaymentCreated_OfAnotherSubscription_ShouldBeIgnored()
+    public async Task PaymentCreated_OfAnotherSubscription_ShouldBeUnknown()
     {
         OnPaid();
 
-        (await Created(subscriptionId: "sub_antiga")).Should().Be(PaymentEventOutcome.Ignored);
+        // 008: cobrança de assinatura desconhecida → unknown_payment (contracts/api.md › Avisos de pagamento).
+        (await Created(subscriptionId: "sub_antiga")).Should().Be(PaymentEventOutcome.UnknownPayment);
 
         _plan.Payments.Should().BeEmpty();
     }
@@ -113,7 +114,7 @@ public class RenewalTests
         var renewal = AddRenewal();
         _plan.Now = END.AddDays(1);
 
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
 
         Subscription.CurrentPeriodStart.Should().Be(END, "pagamento atrasado não estende a vigência");
         Subscription.CurrentPeriodEnd.Should().Be(END.AddMonths(1));
@@ -131,7 +132,7 @@ public class RenewalTests
         var renewal = AddRenewal();
         _plan.Now = END.AddDays(-3);
 
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
 
         renewal.Status.Should().Be(PaymentStatus.Confirmed);
         Subscription.CurrentPeriodStart.Should().Be(START, "a vigência atual segue até o fim");
@@ -152,7 +153,7 @@ public class RenewalTests
         var renewal = AddRenewal(plan: PlanCode.Team);
         _plan.Now = END.AddHours(2);
 
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
 
         Subscription.Plan.Should().Be(PlanCode.Team);
         Subscription.HasScheduledChange.Should().BeFalse();
@@ -166,7 +167,7 @@ public class RenewalTests
         OnPaid();
         var renewal = AddRenewal();
 
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_DECLINED);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_DECLINED);
 
         renewal.Status.Should().Be(PaymentStatus.Pending);
         renewal.FailureReason.Should().Be(Pontua.Domain.Services.PaymentEventService.RENEWAL_DECLINED_REASON);
@@ -209,14 +210,14 @@ public class RenewalTests
         _plan.SubscriptionPayments.Add(new GatewayPaymentInfo
         {
             ProviderPaymentId = "pay_r9", ProviderSubscriptionId = "sub_cur", Status = GatewayCodes.STATUS_PENDING,
-            AmountCents = 3990, DueDate = new DateOnly(2027, 1, 2), Method = "pix", InvoiceUrl = "https://i/r9"
+            AmountCents = 3990, DueDate = new DateOnly(2027, 1, 2), Method = "pix"
         });
 
         (await _plan.Events.ReconcileOpenPaymentsAsync(COMPANY)).Should().BeTrue();
         await _plan.Events.ReconcileOpenPaymentsAsync(COMPANY);
 
         _plan.Payments.Should().ContainSingle(p => p.Kind == PaymentKind.Renewal && p.ProviderPaymentId == "pay_r9"
-            && p.InvoiceUrl == "https://i/r9" && p.DueDate == new DateOnly(2027, 1, 2));
+            && p.ListAmountCents == 3990 && p.DueDate == new DateOnly(2027, 1, 2));
         _plan.SubscriptionPaymentQueries.Should().Be(1, "com a renovação conhecida não consulta de novo");
     }
 
@@ -268,7 +269,7 @@ public class RenewalTests
 
         var act = () => _plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo { Plan = "team", BillingPeriod = "monthly" });
 
-        await act.Should().ThrowAsync<PaymentGatewayException>();
+        await act.Should().ThrowAsync<PaymentUnavailableException>();
         Subscription.HasScheduledChange.Should().BeFalse();
         _plan.Changes.Should().BeEmpty();
     }
@@ -316,7 +317,7 @@ public class RenewalTests
         Subscription.PaymentMethod.Should().Be(PaymentMethod.Boleto);
 
         _plan.Now = END.AddDays(1);
-        await _plan.Events.ApplyAsync("pay_1", GatewayCodes.STATUS_CONFIRMED);
+        await _plan.ApplyRemoteAsync("pay_1", GatewayCodes.STATUS_CONFIRMED);
 
         Subscription.CurrentPeriodStart.Should().Be(END);
         _plan.Changes.Should().ContainSingle(c => c.Kind == PlanChangeKind.Renewal);
@@ -342,11 +343,11 @@ public class RenewalTests
         OnPaid();
         var renewal = AddRenewal();
 
-        await _plan.Service.ChangePaymentMethodAsync(COMPANY, OWNER, new PaymentMethodInsertInfo { PaymentMethod = "creditCard" });
+        await _plan.Service.ChangePaymentMethodAsync(COMPANY, OWNER, new PaymentMethodInsertInfo { PaymentMethod = "boleto" });
 
-        Subscription.PaymentMethod.Should().Be(PaymentMethod.CreditCard);
-        renewal.Method.Should().Be(PaymentMethod.CreditCard);
-        _plan.SubscriptionUpdates.Should().ContainSingle(u => u.SubscriptionId == "sub_cur" && u.Update.Method == "creditCard"
+        Subscription.PaymentMethod.Should().Be(PaymentMethod.Boleto);
+        renewal.Method.Should().Be(PaymentMethod.Boleto);
+        _plan.SubscriptionUpdates.Should().ContainSingle(u => u.SubscriptionId == "sub_cur" && u.Update.Method == "boleto"
             && u.Update.UpdatePendingPayments);
     }
 
@@ -372,7 +373,7 @@ public class RenewalTests
         OnPaid();
         _plan.UpdateFails = true;
         await FluentActions.Awaiting(() => _plan.Service.ChangePaymentMethodAsync(COMPANY, OWNER, new PaymentMethodInsertInfo { PaymentMethod = "boleto" }))
-            .Should().ThrowAsync<PaymentGatewayException>();
+            .Should().ThrowAsync<PaymentUnavailableException>();
         Subscription.PaymentMethod.Should().Be(PaymentMethod.Pix);
     }
 
@@ -393,7 +394,7 @@ public class RenewalTests
         _plan.AddPayment(method: PaymentMethod.Boleto);
         _plan.Now = START.AddDays(2); // boleto pago 2 dias depois
 
-        await _plan.Events.ApplyAsync("pay_old1", GatewayCodes.STATUS_CONFIRMED);
+        await _plan.ApplyRemoteAsync("pay_old1", GatewayCodes.STATUS_CONFIRMED);
 
         _plan.SubscriptionUpdates.Should().ContainSingle(u => u.SubscriptionId == "sub_old1"
             && u.Update.NextDueDate == new DateOnly(2027, 1, 4));

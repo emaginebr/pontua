@@ -64,9 +64,8 @@ public class PlanChangeEmailTests
         plan.WithProfile("cus_1");
         plan.OnPlan(PlanCode.Team, BillingPeriod.Monthly, START.AddDays(-10));
         plan.Subscription.ProviderSubscriptionId = "sub_prev";
-        plan.CreateStatus = GatewayCodes.STATUS_CONFIRMED;
-
-        await plan.Service.ChangeAsync(COMPANY, OWNER, Change("business", "yearly", "creditCard"));
+        await plan.Service.ChangeAsync(COMPANY, OWNER,
+            new PlanChangeInsertInfo { Plan = "business", BillingPeriod = "yearly", Payment = PlanFixture.Card() });
 
         ShouldBeUpgrade(plan, PlanChangeKind.Upgrade, "Equipe mensal", "Empresa anual", "R$ 959,00/ano", "02/12/2027");
     }
@@ -116,7 +115,7 @@ public class PlanChangeEmailTests
 
         var act = () => plan.Service.ChangeAsync(COMPANY, OWNER, Change("team"));
 
-        await act.Should().ThrowAsync<Pontua.Domain.Exceptions.PlanLimitException>();
+        await act.Should().ThrowAsync<Pontua.Domain.Exceptions.PaymentRefusedException>();
         plan.Changes.Should().Contain(c => c.Kind == PlanChangeKind.Upgrade && c.PaymentResult == PaymentResult.Declined);
         plan.Enqueued.Should().BeEmpty("o plano não mudou");
     }
@@ -172,9 +171,11 @@ public class PlanChangeEmailTests
         renewal.CreatedByUserId = null;
         renewal.PeriodStart = END;
         plan.Now = END.AddDays(1);
-        await plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
+        await plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
         plan.Subscription.IsBlocked.Should().BeTrue();
-        plan.Enqueued.Should().BeEmpty("bloqueio é mudança do sistema (FR-024)");
+        // 008 (R-06): o vencimento gera o aviso de cobrança vencida, que não é email de plano.
+        plan.Enqueued.Should().OnlyContain(e => e.Type == EmailType.PaymentOverdue, "bloqueio é mudança do sistema (FR-024)");
+        plan.Enqueued.Clear();
 
         await plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo { Plan = "free" });
 
@@ -266,12 +267,13 @@ public class PlanChangeEmailTests
         renewal.PeriodStart = END;
         plan.Now = END.AddDays(1);
 
-        await plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
+        await plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
         plan.Now = END.AddDays(3);
-        await plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
+        await plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
 
         plan.Changes.Select(c => c.Kind).Should().Equal(PlanChangeKind.Blocked, PlanChangeKind.Renewal, PlanChangeKind.Unblocked);
-        plan.Enqueued.Should().BeEmpty();
+        // Nenhum email de plano; só os avisos de cobrança da 008 (vencida e confirmada — R-06).
+        plan.Enqueued.Select(e => e.Type).Distinct().Should().BeEquivalentTo(new[] { EmailType.PaymentOverdue, EmailType.PaymentConfirmed });
     }
 
     // ---------- Destinatário e privacidade ----------
@@ -290,7 +292,7 @@ public class PlanChangeEmailTests
         plan.Users.Setup(r => r.GetByIdAsync(newOwner))
             .ReturnsAsync(new User { UserId = newOwner, Name = "Bruno Costa", Email = "bruno@padaria.com" });
 
-        await plan.Events.ApplyAsync(payment.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
+        await plan.ApplyRemoteAsync(payment.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
 
         var email = plan.Enqueued.Should().ContainSingle().Which;
         email.To.Should().Be("bruno@padaria.com");
@@ -302,9 +304,8 @@ public class PlanChangeEmailTests
     {
         var plan = new PlanFixture().WithProvider();
         plan.WithProfile("cus_1");
-        plan.CreateStatus = GatewayCodes.STATUS_CONFIRMED;
-
-        await plan.Service.ChangeAsync(COMPANY, OWNER, Change("business", "yearly", "creditCard"));
+        await plan.Service.ChangeAsync(COMPANY, OWNER,
+            new PlanChangeInsertInfo { Plan = "business", BillingPeriod = "yearly", Payment = PlanFixture.Card() });
 
         var values = plan.Enqueued.Single().Values.Values.ToList();
         values.Should().NotContain(v => v.Contains(PlanFixture.VALID_CNPJ) || v.Contains("12.345.678")

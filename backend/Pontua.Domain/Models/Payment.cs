@@ -5,7 +5,7 @@ namespace Pontua.Domain.Models;
 /// <summary>
 /// Cobrança da empresa (005, FR-017): tentativa de troca de plano (<see cref="PaymentKind.Contract"/>/
 /// <see cref="PaymentKind.Change"/>) ou renovação. No máximo uma tentativa de troca pendente por empresa (FR-007).
-/// Instruções de PIX/boleto não são gravadas.
+/// Instruções de PIX/boleto e URLs do provedor não são gravadas (008: o PDF do boleto é relido a cada download).
 /// </summary>
 public class Payment
 {
@@ -14,6 +14,14 @@ public class Payment
     public PaymentKind Kind { get; set; }
     public PlanCode Plan { get; set; }
     public BillingPeriod BillingPeriod { get; set; }
+
+    /// <summary>Preço cheio do catálogo no momento da cobrança (008, R-03).</summary>
+    public int ListAmountCents { get; set; }
+
+    /// <summary>Crédito proporcional aplicado (008, R-03); 0 sem crédito.</summary>
+    public int ProrationCreditCents { get; set; }
+
+    /// <summary>Valor cobrado = <c>max(list − credit, mínimo)</c>; gravado e nunca recalculado.</summary>
     public int AmountCents { get; set; }
     public PaymentMethod Method { get; set; }
     public PaymentStatus Status { get; set; }
@@ -27,8 +35,23 @@ public class Payment
     /// <summary><c>sub_…</c> a que a cobrança pertence.</summary>
     public string? ProviderSubscriptionId { get; set; }
 
-    public string? InvoiceUrl { get; set; }
-    public string? BankSlipUrl { get; set; }
+    /// <summary>Bandeira (maiúsculas) do cartão desta cobrança (008).</summary>
+    public string? CardBrand { get; set; }
+
+    /// <summary>Últimos 4 dígitos do cartão desta cobrança (008).</summary>
+    public string? CardLast4 { get; set; }
+
+    /// <summary>Paga com o cartão salvo da empresa (008, R-10).</summary>
+    public bool PaidWithSavedCard { get; set; }
+
+    /// <summary>Esta cobrança salvou o cartão (apagado se ela terminar sem pagamento, R-10).</summary>
+    public bool SavedCardOnPayment { get; set; }
+
+    /// <summary>
+    /// Quando o plano foi aplicado por esta cobrança (008, R-04): <c>UPDATE … WHERE applied_at IS NULL</c> garante
+    /// aplicação única.
+    /// </summary>
+    public DateTime? AppliedAt { get; set; }
 
     /// <summary>Vigência paga por esta cobrança (troca: preenchida na confirmação).</summary>
     public DateTime? PeriodStart { get; set; }

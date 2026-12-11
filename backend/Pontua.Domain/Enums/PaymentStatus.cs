@@ -8,5 +8,8 @@ public enum PaymentStatus : short
     Overdue = 3,
     Canceled = 4,
     Refunded = 5,
-    Declined = 6
+    Declined = 6,
+
+    /// <summary>008 (R-04): confirmada com valor diferente do cobrado; nada é liberado (tratada manualmente).</summary>
+    Review = 7
 }

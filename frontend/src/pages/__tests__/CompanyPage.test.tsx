@@ -10,7 +10,7 @@ import {
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
-import { paymentInfo } from "../../test/fixtures";
+import { paymentInfo, paymentsCapability } from "../../test/fixtures";
 import type { CompanyPlanSummary, PlanOverview, SubscriptionInfo } from "../../types/plan";
 
 const TEAM_YEARLY: SubscriptionInfo = {
@@ -19,6 +19,7 @@ const TEAM_YEARLY: SubscriptionInfo = {
   currentPeriodStart: "2026-12-02",
   currentPeriodEnd: "2027-12-02",
   paymentMethod: "pix",
+  card: null,
   renewalPaymentRequired: false,
   blocked: null,
   scheduledChange: null,
@@ -27,6 +28,7 @@ const TEAM_YEARLY: SubscriptionInfo = {
 /** `GET plan` do responsável de plano pago (005: a página consulta a renovação a vencer). */
 const planOverview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   paymentMode: "sandbox",
+  payments: paymentsCapability(),
   plans: [],
   subscription: TEAM_YEARLY,
   usage: { members: 2, reservedSeats: 0, teams: 0 },
@@ -34,6 +36,7 @@ const planOverview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   overLimit: false,
   canManage: true,
   pendingPayment: null,
+  savedCard: null,
   billingProfileComplete: true,
   ...overrides,
 });

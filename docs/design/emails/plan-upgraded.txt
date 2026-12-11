@@ -13,6 +13,6 @@ Vigência até: {{validUntil}}
 Ver o plano da empresa:
 {{appUrl}}/empresa/plano
 
-Os avisos de cobrança das renovações continuam chegando pelo Asaas, nosso parceiro de pagamentos.
+Os avisos sobre as próximas cobranças chegam por email, enviados pelo próprio Pontua.
 
 Você recebeu este email porque é responsável pela empresa {{companyName}} no Pontua.

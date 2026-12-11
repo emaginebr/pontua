@@ -1419,6 +1419,11 @@ todos os links/botões (laranja no claro, `#FDBA74` no navy); hierarquia `h1` �
 
 ## 15. Pagamento — feature 005
 
+> **Atualizada pela [§19](#19-pagamento--feature-008) (feature 008):** cartão (§15.4), "Abrir boleto"
+> e "Ver fatura" (§15.4, §15.7), códigos de erro (§15.5) e a nota de privacidade (§15.2) foram
+> substituídos; nada mais abre página externa. Picker, bloqueio e blocos da página continuam valendo
+> com os ajustes da §19.
+
 Tarefa T004 da feature [`005-pagamento-asaas`](../../specs/005-pagamento-asaas/spec.md) (US1, US3,
 US4, US5) · contratos [`ui-routes.md`](../../specs/005-pagamento-asaas/contracts/ui-routes.md)
 (fonte da verdade das telas) e [`api.md`](../../specs/005-pagamento-asaas/contracts/api.md)
@@ -2357,7 +2362,7 @@ nesta página (T019). Sem `Dialog`, sem "Passo X de Y" interno.
 
 Demais textos: os da §15 e `pagamento.welcome.*` (§16.5), sem mudança.
 
-**Cartão (§18):** na seção C, "Pagar com cartão" abre o `CardRedirectModal` (§18.2) e sai para o
+**Cartão — substituído pela §19.13 (feature 008).** Texto antigo: na seção C, "Pagar com cartão" abre o `CardRedirectModal` (§18.2) e sai para o
 Asaas na mesma aba; a volta cai em `/pagamento/retorno` com este layout no passo 5 (§18.4), que
 segue sozinha para o passo 6 com o selo "Confirmado" ou "Aguardando pagamento".
 
@@ -2555,7 +2560,11 @@ convite **ativo** com email), antes de "Revogar": `tertiary sm` `Mail` **"Reenvi
 - **Privacidade**: o token de redefinição sai da URL ao montar a página; o código nunca é guardado
   no `localStorage`.
 
-## 18. Cartão com retorno automático do Asaas
+## 18. Cartão com retorno automático — substituída pela feature 008
+
+> **Substituída pela [§19](#19-pagamento--feature-008) (feature 008).** O cartão passa a ser digitado no
+> próprio Pontua; o aviso antes de sair, o registro de retorno e `/pagamento/retorno` deixam de existir.
+> O texto abaixo fica só como histórico.
 
 Ajuste das §15.4 e §17.6 · mockup [`screens/card-return.html`](./screens/card-return.html)
 (360 e 1280 px). O backend passa a pedir ao Asaas o redirecionamento automático para
@@ -2749,3 +2758,362 @@ Ordem no DOM e na tela: círculo → `h1` → texto → região viva/aviso → a
 - **Alvos**: botões 48 px (`h-control`); `X` 44 px.
 - **Contraste**: só combinações já validadas na §15.10/REVIEW (texto `text` sobre `surface-2`,
   `primary` sobre `primary-soft`, `danger` sobre `danger-soft`, `caption text-muted` sobre `bg`).
+
+## 19. Pagamento — feature 008
+
+Tarefa T004 da feature [`008-pagamento-padrao-skill`](../../specs/008-pagamento-padrao-skill/spec.md)
+(US1, US2, US6, US7) · contrato de telas
+[`ui-routes.md`](../../specs/008-pagamento-padrao-skill/contracts/ui-routes.md) (fonte da verdade dos
+textos) e [`api.md`](../../specs/008-pagamento-padrao-skill/contracts/api.md) (códigos e mensagens fixas)
+· mockup [`screens/payment-008.html`](./screens/payment-008.html) (360 e 1280 px, var. 1–23) ·
+contraste e foco em [`REVIEW.md`](./REVIEW.md#feature-008--revisão-de-contraste-e-foco-t005).
+
+O pagamento acontece **inteiro dentro do Pontua**: cartão digitado num formulário próprio, cartão
+salvo, PIX (QR + copia e cola) e boleto (linha digitável + PDF baixado pela API do Pontua). **Nada abre
+página externa, nada abre nova aba**, e nenhum texto, chave de i18n, nome de arquivo ou comentário cita
+a instituição de pagamento — quando for preciso nomeá-la: "instituição de pagamento parceira".
+
+A direção continua **Expediente**. **Nenhum token novo.** Um ícone novo do lucide: `ScanSearch` (selo
+"Em revisão"); os demais já existem (`CreditCard`, `Lock`, `ShieldCheck`, `QrCode`, `Barcode`, `Copy`,
+`Download`, `Hourglass`, `Clock`, `RefreshCw`, `Trash2`, `CalendarX`, `CircleX`, `CircleCheck`, `Info`,
+`TriangleAlert`, `ArrowLeftRight`, `LoaderCircle`). Textos no namespace `pagamento`
+(`pagamento.pt-BR.json` reescrito). A coluna "Chave sugerida" é sugestão: o `react-developer` pode
+renomear chaves, nunca mudar textos.
+
+### 19.0 O que esta seção substitui
+
+| Antes | Agora |
+|---|---|
+| §15.4 bloco "Cartão de crédito" e §18.1 (botão "Pagar com cartão" que sai do app) | §19.5 `CreditCardForm` + §19.4 `SavedCardOption` |
+| §18.2 `CardRedirectModal`, §18.3 registro de retorno, §18.4 `PaymentReturnPage` (`/pagamento/retorno`) | **removidos**. `/pagamento/retorno` só redireciona para `/empresa/plano` (links antigos) |
+| §15.4 PIX/boleto (`PaymentInstructions`) com "Abrir boleto (PDF)" em nova aba | §19.6 `PixPanel` e §19.7 `BoletoPanel` ("Baixar boleto (PDF)" pela API, sem `ExternalLink`) |
+| §15.7 "Ver fatura" (link externo) | §19.11.1 `PaymentsList` sem nenhum link externo |
+| §15.2 nota de privacidade que nomeava a instituição | "Usados só para emitir as cobranças pela instituição de pagamento parceira. O documento aparece mascarado no Pontua." |
+| §15.5 `422 payment_declined` / `503 payment_gateway_unavailable` | `402 payment_refused` / `503 payment_unavailable` (§19.9) |
+| Consulta da espera a cada 5 s (§15.4) | a cada **3 s**, por até **30 min** com o passo aberto (§19.8) |
+| §17.6 seção C com cartão que saía do app | o `StepPayment` usa os mesmos componentes desta seção (§19.13) |
+
+Mockups antigos que mostram a saída do app ([`payment.html`](./screens/payment.html) var. 8 e os links
+"Ver fatura"/"Abrir boleto", e toda a [`card-return.html`](./screens/card-return.html)) ficam como
+histórico e estão marcados como substituídos no [índice](./screens/index.html).
+
+### 19.1 Decisões visuais
+
+| Decisão | Motivo |
+|---|---|
+| Bandeira = **selo `bg-brand`** (`surface-2` + `text`) com `CreditCard` 14 px + nome escrito ("Visa"); em linha, `CreditCard` 16 `text-muted` + "Visa •••• 4242" | Princípio IX: nunca só logo ou cor. Logos de bandeira são marcas de terceiros e mudam de cor; o nome escrito é lido por todos e pelo leitor de tela |
+| Selo da bandeira **ao lado do rótulo** "Número do cartão", não dentro do campo | dentro do campo disputa espaço com o número em 360 px; ao lado do rótulo não desloca nada ao aparecer |
+| Formulário em **dois grupos** (`fieldset` "Dados do cartão" / "Titular do cartão") | o titular vem pré-preenchido; separar mostra o que falta digitar e dá contexto ao leitor de tela |
+| Validade num campo só (`MM/AA`, `autocomplete="cc-exp"`) | mais rápido no teclado numérico e é o que os gerenciadores de senha preenchem melhor; a API recebe mês e ano separados (o app divide) |
+| Botão "Pagar R$ 73,30" com `Lock`, primário; "Voltar" terciário | o valor no botão evita surpresa; o cadeado reforça segurança sem texto extra |
+| Crédito proporcional em `success` com sinal "−" (U+2212) | o sinal e o rótulo "Crédito de…" carregam o sentido; a cor só reforça (5,45:1 sobre `surface-2`) |
+| Recusa no **topo do formulário**, não no rodapé | depois da recusa o foco vai para o número (limpo); o aviso precisa estar logo acima de onde a pessoa está |
+| Recusas e "cartão salvo indisponível" = `danger`; "cartão não pôde ser salvo" = **neutro** (`neutral-soft` + `Info`) | a compra deu certo; um vermelho ali faria parecer que falhou |
+| Pagamento desligado = `warning` (`TriangleAlert`), não `danger` | é temporário e não é culpa da pessoa |
+| Remover cartão salvo com **confirmação em linha** (caixa `warning-soft` no próprio bloco), não modal | contrato; ação curta e reversível (basta salvar outro cartão) |
+| "Em revisão" = `warning` + `ScanSearch`; "Expirada" = `neutral` + `CalendarX` | "em revisão" ainda pode virar paga (mesma família de "Aguardando"); "expirada" não pede ação (gera-se outra), então não é vermelho como "Vencida" |
+
+Formatação: valores `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`; valor
+negativo **sempre** "− R$ 26,60" (U+2212 + `&nbsp;`), nunca "-R$" nem "R$ -26,60"; `tabular-nums` em
+todo valor. Final do cartão "•••• 4242" (4 × U+2022). Bandeira (`brand` em maiúsculas na API) → texto:
+
+| `brand` | Texto |
+|---|---|
+| `VISA` | Visa |
+| `MASTERCARD` | Mastercard |
+| `ELO` | Elo |
+| `AMEX` | American Express |
+| `HIPERCARD` | Hipercard |
+| `DINERS` | Diners |
+| `DISCOVER` | Discover |
+| `JCB` | JCB |
+| outro / vazio | Cartão (no formulário o selo não aparece) |
+
+Leitura acessível de "Visa •••• 4242": pontos em `aria-hidden` + `sr-only` "final" → lido "Visa final
+4242". Valor negativo: `<span aria-hidden="true">−&nbsp;</span><span class="sr-only">menos </span>R$ 26,60`.
+
+### 19.2 Estados comuns (todas as peças desta seção)
+
+| Estado | Regra |
+|---|---|
+| **Padrão** | conforme cada peça |
+| **Foco** | anel `focus` 3 px + recuo 2 px (§0). Sobre `surface` 5,18 · `surface-2` 4,51 · `primary-soft` 4,40 · `warning-soft` 4,64 · `danger-soft` 4,53 |
+| **Erro de campo** | §7.1: borda 2 px `danger`, `CircleAlert` 16 + mensagem fixa (tabela de `api.md`) abaixo, `aria-invalid="true"`, `aria-describedby="{id-erro} {id-ajuda}"`. No envio, foco no primeiro campo com erro. Mensagens **nunca** repetem o valor |
+| **Enviando** | primário em gerúndio + `LoaderCircle` (`aria-busy`), mesma largura; campos `readOnly`; "Voltar", `X` e `Esc` desabilitados; nenhum reenvio |
+| **Recusado** | `Notice danger` `role="alert"` com `CircleX` (§19.5, §19.9) |
+| **Em análise / aguardando** | caixa `warning-soft` + `Hourglass` estático em `role="status"` (§19.8) |
+| **Confirmado** | estado confirmado da §15.4 (círculo 72 px `success-soft`) + linha do cartão quando houver |
+| **Pagamento indisponível** | `Notice danger role="alert"` depois de uma ação; `Notice warning role="note"` quando já se sabe ao abrir (`paymentMode = disabled`) |
+| **Sem conexão** | botões de pagar/baixar/remover `aria-disabled` + `aria-describedby` → "Disponível com conexão" (§0) |
+
+Alvos: botões 48 px (`sm` 44); campos 48 px; caixa "Salvar este cartão…" — caixa visual 24 px, alvo =
+linha inteira ≥ 48 px; links terciários ("Usar outro cartão") 44 px; opções do picker 72 px.
+
+### 19.3 ProrationSummary
+
+Props: `preview: PlanPreviewInfo`, `currentPlanName`, `targetPlanName`, `billingPeriod`. Usado no
+**passo 1** (Resumo) do `PaymentSteps` — substitui o `dl` da §13.9/§15.5 quando há cobrança imediata.
+Mockup var. 1.
+
+| Parte | Especificação |
+|---|---|
+| Caixa | `dl` em grade `1fr auto`, `surface-2`, `rounded-md`, padding 12/14, 15 px; rótulos `text-muted` 600 à esquerda, valores 650 `tabular-nums` à direita |
+| Linhas | **Plano** "Empresa" · **Periodicidade** "Mensal"/"Anual" · **Preço cheio** `listAmountCents` · **Crédito de {prorationDays} dias do plano {atual}** "− R$ 26,60" em `success` (só se `prorationCreditCents > 0`; sem crédito a linha some — contratação a partir do Grátis ou empresa bloqueada) · **Total agora** (borda superior `separator`, `title-sm` 750, `text`) `totalAmountCents` · **Próxima cobrança** `nextChargeAmountCents` + `caption` "em 10/01/2027" (`nextChargeDate`) |
+| Mínimo | `minimumApplied = true`: `caption text-muted` logo abaixo da caixa: "Valor mínimo por cobrança: R$ 5,00." (`payments.minimumChargeCents`) |
+| Legenda | `caption text-muted`: "O crédito vale pelos dias não usados do plano atual e só entra nesta cobrança. O plano muda assim que o pagamento for confirmado, com vigência de 1 mês a partir da confirmação." (anual: "de 12 meses"). Sem crédito: só a segunda frase |
+| Carregando | skeleton da caixa (5 linhas) com `aria-busy`; "Continuar" `aria-disabled` até chegar |
+| Erro da prévia | `ErrorState` compacto "Não foi possível calcular o valor. Tente de novo." + "Tentar de novo"; "Continuar" desabilitado |
+| A11y | `dl`/`dt`/`dd` reais; "−" com `sr-only` "menos" (§19.1) |
+
+| Chave sugerida | Texto |
+|---|---|
+| `pagamento.proration.plan` · `period` · `list` · `total` · `next` | Plano · Periodicidade · Preço cheio · Total agora · Próxima cobrança |
+| `pagamento.proration.credit` | Crédito de {{days}} dias do plano {{plan}} |
+| `pagamento.proration.nextDate` | em {{date}} |
+| `pagamento.proration.minimum` | Valor mínimo por cobrança: {{value}}. |
+| `pagamento.proration.hint` | O crédito vale pelos dias não usados do plano atual e só entra nesta cobrança. |
+
+### 19.4 SavedCardOption
+
+Props: `card: SavedCardInfo`, `amountCents`, `onPay()`, `onUseOther()`, `busy`. Aparece no passo de
+pagamento com cartão quando `overview.savedCard` existe **e** `payments.savedCardEnabled`. Vem
+**selecionado** (é o padrão para pagar com cartão). Mockup var. 3 e 23.
+
+| Parte | Especificação |
+|---|---|
+| Caixa | mín. 72 px, borda 2 px `primary`, fundo `primary-soft`, `rounded-lg`; quadrado 40 px `surface` com `CreditCard` 24 `primary`; título `body` 700 "Visa •••• 4242"; descrição `body-sm text-muted` "Cartão salvo em 10/11/2026. Não precisa digitar nada."; `CircleCheck` 20 `primary` à direita + `sr-only` "selecionado". `role="group" aria-label="Cartão selecionado"` (não é rádio: não há o que alternar) |
+| Botão | `primary` `w-full` `Lock` **"Pagar R$ 73,30 com Visa •••• 4242"** — sem código de segurança. Enviando: "Pagando…" (§19.2) |
+| Outro cartão | `tertiary` `CreditCard` **"Usar outro cartão"** (44 px) → troca a área pelo `CreditCardForm`, que ganha no topo o link `ChevronLeft` "Usar o Visa •••• 4242 salvo". Foco: no número do cartão / no botão de pagar ao voltar |
+| Nota | a mesma nota de segurança do formulário (§19.5) |
+| `402 payment_refused` (cartão salvo) | abre o `CreditCardForm` com `Notice danger` "**O cartão salvo foi recusado. Use outro cartão.**" + "Seu plano continua {plano}."; o cartão **continua salvo** (o link de volta continua); foco no número |
+| `400 saved_card_unavailable` | recarrega `PlanOverview` (sem cartão salvo) e abre o `CreditCardForm` com a mensagem da API em `Notice danger`; sem link de volta e sem a ajuda de substituição |
+
+### 19.5 CreditCardForm
+
+Props: `amountCents?` (ausente = troca do cartão das renovações), `holderDefaults` (nome, e-mail e,
+quando houver, CPF/CNPJ completo), `savedCard?`, `savedCardEnabled`, `submitLabel`, `onSubmit(info)`,
+`serverError?`, `fieldErrors?`. **Valores só em `useState` deste componente**; limpos após o envio
+(sucesso ou recusa) e ao desmontar; nunca em Context, storage, URL ou `console` (contrato).
+Mockup var. 4–11 e 22.
+
+Estrutura: `form noValidate aria-label="Cartão de crédito"`; o botão de envio fica no rodapé do
+modal/seção com `form="{id}"`.
+
+| Grupo / campo | Especificação |
+|---|---|
+| `fieldset` **"Dados do cartão"** (`legend` `title-sm` 700) | — |
+| Número do cartão | `inputMode="numeric"`, `autoComplete="cc-number"`, fonte mono, máscara em grupos de 4 (Amex 4-6-5), até 19 dígitos. Na linha do rótulo, à direita, o **selo da bandeira** (`bg-brand`: `CreditCard` 14 + nome) assim que o prefixo for reconhecido por `cardRules.ts`; o selo tem `id` e entra no `aria-describedby` do campo; **sem** `aria-live` (não anunciar a cada tecla). Erro: "Número do cartão inválido." |
+| Nome impresso no cartão | `autoComplete="cc-name"`, `autoCapitalize="characters"`, `spellCheck={false}`. Erro: "Informe o nome impresso no cartão." |
+| Validade · Código de segurança (lado a lado desde 360 px) | Validade: `inputMode="numeric"`, `autoComplete="cc-exp"`, `placeholder="MM/AA"`, barra inserida ao digitar; ajuda "Mês e ano (MM/AA)."; erro "Validade do cartão vencida." · Código: `inputMode="numeric"`, `autoComplete="cc-csc"`, 3–4 dígitos; ajuda "3 ou 4 dígitos."; erro "Código de segurança inválido." |
+| `fieldset` **"Titular do cartão"** + `caption text-muted` "Preenchido com os dados de cobrança. Altere se o titular for outra pessoa." | — |
+| Nome do titular | `autoComplete="name"`, pré-preenchido |
+| E-mail | `type="email"`, `autoComplete="email"`, pré-preenchido |
+| CPF ou CNPJ | máscara e ajuda dinâmica da §15.2 ("CPF." / "CNPJ."), `autoComplete="off"`. Pré-preenchido **só se o app tiver o valor completo** (digitado no passo de dados de cobrança do mesmo fluxo); a API devolve o documento mascarado, então nos demais casos o campo vem vazio com ajuda "Nos dados de cobrança: 12.\*\*\*.\*\*\*/0001-\*\*." (ver pendência no fim desta seção). Erro "CPF ou CNPJ inválido." |
+| Telefone | `type="tel"`, `autoComplete="tel"`, máscara `(11) 3456-7890` / `(11) 91234-5678`; ajuda "Com DDD."; erro "Telefone inválido." |
+| CEP · Número do endereço (lado a lado) | CEP: `inputMode="numeric"`, `autoComplete="postal-code"`, máscara `00000-000`, erro "CEP inválido." · Número: sem `autoComplete` (não há token), 1–10 caracteres, erro "Informe o número do endereço." |
+| ≥ 1024 | o modal deste passo usa **640 px**; o titular vira grade de 2 colunas (Nome · E-mail / CPF ou CNPJ · Telefone / CEP · Número). < 1024 tudo em coluna, exceto Validade/Código e CEP/Número |
+| Salvar cartão | caixa 24 px (borda 2 px `border`; marcada `primary` + `Check` branco), **desmarcada**, alvo = linha inteira ≥ 48 px: "Salvar este cartão para as próximas compras". Com cartão já salvo: ajuda abaixo do texto (`aria-describedby`) "Este cartão vai substituir o Visa •••• 4242 salvo.". **Oculta** com `savedCardEnabled = false` |
+| Nota de segurança | `caption text-muted` com `ShieldCheck` 16 `primary`: "Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir." |
+| Botão | `primary` `Lock` **"Pagar R$ 73,30"**. Troca do cartão das renovações: **"Usar este cartão nas renovações"** + `caption` "Nada é cobrado agora. Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto." |
+
+Validação local (espelho de `PaymentCardRules`, só como ajuda): no `blur` depois da primeira digitação
+e no envio; nunca a cada tecla. O erro some ao corrigir.
+
+Estados e respostas (avisos em `Notice` no topo do formulário, logo abaixo do valor, `role="alert"`,
+exceto onde indicado):
+
+| Situação | Comportamento |
+|---|---|
+| Padrão | campos do cartão vazios, titular pré-preenchido; botão habilitado; foco no `h2` do passo (§15.5) |
+| Foco | anel §0; ordem: número → nome → validade → código → titular… → salvar → Voltar → Pagar |
+| Erro de campo (local ou `400` com `campo`) | §19.2; nenhum envio com erro local |
+| Enviando | "Pagando…" (troca das renovações: "Salvando…"); campos `readOnly`; `X`/`Esc`/"Voltar" desabilitados |
+| `402 payment_refused` (digitado) | `CircleX` "**O cartão foi recusado. Use outro cartão.**" + "Seu plano continua {plano}. Os dados do titular foram mantidos."; **limpa número, validade e código**; mantém nome impresso, titular e a caixa; foco no número |
+| `400 card_invalid` | `CircleAlert` "**Não foi possível processar o cartão. Confira os dados.**" + "Nada foi cobrado. Digite o código de segurança de novo."; mantém tudo **exceto o código**; foco no número |
+| `503 payment_unavailable` / `500` | aviso **acima do rodapé**: "**Pagamento temporariamente indisponível. Tente de novo mais tarde.**" (500: "Não foi possível concluir o pagamento agora. Tente de novo em instantes.") + "Nada foi cobrado e seu plano não mudou."; **mantém os campos** (nada foi recusado); primário vira `RefreshCw` "Tentar de novo" (reenvia) |
+| `409 payment_pending` | mostra a espera/painel da cobrança devolvida com `Notice info` "Já existe um pagamento aguardando para esta contratação." |
+| `202 pending` (em análise) | limpa os campos; passo vira a espera de cartão (§19.8) |
+| `200 applied` | limpa os campos; estado confirmado (§19.8) |
+
+| Chave sugerida | Texto |
+|---|---|
+| `pagamento.card.groupCard` · `groupHolder` | Dados do cartão · Titular do cartão |
+| `pagamento.card.number` · `holderName` · `expiry` · `cvv` | Número do cartão · Nome impresso no cartão · Validade · Código de segurança |
+| `pagamento.card.expiryHelp` · `cvvHelp` · `phoneHelp` | Mês e ano (MM/AA). · 3 ou 4 dígitos. · Com DDD. |
+| `pagamento.card.holderHint` | Preenchido com os dados de cobrança. Altere se o titular for outra pessoa. |
+| `pagamento.card.holder*` | Nome do titular · E-mail · CPF ou CNPJ · Telefone · CEP · Número do endereço |
+| `pagamento.card.save` · `saveReplaces` | Salvar este cartão para as próximas compras · Este cartão vai substituir o {{card}} salvo. |
+| `pagamento.card.security` | Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS. Guardamos só uma referência segura do cartão, a bandeira e o final, e só se você pedir. |
+| `pagamento.card.pay` · `paying` · `payWithSaved` | Pagar {{value}} · Pagando… · Pagar {{value}} com {{card}} |
+| `pagamento.card.useOther` · `useSaved` | Usar outro cartão · Usar o {{card}} salvo |
+| `pagamento.card.savedDesc` | Cartão salvo em {{date}}. Não precisa digitar nada. |
+| `pagamento.card.refusedKeep` | Seu plano continua {{plan}}. Os dados do titular foram mantidos. |
+| `pagamento.card.invalidHint` | Nada foi cobrado. Digite o código de segurança de novo. |
+| `pagamento.card.renewalSubmit` · `renewalHint` | Usar este cartão nas renovações · Nada é cobrado agora. Vale a partir da próxima cobrança de renovação, inclusive a que estiver em aberto. |
+
+**Pendência (contrato):** o `ui-routes.md` pede CPF/CNPJ do titular pré-preenchido, mas `GET
+billing-profile` só devolve o documento mascarado. Opções: (a) a API aceita `creditCardHolder.cpfCnpj`
+vazio = usar o dos dados de cobrança (o campo vira "opcional" com a ajuda "Deixe em branco para usar o
+dos dados de cobrança: 12.\*\*\*…"), ou (b) o campo vem vazio (decisão acima). O design prefere (a).
+
+### 19.6 PixPanel
+
+Props: `payment: PaymentDetailInfo` (`pix.copyPaste`, `pix.qrCodeImage`, `pix.expiresAt`,
+`amountCents`). Arranjo da §15.4 PIX, com as mudanças abaixo. Mockup var. 15.
+
+- Valor `title-lg` + `caption` "{plano periodicidade}".
+- Validade de 24 h: `Clock` 16 + "Válido até 11/12/2026 às 14:32." (`DD/MM/AAAA às HH:mm`, hora local).
+- QR: `img` com `alt="QR code PIX para pagar {valor}"`; o código copiável é a alternativa textual.
+  < 1024: valor → "Copiar código PIX" → código → QR (+ "Para pagar de outro aparelho, escaneie o QR
+  code.") → validade; ≥ 1024: modal 640 px, QR à esquerda.
+- "Copiar código PIX" (`primary`, `Copy`) → toast `success` "Código copiado."; falha: o código fica
+  selecionado e toast `danger` "Não foi possível copiar. Selecione o código e copie." (mantido da 005:
+  resposta direta a um toque).
+- Rodapé: `secondary` "Fechar" · `tertiary` "Cancelar cobrança" (só `canCancel`) → `ConfirmModal`
+  "Cancelar a cobrança de {plano}?" → toast "Cobrança cancelada." e volta ao passo da forma.
+
+### 19.7 BoletoPanel
+
+Props: `payment: PaymentDetailInfo` (`boleto.digitableLine`, `boleto.pdfUrl`, `dueDate`). Mockup var. 16.
+
+| Parte | Especificação |
+|---|---|
+| Valor | `title-lg` + `caption` "{plano periodicidade}" |
+| Linha digitável | rótulo "Linha digitável" + caixa mono `surface-2` (quebra em qualquer ponto) |
+| Copiar | `primary` `Copy` "Copiar" (`aria-label` "Copiar linha digitável") → toast "Linha digitável copiada." |
+| **Baixar boleto (PDF)** | `secondary` `Download` **"Baixar boleto (PDF)"** — é **`button`**, não link: `fetch(pdfUrl)` com o token → `Blob` → `URL.createObjectURL` → `a[download="boleto-{paymentId}.pdf"]` acionado e a URL revogada. **Sem** `ExternalLink`, sem nova aba. Baixando: "Baixando…" + `LoaderCircle` (`aria-busy`). Falha: texto `err` abaixo do botão, `role="alert"`: "Não foi possível baixar o boleto. Tente de novo." (botão volta ao normal). Sem conexão: `aria-disabled` + "Disponível com conexão" |
+| Vencimento | `Calendar` 16 + "Vence em 13/12/2026." + `caption text-muted` "Depois de pago, o banco leva até 3 dias úteis para confirmar. O plano muda quando o pagamento for confirmado." |
+| Rodapé | igual ao PIX ("Fechar" · "Cancelar cobrança") |
+
+### 19.8 Espera e confirmação (`PaymentStatusLive`, alterado)
+
+`usePaymentStatus`: `GET payments/{id}` a cada **3 s**, por até **30 min**, só com o passo aberto, a aba
+visível e conexão; para em `confirmed`/`declined`/`canceled`/`overdue`. Um texto por mudança na região
+`role="status" aria-live="polite"`; as consultas nunca mexem no DOM. Mockup var. 12–17.
+
+| Estado | Visual | Texto |
+|---|---|---|
+| PIX/boleto aguardando | caixa `warning-soft` + `Hourglass` (§15.4) | "**Aguardando pagamento…**" + "Esta tela se atualiza sozinha. Pode fechar: a cobrança continua em Plano › Cobrança pendente." |
+| Cartão em análise (`review` ou `202 pending`) | igual; a legenda do valor mostra "Empresa mensal · Visa •••• 4242" | "**Aguardando confirmação…**" + "O pagamento com cartão está em análise. Esta tela se atualiza sozinha. Pode fechar: o plano muda assim que a análise terminar." |
+| Passou de 30 min | caixa igual com `Clock` | "**Ainda não recebemos a confirmação.**" + "Quando o pagamento for compensado, o plano muda sozinho." + `secondary sm` `RefreshCw` **"Verificar de novo"** (consulta já e reinicia os 30 min) |
+| Confirmado | estado da §15.4 (título "Pagamento confirmado", círculo `success`, "Plano alterado para {nome}.", limites, vigência) + cartão: `body-sm` "R$ 73,30 pago com Visa •••• 4242." e `caption` "Vigência até 10/01/2027. Renovação de R$ 99,90 no mesmo cartão."; rodapé só `primary` "Concluir" (foco) | anúncio "Pagamento confirmado. Plano alterado para {nome}." + toast `success` (mantido da §18.4) |
+| `cardSaved = true` | `Notice success` `CircleCheck` abaixo do confirmado | "Cartão salvo para as próximas compras." |
+| `cardSaved = false` | `Notice` **neutro** (`neutral-soft`, `Info` `neutral`) | "Não foi possível salvar o cartão. A compra foi concluída normalmente." |
+| Recusado durante a análise (`declined`) | volta ao `CreditCardForm` com o aviso de recusa (§19.5) | — |
+| Vencida/cancelada enquanto aberta | `Notice danger` da §15.4 + "Gerar nova cobrança" | — |
+
+### 19.9 Mensagens de erro (resumo)
+
+| Código | Onde | Texto (fixo, da API) |
+|---|---|---|
+| `payment_refused` (digitado) | topo do formulário | O cartão foi recusado. Use outro cartão. |
+| `payment_refused` (salvo) | topo do formulário aberto | O cartão salvo foi recusado. Use outro cartão. |
+| `card_invalid` | topo do formulário | Não foi possível processar o cartão. Confira os dados. |
+| `saved_card_unavailable` | topo do formulário aberto | Não há cartão salvo. Use outro cartão. · O cartão salvo não vale mais para estes dados de cobrança. Use outro cartão. |
+| `payer_invalid` | passo de dados de cobrança, `Notice danger` | Não foi possível gerar a cobrança. Confira o CPF ou CNPJ e os dados de cobrança. |
+| `payment_pending` | espera da cobrança devolvida, `Notice info` | Já existe um pagamento aguardando para esta contratação. |
+| `payment_unavailable` | acima do rodapé + "Tentar de novo" | Pagamento temporariamente indisponível. Tente de novo mais tarde. |
+| 500 | acima do rodapé + "Tentar de novo" | Não foi possível concluir o pagamento agora. Tente de novo em instantes. |
+
+Sempre em linha com `role="alert"` (toast só para sucesso); o app nunca mostra a descrição original do
+provedor.
+
+### 19.10 PaymentMethodPicker e PaymentModeNotice — modo `disabled`
+
+**`PaymentMethodPicker`** (§15.3, alterado; mockup var. 2 e 18):
+- Mostra só os meios de `payments.methods`.
+- Descrições: PIX "Confirmação em instantes." · Boleto "Confirmação em até 3 dias úteis." · Cartão de
+  crédito "Aprovação na hora." (+ " Visa •••• 4242 salvo." com cartão salvo). No "Alterar" das
+  renovações o cartão continua "Renovações cobradas automaticamente."
+- **Desabilitado** (`paymentMode = "disabled"` ou `payments.enabled = false`): todas as opções `.off`
+  (borda `separator`, texto `text-muted`, `aria-disabled`); grupo com `aria-disabled="true"` +
+  `aria-describedby` → `Notice warning` `TriangleAlert` logo abaixo: "**Pagamento temporariamente
+  indisponível. Tente de novo mais tarde.**"; "Continuar para pagamento" `aria-disabled` com o mesmo
+  `aria-describedby`.
+
+**`PaymentModeNotice`** (§15.1, alterado) — novo modo `disabled` (mockup var. 21):
+
+| Modo | Visual | Texto |
+|---|---|---|
+| `simulated` / `sandbox` / `production` | §13.1 / §15.1 / nada | sem mudança |
+| **`disabled`** | `Notice warning` `TriangleAlert`, `role="note"`, primeiro bloco de `/empresa/plano` (todos os papéis) e do `StepPayment` | "**Pagamento temporariamente indisponível.** Tente de novo mais tarde." |
+
+Com `disabled` na página do plano (👑): botões de planos pagos ("Fazer upgrade"/"Contratar"), "Alterar"
+(forma das renovações) e "Pagar" (cobrança pendente) ficam `aria-disabled` + `aria-describedby` → esse
+aviso (padrão da §15.9, sem repetir o motivo em cada botão). Continuam habilitados: "Mudar para
+Grátis", "Editar" dados de cobrança, "Remover cartão", "Cancelar cobrança".
+
+### 19.11 PlanPage (👑) — blocos alterados
+
+Ordem: `PageHeader` → `PaymentModeNotice` → aviso de renovação → **Seu plano** → Cobrança pendente →
+grade **Dados de cobrança | Cartão salvo** (lado a lado ≥ 1024, empilhados < 1024) → "Escolha o plano"
+→ **Cobranças** → Histórico de trocas. Mockup var. 19–23.
+
+| Bloco | Especificação |
+|---|---|
+| Seu plano — forma das renovações | cartão: `CreditCard` 16 + "Renovação no **Cartão Visa •••• 4242**" (`subscription.card`; sem `card`: "Renovação no **Cartão de crédito**"); PIX/boleto como na §15.6. "Alterar" (`aria-label` "Alterar a forma de pagamento das renovações") abre o modal "Forma de pagamento das renovações": picker + (cartão) `SavedCardOption` com botão "Usar o Visa •••• 4242 nas renovações" ou `CreditCardForm` com "Usar este cartão nas renovações" (§19.5); PIX/boleto: "Salvar" (§15.3). Sucesso: toast "Forma de pagamento alterada.", foco em "Alterar" |
+| Aviso de renovação no cartão | "Sua renovação de R$ 99,90 será cobrada no cartão Visa •••• 4242 em 10/01." (sem botão) |
+| Cobrança pendente — "Pagar" | abre direto o passo de pagamento da **própria** cobrança: PIX/boleto → painéis da cobrança; renovação a pagar com cartão → título "Pagar a renovação", valor + `caption` "Renovação · Equipe mensal · venceu em 03/12/2026", `SavedCardOption`/`CreditCardForm` (`POST payments/{id}/pay`) e `tertiary` `ArrowLeftRight` "Pagar de outra forma" (→ picker). Permitido no bloqueio |
+| **Cartão salvo** | §19.12 |
+| Cobranças | §19.11.1 |
+
+👤 continua vendo só a situação do plano: sem valores, sem cartão salvo, sem botões.
+
+#### 19.11.1 PaymentsList (alterado)
+
+| Parte | Especificação |
+|---|---|
+| Título | "{kind} · {plano} {periodicidade}" (sem mudança) |
+| Legenda (`caption text-muted`) | "{data por situação} · {forma}" — forma: "PIX", "Boleto", "Cartão •••• 4242" (`card`; sem `card`: "Cartão de crédito"). Datas: aguardando "Vence em 13/12/2026" · paga "Paga em …" · recusada "Recusada em …" · expirada "Expirada em …" · vencida "Venceu em …" · em revisão "{data}" · cancelada "Cancelada" · estornada "Estornada" |
+| Crédito | com `prorationCreditCents > 0`: segunda linha de legenda, à esquerda, "R$ 99,90 − R$ 26,60 de crédito" (não espreme o título em 360 px). Valor à direita = `amountCents` |
+| Situação | `pending` [`Hourglass` Aguardando pagamento · warning] · `review` [`ScanSearch` Em revisão · warning] · `confirmed` [`CircleCheck` Paga · success] · `overdue` + `kind = renewal` [`CircleAlert` Vencida · danger] · `overdue` + `kind ∈ {contract, change}` [`CalendarX` Expirada · neutral] · `declined` [`CircleX` Recusada · danger] · `canceled` [`Ban` Cancelada · neutral] · `refunded` [`Undo2` Estornada · neutral] |
+| Ações (só pendentes) | `secondary sm` "Ver PIX"/"Ver boleto" (abre o painel da cobrança) **ou** "Pagar" (`canPay`) · `tertiary sm` "Cancelar" (`canCancel`; `ConfirmModal` da §15.6). Nomes acessíveis com valor e data ("Ver boleto de R$ 73,30, vence em 13/12/2026"); botões sem quebra de linha. **Nenhum link externo, nenhum "Ver fatura"** |
+| `failureReason` | se vier, `caption` em linha própria (texto fixo do Pontua) |
+
+### 19.12 SavedCardPanel
+
+`section.card` com `h2` "Cartão salvo" (`tabIndex=-1`). Só para 👑 e só com
+`payments.savedCardEnabled = true` (sem chave de cifragem configurada o bloco **não aparece**).
+Mockup var. 19–21.
+
+| Estado | Especificação |
+|---|---|
+| Com cartão | quadrado 40 px `primary-soft` + `CreditCard` 24 `primary`; `body` 700 "Visa •••• 4242" + `body-sm text-muted` "Salvo em 10/12/2026" (lido "Visa final 4242, salvo em 10/12/2026"); `caption text-muted` "Usado nas próximas compras sem digitar o cartão de novo."; `danger-ghost sm` `Trash2` **"Remover cartão"** (`aria-label` "Remover cartão Visa final 4242") |
+| Confirmação em linha | o botão é trocado por caixa `warning-soft` `rounded-md` (`role="group"`, `aria-labelledby` → pergunta): "**Remover o cartão salvo?** As assinaturas já ativas continuam cobrando no cartão delas." + `secondary sm` "Cancelar" · `danger sm` `Trash2` "Remover cartão". Foco na pergunta (`tabIndex=-1`); `Esc` ou "Cancelar" fecham e devolvem o foco a "Remover cartão" |
+| Removendo | "Removendo…" + `LoaderCircle` (`aria-busy`); "Cancelar" desabilitado |
+| Removido | toast `success` "Cartão removido." (mensagem da API); bloco vira o estado vazio; foco no `h2` |
+| Vazio | `body-sm text-muted`: "Nenhum cartão salvo. Você pode salvar um cartão ao pagar com cartão de crédito." |
+| Erro | `Notice danger role="alert"` dentro do bloco com a mensagem da API; a confirmação continua aberta |
+| Sem conexão | "Remover cartão" `aria-disabled` + "Disponível com conexão" |
+| Dados de cobrança salvos com outro CPF/CNPJ (`savedCardRemoved = true`) | toast `info` "Os dados de cobrança mudaram, então o cartão salvo foi removido."; bloco vazio |
+
+### 19.13 Onde os componentes entram
+
+| Lugar | Composição |
+|---|---|
+| `PlanChangeModal` → `PaymentSteps` | 1 Resumo (`ProrationSummary`) → 2 Dados de cobrança (só se faltarem) → 3 Forma (`PaymentMethodPicker`) → 4 Pagamento (`SavedCardOption` / `CreditCardForm` / `PixPanel` / `BoletoPanel`) → espera/confirmado (§19.8). "Passo X de Y" como na §15.5. Cartão: a cobrança é criada no envio do passo 4; PIX/boleto: no "Continuar para pagamento" do passo 3 (sem mudança). Modal 480 px; 640 px nos passos com `CreditCardForm` e `PixPanel` |
+| `/cadastro/pagamento` (`StepPayment`, §17.6) | as mesmas peças em seções da página; `ProrationSummary` sem linha de crédito (empresa nova no Grátis); a seção C é o passo 4 acima; "Pagar depois" continua |
+| `/empresa/plano` | §19.11 e §19.12 |
+| `/pagamento/retorno` | **removida** → redireciona para `/empresa/plano` |
+
+### 19.14 Acessibilidade (Princípio IX)
+
+- **Contraste**: só combinações validadas (tabela em `REVIEW.md` › Feature 008); menor razão de texto
+  5,45:1; bordas de controle ≥ 3,45:1; anel de foco ≥ 4,40:1 em todos os fundos usados.
+- **Alvos ≥ 44 px**: botões 48 (`sm` 44), campos 48, linha "Salvar este cartão" ≥ 48, opções 72,
+  "Usar outro cartão"/"Pagar de outra forma" 44.
+- **Rótulos visíveis** em todos os campos (nunca só `placeholder`); `fieldset`/`legend` nos grupos;
+  `autocomplete` de cartão e titular; `inputMode="numeric"` nos numéricos.
+- **Erros ligados ao campo** (`aria-invalid` + `aria-describedby`); foco no primeiro campo com erro;
+  avisos de resposta com `role="alert"`; nenhuma mensagem repete o valor digitado.
+- **Foco visível** e ordem = ordem visual; ao trocar de passo, foco no `h2`; após recusa, foco no
+  número; após confirmar, em "Concluir".
+- **Nada só por cor**: bandeira com texto; situação escrita + ícone; crédito com "−" e rótulo;
+  selecionado com borda + ícone + `sr-only`.
+- **Valores negativos** com "−" (U+2212) e "menos" para leitor de tela.
+- **Anúncios**: espera em `role="status"` (um texto por mudança, nunca a cada consulta); o selo da
+  bandeira não é região viva.
+- **Movimento**: nenhum spinner contínuo na espera; spinners só em botões, parados com
+  `prefers-reduced-motion`.
+- **Privacidade**: dados do cartão só no estado local do formulário; limpos no envio e ao desmontar;
+  telas de pagamento fora do cache offline.

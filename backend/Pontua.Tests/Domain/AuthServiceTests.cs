@@ -26,7 +26,7 @@ public class AuthServiceTests
     private readonly Mock<IGoogleTokenAppService> _google = new();
     private readonly Mock<IClock> _clock = new();
     private readonly Mock<IEmailVerificationService> _verification = new();
-    private readonly Mock<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent>> _billing = new();
+    private readonly Mock<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun>> _billing = new();
     private readonly Mock<IInvitationRepository<Invitation>> _invitations = new();
     private readonly Mock<ISessionVersionStore> _sessions = new();
     private readonly PasswordHasher<User> _hasher = new();

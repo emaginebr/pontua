@@ -22,6 +22,4 @@ public class PaymentWebhookInfo
 
     public int AmountCents { get; set; }
     public DateOnly? DueDate { get; set; }
-    public string? InvoiceUrl { get; set; }
-    public string? BankSlipUrl { get; set; }
 }

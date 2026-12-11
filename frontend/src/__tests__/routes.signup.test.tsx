@@ -82,29 +82,30 @@ describe("Guardas do assistente de cadastro (contracts/ui-routes.md, feature 007
     await waitFor(() => expect(location()).toHaveTextContent(/^\/entrar$/));
   });
 
-  it("volta do Asaas (§18.4) com o assistente pendente: /pagamento/retorno não leva ao passo pendente", async () => {
-    renderApp("/pagamento/retorno", PLAN_STEP_USER, companyRoutes());
+  // 008 (T026): o pagamento é todo no Pontua; o link antigo de retorno vira `/empresa/plano` e
+  // segue as guardas dessa rota
+  it("link antigo /pagamento/retorno com o assistente pendente: vai ao plano e daí ao passo pendente", async () => {
+    renderApp("/pagamento/retorno", PLAN_STEP_USER, [
+      ...companyRoutes(),
+      { method: "GET", url: "/api/companies/3/plan", response: jsonResponse(newCompanyOverview()) },
+    ]);
 
-    // Sem registro local: estado "sem informação", com a saída de volta ao cadastro
-    expect(await screen.findByRole("heading", { level: 1, name: "Não encontramos este pagamento" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voltar ao cadastro" })).toHaveAttribute("href", "/cadastro/pagamento");
-    expect(location()).toHaveTextContent(/^\/pagamento\/retorno$/);
+    await waitFor(() => expect(location()).toHaveTextContent(/^\/cadastro\/plano$/));
   });
 
-  it("volta do Asaas com o assistente encerrado também abre a página", async () => {
-    renderApp("/pagamento/retorno", TEST_USER, companyRoutes());
+  it("link antigo /pagamento/retorno sem empresa: segue a guarda de `/empresa/plano`", async () => {
+    renderApp("/pagamento/retorno", TEST_USER);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Não encontramos este pagamento" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver meu plano" })).toHaveAttribute("href", "/empresa/plano");
+    await waitFor(() => expect(location()).toHaveTextContent(/^\/bem-vindo$/));
   });
 
-  it("volta do Asaas antes de criar a empresa: segue a guarda do passo pendente", async () => {
+  it("link antigo /pagamento/retorno antes de criar a empresa: segue a guarda do passo pendente", async () => {
     renderApp("/pagamento/retorno", COMPANY_STEP_USER);
 
     await waitFor(() => expect(location()).toHaveTextContent(/^\/cadastro\/empresa$/));
   });
 
-  it("volta do Asaas sem sessão: vai para a entrada", async () => {
+  it("link antigo /pagamento/retorno sem sessão: vai para a entrada", async () => {
     renderApp("/pagamento/retorno", null);
 
     await waitFor(() => expect(location()).toHaveTextContent(/^\/entrar$/));

@@ -20,13 +20,13 @@ namespace Pontua.Domain.Services;
 public class OnboardingService : IOnboardingService
 {
     private readonly IUserRepository<User> _userRepository;
-    private readonly IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent> _billingRepository;
+    private readonly IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun> _billingRepository;
     private readonly IClock _clock;
     private readonly ILogger<OnboardingService> _logger;
 
     public OnboardingService(
         IUserRepository<User> userRepository,
-        IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent> billingRepository,
+        IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun> billingRepository,
         IClock clock,
         ILogger<OnboardingService> logger)
     {

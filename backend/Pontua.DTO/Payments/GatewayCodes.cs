@@ -24,6 +24,9 @@ public static class GatewayCodes
     public const string MODE_SANDBOX = "sandbox";
     public const string MODE_PRODUCTION = "production";
 
+    /// <summary>008 (R-07): provedor configurado sem chave — pagamento desligado.</summary>
+    public const string MODE_DISABLED = "disabled";
+
     /// <summary><c>company:{companyId}</c>: liga cliente, assinatura e cobranças do provedor à empresa.</summary>
     public static string CompanyReference(long companyId) => $"company:{companyId}";
 }

@@ -11,6 +11,7 @@
  */
 import i18n from "../i18n";
 import type { ApiFieldError, FreshnessInfo } from "../types/common";
+import type { PaymentDetailInfo } from "../types/payment";
 import type { DowngradeGap, PlanLimitCode } from "../types/plan";
 import { getStoredToken, readStoredSession } from "./authSession";
 import { offlineCache } from "./offlineCache";
@@ -32,6 +33,11 @@ export interface ApiErrorExtras {
   retryAfterSeconds?: number;
   /** Tentativas restantes (400 `verification_code_invalid`, feature 007) */
   attemptsLeft?: number;
+  /**
+   * `dados` do envelope (008): a cobrança (`PaymentDetailInfo`) no 402 `payment_refused` e no 409
+   * `payment_pending`. Sem tipo fixo aqui: leia com `paymentOfError`.
+   */
+  dados?: unknown;
 }
 
 /** Erro de chamada à API com a mensagem e os erros por campo do envelope. */
@@ -49,6 +55,8 @@ export class ApiError extends Error {
   readonly retryAfterSeconds?: number;
   /** Tentativas restantes do código de validação */
   readonly attemptsLeft?: number;
+  /** `dados` do envelope (cobrança no 402/409 de pagamento) */
+  readonly dados?: unknown;
 
   constructor(status: number, mensagem: string, erros: ApiFieldError[] = [], offline = false, extras: ApiErrorExtras = {}) {
     super(mensagem);
@@ -61,6 +69,7 @@ export class ApiError extends Error {
     if (extras.gap !== undefined) this.gap = extras.gap;
     if (extras.retryAfterSeconds !== undefined) this.retryAfterSeconds = extras.retryAfterSeconds;
     if (extras.attemptsLeft !== undefined) this.attemptsLeft = extras.attemptsLeft;
+    if (extras.dados !== undefined && extras.dados !== null) this.dados = extras.dados;
   }
 
   /** Mensagem do erro de um campo (comparação sem diferenciar maiúsculas). */
@@ -93,12 +102,29 @@ export const isPositionArchivedError = (value: unknown): value is ApiError =>
 
 /**
  * Códigos de negócio da feature 005 (contracts/api.md › Envelope de erro): empresa bloqueada por
- * falta de pagamento (422), dados de cobrança ausentes (422) e Asaas indisponível (503).
+ * falta de pagamento (422) e dados de cobrança ausentes (422).
  */
 export const COMPANY_BLOCKED = "company_blocked";
 export const BILLING_PROFILE_REQUIRED = "billing_profile_required";
-export const PAYMENT_GATEWAY_UNAVAILABLE = "payment_gateway_unavailable";
-export const PAYMENT_DECLINED = "payment_declined";
+
+/**
+ * Códigos de pagamento da 008 (specs/008-pagamento-padrao-skill/contracts/api.md › Códigos de
+ * erro). As mensagens vêm fixas e neutras da API: mostre `mensagem` como está.
+ */
+/** 503: pagamento desligado ou fora do ar; nada foi gravado como pendente */
+export const PAYMENT_UNAVAILABLE = "payment_unavailable";
+/** 402: cartão (digitado ou salvo) recusado; `dados` traz a cobrança `declined` */
+export const PAYMENT_REFUSED = "payment_refused";
+/** 409: já existe cobrança aguardando para esta contratação; `dados` traz a pendente */
+export const PAYMENT_PENDING = "payment_pending";
+/** 400: dados do cartão rejeitados (não é recusa; não reenviar igual) */
+export const CARD_INVALID = "card_invalid";
+/** 400: sem cartão salvo, ou o salvo não vale para os dados de cobrança atuais */
+export const SAVED_CARD_UNAVAILABLE = "saved_card_unavailable";
+/** 400: CPF/CNPJ ou dados de cobrança recusados ao gerar a cobrança */
+export const PAYER_INVALID = "payer_invalid";
+/** 422: só cobrança pendente pode ser paga */
+export const PAYMENT_NOT_PAYABLE = "payment_not_payable";
 
 /** `true` quando o erro tem o `codigo` informado. */
 export const hasErrorCode = (value: unknown, codigo: string): value is ApiError =>
@@ -111,9 +137,40 @@ export const isCompanyBlockedError = (value: unknown): value is ApiError => hasE
 export const isBillingProfileRequiredError = (value: unknown): value is ApiError =>
   hasErrorCode(value, BILLING_PROFILE_REQUIRED);
 
-/** 503 `payment_gateway_unavailable`: serviço de pagamento fora do ar; nada mudou. */
-export const isPaymentGatewayError = (value: unknown): value is ApiError =>
-  hasErrorCode(value, PAYMENT_GATEWAY_UNAVAILABLE);
+/** 503 `payment_unavailable`: pagamento desligado ou indisponível; nada mudou. */
+export const isPaymentUnavailableError = (value: unknown): value is ApiError => hasErrorCode(value, PAYMENT_UNAVAILABLE);
+
+/** 402 `payment_refused`: cartão (digitado ou salvo) recusado. */
+export const isPaymentRefusedError = (value: unknown): value is ApiError => hasErrorCode(value, PAYMENT_REFUSED);
+
+/** 409 `payment_pending`: já há cobrança aguardando (a pendente vem em `dados`). */
+export const isPaymentPendingError = (value: unknown): value is ApiError => hasErrorCode(value, PAYMENT_PENDING);
+
+/** 400 `card_invalid`: dados do cartão rejeitados; não reenviar os mesmos dados. */
+export const isCardInvalidError = (value: unknown): value is ApiError => hasErrorCode(value, CARD_INVALID);
+
+/** 400 `saved_card_unavailable`: recarregar o cartão salvo e abrir o formulário de outro cartão. */
+export const isSavedCardUnavailableError = (value: unknown): value is ApiError =>
+  hasErrorCode(value, SAVED_CARD_UNAVAILABLE);
+
+/** 400 `payer_invalid`: conferir CPF/CNPJ e dados de cobrança. */
+export const isPayerInvalidError = (value: unknown): value is ApiError => hasErrorCode(value, PAYER_INVALID);
+
+/** 422 `payment_not_payable`: a cobrança não está mais pendente. */
+export const isPaymentNotPayableError = (value: unknown): value is ApiError =>
+  hasErrorCode(value, PAYMENT_NOT_PAYABLE);
+
+/**
+ * Cobrança (`PaymentDetailInfo`) trazida em `dados` pelo 402 `payment_refused` e pelo 409
+ * `payment_pending`; `null` nos demais erros ou quando `dados` não tem a forma esperada.
+ */
+export const paymentOfError = (value: unknown): PaymentDetailInfo | null => {
+  if (!isApiError(value) || !isRecord(value.dados)) return null;
+  const dados = value.dados;
+  return typeof dados.paymentId === "number" && typeof dados.status === "string"
+    ? (dados as unknown as PaymentDetailInfo)
+    : null;
+};
 
 /**
  * Feature 007 (contracts/api.md): token com `email_verified=false` fora de `api/auth/*` → 403.
@@ -338,6 +395,7 @@ const buildApiError = (status: number, body: string, headers: Headers | null = n
       gap: toGap(parsed.gap),
       retryAfterSeconds: toNonNegativeInt(parsed.retryAfterSeconds) ?? headerRetry,
       attemptsLeft: toNonNegativeInt(parsed.attemptsLeft),
+      dados: isRecord(parsed.dados) ? parsed.dados : undefined,
     });
   } catch {
     // 500 com `ex.Message` em texto puro (Princípio VII) — não expõe detalhe técnico
@@ -415,6 +473,39 @@ export const apiRequest = async <T>(path: string, options: ApiFetchOptions = {})
 /** Chamada à API que devolve só o DTO (ou `undefined` em 204). */
 export const apiFetch = async <T>(path: string, options: ApiFetchOptions = {}): Promise<T> =>
   (await apiRequest<T>(path, options)).data;
+
+/**
+ * GET autenticado que devolve o corpo como `Blob` (ex.: PDF do boleto, servido com
+ * `Cache-Control: no-store`). Mesmo tratamento de erro do `apiRequest` (401 → sessão encerrada;
+ * ≠ 2xx → `ApiError` com `codigo`); nunca passa pelo `offlineCache`.
+ */
+export const apiFetchBlob = async (path: string, options: Pick<ApiFetchOptions, "query" | "signal"> = {}): Promise<Blob> => {
+  const headers: Record<string, string> = { Accept: "application/pdf, application/octet-stream, application/json" };
+  const token = getStoredToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetchWithTimeout(
+    `${API_URL}${buildPath(path, options.query)}`,
+    { method: "GET", headers, cache: "no-store" },
+    options.signal,
+  );
+
+  if (response === null) {
+    emitNetworkResult({ online: false });
+    throw new ApiError(NETWORK_ERROR_STATUS, i18n.t("erros:rede"), [], true);
+  }
+
+  emitNetworkResult({ online: true, serverOffset: readServerOffset(response) });
+
+  if (!response.ok) {
+    if (response.status === 401) unauthorizedHandler?.();
+    const error = buildApiError(response.status, await response.text(), response.headers);
+    if (isEmailNotVerifiedError(error)) emailNotVerifiedHandler?.();
+    throw error;
+  }
+
+  return response.blob();
+};
 
 /**
  * Confere a conexão com uma chamada leve (`GET /health`, sem Bearer): qualquer resposta HTTP

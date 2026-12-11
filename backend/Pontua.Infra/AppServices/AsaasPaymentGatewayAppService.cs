@@ -8,31 +8,28 @@ using Pontua.Infra.Interfaces.AppServices;
 namespace Pontua.Infra.AppServices;
 
 /// <summary>
-/// Porta de pagamento sobre o Asaas (005, R-02/R-03/R-04): uma assinatura recorrente por plano pago
-/// (<c>externalReference = company:{id}</c>); cartão sem dados de cartão (o pagador digita na fatura do Asaas).
-/// Falhas do Asaas viram <see cref="PaymentGatewayFailureException"/> (400 → recusa com campo; resto → indisponível).
+/// Porta de pagamento sobre o Asaas (005, R-02/R-03; 008, R-01/R-02/R-06): uma assinatura recorrente por plano pago
+/// (<c>externalReference = company:{id}</c>); cartão digitado no Pontua e enviado na criação da assinatura (1ª cobrança
+/// capturada na hora), sem fatura hospedada nem redirecionamento. Clientes com <c>notificationDisabled</c> (os e-mails
+/// são do Pontua). Falhas do Asaas viram <see cref="PaymentGatewayFailureException"/> com mensagens fixas (400 → recusa;
+/// resto → indisponível); recusa de cartão (<c>invalid_creditCard</c>) vira <see cref="GatewayCardOutcome.Refused"/>.
+/// Nunca loga dados de cartão, token ou a descrição de erro do Asaas.
 /// </summary>
 public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
 {
-    public const string NO_FIRST_PAYMENT_MESSAGE = "O Asaas não gerou a primeira cobrança da assinatura.";
-
-    /// <summary>Rota do frontend que recebe o cliente de volta da fatura do Asaas.</summary>
-    public const string PAYMENT_RETURN_PATH = "/pagamento/retorno";
-
-    private static readonly string[] CALLBACK_ERROR_MARKERS =
-        { "callback", "successUrl", "domínio", "dominio", "domain" };
+    public const string NO_FIRST_PAYMENT_MESSAGE = "O serviço de pagamento não gerou a primeira cobrança da assinatura.";
+    public const string REJECTED_MESSAGE = "O serviço de pagamento recusou os dados.";
+    public const string UNAVAILABLE_MESSAGE = "Serviço de pagamento indisponível.";
 
     private readonly IAsaasAppService _asaas;
     private readonly AsaasSettings _settings;
-    private readonly AppSettings _appSettings;
     private readonly ILogger<AsaasPaymentGatewayAppService> _logger;
 
     public AsaasPaymentGatewayAppService(IAsaasAppService asaas, IOptions<AsaasSettings> settings,
-        IOptions<AppSettings> appSettings, ILogger<AsaasPaymentGatewayAppService> logger)
+        ILogger<AsaasPaymentGatewayAppService> logger)
     {
         _asaas = asaas;
         _settings = settings.Value;
-        _appSettings = appSettings.Value;
         _logger = logger;
     }
 
@@ -45,7 +42,9 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
             Name = request.Name,
             CpfCnpj = request.CpfCnpj,
             Email = request.Email,
-            ExternalReference = GatewayCodes.CompanyReference(request.CompanyId)
+            ExternalReference = GatewayCodes.CompanyReference(request.CompanyId),
+            // 008 (R-06): o Asaas não manda e-mail/SMS ao pagador; os avisos são do Pontua.
+            NotificationDisabled = true
         };
 
         if (!string.IsNullOrEmpty(request.ExistingCustomerId))
@@ -74,9 +73,10 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
     public Task<GatewaySubscriptionResult> CreateSubscriptionAsync(GatewaySubscriptionRequest request) => CallAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(request.CustomerId))
-            throw new ArgumentException("Cliente do Asaas obrigatório na assinatura.", nameof(request));
+            throw new ArgumentException("Cliente do provedor obrigatório na assinatura.", nameof(request));
 
-        var subscription = await CreateSubscriptionWithCallbackFallbackAsync(new AsaasSubscriptionRequest
+        var isCard = request.Method == GatewayCodes.METHOD_CREDIT_CARD && request.Card != null;
+        var body = new AsaasSubscriptionRequest
         {
             Customer = request.CustomerId,
             BillingType = AsaasMapping.ToBillingType(request.Method),
@@ -84,9 +84,34 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
             NextDueDate = AsaasMapping.FormatDate(request.NextDueDate),
             Cycle = AsaasMapping.ToCycle(request.BillingPeriod),
             Description = request.Description,
-            ExternalReference = GatewayCodes.CompanyReference(request.CompanyId),
-            Callback = BuildCallback()
-        }, request.CompanyId);
+            ExternalReference = GatewayCodes.CompanyReference(request.CompanyId)
+        };
+        if (isCard)
+            ApplyCard(body, request.Card!);
+
+        AsaasSubscriptionInfo subscription;
+        try
+        {
+            subscription = await _asaas.CreateSubscriptionAsync(body);
+        }
+        catch (AsaasException ex) when (isCard && ex.IsBadRequest)
+        {
+            // Recusa do cartão ou dados do cartão rejeitados: a assinatura não foi criada; nunca reenviar.
+            var outcome = ex.IsCardRefusal ? GatewayCardOutcome.Refused : GatewayCardOutcome.Invalid;
+            _logger.LogInformation("Cartão {Outcome} na assinatura da empresa {CompanyId} (códigos {Codes}).",
+                outcome, request.CompanyId, string.Join(",", ex.ErrorCodes));
+            return new GatewaySubscriptionResult
+            {
+                Outcome = outcome,
+                FirstPayment = new GatewayPaymentInfo
+                {
+                    Status = GatewayCodes.STATUS_DECLINED,
+                    Method = request.Method,
+                    AmountCents = request.AmountCents,
+                    DueDate = request.NextDueDate
+                }
+            };
+        }
 
         List<AsaasPaymentInfo> payments;
         try
@@ -108,7 +133,14 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
 
         var payment = AsaasMapping.ToGatewayPayment(first);
         payment.ProviderSubscriptionId ??= subscription.Id;
-        return new GatewaySubscriptionResult { ProviderSubscriptionId = subscription.Id, FirstPayment = payment };
+        payment.CardBrand ??= AsaasMapping.NormalizeBrand(subscription.CreditCard?.CreditCardBrand);
+        payment.CardLast4 ??= AsaasMapping.Last4(subscription.CreditCard?.CreditCardNumber);
+        return new GatewaySubscriptionResult
+        {
+            ProviderSubscriptionId = subscription.Id,
+            FirstPayment = payment,
+            Outcome = isCard ? AsaasMapping.ToCardOutcome(first.Status, first.Deleted) : GatewayCardOutcome.Pending
+        };
     });
 
     public Task UpdateSubscriptionAsync(string providerSubscriptionId, GatewaySubscriptionUpdate update) => CallAsync(async () =>
@@ -124,6 +156,12 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
             ClearEndDate = update.ClearEndDate && update.EndDate == null
         });
         return true;
+    });
+
+    public Task<GatewaySubscriptionInfo?> GetSubscriptionAsync(string providerSubscriptionId) => CallAsync(async () =>
+    {
+        var subscription = await _asaas.GetSubscriptionAsync(providerSubscriptionId);
+        return subscription == null ? null : AsaasMapping.ToGatewaySubscription(subscription);
     });
 
     public Task<List<GatewayPaymentInfo>> ListSubscriptionPaymentsAsync(string providerSubscriptionId) => CallAsync(async () =>
@@ -173,13 +211,8 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
         else if (method == GatewayCodes.METHOD_BOLETO)
         {
             var boleto = await _asaas.GetBoletoAsync(providerPaymentId);
-            var payment = await _asaas.GetPaymentAsync(providerPaymentId);
             if (!string.IsNullOrEmpty(boleto.IdentificationField))
-                instructions.Boleto = new GatewayBoletoInstructions
-                {
-                    IdentificationField = boleto.IdentificationField,
-                    BankSlipUrl = payment?.BankSlipUrl
-                };
+                instructions.Boleto = new GatewayBoletoInstructions { IdentificationField = boleto.IdentificationField };
         }
 
         return instructions;
@@ -189,73 +222,108 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
     public Task<GatewayPaymentInfo?> ChargeRenewalAsync(GatewaySubscriptionRequest request) =>
         Task.FromResult<GatewayPaymentInfo?>(null);
 
-    /// <summary>
-    /// Cria a assinatura; se o Asaas recusar (400) por causa do <c>callback</c> — ex.: domínio não cadastrado nos dados
-    /// comerciais da conta —, registra um aviso (só códigos) e repete uma única vez sem o <c>callback</c>, para o
-    /// redirecionamento opcional não derrubar o pagamento. Outros 400 seguem como recusa.
-    /// </summary>
-    private async Task<AsaasSubscriptionInfo> CreateSubscriptionWithCallbackFallbackAsync(AsaasSubscriptionRequest body, long companyId)
+    // ---------- 008: cartão no próprio Pontua ----------
+
+    public Task<GatewayCardToken> TokenizeCardAsync(GatewayTokenizeRequest request) => CallAsync(async () =>
+    {
+        var result = await _asaas.TokenizeCreditCardAsync(new AsaasTokenizeCardRequest
+        {
+            Customer = request.CustomerId,
+            CreditCard = AsaasMapping.ToAsaasCard(request.CreditCard)!,
+            CreditCardHolderInfo = AsaasMapping.ToAsaasHolder(request.Holder)!,
+            RemoteIp = request.RemoteIp
+        });
+        if (string.IsNullOrWhiteSpace(result.CreditCardToken))
+            throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, UNAVAILABLE_MESSAGE);
+
+        return new GatewayCardToken
+        {
+            Token = result.CreditCardToken,
+            CardBrand = AsaasMapping.NormalizeBrand(result.CreditCardBrand),
+            CardLast4 = AsaasMapping.Last4(result.CreditCardNumber)
+        };
+    });
+
+    public Task<GatewayCardResult> PayWithCardAsync(string providerPaymentId, GatewayCardPayment card) => CallAsync(async () =>
     {
         try
         {
-            return await _asaas.CreateSubscriptionAsync(body);
-        }
-        catch (AsaasException ex) when (body.Callback != null && IsCallbackRejection(ex))
-        {
-            _logger.LogWarning(
-                "Asaas recusou o callback de retorno da assinatura da empresa {CompanyId} (códigos {Codes}); " +
-                "verifique o domínio cadastrado na conta Asaas. Repetindo sem o callback.",
-                companyId, string.Join(",", ex.ErrorCodes));
-            return await _asaas.CreateSubscriptionAsync(new AsaasSubscriptionRequest
+            var payment = await _asaas.PayWithCreditCardAsync(providerPaymentId, ToCardRequest(card));
+            var info = AsaasMapping.ToGatewayPayment(payment);
+            return new GatewayCardResult
             {
-                Customer = body.Customer,
-                BillingType = body.BillingType,
-                Value = body.Value,
-                NextDueDate = body.NextDueDate,
-                Cycle = body.Cycle,
-                Description = body.Description,
-                ExternalReference = body.ExternalReference,
-                Callback = null
-            });
+                Outcome = AsaasMapping.ToCardOutcome(payment.Status, payment.Deleted),
+                Payment = info,
+                CardBrand = info.CardBrand,
+                CardLast4 = info.CardLast4
+            };
         }
+        catch (AsaasException ex) when (ex.IsBadRequest)
+        {
+            return CardRejection(ex, "cobrança", providerPaymentId);
+        }
+    });
+
+    public Task<GatewayCardResult> UpdateSubscriptionCardAsync(string providerSubscriptionId, GatewayCardPayment card) => CallAsync(async () =>
+    {
+        try
+        {
+            var subscription = await _asaas.UpdateSubscriptionCreditCardAsync(providerSubscriptionId, ToCardRequest(card));
+            return new GatewayCardResult
+            {
+                Outcome = GatewayCardOutcome.Approved,
+                CardBrand = AsaasMapping.NormalizeBrand(subscription.CreditCard?.CreditCardBrand),
+                CardLast4 = AsaasMapping.Last4(subscription.CreditCard?.CreditCardNumber)
+            };
+        }
+        catch (AsaasException ex) when (ex.IsBadRequest)
+        {
+            return CardRejection(ex, "assinatura", providerSubscriptionId);
+        }
+    });
+
+    public Task<byte[]?> GetBankSlipPdfAsync(string providerPaymentId) => CallAsync(async () =>
+    {
+        var payment = await _asaas.GetPaymentAsync(providerPaymentId);
+        if (payment == null || payment.Deleted || payment.BillingType != AsaasBillingType.BOLETO
+            || string.IsNullOrWhiteSpace(payment.BankSlipUrl))
+            return null;
+        return (byte[]?)await _asaas.DownloadBankSlipAsync(payment.BankSlipUrl);
+    });
+
+    public Task DisableCustomerNotificationsAsync(string providerCustomerId) =>
+        CallAsync(async () => { await _asaas.UpdateCustomerNotificationsAsync(providerCustomerId, true); return true; });
+
+    // ---------- Auxiliares ----------
+
+    private static void ApplyCard(AsaasSubscriptionRequest body, GatewayCardPayment card)
+    {
+        if (card.UsesToken)
+            body.CreditCardToken = card.Token;
+        else
+        {
+            body.CreditCard = AsaasMapping.ToAsaasCard(card.CreditCard);
+            body.CreditCardHolderInfo = AsaasMapping.ToAsaasHolder(card.Holder);
+        }
+
+        body.RemoteIp = card.RemoteIp;
     }
 
-    /// <summary>400 do Asaas cujo código ou descrição cita <c>callback</c>, <c>successUrl</c> ou domínio.</summary>
-    public static bool IsCallbackRejection(AsaasException ex)
+    private static AsaasCreditCardPaymentRequest ToCardRequest(GatewayCardPayment card) => card.UsesToken
+        ? new AsaasCreditCardPaymentRequest { CreditCardToken = card.Token, RemoteIp = card.RemoteIp }
+        : new AsaasCreditCardPaymentRequest
+        {
+            CreditCard = AsaasMapping.ToAsaasCard(card.CreditCard),
+            CreditCardHolderInfo = AsaasMapping.ToAsaasHolder(card.Holder),
+            RemoteIp = card.RemoteIp
+        };
+
+    private GatewayCardResult CardRejection(AsaasException ex, string target, string providerId)
     {
-        if (ex.StatusCode != System.Net.HttpStatusCode.BadRequest)
-            return false;
-
-        var texts = ex.ErrorCodes.Append(ex.Description ?? string.Empty);
-        return texts.Any(text => CALLBACK_ERROR_MARKERS.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase)));
-    }
-
-    /// <summary>
-    /// <c>{App:FrontendBaseUrl}/pagamento/retorno</c> com <c>autoRedirect</c>, ou nulo (campo omitido) quando desligado
-    /// por <c>Asaas:RedirectAfterPayment</c>, quando a URL não é absoluta <c>https</c> (ex.: dev em <c>http://localhost</c>)
-    /// ou passa de 255 caracteres.
-    /// </summary>
-    public AsaasCallbackInfo? BuildCallback()
-    {
-        if (!_settings.RedirectAfterPayment)
-            return null;
-
-        var successUrl = BuildSuccessUrl(_appSettings.FrontendBaseUrl);
-        return successUrl == null ? null : new AsaasCallbackInfo { SuccessUrl = successUrl, AutoRedirect = true };
-    }
-
-    /// <summary>URL de retorno válida para o Asaas (absoluta, https, até 255 caracteres) ou nulo.</summary>
-    public static string? BuildSuccessUrl(string? frontendBaseUrl)
-    {
-        var baseUrl = (frontendBaseUrl ?? string.Empty).Trim().TrimEnd('/');
-        if (baseUrl.Length == 0)
-            return null;
-
-        var url = baseUrl + PAYMENT_RETURN_PATH;
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            return null;
-
-        return url.Length <= AsaasCallbackInfo.SUCCESS_URL_MAX_LENGTH ? url : null;
+        var outcome = ex.IsCardRefusal ? GatewayCardOutcome.Refused : GatewayCardOutcome.Invalid;
+        _logger.LogInformation("Cartão {Outcome} na {Target} {ProviderId} (códigos {Codes}).",
+            outcome, target, providerId, string.Join(",", ex.ErrorCodes));
+        return new GatewayCardResult { Outcome = outcome };
     }
 
     private async Task TryDeleteSubscriptionAsync(string subscriptionId)
@@ -270,21 +338,23 @@ public class AsaasPaymentGatewayAppService : IPaymentGatewayAppService
         }
     }
 
-    /// <summary>Traduz <see cref="AsaasException"/> para a falha da porta (400 → recusa com campo; resto → indisponível).</summary>
+    /// <summary>
+    /// Traduz <see cref="AsaasException"/> para a falha da porta: 400 → recusa (mensagem fixa, campo pelo código, nunca a
+    /// descrição do Asaas — 008, FR-016); resto → indisponível.
+    /// </summary>
     private static async Task<T> CallAsync<T>(Func<Task<T>> call)
     {
         try
         {
             return await call();
         }
-        catch (AsaasException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        catch (AsaasException ex) when (ex.IsBadRequest)
         {
-            throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Rejected,
-                ex.Description ?? "O serviço de pagamento recusou os dados.", FieldOf(ex.ErrorCodes), ex);
+            throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Rejected, REJECTED_MESSAGE, FieldOf(ex.ErrorCodes), ex);
         }
         catch (AsaasException ex)
         {
-            throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, ex.Message, inner: ex);
+            throw new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, UNAVAILABLE_MESSAGE, inner: ex);
         }
     }
 

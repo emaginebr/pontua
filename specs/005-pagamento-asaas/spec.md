@@ -23,6 +23,13 @@ catálogo da 004 (SC-006 da 004).
 
 Catálogo, preços e descontos continuam os da 004.
 
+> **Atualização (feature 008-pagamento-padrao-skill, 2026-12-10)**: vários pontos desta spec foram
+> substituídos pela [008](../008-pagamento-padrao-skill/spec.md): cartão digitado no próprio Pontua em
+> vez da fatura externa (substitui FR-023: os dados do cartão passam pela API, sem persistência); boleto e
+> PIX sem links externos; aviso de pagamento em `/api/webhooks/payments`; sem a chave a API sobe com o
+> pagamento desligado (substitui o cenário 3 da US5 e parte do FR-020); e-mails de cobrança enviados pelo
+> Pontua; upgrade com crédito proporcional (substitui a premissa "Sem pró-rata"); cartão salvo por empresa.
+
 ## Clarifications
 
 ### Session 2026-12-03

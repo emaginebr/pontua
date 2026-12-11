@@ -1,8 +1,16 @@
 /**
  * Tipos de planos de assinatura (feature 004 — specs/004-planos-assinatura/contracts/api.md;
- * deltas da 005 — specs/005-pagamento-asaas/contracts/api.md › Plano).
+ * deltas da 005 e da 008 — specs/008-pagamento-padrao-skill/contracts/api.md › Plano).
  */
-import type { PaymentInfo, PaymentMethod } from "./payment";
+import type {
+  CardInfo,
+  PaymentDetailInfo,
+  PaymentInfo,
+  PaymentInsertInfo,
+  PaymentMethod,
+  PaymentsCapabilityInfo,
+  SavedCardInfo,
+} from "./payment";
 
 /** Código do plano, na ordem do catálogo. */
 export type PlanCode = "free" | "team" | "business" | "unlimited";
@@ -11,10 +19,11 @@ export type PlanCode = "free" | "team" | "business" | "unlimited";
 export type BillingPeriod = "monthly" | "yearly";
 
 /**
- * Provedor de pagamento (005, FR-021): `simulated` (dev/testes), `sandbox` (Asaas, ambiente de
- * testes) ou `production` (Asaas real).
+ * Modo do pagamento (005/008): `simulated` (dev/testes), `sandbox` (ambiente de testes do
+ * provedor), `production` (cobrança real) ou `disabled` (pagamento desligado: meios
+ * desabilitados com a dica).
  */
-export type PaymentMode = "simulated" | "sandbox" | "production";
+export type PaymentMode = "simulated" | "sandbox" | "production" | "disabled";
 
 /** Bloqueio por falta de pagamento (005, R-06). */
 export interface BlockedInfo {
@@ -80,8 +89,10 @@ export interface SubscriptionInfo {
   currentPeriodEnd: string | null;
   /** Meio das renovações (005); nulo no Grátis ou sem assinatura no provedor */
   paymentMethod: PaymentMethod | null;
+  /** Cartão das renovações (008); nulo fora do cartão */
+  card: CardInfo | null;
   /**
-   * Plano pago sem assinatura no Asaas (herdado do simulado da 004, R-10) a menos de 7 dias do fim
+   * Plano pago sem assinatura no provedor (herdado do simulado da 004, R-10) a menos de 7 dias do fim
    * ou vencido: o responsável paga a renovação com `POST plan/change` no plano e periodicidade
    * atuais (responde `202 pending` com `payment.kind = "renewal"`)
    */
@@ -94,6 +105,8 @@ export interface SubscriptionInfo {
 /** `GET /api/companies/{id}/plan` */
 export interface PlanOverview {
   paymentMode: PaymentMode;
+  /** Meios disponíveis, cartão salvo habilitado e cobrança mínima (008) */
+  payments: PaymentsCapabilityInfo;
   plans: PlanCatalogItem[];
   subscription: SubscriptionInfo;
   usage: PlanUsageInfo;
@@ -108,8 +121,32 @@ export interface PlanOverview {
    * demais). A leitura reconcilia com o provedor.
    */
   pendingPayment: PaymentInfo | null;
+  /** Cartão salvo da empresa (008); só para o responsável (nulo para os demais ou sem cartão) */
+  savedCard: SavedCardInfo | null;
   /** A empresa já tem dados de cobrança (005); só para o responsável (falso para os demais) */
   billingProfileComplete: boolean;
+}
+
+/** Tipo da troca cotada em `GET plan/preview`. */
+export type PlanPreviewChangeKind = "contract" | "upgrade" | "periodChange" | "downgrade" | "free";
+
+/** `GET /api/companies/{id}/plan/preview?plan=&billingPeriod=` (008, só o responsável). */
+export interface PlanPreviewInfo {
+  changeKind: PlanPreviewChangeKind;
+  listAmountCents: number;
+  prorationCreditCents: number;
+  /** Dias restantes do período usados no crédito proporcional */
+  prorationDays: number;
+  totalAmountCents: number;
+  /** O total foi elevado à cobrança mínima */
+  minimumApplied: boolean;
+  /** `on_payment` (vale ao confirmar o pagamento) ou `scheduled` (fim do período) */
+  effectiveAt: "on_payment" | "scheduled";
+  /** `YYYY-MM-DD` quando `scheduled` */
+  effectiveDate: string | null;
+  nextChargeAmountCents: number;
+  /** `YYYY-MM-DD` */
+  nextChargeDate: string | null;
 }
 
 /** Resumo do plano em `CompanyInfo.plan` (todos os membros). */
@@ -151,30 +188,37 @@ export interface PlanChangeInsertInfo {
   plan: PlanCode;
   billingPeriod: BillingPeriod | null;
   /**
-   * Obrigatório na troca imediata com o provedor real (contratação, upgrade, mensal → anual);
-   * ignorado no agendamento e no Grátis; no simulado, o servidor usa PIX
+   * Bloco de pagamento (008) da troca imediata (contratação, upgrade, mensal → anual); obrigatório
+   * para cartão; ignorado no agendamento e no Grátis
+   */
+  payment?: PaymentInsertInfo;
+  /**
+   * Atalho da 005 para `payment.method` (só PIX/boleto), aceito durante a transição do app
+   * @deprecated use `payment`
    */
   paymentMethod?: PaymentMethod;
 }
 
 /**
- * `PUT /api/companies/{id}/plan/payment-method` (005, só o responsável; permitido no bloqueio):
- * meio das próximas renovações (e da renovação pendente/vencida). 204; 422 no Grátis ("O plano
- * Grátis não tem cobrança."); 400 no campo `paymentMethod`.
+ * `PUT /api/companies/{id}/plan/payment-method` (só o responsável; permitido no bloqueio): meio
+ * das próximas renovações (e da renovação pendente/vencida). Na 008 o corpo é o bloco de
+ * pagamento: com `creditCard`, troca o cartão das renovações (digitado, salvo ou salvar este).
+ * 204; 422 no Grátis; 400/402 como no pagamento; 503 desligado.
  */
-export interface PaymentMethodInsertInfo {
-  paymentMethod: PaymentMethod;
-}
+export type PaymentMethodInsertInfo = PaymentInsertInfo;
 
 /**
  * Resposta da troca: `applied` (vale já, 200), `scheduled` (fim do período, 200) ou `pending`
- * (005, 202: aguardando o pagamento de `payment`).
+ * (202: aguardando o pagamento de `payment` — PIX/boleto prontos ou cartão em análise).
  */
 export interface PlanChangeResult {
   result: "applied" | "scheduled" | "pending";
-  /** Só em `pending` */
-  payment?: PaymentInfo;
+  /** Em `pending` e em `applied` com cobrança (cartão aprovado) */
+  payment?: PaymentDetailInfo;
   overview: PlanOverview;
+  /** Só com `saveCard`: `true` salvo, `false` falhou ao salvar; `null` quando não se aplica */
+  cardSaved?: boolean | null;
+  cardSavedMessage?: string | null;
 }
 
 export type PlanChangeKind =
@@ -223,10 +267,18 @@ export type PlanErrorCode =
   | "plan_limit_members"
   | "plan_limit_positions"
   | "plan_downgrade_blocked"
-  | "payment_declined"
   | "company_blocked"
-  | "billing_profile_required"
-  | "payment_gateway_unavailable";
+  | "billing_profile_required";
+
+/** Códigos de erro de pagamento no envelope (`codigo`, 008). */
+export type PaymentErrorCode =
+  | "payment_refused"
+  | "payment_pending"
+  | "payment_unavailable"
+  | "card_invalid"
+  | "saved_card_unavailable"
+  | "payer_invalid"
+  | "payment_not_payable";
 
 /** Códigos de recusa por limite (mostrados com `PlanLimitError`). */
 export type PlanLimitCode = "plan_limit_teams" | "plan_limit_members" | "plan_limit_positions";

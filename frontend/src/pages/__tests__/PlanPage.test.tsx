@@ -13,6 +13,7 @@ import {
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
+import { paymentsCapability } from "../../test/fixtures";
 import type { PlanCatalogItem, PlanChangeInfo, PlanOverview, SubscriptionInfo } from "../../types/plan";
 import { attachCompany, readPlanIntent, savePlanIntent } from "../../utils/planIntent";
 
@@ -35,6 +36,7 @@ const FREE_SUBSCRIPTION: SubscriptionInfo = {
   currentPeriodStart: "2026-12-01",
   currentPeriodEnd: null,
   paymentMethod: null,
+  card: null,
   renewalPaymentRequired: false,
   blocked: null,
   scheduledChange: null,
@@ -46,6 +48,7 @@ const BUSINESS_MONTHLY: SubscriptionInfo = {
   currentPeriodStart: "2026-12-02",
   currentPeriodEnd: "2027-01-02",
   paymentMethod: "pix",
+  card: null,
   renewalPaymentRequired: false,
   blocked: null,
   scheduledChange: null,
@@ -53,6 +56,7 @@ const BUSINESS_MONTHLY: SubscriptionInfo = {
 
 const overview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   paymentMode: "simulated",
+  payments: paymentsCapability(),
   plans: PLANS,
   subscription: FREE_SUBSCRIPTION,
   usage: { members: 7, reservedSeats: 1, teams: 0 },
@@ -60,6 +64,7 @@ const overview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   overLimit: false,
   canManage: true,
   pendingPayment: null,
+  savedCard: null,
   billingProfileComplete: true,
   ...overrides,
 });
@@ -144,6 +149,7 @@ describe("PlanPage", () => {
         currentPeriodStart: "2026-12-02",
         currentPeriodEnd: "2027-12-02",
         paymentMethod: "pix",
+        card: null,
         renewalPaymentRequired: false,
         blocked: null,
         scheduledChange: null,
@@ -188,7 +194,7 @@ describe("PlanPage", () => {
       {
         method: "POST",
         url: "/api/companies/3/plan/change",
-        response: codedErrorResponse(422, "Pagamento não aprovado. Tente novamente.", "payment_declined"),
+        response: codedErrorResponse(402, "Pagamento não aprovado. Tente novamente.", "payment_refused"),
       },
     ]);
 
@@ -402,6 +408,7 @@ describe("PlanPage", () => {
         currentPeriodStart: "2026-12-03",
         currentPeriodEnd: "2027-12-03",
         paymentMethod: "pix",
+        card: null,
         renewalPaymentRequired: false,
         blocked: null,
         scheduledChange: null,

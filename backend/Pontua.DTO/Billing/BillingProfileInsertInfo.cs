@@ -13,7 +13,7 @@ public class BillingProfileInsertInfo
     [JsonPropertyName("cpfCnpj")]
     public string? CpfCnpj { get; set; }
 
-    /// <summary>E-mail de cobrança (o Asaas envia as cobranças para ele).</summary>
+    /// <summary>E-mail de cobrança da empresa.</summary>
     [JsonPropertyName("email")]
     public string? Email { get; set; }
 }

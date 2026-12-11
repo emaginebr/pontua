@@ -1,6 +1,6 @@
 /**
  * CPF/CNPJ dos dados de cobrança (feature 005, components.md §15.2): máscara enquanto digita e
- * dígitos verificadores. Só orienta o usuário — a API valida de novo (e o Asaas também).
+ * dígitos verificadores. Só orienta o usuário — a API valida de novo (e a instituição de pagamento parceira também).
  */
 
 export const CPF_LENGTH = 11;

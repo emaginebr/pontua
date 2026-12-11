@@ -123,7 +123,7 @@ describe("BillingProfileForm", () => {
     });
   });
 
-  it("recusa do Asaas (400 no campo) e serviço indisponível (503) em linha", async () => {
+  it("documento recusado (400 no campo) e pagamento indisponível (503) em linha", async () => {
     const { api, user } = await setup([
       {
         method: "PUT",
@@ -134,7 +134,7 @@ describe("BillingProfileForm", () => {
       {
         method: "PUT",
         url: PROFILE_URL,
-        response: codedErrorResponse(503, "Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.", "payment_gateway_unavailable"),
+        response: codedErrorResponse(503, "Pagamento temporariamente indisponível. Tente de novo mais tarde.", "payment_unavailable"),
       },
     ]);
 
@@ -147,7 +147,7 @@ describe("BillingProfileForm", () => {
     expect(document).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível falar com o serviço de pagamento.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pagamento temporariamente indisponível. Tente de novo mais tarde.");
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
     expect(api.requestsTo(PROFILE_URL, "PUT")).toHaveLength(2);
   });

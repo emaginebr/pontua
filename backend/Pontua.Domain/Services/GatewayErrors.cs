@@ -7,15 +7,13 @@ namespace Pontua.Domain.Services;
 public static class GatewayErrors
 {
     /// <summary>
-    /// Indisponível → <see cref="PaymentGatewayException"/> (503); recusa com campo → <see cref="ValidationException"/>
-    /// no campo (400, ex.: <c>cpfCnpj</c>); recusa sem campo → <see cref="ValidationException"/> geral.
+    /// Indisponível (inclui pagamento desligado) → <see cref="PaymentUnavailableException"/> (503); recusa do pagador →
+    /// <see cref="PayerInvalidException"/> (400, mensagem fixa — nunca a do provedor, 008 FR-016), no campo quando conhecido.
     /// </summary>
     public static DomainException Translate(PaymentGatewayFailureException failure) => failure.Kind switch
     {
-        PaymentGatewayFailureKind.Rejected when !string.IsNullOrWhiteSpace(failure.Field)
-            => new ValidationException(failure.Field!, failure.Message),
-        PaymentGatewayFailureKind.Rejected => new ValidationException(failure.Message),
-        _ => new PaymentGatewayException()
+        PaymentGatewayFailureKind.Rejected => new PayerInvalidException(failure.Field),
+        _ => new PaymentUnavailableException()
     };
 
     /// <summary>Executa uma chamada à porta traduzindo a falha.</summary>

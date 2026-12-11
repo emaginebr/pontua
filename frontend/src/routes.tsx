@@ -1,5 +1,6 @@
 import { Suspense, lazy } from "react";
 import type { ComponentType, LazyExoticComponent } from "react";
+import { Navigate } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { LoadingState } from "./components/LoadingState";
 import { PlanPageUnavailable } from "./components/PlanPageUnavailable";
@@ -9,12 +10,10 @@ import {
   NoCompanyLayout,
   RequireAuth,
   RequireCompany,
-  RequirePaymentReturn,
   RequireRole,
   RequireSignupStep,
   SignupUnavailable,
 } from "./components/RouteGuards";
-import { PAYMENT_RETURN_ROUTE } from "./Services/authSession";
 // Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e login.
 // Boas-vindas (uso único) é sob demanda para o chunk inicial ficar abaixo de 500 kB (feature
 // 004); os chunks continuam no precache, então abrem offline (menos os de uso só com conexão:
@@ -162,9 +161,6 @@ const StepDone = lazySignupStep(() => import("./pages/signup/StepDone"));
 // os textos `cadastro`; só funcionam com conexão
 const ForgotPasswordPage = lazySignupStep(() => import("./pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazySignupStep(() => import("./pages/ResetPasswordPage"));
-// Volta do Asaas depois do cartão (components.md §18.4): mesmas regras — fora do precache, só com
-// conexão, moldura própria (assistente ou casca simples)
-const PaymentReturnPage = lazySignupStep(() => import("./pages/PaymentReturnPage"));
 
 /** Passo do assistente: tela cheia (moldura própria), então o fallback também. */
 const signupPage = (Page: LazyExoticComponent<ComponentType>) => (
@@ -203,12 +199,9 @@ export const routes: RouteObject[] = [
     ],
   },
   { path: "/convite/:token", element: page(InvitePage) },
-  // Volta do Asaas depois do pagamento com cartão (§18): com sessão, inclusive com o assistente
-  // pendente (sem o redirecionamento para o passo pendente da `RequireAuth`)
-  {
-    element: <RequirePaymentReturn />,
-    children: [{ path: PAYMENT_RETURN_ROUTE, element: signupPage(PaymentReturnPage) }],
-  },
+  // 008: o pagamento é todo no Pontua; links antigos de retorno vão para o plano (sem sessão, a
+  // guarda de `/empresa/plano` leva ao login)
+  { path: "/pagamento/retorno", element: <Navigate to="/empresa/plano" replace /> },
 
   {
     // Sem sessão: `/` mostra a landing (navegador) ou vai para `/entrar` (PWA instalado); as

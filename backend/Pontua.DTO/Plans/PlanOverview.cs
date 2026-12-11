@@ -6,7 +6,10 @@ namespace Pontua.DTO.Plans;
 /// <summary><c>GET /api/companies/{companyId}/plan</c>: catálogo, assinatura e uso.</summary>
 public class PlanOverview
 {
-    /// <summary><c>simulated</c>, <c>sandbox</c> ou <c>production</c>: decide o aviso de ambiente no app (FR-021).</summary>
+    /// <summary>
+    /// <c>simulated</c>, <c>sandbox</c>, <c>production</c> ou <c>disabled</c> (008, pagamento desligado): decide o aviso de
+    /// ambiente no app (FR-021).
+    /// </summary>
     [JsonPropertyName("paymentMode")]
     public string PaymentMode { get; set; } = PlanCodes.PAYMENT_MODE_SIMULATED;
 
@@ -41,4 +44,12 @@ public class PlanOverview
     /// <summary>A empresa já tem dados de cobrança (005); só para o responsável (falso para os demais).</summary>
     [JsonPropertyName("billingProfileComplete")]
     public bool BillingProfileComplete { get; set; }
+
+    /// <summary>Formas disponíveis, cartão salvo e valor mínimo (008).</summary>
+    [JsonPropertyName("payments")]
+    public PaymentsAvailabilityInfo Payments { get; set; } = new();
+
+    /// <summary>Cartão salvo da empresa (008, R-10); só para o responsável (nulo para os demais ou sem cartão).</summary>
+    [JsonPropertyName("savedCard")]
+    public SavedCardInfo? SavedCard { get; set; }
 }

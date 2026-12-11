@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
-import { pendingSignupPath, SIGNUP_STEP_ROUTES, signupRedirect } from "../Services/authSession";
+import { pendingSignupPath, signupRedirect } from "../Services/authSession";
 import { isStandaloneDisplay } from "../utils/displayMode";
 import { AppShell } from "./AppShell";
 import { CompanyBlockedBanner } from "./CompanyBlockedBanner";
@@ -51,28 +51,6 @@ export const RequireSignupStep = () => {
   if (!isAuthenticated || !user) return <Navigate to="/entrar" replace />;
   const target = signupRedirect(user, location.pathname);
   if (target !== null && target !== location.pathname) return <Navigate to={target} replace />;
-  return <Outlet />;
-};
-
-/**
- * `/pagamento/retorno` (volta do Asaas, components.md §18.4): exige sessão (sem sessão → `/entrar`
- * e volta para cá), mas **não** leva ao passo pendente do assistente — quem pagou no passo 5 volta
- * com o onboarding pendente e precisa desta tela. Só a validação do email e a criação da empresa
- * (antes de qualquer cobrança) continuam redirecionando. Espera a lista de empresas; a página
- * escolhe a própria moldura (`SignupLayout` ou `BareLayout`).
- */
-export const RequirePaymentReturn = () => {
-  const { isAuthenticated, user } = useAuth();
-  const location = useLocation();
-  const gate = useCompanyGate();
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/entrar" replace state={{ from: `${location.pathname}${location.search}` }} />;
-  }
-  const signup = pendingSignupPath(user);
-  if (signup === SIGNUP_STEP_ROUTES.verify || signup === SIGNUP_STEP_ROUTES.company) {
-    return <Navigate to={signup} replace />;
-  }
-  if (gate) return gate;
   return <Outlet />;
 };
 

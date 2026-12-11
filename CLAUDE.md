@@ -54,6 +54,12 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
   `email_verifications`, `password_resets` e colunas de verificação/onboarding/`session_version` em
   `users`; rate limiter nativo; `Email__Provider` (`mailersend`|`log`), `MailerSend__*`
   (007-emails-cadastro-assistente)
+- Sem pacote novo; pagamento no padrão da skill `pagamento-asaas`: cartão digitado no próprio site
+  (sem redirecionamento), boleto em PDF por proxy, aviso em `/api/webhooks/payments`, instituição de
+  pagamento invisível fora do servidor, conciliação em `BackgroundService` com advisory lock, cartão
+  salvo por empresa (AES-GCM, `Security__SecretEncryptionKey`) e crédito proporcional no upgrade;
+  PostgreSQL ganha `company_saved_cards`, `payment_reconciliation_runs` e `payments.applied_at`;
+  secrets `PONTUA_PAYMENT_*`; sem `Asaas__ApiKey` o pagamento fica desligado (008-pagamento-padrao-skill)
 
 ## Commits e versionamento
 

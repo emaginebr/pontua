@@ -45,7 +45,7 @@ internal sealed class AuthTestContext
     public Mock<IEmailVerificationRepository<EmailVerification>> VerificationRepository { get; } = new();
     public Mock<IPasswordResetRepository<PasswordReset>> ResetRepository { get; } = new();
     public Mock<IInvitationRepository<Invitation>> InvitationRepository { get; } = new();
-    public Mock<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent>> BillingRepository { get; } = new();
+    public Mock<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun>> BillingRepository { get; } = new();
     public Mock<IEmailOutbox> Outbox { get; } = new();
     public Mock<ISessionVersionStore> SessionStore { get; } = new();
     public Mock<IUnitOfWork> UnitOfWork { get; } = new();

@@ -26,7 +26,7 @@ export interface ApiErrorBody {
   sucesso: false;
   mensagem: string;
   erros: ApiFieldError[];
-  /** Código de negócio (feature 004: `plan_limit_*`, `plan_downgrade_blocked`, `payment_declined`); omitido quando nulo */
+  /** Código de negócio (feature 004: `plan_limit_*`, `plan_downgrade_blocked`; 008: `payment_refused`, `payment_unavailable`…); omitido quando nulo */
   codigo?: string;
   /** Diferença do downgrade bloqueado; omitido quando nulo */
   gap?: DowngradeGap;

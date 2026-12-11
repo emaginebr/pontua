@@ -42,12 +42,30 @@ public class AsaasSettingsTests
     }
 
     [Fact]
-    public void Validate_ShouldRequireKeyAndToken()
+    public void Validate_WithoutKey_ShouldPass_BecausePaymentIsDisabled()
     {
-        var errors = new AsaasSettings().Validate();
+        var settings = new AsaasSettings();
 
-        errors.Should().Contain(e => e.Contains("Asaas:ApiKey")).And.Contain(e => e.Contains("Asaas:WebhookToken"));
+        settings.IsEnabled.Should().BeFalse();
+        settings.Validate().Should().BeEmpty("sem chave = pagamento desligado (008, R-07)");
     }
+
+    [Fact]
+    public void Validate_WithKeyButNoToken_ShouldRequireTheWebhookToken()
+    {
+        var settings = new AsaasSettings { ApiKey = SANDBOX_KEY };
+
+        settings.IsEnabled.Should().BeTrue();
+        var errors = settings.Validate();
+        errors.Should().ContainSingle(e => e.Contains("Asaas:WebhookToken"));
+        string.Join(" ", errors).Should().NotContain(SANDBOX_KEY);
+    }
+
+    [Theory]
+    [InlineData(AsaasEnvironment.Production, SANDBOX_KEY)]
+    [InlineData(AsaasEnvironment.Sandbox, PRODUCTION_KEY)]
+    public void Validate_WithKeyFromTheOtherEnvironment_ShouldStillFail_EvenWithoutToken(AsaasEnvironment environment, string key) =>
+        new AsaasSettings { Environment = environment, ApiKey = key }.Validate().Should().HaveCount(2);
 
     [Fact]
     public void Validate_ShouldRequireHttps() =>

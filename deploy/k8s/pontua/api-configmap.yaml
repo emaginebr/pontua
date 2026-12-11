@@ -5,12 +5,16 @@
 #   Kestrel confia em X-Forwarded-For/Proto vindos do ingress (o Service é ClusterIP).
 # - Database__MigrateOnStartup: com 1 réplica, as migrations rodam no startup do pod (a startupProbe
 #   dá até 5 min). Antes de subir para mais de 1 réplica, mover as migrations para um Job.
-# - Payment__Provider / Asaas__Environment (005): pagamento real pelo Asaas em Production desde
-#   2026-12-04. O secret PONTUA_ASAAS_API_KEY no GitHub precisa ser uma chave de produção
-#   ($aact_prod_…) — a API recusa chave de um ambiente com o outro configurado, e a pipeline confere
-#   o prefixo da chave contra este valor. Para voltar ao Sandbox, troque os dois juntos. Asaas__ApiKey e
-#   Asaas__WebhookToken vão para o Secret pontua-api-secrets, criado pela pipeline a partir de
-#   PONTUA_ASAAS_API_KEY e PONTUA_ASAAS_WEBHOOK_TOKEN (ver deploy/k8s/README.md).
+# - Payment__Provider / Asaas__Environment (005, nomes de secrets da 008): pagamento real em
+#   Production desde 2026-12-04. Asaas__ApiKey, Asaas__WebhookToken e Security__SecretEncryptionKey
+#   vão para o Secret pontua-api-secrets, criado pela pipeline a partir dos secrets opcionais
+#   PONTUA_PAYMENT_API_KEY, PONTUA_PAYMENT_WEBHOOK_TOKEN e PONTUA_SECRET_ENCRYPTION_KEY (cada um só
+#   se existir; ver deploy/k8s/README.md). Sem PONTUA_PAYMENT_API_KEY a API sobe com o pagamento
+#   desligado. Com ela, a chave precisa ser do ambiente abaixo ($aact_prod_… para Production,
+#   $aact_hmlg_… para Sandbox) e o token é obrigatório — a pipeline confere antes do deploy. Para
+#   trocar de ambiente, troque a chave e este valor juntos. O aviso de pagamento chega em
+#   /api/webhooks/payments (cadastrado no painel do provedor em cada ambiente).
+#   Security__SecretEncryptionKey (32 bytes em base64) habilita o cartão salvo.
 # - Email__Provider / MailerSend__* (007): envio real de emails pela MailerSend. Com "mailersend" a
 #   pipeline exige o secret PONTUA_MAILERSEND_API_TOKEN, que vira MailerSend__ApiToken no Secret
 #   pontua-api-secrets. MailerSend__FromEmail precisa ser de um domínio verificado na MailerSend.

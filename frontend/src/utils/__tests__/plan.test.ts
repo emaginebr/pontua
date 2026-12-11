@@ -28,6 +28,7 @@ const TEAM_MONTHLY: SubscriptionInfo = {
   currentPeriodStart: "2026-12-02",
   currentPeriodEnd: "2027-01-02",
   paymentMethod: null,
+  card: null,
   renewalPaymentRequired: false,
   blocked: null,
   scheduledChange: null,

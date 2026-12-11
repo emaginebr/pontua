@@ -162,8 +162,8 @@ if (existsSync(swFile)) {
     /(^|\/)(SignupLayout|SignupStepper|cadastro)-[^/]*\.js$/,
     /(^|\/)(ForgotPasswordPage|ResetPasswordPage)-[^/]*\.js$/,
     /(^|\/)RegisterPage-[^/]*\.js$/,
-    // §18: volta do Asaas depois do cartão e o aviso antes de sair (se virar chunk próprio)
-    /(^|\/)(PaymentReturnPage|CardRedirectModal|pagamento)-[^/]*\.js$/,
+    // 008 (§19): formulário do cartão, PIX, boleto e os textos `pagamento` (se virarem chunk próprio)
+    /(^|\/)(CreditCardForm|PixPanel|BoletoPanel|pagamento)-[^/]*\.js$/,
   ]) {
     const found = urls.find((url) => pattern.test(url));
     check(!found, `precache não deve incluir ${found}`);

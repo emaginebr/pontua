@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import StepPayment from "../StepPayment";
 import { codedErrorResponse, jsonResponse, mockFetch } from "../../../test/fetchMock";
 import type { MockRoute } from "../../../test/fetchMock";
-import { paymentDetail, paymentInfo } from "../../../test/fixtures";
+import { PREVIEW_URL, paymentDetail, paymentInfo, paymentsCapability, planPreview } from "../../../test/fixtures";
 import { axeInAct, renderRouteReady, seedSession } from "../../../test/renderWithProviders";
 import { PLAN_STEP_USER, StateProbe, companyRoutes, newCompanyOverview } from "../../../test/signupFixtures";
 import type { BillingProfileInfo } from "../../../types/billing";
@@ -30,7 +30,12 @@ const setup = async (
   initialEntry = "/cadastro/pagamento?plano=business&periodo=mensal",
 ) => {
   seedSession(PLAN_STEP_USER);
-  const api = mockFetch([...routes, ...companyRoutes(), { method: "GET", url: PLAN_URL, response: jsonResponse(data) }]);
+  const api = mockFetch([
+    ...routes,
+    ...companyRoutes(),
+    { method: "GET", url: PLAN_URL, response: jsonResponse(data) },
+    { method: "GET", url: PREVIEW_URL, response: jsonResponse(planPreview()) },
+  ]);
   const view = await renderRouteReady(<StepPayment />, {
     path: "/cadastro/pagamento",
     initialEntry,
@@ -45,7 +50,7 @@ const setup = async (
 const pendingResult = (payment = CONTRACT) =>
   jsonResponse({ result: "pending", payment, overview: newCompanyOverview({ billingProfileComplete: true }) }, { status: 202 });
 
-/** Volta para a aba: a espera consulta a cobrança na hora (sem esperar os 5 s). */
+/** Volta para a aba: a espera consulta a cobrança na hora (sem esperar os 3 s). */
 const returnToTab = async () => {
   await act(async () => {
     document.dispatchEvent(new Event("visibilitychange"));
@@ -92,7 +97,11 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
     // C. PIX aguardando
     const pixTitle = await screen.findByRole("heading", { level: 2, name: "Pague com PIX" });
     await waitFor(() => expect(pixTitle).toHaveFocus());
-    expect(api.requestsTo(CHANGE_URL, "POST")[0]?.body).toEqual({ plan: "business", billingPeriod: "monthly", paymentMethod: "pix" });
+    expect(api.requestsTo(CHANGE_URL, "POST")[0]?.body).toEqual({
+      plan: "business",
+      billingPeriod: "monthly",
+      payment: { method: "pix" },
+    });
     expect(await screen.findByRole("button", { name: "Copiar código PIX" })).toBeInTheDocument();
     expect(screen.getByText(/Esta tela se atualiza sozinha. Se preferir, continue/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Trocar plano" })).not.toBeInTheDocument();
@@ -116,28 +125,70 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
     expect(api.requestsTo(CHANGE_URL)).toHaveLength(0);
   });
 
-  it.each([
-    ["boleto", /^Boleto/, "Pague com boleto", "Copiar linha digitável"],
-    ["creditCard", /^Cartão de crédito/, "Pague com cartão de crédito", "Pagar com cartão"],
-  ] as const)("%s: gera a cobrança e mostra as instruções do meio", async (method, radio, title, action) => {
-    const payment = paymentInfo({ kind: "contract", method });
+  it("boleto: gera a cobrança e mostra a linha digitável e o PDF pela API", async () => {
+    const payment = paymentInfo({ kind: "contract", method: "boleto" });
     const { api, user } = await setup(newCompanyOverview({ billingProfileComplete: true }), [
       { method: "POST", url: CHANGE_URL, response: pendingResult(payment) },
-      { method: "GET", url: PAYMENT_URL, response: jsonResponse(paymentDetail({ kind: "contract", method })) },
+      { method: "GET", url: PAYMENT_URL, response: jsonResponse(paymentDetail({ kind: "contract", method: "boleto" })) },
     ]);
 
-    await user.click(await screen.findByRole("radio", { name: radio }));
+    await user.click(await screen.findByRole("radio", { name: /^Boleto/ }));
     await user.click(screen.getByRole("button", { name: "Continuar para pagamento" }));
 
-    expect(await screen.findByRole("heading", { level: 2, name: title })).toBeInTheDocument();
-    expect(api.requestsTo(CHANGE_URL, "POST")[0]?.body).toMatchObject({ paymentMethod: method });
-    // Cartão (§18.1): botão que abre o aviso antes de sair para o Asaas (não é mais link em nova aba)
-    expect(await screen.findByRole("button", { name: new RegExp(action) })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Pague com boleto" })).toBeInTheDocument();
+    expect(api.requestsTo(CHANGE_URL, "POST")[0]?.body).toMatchObject({ payment: { method: "boleto" } });
+    expect(await screen.findByRole("button", { name: "Copiar linha digitável" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Baixar boleto (PDF)" })).toBeInTheDocument();
   });
 
-  it("pagamento recusado: aviso com saída pelo Grátis e \"Tentar de novo\"", async () => {
+  it("cartão: formulário no próprio passo; aprovado na hora conclui com o cartão usado", async () => {
+    const approved = paymentDetail({
+      kind: "contract",
+      method: "creditCard",
+      status: "confirmed",
+      card: { brand: "MASTERCARD", last4: "8829" },
+      confirmedAt: "2026-12-10T13:00:00Z",
+      pix: null,
+    });
+    const { api, user, view } = await setup(newCompanyOverview({ billingProfileComplete: true }), [
+      { method: "GET", url: PROFILE_URL, response: jsonResponse(PROFILE) },
+      {
+        method: "POST",
+        url: CHANGE_URL,
+        response: jsonResponse({ result: "applied", payment: approved, overview: newCompanyOverview({ billingProfileComplete: true }) }),
+      },
+    ]);
+
+    await user.click(await screen.findByRole("radio", { name: /^Cartão de crédito/ }));
+    await user.click(screen.getByRole("button", { name: "Continuar para pagamento" }));
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Pague com cartão de crédito" })).toBeInTheDocument();
+    expect(api.requestsTo(CHANGE_URL, "POST")).toHaveLength(0);
+    const form = await screen.findByRole("form", { name: "Cartão de crédito" });
+    expect(within(form).getByLabelText("Número do cartão")).toHaveAttribute("autocomplete", "cc-number");
+    // Titular vem dos dados de cobrança
+    expect(await within(form).findByDisplayValue("Padaria Sol Ltda")).toBeInTheDocument();
+    await user.type(within(form).getByLabelText("Número do cartão"), "5162306219378829");
+    await user.type(within(form).getByLabelText("Nome impresso no cartão"), "ANA SOUZA");
+    await user.type(within(form).getByLabelText("Validade"), "0530");
+    await user.type(within(form).getByLabelText("Código de segurança"), "318");
+    await user.type(within(form).getByLabelText("Telefone"), "11987654321");
+    await user.type(within(form).getByLabelText("CEP"), "01310100");
+    await user.type(within(form).getByLabelText("Número do endereço"), "100");
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+    await user.click(within(form).getByRole("button", { name: /^Pagar R\$\s99,90$/ }));
+
+    const status = await screen.findByText("Padaria Sol já está no plano Empresa.", { exact: false });
+    expect(status.closest("[role='status']")).toHaveTextContent(/R\$\s99,90 pago com Mastercard/);
+    expect(api.requestsTo(CHANGE_URL, "POST")[0]?.body).toMatchObject({
+      payment: { method: "creditCard", creditCard: { number: "5162306219378829", expiryMonth: "05", expiryYear: "2030" } },
+    });
+    expect(screen.queryByLabelText("Número do cartão")).not.toBeInTheDocument();
+  }, 30_000);
+
+  it("pagamento recusado (PIX/boleto): aviso com saída pelo Grátis e \"Tentar de novo\"", async () => {
     const { user, view } = await setup(newCompanyOverview({ billingProfileComplete: true }), [
-      { method: "POST", url: CHANGE_URL, response: codedErrorResponse(422, "Pagamento recusado.", "payment_declined") },
+      { method: "POST", url: CHANGE_URL, response: codedErrorResponse(402, "O pagamento foi recusado.", "payment_refused") },
     ]);
 
     await user.click(await screen.findByRole("button", { name: "Continuar para pagamento" }));
@@ -154,7 +205,7 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
       {
         method: "POST",
         url: CHANGE_URL,
-        response: codedErrorResponse(503, "O serviço de pagamento está indisponível.", "payment_gateway_unavailable"),
+        response: codedErrorResponse(503, "Pagamento temporariamente indisponível. Tente de novo mais tarde.", "payment_unavailable"),
       },
     ]);
 
@@ -197,7 +248,40 @@ describe("StepPayment — passo 5 do assistente (§17.6)", () => {
     ], "/cadastro/pagamento");
 
     expect(await screen.findByRole("heading", { level: 2, name: "Pague com PIX" })).toBeInTheDocument();
-    expect(screen.getByText("Empresa mensal")).toBeInTheDocument();
+    // Cabeçalho do passo e legenda do valor no painel do PIX
+    expect(screen.getAllByText("Empresa mensal").length).toBeGreaterThan(0);
+  });
+
+  it("pagamento desligado: formas desabilitadas com o motivo; \"Pagar depois\" continua", async () => {
+    const { api, user, view } = await setup(
+      newCompanyOverview({
+        billingProfileComplete: true,
+        paymentMode: "disabled",
+        payments: paymentsCapability({ enabled: false }),
+      }),
+    );
+
+    const group = await screen.findByRole("radiogroup", { name: "Forma de pagamento" });
+    for (const radio of within(group).getAllByRole("radio")) {
+      expect(radio).toHaveAttribute("aria-disabled", "true");
+      expect(radio).toHaveAttribute("aria-checked", "false");
+    }
+    expect(document.getElementById("forma-pagamento-indisponivel")).toHaveTextContent(
+      "Pagamento temporariamente indisponível. Tente de novo mais tarde.",
+    );
+    const toPayment = screen.getByRole("button", { name: "Continuar para pagamento" });
+    expect(toPayment).toHaveAttribute("aria-disabled", "true");
+    expect(toPayment.getAttribute("aria-describedby")).toContain("forma-pagamento-indisponivel");
+    await user.click(toPayment);
+    expect(api.requestsTo(CHANGE_URL)).toHaveLength(0);
+    // Sem cobrança, sem prévia
+    expect(api.requestsTo(PREVIEW_URL)).toHaveLength(0);
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole("button", { name: "Pagar depois" }));
+    expect(
+      await screen.findByText('Passo 6 {"payment":"deferred","plan":"business","period":"monthly"}'),
+    ).toBeInTheDocument();
   });
 
   it("sem plano pago na URL nem cobrança: volta à escolha do plano", async () => {

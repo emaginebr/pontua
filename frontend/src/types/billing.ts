@@ -18,6 +18,11 @@ export interface BillingProfileInfo {
   email: string;
   /** `YYYY-MM-DD` no fuso da empresa */
   updatedAt: string;
+  /**
+   * Só na resposta do `PUT` (008): `true` quando a troca do CPF/CNPJ apagou o cartão salvo.
+   * Ausente no `GET`.
+   */
+  savedCardRemoved?: boolean;
 }
 
 /**
