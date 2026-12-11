@@ -7,6 +7,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useCompany } from "../hooks/useCompany";
 import { useRole } from "../hooks/useRole";
 import { isInternalPath } from "../routes/isInternalPath";
+import { translateLegacyRoot } from "../routes/legacyEntry";
 import { paths } from "../routes/paths";
 import { pendingSignupPath, signupRedirect } from "../Services/authSession";
 import { isStandaloneDisplay } from "../utils/displayMode";
@@ -23,12 +24,17 @@ export interface RootRouteProps {
 }
 
 /**
- * Raiz `/` (pública, research R-05): com sessão → `/app` (replace); PWA instalado (standalone) sem
- * sessão → `/login`; navegador sem sessão → landing.
+ * Raiz `/` (pública, research R-05): com sessão → `/app` (replace), traduzindo os parâmetros antigos
+ * da tela inicial (`translateLegacyRoot`, contracts/ui-routes.md §2 — inclusive o atalho do PWA
+ * instalado antes da 009, também sem conexão); PWA instalado (standalone) sem sessão → `/login`; navegador sem sessão →
+ * landing.
  */
 export const RootRoute = ({ visitorHome }: RootRouteProps) => {
   const { isAuthenticated } = useAuth();
-  if (isAuthenticated) return <Navigate to={paths.app()} replace />;
+  const location = useLocation();
+  if (isAuthenticated) {
+    return <Navigate to={translateLegacyRoot(location.search) ?? paths.app()} replace state={location.state as unknown} />;
+  }
   if (isStandaloneDisplay()) return <Navigate to={paths.login()} replace />;
   return <>{visitorHome}</>;
 };

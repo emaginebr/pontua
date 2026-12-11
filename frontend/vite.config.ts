@@ -28,6 +28,10 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/pages\/(ForgotPassword|ResetPassword)Page\.tsx$/,
   // Aceite de convite (009, R-08): consulta e aceita o convite na API, só com conexão
   /\/src\/pages\/InvitePage\.tsx$/,
+  // Endereços antigos (009, R-02/R-08): o redirecionamento e a tabela (também importada sob demanda
+  // pelo login para traduzir `pontua:returnTo`); a raiz `/?aba=`/`?acao=` fica na casca
+  // (`routes/legacyEntry.ts`)
+  /\/src\/routes\/(LegacyRedirect\.tsx|legacy\.ts)$/,
 ];
 
 /**

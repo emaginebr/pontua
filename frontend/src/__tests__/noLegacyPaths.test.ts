@@ -29,8 +29,9 @@ const LEGACY_PATTERNS: RegExp[] = [
 /** Arquivos que podem citar os endereços antigos (tradução dos legados e links colados). */
 const ALLOWED = [
   /^\/src\/routes\/legacy\.ts$/,
+  /^\/src\/routes\/legacyEntry\.ts$/,
   /^\/src\/routes\/LegacyRedirect\.tsx$/,
-  /^\/src\/routes\/__tests__\/legacy[^/]*\.test\.tsx?$/,
+  /^\/src\/routes\/__tests__\/[Ll]egacy[^/]*\.test\.tsx?$/,
   /^\/src\/utils\/invite\.ts$/,
   /^\/src\/utils\/__tests__\/invite\.test\.ts$/,
   /^\/src\/__tests__\/noLegacyPaths\.test\.ts$/,

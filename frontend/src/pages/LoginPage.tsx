@@ -15,7 +15,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useChosenPlanFromUrl } from "../hooks/useChosenPlanFromUrl";
 import { paths } from "../routes/paths";
 import { fieldErrorsOf, isApiError, toErrorMessage } from "../Services/apiClient";
-import { resolvePostLoginPath } from "../Services/authSession";
+import { resolvePostLoginPath, translateStoredReturnTo } from "../Services/authSession";
 import { isGoogleSignInEnabled } from "../utils/google";
 import { invalidFields, isValidEmail } from "../utils/validation";
 import type { FieldErrors } from "../utils/validation";
@@ -66,6 +66,11 @@ const LoginPage = () => {
   useEffect(() => {
     if (formError) formErrorRef.current?.focus();
   }, [formError]);
+
+  // Feature 009 (R-05): rota guardada antes da mudança de endereços vira o endereço novo
+  useEffect(() => {
+    void translateStoredReturnTo();
+  }, []);
 
   if (redirectTo) return <Navigate to={redirectTo} replace />;
   if (isAuthenticated && !authenticating.current) return <Navigate to={paths.app()} replace />;

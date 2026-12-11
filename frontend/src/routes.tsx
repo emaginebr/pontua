@@ -14,6 +14,7 @@ import {
   RootRoute,
   SignupUnavailable,
 } from "./components/RouteGuards";
+import { LEGACY_ROUTE_PATTERNS } from "./routes/legacyEntry";
 import { ROUTE_PATTERNS } from "./routes/paths";
 // Chunk inicial: tela principal (ponto e equipes — uso diário, precisa abrir na hora) e login.
 // Boas-vindas (uso único) é sob demanda para o chunk inicial ficar abaixo de 500 kB (feature
@@ -164,6 +165,9 @@ const ResetPasswordPage = lazySignupStep(() => import("./pages/ResetPasswordPage
 // Aceite de convite (feature 009, R-08): sempre consulta e aceita o convite na API, então só
 // funciona com conexão — fora do precache, com o mesmo aviso offline do assistente
 const InvitePage = lazySignupStep(() => import("./pages/InvitePage"));
+// Endereços antigos (feature 009, R-02): tradução sob demanda, fora do precache; sem conexão e
+// sem o chunk, aviso offline com "Tentar de novo"
+const LegacyRedirect = lazySignupStep(() => import("./routes/LegacyRedirect"));
 
 /** Passo do assistente: tela cheia (moldura própria), então o fallback também. */
 const signupPage = (Page: LazyExoticComponent<ComponentType>) => (
@@ -268,6 +272,9 @@ export const routes: RouteObject[] = [
       },
     ],
   },
+
+  // Endereços antigos (contracts/ui-routes.md §2): fora das guardas — a guarda roda no endereço novo
+  ...LEGACY_ROUTE_PATTERNS.map((path): RouteObject => ({ path, element: signupPage(LegacyRedirect) })),
 
   { path: "*", element: page(NotFoundPage) },
 ];

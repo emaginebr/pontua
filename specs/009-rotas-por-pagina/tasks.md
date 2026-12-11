@@ -64,8 +64,8 @@ formulário da US4) com cada perfil; a tela certa aparece e os acessos negados s
 - [X] T012 [P] [US1] Migrar os literais de rota e de parâmetros das páginas para `paths`/`QUERY` em `frontend/src/pages/`: `LoginPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `InvitePage`, `WelcomePage` (`?invite=1`), `NewCompanyPage`, `ContractPlanPage`, `AccountPage`, `HistoryPage`, `PunchDetailPage`, `ApprovalsPage` (`type`/`position`/`team`), `MembersPage` (`status=inactive`/`position`/`team`), `MemberDetailPage`, `TeamsPage`, `TeamDetailPage`, `CollaboratorPunchesPage` (`filter=all|pending|manual`; link para `/app/teams`), `PositionsPage` (`status=archived`), `PositionEditorPage`, `InvitationsPage` (`status`), `CompanySettingsPage`, `PlanPage` (`period`; em vez de `pagar`/`gratis`/`contratar`/`origem`, abre o modal a partir da rota: `/company/plan/pay` → pagamento pendente, `/company/plan/change?plan=free` → grátis, `/company/plan/change?plan&period[&origin=signup]` → contratação; fechar volta para `/company/plan` — ponte até T044), `NotFoundPage`, `signup/SignupLayout`, `signup/StepAccount` (`plan`/`period`/`invite`), `StepCompany`, `StepPlan`, `StepPayment`, `StepDone`; e `frontend/src/components/PlanChangeModal.tsx` (destinos `/app`, `/company/teams`, `/company/positions`, `/company/members`, `/company/invitations`)
 - [X] T013 [P] [US1] Atualizar textos de i18n que citam endereços em `frontend/src/i18n/` (ex.: `cadastro.pt-BR.json` "pontua.app/convite/…" → `/invite/…`) e comentários JSDoc que citam rotas antigas nos arquivos tocados
 - [X] T014 [US1] PWA: em `frontend/vite.config.ts` `start_url` → `/app?source=pwa`, atalho → `/app?action=punch`, `id` e `scope` inalterados; em `frontend/scripts/check-pwa-build.mjs` conferir os valores novos (teto de 900 KiB inalterado)
-- [ ] T015 [US1] Migrar os testes existentes (44 arquivos em `frontend/src/**/__tests__/` + `frontend/src/test/renderWithProviders.tsx`) para `paths`/`QUERY` e para os destinos novos, sem enfraquecer asserções; rodar `npx tsc -b` e `npm test` até ficar verde
-- [ ] T016 [US1] Rodar `npm run build` + `npm run check:pwa` e registrar o precache na seção "Medições" deste arquivo; se passar de 900 KiB, parar e reportar causa e tamanho (R-08)
+- [X] T015 [US1] Migrar os testes existentes (44 arquivos em `frontend/src/**/__tests__/` + `frontend/src/test/renderWithProviders.tsx`) para `paths`/`QUERY` e para os destinos novos, sem enfraquecer asserções; rodar `npx tsc -b` e `npm test` até ficar verde
+- [X] T016 [US1] Rodar `npm run build` + `npm run check:pwa` e registrar o precache na seção "Medições" deste arquivo; se passar de 900 KiB, parar e reportar causa e tamanho (R-08)
 
 **Checkpoint**: app inteiro nos endereços novos; testes verdes; ainda sem redirecionamento dos antigos
 (US1 e US2 vão juntas para produção).
@@ -82,21 +82,21 @@ parâmetros, o fragmento e que o "voltar" não retorna ao antigo; e-mails gerado
 
 ### Tests for User Story 2
 
-- [ ] T017 [P] [US2] Criar `frontend/src/routes/__tests__/legacy.test.ts`: uma asserção por linha da seção 2 do contrato (ids, query traduzida, valores traduzidos, valores desconhecidos descartados, `#token=` preservado, `sem-equipe` → `no-team`, `/?aba=equipes&…` → `/app/teams?…`, `/?acao=registrar` → `/app?action=punch`, `/empresa/plano?pagar=1` → `/company/plan/pay`, `?gratis=1`, `?contratar&periodo&origem=cadastro`); e que todo destino existe em `ROUTE_PATTERNS`
-- [ ] T018 [P] [US2] Criar `frontend/src/routes/__tests__/LegacyRedirect.test.tsx`: em `MemoryRouter`, abrir endereços antigos (com e sem sessão) e conferir `location` final, `replace` (histórico sem o antigo), `state` preservado, e antigo protegido sem sessão → novo → `/login` com `state.from` novo
+- [X] T017 [P] [US2] Criar `frontend/src/routes/__tests__/legacy.test.ts`: uma asserção por linha da seção 2 do contrato (ids, query traduzida, valores traduzidos, valores desconhecidos descartados, `#token=` preservado, `sem-equipe` → `no-team`, `/?aba=equipes&…` → `/app/teams?…`, `/?acao=registrar` → `/app?action=punch`, `/empresa/plano?pagar=1` → `/company/plan/pay`, `?gratis=1`, `?contratar&periodo&origem=cadastro`); e que todo destino existe em `ROUTE_PATTERNS`
+- [X] T018 [P] [US2] Criar `frontend/src/routes/__tests__/LegacyRedirect.test.tsx`: em `MemoryRouter`, abrir endereços antigos (com e sem sessão) e conferir `location` final, `replace` (histórico sem o antigo), `state` preservado, e antigo protegido sem sessão → novo → `/login` com `state.from` novo
 
 ### Implementation for User Story 2
 
-- [ ] T019 [US2] Criar `frontend/src/routes/legacy.ts`: tabela `LegacyRule[]` da seção 2 do contrato (padrão antigo → construtor de `paths`), mapas de parâmetros/valores e `translateLegacyPath(pathWithQueryAndHash): string | null` pura
-- [ ] T020 [US2] Criar `frontend/src/routes/LegacyRedirect.tsx`: casa `location` com a tabela, navega com `replace` para `translateLegacyPath(...)` preservando `hash` e `state`; sem regra → `NotFoundPage`
-- [ ] T021 [US2] Registrar em `frontend/src/routes.tsx` os padrões antigos (fora das guardas, antes do `*`) apontando para um único `lazy(() => import("./routes/LegacyRedirect"))`; tratar `/?aba=…` e `/?acao=…` na rota `/` (com sessão) com o mesmo tradutor
-- [ ] T022 [US2] Manter `LegacyRedirect`/`legacy.ts` fora do precache em `frontend/vite.config.ts` (`ONLINE_ONLY_PAGES`/`globIgnores` por nome de chunk) e conferir no `dist/sw.js`
-- [ ] T023 [US2] Traduzir valores gravados antes do deploy: `pontua:returnTo` (lido em `frontend/src/Services/authSession.ts`/`frontend/src/pages/LoginPage.tsx`) e `pontua:planIntent` (`frontend/src/utils/planIntent.ts`) passam por `translateLegacyPath` (import sob demanda) antes de usar, com teste em `frontend/src/utils/__tests__/planIntent.test.ts` e `frontend/src/Services/__tests__/authSession.test.ts`
-- [ ] T024 [P] [US2] Fazer `frontend/src/utils/invite.ts` aceitar links colados nos dois formatos (`/convite/<token>` e `/invite/<token>`), com teste em `frontend/src/utils/__tests__/invite.test.ts`
+- [X] T019 [US2] Criar `frontend/src/routes/legacy.ts`: tabela `LegacyRule[]` da seção 2 do contrato (padrão antigo → construtor de `paths`), mapas de parâmetros/valores e `translateLegacyPath(pathWithQueryAndHash): string | null` pura
+- [X] T020 [US2] Criar `frontend/src/routes/LegacyRedirect.tsx`: casa `location` com a tabela, navega com `replace` para `translateLegacyPath(...)` preservando `hash` e `state`; sem regra → `NotFoundPage`
+- [X] T021 [US2] Registrar em `frontend/src/routes.tsx` os padrões antigos (fora das guardas, antes do `*`) apontando para um único `lazy(() => import("./routes/LegacyRedirect"))`; tratar `/?aba=…` e `/?acao=…` na rota `/` (com sessão) com o mesmo tradutor
+- [X] T022 [US2] Manter `LegacyRedirect`/`legacy.ts` fora do precache em `frontend/vite.config.ts` (`ONLINE_ONLY_PAGES`/`globIgnores` por nome de chunk) e conferir no `dist/sw.js`
+- [X] T023 [US2] Traduzir valores gravados antes do deploy: `pontua:returnTo` (lido em `frontend/src/Services/authSession.ts`/`frontend/src/pages/LoginPage.tsx`) e `pontua:planIntent` (`frontend/src/utils/planIntent.ts`) passam por `translateLegacyPath` (import sob demanda) antes de usar, com teste em `frontend/src/utils/__tests__/planIntent.test.ts` e `frontend/src/Services/__tests__/authSession.test.ts`
+- [X] T024 [P] [US2] Fazer `frontend/src/utils/invite.ts` aceitar links colados nos dois formatos (`/convite/<token>` e `/invite/<token>`), com teste em `frontend/src/utils/__tests__/invite.test.ts`
 - [X] T025 [P] [US2] Backend: `INVITE_PATH` → `"/invite/"` em `backend/Pontua.Domain/Services/InvitationService.cs`, `RESET_PATH` → `"/reset-password#token="` em `backend/Pontua.Domain/Services/PasswordResetService.cs`, e comentários de `backend/Pontua.DTO/Invitations/InvitationInfo.cs` e `backend/Pontua.DTO/Settings/AppSettings.cs`
 - [X] T026 [P] [US2] Backend: templates em `backend/Pontua.Infra/EmailTemplates/` — `{{appUrl}}/empresa/plano` → `{{appUrl}}/company/plan` (payment-confirmed, payment-created, payment-overdue, payment-refused, plan-downgrade-canceled, plan-downgrade-scheduled, plan-upgraded; html e txt), `{{appUrl}}/entrar` → `{{appUrl}}/login` e `{{appUrl}}/esqueci-senha` → `{{appUrl}}/forgot-password` (password-changed, password-reset-google; html e txt)
 - [X] T027 [US2] Backend: atualizar asserções de URL em `backend/Pontua.Tests` (EmailTemplateRendererTests, InvitationServiceTests, InvitationEmailTests, EmailOutboxTests, PasswordResetServiceTests) e rodar `dotnet test backend/Pontua.Tests` até ficar verde
-- [ ] T028 [US2] Rodar `npm test`, `npm run build` e `npm run check:pwa`; registrar o precache em "Medições"
+- [X] T028 [US2] Rodar `npm test`, `npm run build` e `npm run check:pwa`; registrar o precache em "Medições"
 
 **Checkpoint**: US1 + US2 = MVP publicável (endereços novos e antigos funcionando, e-mails novos).
 
@@ -177,8 +177,8 @@ permissão.
 | Etapa | Precache (KiB) | `index-*.js` (kB) | Observação |
 |---|---|---|---|
 | Linha de base (T001) | 898,2 (check:pwa; vite: 78 entradas, 897,34) | 531,21 (gzip 168,17) | `check:pwa` ok |
-| Após US1 (T016) | **900,6** (check:pwa; vite: 78 entradas, 899,64) | 534,13 (gzip 169,01) | **Estourou o teto de 900 KiB** (`check:pwa` falhou): +2,4 KiB, quase tudo no `index-*.js` (+2,92 kB; provável origem, não medida por módulo: `routes/paths.ts` com construtores e `QUERY`, `isInternalPath`, `RootRoute`). Parado aqui, teto não alterado — aguardando decisão (R-08) |
-| Após US2 (T028) | | | |
+| Após US1 (T016) | 887,9 (check:pwa; vite: 77 entradas, 887,01) | 526,97 (gzip 167,32) | 1ª medição estourou (900,6 KiB; `index` 534,13 kB). Medido por módulo (sourcemap): `pt-BR.json` inteiro no `index` (61 KiB, `plano` 10,4). Economia de 12,7 KiB: textos só da tela/troca de plano (`card`, `page`, `history`, `modal`, `toasts`, `toggle`, `simulated`) para `i18n/plano.pt-BR.json`, carregado só pelas telas online (~7 KiB no `index`), e `InvitePage` fora do precache (5,6 KiB; aceite de convite exige conexão). Teto inalterado |
+| Após US2 (T028) | 889,4 (check:pwa; vite: 77 entradas, 888,49) | 528,48 (gzip 167,98) | `LegacyRedirect` (0,3 KiB) e `legacy` (3,4 KiB) fora do `sw.js`; na casca só `routes/legacyEntry.ts` (padrões + raiz `?aba`/`?acao`, +1,5 kB). Folga ~10,6 KiB |
 | Após US4 (T046) | | | |
 | Final (T050) | | | |
 
