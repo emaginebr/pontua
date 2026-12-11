@@ -1,6 +1,6 @@
 ## Frontend (`__FRONTEND_DIR__/`)
 
-Responsável: `frontend-react-developer` (design: `ux-designer`).
+Responsável: `react-developer` (design: `ux-designer`).
 
 ### Stack Tecnológica
 

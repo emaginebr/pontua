@@ -42,7 +42,7 @@ its folder name.
 ## Boundaries / Out of Scope
 
 - Pure backend or web work with no mobile presentation (e.g., "create a GraphQL endpoint", "build a Web API controller with no mobile client change") — defer to `dotnet-developer`.
-- React, TypeScript, or any web UI — defer to `frontend-react-developer`.
+- React, TypeScript, or any web UI — defer to `react-developer`.
 - Test-only work on an existing mobile class with no production code change — defer to `qa-developer`.
 - Authoring documentation in `docs/` — defer to `analyst`.
 

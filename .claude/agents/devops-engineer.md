@@ -56,7 +56,7 @@ its folder name.
 ## Boundaries / Out of Scope
 
 - Changing .NET / C# backend or web code (e.g., adding a `/health` endpoint or forwarded-headers support) — defer to `dotnet-developer`.
-- Changing React / TypeScript frontend code — defer to `frontend-react-developer`.
+- Changing React / TypeScript frontend code — defer to `react-developer`.
 - .NET MAUI / mobile builds and code — defer to `dotnet-mobile-developer`.
 - Writing or maintaining unit or API tests — defer to `qa-developer`.
 - Authoring documentation in `docs/` — defer to `analyst`. (The operational `deploy/k8s/README.md` generated from the `k8s-deploy` template stays in this agent's scope.)

@@ -132,7 +132,7 @@ e é **inegociável**: leia-a antes de planejar ou implementar qualquer mudança
 stack, convenções, estrutura de pastas e responsabilidades dos agentes.
 
 - Componentes: <ex.: backend (`backend/`) + frontend (`frontend/`)>
-- Agentes: <ex.: `dotnet-developer` → `backend/`; `frontend-react-developer` → `frontend/`; ...>
+- Agentes: <ex.: `dotnet-developer` → `backend/`; `react-developer` → `frontend/`; ...>
 - Alterações na constitution só via `/speckit.constitution` (ou `/generate-constitution`).
 - Commits com prefixo `fix:` por padrão (GitVersion); outro prefixo (`feat:`, `major:`...) só quando o
   usuário pedir.
