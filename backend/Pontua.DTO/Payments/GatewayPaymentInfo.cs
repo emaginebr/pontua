@@ -17,8 +17,12 @@ public class GatewayPaymentInfo
 
     public int AmountCents { get; set; }
     public DateOnly? DueDate { get; set; }
-    public string? InvoiceUrl { get; set; }
-    public string? BankSlipUrl { get; set; }
+
+    /// <summary>Bandeira (maiúsculas) do cartão usado (008); nula fora do cartão.</summary>
+    public string? CardBrand { get; set; }
+
+    /// <summary>Últimos 4 dígitos do cartão usado (008).</summary>
+    public string? CardLast4 { get; set; }
 
     /// <summary>Motivo legível da recusa (sem dados pessoais).</summary>
     public string? FailureReason { get; set; }

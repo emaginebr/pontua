@@ -19,11 +19,29 @@ public class AsaasPaymentGatewayAppServiceTests
 
     private readonly ListLogger<AsaasPaymentGatewayAppService> _logger = new();
 
-    private AsaasPaymentGatewayAppService CreateSut(AsaasEnvironment environment = AsaasEnvironment.Sandbox,
-        string frontendBaseUrl = "", bool redirectAfterPayment = true) =>
-        new(_asaas.Object,
-            Options.Create(new AsaasSettings { Environment = environment, RedirectAfterPayment = redirectAfterPayment }),
-            Options.Create(new AppSettings { FrontendBaseUrl = frontendBaseUrl }), _logger);
+    private const string CARD_NUMBER = "5162306219378829";
+    private const string CCV = "318";
+    private const string TOKEN = "tok_SECRET_123";
+
+    private AsaasPaymentGatewayAppService CreateSut(AsaasEnvironment environment = AsaasEnvironment.Sandbox) =>
+        new(_asaas.Object, Options.Create(new AsaasSettings { Environment = environment }), _logger);
+
+    private static GatewayCardPayment TypedCard() => new()
+    {
+        CreditCard = new GatewayCreditCard { HolderName = "MARIA S SOUZA", Number = CARD_NUMBER, ExpiryMonth = "5", ExpiryYear = "30", Ccv = CCV },
+        Holder = new GatewayCardHolder
+        {
+            Name = "Maria", Email = "m@p.com", CpfCnpj = "529.982.247-25", PostalCode = "01310-100", AddressNumber = "100",
+            Phone = "(11) 98765-4321"
+        },
+        RemoteIp = "200.1.2.3"
+    };
+
+    private static GatewaySubscriptionRequest CardSubscription(GatewayCardPayment? card = null) => new()
+    {
+        CompanyId = 3, CustomerId = "cus_1", Plan = "team", BillingPeriod = "monthly", AmountCents = 3990,
+        Method = "creditCard", NextDueDate = new DateOnly(2026, 12, 10), Card = card ?? TypedCard()
+    };
 
     [Theory]
     [InlineData(AsaasEnvironment.Sandbox, "sandbox")]
@@ -107,11 +125,12 @@ public class AsaasPaymentGatewayAppServiceTests
         result.FirstPayment.Should().BeEquivalentTo(new GatewayPaymentInfo
         {
             ProviderPaymentId = "pay_1", ProviderSubscriptionId = "sub_1", Status = "pending", Method = "boleto",
-            AmountCents = 39900, DueDate = new DateOnly(2026, 12, 8), InvoiceUrl = "https://i", BankSlipUrl = "https://b"
-        });
+            AmountCents = 39900, DueDate = new DateOnly(2026, 12, 8)
+        }, "URLs do provedor não saem do adaptador");
+        result.Outcome.Should().Be(GatewayCardOutcome.Pending);
         _asaas.Verify(a => a.CreateSubscriptionAsync(It.Is<AsaasSubscriptionRequest>(r =>
             r.Cycle == "YEARLY" && r.Value == 399m && r.BillingType == "BOLETO" && r.NextDueDate == "2026-12-08"
-            && r.ExternalReference == "company:3" && r.Customer == "cus_1"), default));
+            && r.ExternalReference == "company:3" && r.Customer == "cus_1" && !r.HasCard && r.RemoteIp == null), default));
     }
 
     [Fact]
@@ -135,14 +154,14 @@ public class AsaasPaymentGatewayAppServiceTests
     {
         _asaas.Setup(a => a.FindCustomersByCpfCnpjAsync(It.IsAny<string>(), default)).ReturnsAsync(new List<AsaasCustomerInfo>());
         _asaas.Setup(a => a.CreateCustomerAsync(It.IsAny<AsaasCustomerRequest>(), default)).ThrowsAsync(
-            new AsaasException("Asaas: CPF inválido.", HttpStatusCode.BadRequest, new[] { "invalid_cpfCnpj" }, description: "CPF inválido."));
+            new AsaasException("Asaas: dados recusados (HTTP 400).", HttpStatusCode.BadRequest, new[] { "invalid_cpfCnpj" }));
 
         var act = () => CreateSut().EnsureCustomerAsync(new GatewayCustomerRequest { CompanyId = 3, CpfCnpj = "1" });
 
         var failure = (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which;
         failure.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
         failure.Field.Should().Be("cpfCnpj");
-        failure.Message.Should().Be("CPF inválido.");
+        failure.Message.Should().Be(AsaasPaymentGatewayAppService.REJECTED_MESSAGE, "nunca a descrição do provedor");
     }
 
     [Theory]
@@ -175,15 +194,14 @@ public class AsaasPaymentGatewayAppServiceTests
     }
 
     [Fact]
-    public async Task GetPaymentInstructionsAsync_ShouldReturnBoletoLineAndPdf()
+    public async Task GetPaymentInstructionsAsync_ShouldReturnBoletoLineWithoutProviderUrl()
     {
         _asaas.Setup(a => a.GetBoletoAsync("pay_1", default)).ReturnsAsync(new AsaasBoletoInfo { IdentificationField = "23793.38128" });
-        _asaas.Setup(a => a.GetPaymentAsync("pay_1", default)).ReturnsAsync(new AsaasPaymentInfo { Id = "pay_1", BankSlipUrl = "https://b.pdf" });
 
         var instructions = await CreateSut().GetPaymentInstructionsAsync("pay_1", "boleto");
 
         instructions.Boleto!.IdentificationField.Should().Be("23793.38128");
-        instructions.Boleto.BankSlipUrl.Should().Be("https://b.pdf");
+        _asaas.Verify(a => a.GetPaymentAsync(It.IsAny<string>(), default), Times.Never);
     }
 
     [Fact]
@@ -218,153 +236,201 @@ public class AsaasPaymentGatewayAppServiceTests
     public void ToGatewayStatus_ShouldMapWebhookEvents(string webhookEvent, string? expected) =>
         AsaasMapping.ToGatewayStatus(new AsaasWebhookEvent { Id = "evt", Event = webhookEvent, Payment = new AsaasPaymentInfo { Id = "pay_1" } })
             .Should().Be(expected);
-    // ---------- Callback de retorno ao Pontua (Asaas devolve o cliente após pagar na fatura) ----------
+    // ---------- 008: cliente sem notificações do provedor ----------
 
-    private static GatewaySubscriptionRequest CardSubscription() => new()
+    [Fact]
+    public async Task EnsureCustomerAsync_ShouldDisableProviderNotifications()
     {
-        CompanyId = 3, CustomerId = "cus_1", Plan = "team", BillingPeriod = "monthly", AmountCents = 3990,
-        Method = GatewayCodes.METHOD_CREDIT_CARD, NextDueDate = new DateOnly(2026, 12, 8)
-    };
+        _asaas.Setup(a => a.FindCustomersByCpfCnpjAsync(It.IsAny<string>(), default)).ReturnsAsync(new List<AsaasCustomerInfo>());
+        _asaas.Setup(a => a.CreateCustomerAsync(It.IsAny<AsaasCustomerRequest>(), default)).ReturnsAsync(new AsaasCustomerInfo { Id = "cus_new" });
 
-    private void SetupSubscriptionPayments() =>
+        await CreateSut().EnsureCustomerAsync(new GatewayCustomerRequest { CompanyId = 3, CpfCnpj = "1", Name = "x", Email = "e" });
+
+        _asaas.Verify(a => a.CreateCustomerAsync(It.Is<AsaasCustomerRequest>(r => r.NotificationDisabled == true), default));
+    }
+
+    [Fact]
+    public async Task DisableCustomerNotificationsAsync_ShouldSendOnlyTheFlag()
+    {
+        _asaas.Setup(a => a.UpdateCustomerNotificationsAsync("cus_1", true, default)).ReturnsAsync(new AsaasCustomerInfo { Id = "cus_1" });
+
+        await CreateSut().DisableCustomerNotificationsAsync("cus_1");
+
+        _asaas.Verify(a => a.UpdateCustomerNotificationsAsync("cus_1", true, default));
+    }
+
+    // ---------- 008: cartão na criação da assinatura ----------
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_WithCard_ShouldSendCardHolderAndRemoteIp_AndApprove()
+    {
+        AsaasSubscriptionRequest? sent = null;
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
+            .Callback((AsaasSubscriptionRequest r, CancellationToken _) => sent = r)
+            .ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
         _asaas.Setup(a => a.ListSubscriptionPaymentsAsync("sub_1", default)).ReturnsAsync(new List<AsaasPaymentInfo>
         {
-            new() { Id = "pay_1", Subscription = "sub_1", Status = "PENDING", BillingType = "CREDIT_CARD", Value = 39.9m,
-                DueDate = "2026-12-08", InvoiceUrl = "https://i" }
+            new() { Id = "pay_1", Status = "CONFIRMED", BillingType = "CREDIT_CARD", Value = 39.9m, DueDate = "2026-12-10",
+                CreditCard = new AsaasCreditCardResult { CreditCardBrand = "mastercard", CreditCardNumber = "8829", CreditCardToken = TOKEN } }
         });
 
-    [Theory]
-    [InlineData("https://pontua.site")]
-    [InlineData("https://pontua.site/")]
-    [InlineData(" https://pontua.site// ")]
-    public async Task CreateSubscriptionAsync_ShouldSendCallbackToThePaymentReturnRoute_WhenFrontendIsHttps(string baseUrl)
-    {
-        var sent = new List<AsaasSubscriptionRequest>();
-        _asaas.Setup(a => a.CreateSubscriptionAsync(Capture.In(sent), default)).ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
-        SetupSubscriptionPayments();
+        var result = await CreateSut().CreateSubscriptionAsync(CardSubscription());
 
-        await CreateSut(frontendBaseUrl: baseUrl).CreateSubscriptionAsync(CardSubscription());
-
-        var callback = sent.Single().Callback;
-        callback.Should().NotBeNull();
-        callback!.SuccessUrl.Should().Be("https://pontua.site/pagamento/retorno");
-        callback.AutoRedirect.Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("http://localhost:5173")]
-    [InlineData("http://pontua.site")]
-    [InlineData("pontua.site")]
-    [InlineData("/app")]
-    public async Task CreateSubscriptionAsync_ShouldOmitCallback_WhenFrontendIsNotAbsoluteHttps(string baseUrl)
-    {
-        var sent = new List<AsaasSubscriptionRequest>();
-        _asaas.Setup(a => a.CreateSubscriptionAsync(Capture.In(sent), default)).ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
-        SetupSubscriptionPayments();
-
-        await CreateSut(frontendBaseUrl: baseUrl).CreateSubscriptionAsync(CardSubscription());
-
-        sent.Single().Callback.Should().BeNull();
+        result.Outcome.Should().Be(GatewayCardOutcome.Approved);
+        result.FirstPayment.CardBrand.Should().Be("MASTERCARD");
+        result.FirstPayment.CardLast4.Should().Be("8829");
+        sent!.BillingType.Should().Be("CREDIT_CARD");
+        sent.RemoteIp.Should().Be("200.1.2.3");
+        sent.CreditCard!.Number.Should().Be(CARD_NUMBER);
+        sent.CreditCard.ExpiryMonth.Should().Be("05");
+        sent.CreditCard.ExpiryYear.Should().Be("2030");
+        sent.CreditCardHolderInfo!.CpfCnpj.Should().Be("52998224725");
+        sent.CreditCardHolderInfo.PostalCode.Should().Be("01310100");
+        sent.CreditCardHolderInfo.Phone.Should().Be("11987654321");
+        sent.CreditCardToken.Should().BeNull();
+        _logger.All.Should().NotContain(CARD_NUMBER).And.NotContain(CCV).And.NotContain(TOKEN);
     }
 
     [Fact]
-    public async Task CreateSubscriptionAsync_ShouldOmitCallback_WhenRedirectIsDisabled()
+    public async Task CreateSubscriptionAsync_WithSavedToken_ShouldSendOnlyTheToken()
     {
-        var sent = new List<AsaasSubscriptionRequest>();
-        _asaas.Setup(a => a.CreateSubscriptionAsync(Capture.In(sent), default)).ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
-        SetupSubscriptionPayments();
-
-        await CreateSut(frontendBaseUrl: "https://pontua.site", redirectAfterPayment: false).CreateSubscriptionAsync(CardSubscription());
-
-        sent.Single().Callback.Should().BeNull();
-    }
-
-    [Fact]
-    public void BuildSuccessUrl_ShouldRejectUrlsLongerThan255Characters()
-    {
-        var limit = 255 - "/pagamento/retorno".Length;
-        AsaasPaymentGatewayAppService.BuildSuccessUrl("https://" + new string('a', limit - "https://".Length))
-            .Should().HaveLength(255);
-        AsaasPaymentGatewayAppService.BuildSuccessUrl("https://" + new string('a', limit - "https://".Length + 1))
-            .Should().BeNull();
-    }
-
-    [Theory]
-    [InlineData("invalid_callback", null)]
-    [InlineData("invalid_action", "O domínio informado na successUrl não está cadastrado nos dados comerciais.")]
-    [InlineData(null, "Callback inválido.")]
-    [InlineData(null, "The domain of the success URL is not registered.")]
-    public async Task CreateSubscriptionAsync_ShouldRetryOnceWithoutCallback_WhenAsaasRejectsTheCallback(string? code, string? description)
-    {
-        var sent = new List<AsaasSubscriptionRequest>();
-        _asaas.SetupSequence(a => a.CreateSubscriptionAsync(Capture.In(sent), default))
-            .ThrowsAsync(new AsaasException("Asaas: recusado.", HttpStatusCode.BadRequest,
-                code == null ? Array.Empty<string>() : new[] { code }, description: description))
+        AsaasSubscriptionRequest? sent = null;
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
+            .Callback((AsaasSubscriptionRequest r, CancellationToken _) => sent = r)
             .ReturnsAsync(new AsaasSubscriptionInfo { Id = "sub_1" });
-        SetupSubscriptionPayments();
+        _asaas.Setup(a => a.ListSubscriptionPaymentsAsync("sub_1", default)).ReturnsAsync(new List<AsaasPaymentInfo>
+        {
+            new() { Id = "pay_1", Status = "AWAITING_RISK_ANALYSIS", BillingType = "CREDIT_CARD", Value = 39.9m, DueDate = "2026-12-10" }
+        });
 
-        var result = await CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+        var result = await CreateSut().CreateSubscriptionAsync(CardSubscription(new GatewayCardPayment { Token = TOKEN, RemoteIp = "1.1.1.1" }));
 
-        result.ProviderSubscriptionId.Should().Be("sub_1");
-        sent.Should().HaveCount(2);
-        sent[0].Callback.Should().NotBeNull();
-        sent[1].Callback.Should().BeNull();
-        sent[1].Should().BeEquivalentTo(sent[0], o => o.Excluding(r => r.Callback));
-        _logger.All.Should().Contain("callback").And.Contain("3");
-        if (description != null)
-            _logger.All.Should().NotContain(description, "a descrição do Asaas não vai ao log");
+        result.Outcome.Should().Be(GatewayCardOutcome.Pending, "em análise de risco");
+        sent!.CreditCardToken.Should().Be(TOKEN);
+        sent.CreditCard.Should().BeNull();
+        sent.CreditCardHolderInfo.Should().BeNull();
+        sent.ToString().Should().Be("***");
     }
 
-    [Fact]
-    public async Task CreateSubscriptionAsync_ShouldNotRetry_OnOtherBadRequests()
+    [Theory]
+    [InlineData("invalid_creditCard", GatewayCardOutcome.Refused)]
+    [InlineData("invalid_creditCardHolderInfo", GatewayCardOutcome.Invalid)]
+    [InlineData(null, GatewayCardOutcome.Invalid)]
+    public async Task CreateSubscriptionAsync_WithCard_ShouldDistinguishRefusalFromInvalidData_WithoutRetrying(string? code,
+        GatewayCardOutcome expected)
     {
-        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
-            .ThrowsAsync(new AsaasException("Asaas: valor inválido.", HttpStatusCode.BadRequest,
-                new[] { "invalid_value" }, description: "O valor da assinatura é inválido."));
+        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default)).ThrowsAsync(
+            new AsaasException("Asaas: dados recusados (HTTP 400).", HttpStatusCode.BadRequest, code == null ? null : new[] { code }));
 
-        var act = () => CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+        var result = await CreateSut().CreateSubscriptionAsync(CardSubscription());
 
-        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
+        result.Outcome.Should().Be(expected);
+        result.ProviderSubscriptionId.Should().BeEmpty("a assinatura não foi criada");
+        result.FirstPayment.Status.Should().Be("declined");
         _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Once);
+        _asaas.Verify(a => a.ListSubscriptionPaymentsAsync(It.IsAny<string>(), default), Times.Never);
     }
 
     [Fact]
-    public async Task CreateSubscriptionAsync_ShouldNotRetry_WhenTheCallbackWasNotSent()
+    public async Task CreateSubscriptionAsync_WithCard_ShouldBeUnavailable_OnServerErrors()
     {
         _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
-            .ThrowsAsync(new AsaasException("Asaas: recusado.", HttpStatusCode.BadRequest,
-                new[] { "invalid_callback" }, description: "Callback inválido."));
+            .ThrowsAsync(new AsaasException("x", HttpStatusCode.BadGateway));
 
-        var act = () => CreateSut(frontendBaseUrl: "http://localhost:5173").CreateSubscriptionAsync(CardSubscription());
-
-        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
-        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Once);
-    }
-
-    [Fact]
-    public async Task CreateSubscriptionAsync_ShouldRetryOnlyOnce_WhenTheRetryAlsoFails()
-    {
-        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
-            .ThrowsAsync(new AsaasException("Asaas: recusado.", HttpStatusCode.BadRequest,
-                new[] { "invalid_callback" }, description: "Callback inválido."));
-
-        var act = () => CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
-
-        (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Rejected);
-        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Exactly(2));
-    }
-
-    [Fact]
-    public async Task CreateSubscriptionAsync_ShouldNotRetry_OnServerErrors()
-    {
-        _asaas.Setup(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default))
-            .ThrowsAsync(new AsaasException("Asaas: HTTP 503.", HttpStatusCode.ServiceUnavailable));
-
-        var act = () => CreateSut(frontendBaseUrl: "https://pontua.site").CreateSubscriptionAsync(CardSubscription());
+        var act = () => CreateSut().CreateSubscriptionAsync(CardSubscription());
 
         (await act.Should().ThrowAsync<PaymentGatewayFailureException>()).Which.Kind.Should().Be(PaymentGatewayFailureKind.Unavailable);
-        _asaas.Verify(a => a.CreateSubscriptionAsync(It.IsAny<AsaasSubscriptionRequest>(), default), Times.Once);
+    }
+
+    // ---------- 008: pagar cobrança, trocar cartão, tokenizar ----------
+
+    [Theory]
+    [InlineData("CONFIRMED", GatewayCardOutcome.Approved)]
+    [InlineData("RECEIVED", GatewayCardOutcome.Approved)]
+    [InlineData("AWAITING_RISK_ANALYSIS", GatewayCardOutcome.Pending)]
+    public async Task PayWithCardAsync_ShouldMapTheResultingStatus(string status, GatewayCardOutcome expected)
+    {
+        _asaas.Setup(a => a.PayWithCreditCardAsync("pay_1", It.IsAny<AsaasCreditCardPaymentRequest>(), default))
+            .ReturnsAsync(new AsaasPaymentInfo { Id = "pay_1", Status = status, BillingType = "CREDIT_CARD", Value = 39.9m,
+                CreditCard = new AsaasCreditCardResult { CreditCardBrand = "VISA", CreditCardNumber = "4242" } });
+
+        var result = await CreateSut().PayWithCardAsync("pay_1", TypedCard());
+
+        result.Outcome.Should().Be(expected);
+        result.CardBrand.Should().Be("VISA");
+        result.CardLast4.Should().Be("4242");
+        result.Payment!.ProviderPaymentId.Should().Be("pay_1");
+    }
+
+    [Fact]
+    public async Task PayWithCardAsync_ShouldReturnRefused_OnCardRefusal()
+    {
+        _asaas.Setup(a => a.PayWithCreditCardAsync("pay_1", It.IsAny<AsaasCreditCardPaymentRequest>(), default))
+            .ThrowsAsync(new AsaasException("x", HttpStatusCode.BadRequest, new[] { "invalid_creditCard" }));
+
+        (await CreateSut().PayWithCardAsync("pay_1", TypedCard())).Outcome.Should().Be(GatewayCardOutcome.Refused);
+    }
+
+    [Fact]
+    public async Task UpdateSubscriptionCardAsync_ShouldSendTheCardAndReturnBrand()
+    {
+        AsaasCreditCardPaymentRequest? sent = null;
+        _asaas.Setup(a => a.UpdateSubscriptionCreditCardAsync("sub_1", It.IsAny<AsaasCreditCardPaymentRequest>(), default))
+            .Callback((string _, AsaasCreditCardPaymentRequest r, CancellationToken _) => sent = r)
+            .ReturnsAsync(new AsaasSubscriptionInfo
+            {
+                Id = "sub_1", CreditCard = new AsaasCreditCardResult { CreditCardBrand = "visa", CreditCardNumber = "4242" }
+            });
+
+        var result = await CreateSut().UpdateSubscriptionCardAsync("sub_1", TypedCard());
+
+        result.Outcome.Should().Be(GatewayCardOutcome.Approved);
+        result.CardBrand.Should().Be("VISA");
+        sent!.RemoteIp.Should().Be("200.1.2.3");
+        sent.CreditCard!.Number.Should().Be(CARD_NUMBER);
+    }
+
+    [Fact]
+    public async Task TokenizeCardAsync_ShouldReturnTokenBrandAndLast4()
+    {
+        _asaas.Setup(a => a.TokenizeCreditCardAsync(It.IsAny<AsaasTokenizeCardRequest>(), default))
+            .ReturnsAsync(new AsaasCreditCardResult { CreditCardToken = TOKEN, CreditCardBrand = "mastercard", CreditCardNumber = "8829" });
+
+        var token = await CreateSut().TokenizeCardAsync(new GatewayTokenizeRequest
+        {
+            CustomerId = "cus_1", CreditCard = TypedCard().CreditCard!, Holder = TypedCard().Holder!, RemoteIp = "1.1.1.1"
+        });
+
+        token.Token.Should().Be(TOKEN);
+        token.CardBrand.Should().Be("MASTERCARD");
+        token.CardLast4.Should().Be("8829");
+        token.ToString().Should().Be("***");
+        _asaas.Verify(a => a.TokenizeCreditCardAsync(It.Is<AsaasTokenizeCardRequest>(r =>
+            r.Customer == "cus_1" && r.RemoteIp == "1.1.1.1" && r.CreditCard.Number == CARD_NUMBER), default));
+    }
+
+    // ---------- 008: PDF do boleto por proxy ----------
+
+    [Fact]
+    public async Task GetBankSlipPdfAsync_ShouldDownloadTheBoletoPdf()
+    {
+        var pdf = "%PDF-1.4"u8.ToArray();
+        _asaas.Setup(a => a.GetPaymentAsync("pay_1", default))
+            .ReturnsAsync(new AsaasPaymentInfo { Id = "pay_1", BillingType = "BOLETO", BankSlipUrl = "https://sandbox.asaas.com/b/pdf/1" });
+        _asaas.Setup(a => a.DownloadBankSlipAsync("https://sandbox.asaas.com/b/pdf/1", default)).ReturnsAsync(pdf);
+
+        (await CreateSut().GetBankSlipPdfAsync("pay_1")).Should().Equal(pdf);
+    }
+
+    [Theory]
+    [InlineData("PIX", "https://sandbox.asaas.com/b/pdf/1")]
+    [InlineData("BOLETO", null)]
+    public async Task GetBankSlipPdfAsync_ShouldReturnNull_WhenNotABoletoWithPdf(string billingType, string? url)
+    {
+        _asaas.Setup(a => a.GetPaymentAsync("pay_1", default))
+            .ReturnsAsync(new AsaasPaymentInfo { Id = "pay_1", BillingType = billingType, BankSlipUrl = url });
+
+        (await CreateSut().GetBankSlipPdfAsync("pay_1")).Should().BeNull();
+        _asaas.Verify(a => a.DownloadBankSlipAsync(It.IsAny<string>(), default), Times.Never);
     }
 }

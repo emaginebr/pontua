@@ -22,4 +22,16 @@ describe("PaymentModeNotice (FR-021)", () => {
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("desligado (008, §19.10): aviso só onde pedido (`showDisabled`), com o id para os botões", async () => {
+    const { container, rerender } = render(<PaymentModeNotice mode="disabled" />);
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<PaymentModeNotice mode="disabled" showDisabled id="pagamento-indisponivel" />);
+
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("Pagamento temporariamente indisponível. Tente de novo mais tarde.");
+    expect(note).toHaveAttribute("id", "pagamento-indisponivel");
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

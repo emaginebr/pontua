@@ -6,7 +6,7 @@ import { toErrorMessage } from "../Services/apiClient";
 import { billingService } from "../Services/billingService";
 import { paymentService } from "../Services/paymentService";
 import type { BillingProfileInfo, BillingProfileInsertInfo } from "../types/billing";
-import type { PaymentDetailInfo, PaymentInfo } from "../types/payment";
+import type { PaymentCheckoutResult, PaymentDetailInfo, PaymentInfo, PaymentInsertInfo } from "../types/payment";
 
 export interface BillingContextType {
   // Estado
@@ -32,6 +32,19 @@ export interface BillingContextType {
   getPayment: (paymentId: number) => Promise<PaymentDetailInfo>;
   /** Cancela a tentativa de troca pendente. Erros são relançados */
   cancelPayment: (paymentId: number) => Promise<void>;
+  /**
+   * Paga uma renovação em aberto (`POST payments/{id}/pay`). O bloco de pagamento vai direto no
+   * corpo da requisição e não é guardado. Erros são relançados
+   */
+  payPayment: (paymentId: number, payment: PaymentInsertInfo) => Promise<PaymentCheckoutResult>;
+  /** PDF do boleto baixado com o token. Erros são relançados */
+  downloadBoleto: (paymentId: number) => Promise<Blob>;
+  /**
+   * Remove o cartão salvo (`DELETE saved-card`; permitido no bloqueio) e devolve a mensagem da API
+   * ("Cartão removido."). Erros são relançados. O cartão salvo em si (bandeira, final, data) vem do
+   * `PlanOverview` — use `useSavedCard`
+   */
+  removeSavedCard: () => Promise<string>;
   clearError: () => void;
 }
 
@@ -132,10 +145,34 @@ export const BillingProvider = ({ children }: { children: ReactNode }) => {
     [requireCompany],
   );
 
+  const payPayment = useCallback(
+    async (paymentId: number, payment: PaymentInsertInfo): Promise<PaymentCheckoutResult> => {
+      const id = requireCompany();
+      try {
+        return await paymentService.pay(id, paymentId, payment);
+      } finally {
+        // A situação da cobrança mudou (paga, em análise ou recusada): a lista recarrega ao abrir
+        setPayments(null);
+      }
+    },
+    [requireCompany],
+  );
+
+  const downloadBoleto = useCallback(
+    async (paymentId: number): Promise<Blob> => paymentService.downloadBoleto(requireCompany(), paymentId),
+    [requireCompany],
+  );
+
+  const removeSavedCard = useCallback(async (): Promise<string> => {
+    const result = await billingService.deleteSavedCard(requireCompany());
+    return result?.mensagem ?? i18n.t("pagamento:savedCard.removed");
+  }, [requireCompany]);
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<BillingContextType>(
     () => ({
+      removeSavedCard,
       profile,
       profileLoaded,
       loading,
@@ -148,9 +185,14 @@ export const BillingProvider = ({ children }: { children: ReactNode }) => {
       saveProfile,
       getPayment,
       cancelPayment,
+      payPayment,
+      downloadBoleto,
       clearError,
     }),
     [
+      removeSavedCard,
+      payPayment,
+      downloadBoleto,
       profile,
       profileLoaded,
       loading,

@@ -20,8 +20,13 @@ public class CompanyBillingProfile
 
     public string Email { get; set; } = string.Empty;
 
-    /// <summary>Cliente no Asaas (<c>cus_…</c>), preenchido na 1ª cobrança.</summary>
-    public string? AsaasCustomerId { get; set; }
+    /// <summary>Cliente no provedor de pagamento, preenchido na 1ª cobrança; limpo quando o CPF/CNPJ muda (008).</summary>
+    public string? ProviderCustomerId { get; set; }
+
+    /// <summary>
+    /// Quando o cadastro no provedor teve as notificações desligadas (008, R-06); nulo = pendente para a rotina diária.
+    /// </summary>
+    public DateTime? ProviderNotificationsDisabledAt { get; set; }
 
     public long? UpdatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }

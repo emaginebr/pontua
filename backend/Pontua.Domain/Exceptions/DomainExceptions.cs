@@ -81,7 +81,6 @@ public class PlanLimitException : BusinessRuleException, ICodedException
     public const string PLAN_LIMIT_MEMBERS = "plan_limit_members";
     public const string PLAN_LIMIT_POSITIONS = "plan_limit_positions";
     public const string PLAN_DOWNGRADE_BLOCKED = "plan_downgrade_blocked";
-    public const string PAYMENT_DECLINED = "payment_declined";
 
     public PlanLimitException(string code, string message, Pontua.DTO.Plans.DowngradeGapInfo? gap = null) : base(message)
     {
@@ -125,17 +124,126 @@ public class BillingProfileRequiredException : BusinessRuleException, ICodedExce
 }
 
 /// <summary>
-/// Serviço de pagamento fora do ar, timeout, 429/5xx ou recusando a configuração (005) → 503
-/// <c>payment_gateway_unavailable</c>. Nada fica pendente pela metade (plan.md › Fluxos-chave).
+/// Pagamento desligado ou serviço de pagamento fora do ar, timeout, 429/5xx ou recusando a configuração (005; 008 renomeia
+/// <c>payment_gateway_unavailable</c>) → 503 <c>payment_unavailable</c> com mensagem fixa. Nada fica pendente pela metade.
 /// </summary>
-public class PaymentGatewayException : DomainException, ICodedException
+public class PaymentUnavailableException : DomainException, ICodedException
 {
-    public const string PAYMENT_GATEWAY_UNAVAILABLE = "payment_gateway_unavailable";
-    public const string DEFAULT_MESSAGE = "Não foi possível falar com o serviço de pagamento. Tente de novo em instantes.";
+    public const string PAYMENT_UNAVAILABLE = "payment_unavailable";
+    public const string DEFAULT_MESSAGE = "Pagamento temporariamente indisponível. Tente de novo mais tarde.";
 
-    public PaymentGatewayException(string message = DEFAULT_MESSAGE) : base(message) { }
+    public PaymentUnavailableException() : base(DEFAULT_MESSAGE) { }
 
-    public string Code => PAYMENT_GATEWAY_UNAVAILABLE;
+    public string Code => PAYMENT_UNAVAILABLE;
+}
+
+/// <summary>
+/// Cartão recusado (008; substitui <c>payment_declined</c>) → 402 <c>payment_refused</c>, com a cobrança recusada em
+/// <c>dados</c> quando disponível. Mensagem fixa conforme o cartão: digitado ou salvo.
+/// </summary>
+public class PaymentRefusedException : DomainException, ICodedException, IDataException
+{
+    public const string PAYMENT_REFUSED = "payment_refused";
+    public const string CARD_MESSAGE = "O cartão foi recusado. Use outro cartão.";
+    public const string SAVED_CARD_MESSAGE = "O cartão salvo foi recusado. Use outro cartão.";
+
+    public PaymentRefusedException(Pontua.DTO.Billing.PaymentDetailInfo? payment = null, bool savedCard = false)
+        : base(savedCard ? SAVED_CARD_MESSAGE : CARD_MESSAGE)
+    {
+        Payment = payment;
+        SavedCard = savedCard;
+    }
+
+    public string Code => PAYMENT_REFUSED;
+
+    /// <summary>Cobrança recusada (status <c>declined</c>).</summary>
+    public Pontua.DTO.Billing.PaymentDetailInfo? Payment { get; }
+
+    /// <summary>A recusa foi do cartão salvo (o cartão continua salvo).</summary>
+    public bool SavedCard { get; }
+
+    public object? ErrorData => Payment;
+}
+
+/// <summary>
+/// Dados do cartão rejeitados pelo provedor sem ser recusa (008) → 400 <c>card_invalid</c>. Nunca reenviado
+/// automaticamente; a mensagem do provedor não é repassada.
+/// </summary>
+public class CardInvalidException : ValidationException, ICodedException
+{
+    public const string CARD_INVALID = "card_invalid";
+    public const string DEFAULT_MESSAGE = "Não foi possível processar o cartão. Confira os dados.";
+
+    public CardInvalidException() : base(DEFAULT_MESSAGE) { }
+
+    public string Code => CARD_INVALID;
+}
+
+/// <summary>
+/// Pagador recusado pelo provedor (CPF/CNPJ, e-mail…) (008; substitui o repasse da descrição do provedor) → 400
+/// <c>payer_invalid</c> com mensagem fixa; quando o campo é conhecido, o erro vai nele com a mesma mensagem.
+/// </summary>
+public class PayerInvalidException : ValidationException, ICodedException
+{
+    public const string PAYER_INVALID = "payer_invalid";
+    public const string DEFAULT_MESSAGE =
+        "Não foi possível gerar a cobrança. Confira o CPF ou CNPJ e os dados de cobrança.";
+
+    public PayerInvalidException(string? field = null)
+        : base(DEFAULT_MESSAGE, string.IsNullOrWhiteSpace(field) ? null : new[] { new FieldError(field!, DEFAULT_MESSAGE) }) { }
+
+    public string Code => PAYER_INVALID;
+}
+
+/// <summary>Cartão salvo ausente ou que não vale mais para o pagador atual (008, R-10) → 400 <c>saved_card_unavailable</c>.</summary>
+public class SavedCardUnavailableException : ValidationException, ICodedException
+{
+    public const string SAVED_CARD_UNAVAILABLE = "saved_card_unavailable";
+    public const string NO_CARD_MESSAGE = "Não há cartão salvo. Use outro cartão.";
+    public const string OTHER_PAYER_MESSAGE =
+        "O cartão salvo não vale mais para estes dados de cobrança. Use outro cartão.";
+
+    public SavedCardUnavailableException(bool otherPayer = false) : base(otherPayer ? OTHER_PAYER_MESSAGE : NO_CARD_MESSAGE) { }
+
+    public string Code => SAVED_CARD_UNAVAILABLE;
+}
+
+/// <summary>
+/// Mesma tentativa de troca PIX/boleto já aguardando pagamento (008, R-11) → 409 <c>payment_pending</c>, com a pendente em
+/// <c>dados</c>.
+/// </summary>
+public class PaymentPendingException : ConflictException, ICodedException, IDataException
+{
+    public const string PAYMENT_PENDING = "payment_pending";
+    public const string DEFAULT_MESSAGE = "Já existe um pagamento aguardando para esta contratação.";
+
+    public PaymentPendingException(Pontua.DTO.Billing.PaymentDetailInfo? payment = null) : base(DEFAULT_MESSAGE)
+    {
+        Payment = payment;
+    }
+
+    public string Code => PAYMENT_PENDING;
+
+    public Pontua.DTO.Billing.PaymentDetailInfo? Payment { get; }
+
+    public object? ErrorData => Payment;
+}
+
+/// <summary>Pagar cobrança que não é renovação pendente/vencida (008) → 422 <c>payment_not_payable</c>.</summary>
+public class PaymentNotPayableException : BusinessRuleException, ICodedException
+{
+    public const string PAYMENT_NOT_PAYABLE = "payment_not_payable";
+    public const string DEFAULT_MESSAGE = "Só é possível pagar uma cobrança pendente.";
+
+    public PaymentNotPayableException() : base(DEFAULT_MESSAGE) { }
+
+    public string Code => PAYMENT_NOT_PAYABLE;
+}
+
+/// <summary>Exceção que leva um objeto em <c>dados</c> no envelope de erro (008: <c>payment_refused</c>, <c>payment_pending</c>).</summary>
+public interface IDataException
+{
+    object? ErrorData { get; }
 }
 
 /// <summary>

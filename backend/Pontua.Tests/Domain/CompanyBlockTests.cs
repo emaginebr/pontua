@@ -45,7 +45,7 @@ public class CompanyBlockTests
         OnPaid();
         var renewal = AddRenewal();
         _plan.Now = END.AddDays(1);
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
         return renewal;
     }
 
@@ -72,7 +72,7 @@ public class CompanyBlockTests
     {
         var renewal = await BlockedByOverdueAsync();
 
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_OVERDUE);
 
         _plan.Changes.Count(c => c.Kind == PlanChangeKind.Blocked).Should().Be(1);
     }
@@ -86,7 +86,7 @@ public class CompanyBlockTests
         var payment = kind == PaymentKind.Renewal ? AddRenewal(PaymentStatus.Confirmed) : _plan.AddPayment(status: PaymentStatus.Confirmed);
         payment.ProviderSubscriptionId = "sub_cur";
 
-        await _plan.Events.ApplyAsync(payment.ProviderPaymentId!, GatewayCodes.STATUS_REFUNDED);
+        await _plan.ApplyRemoteAsync(payment.ProviderPaymentId!, GatewayCodes.STATUS_REFUNDED);
 
         payment.Status.Should().Be(PaymentStatus.Refunded);
         Subscription.IsBlocked.Should().BeTrue();
@@ -150,7 +150,7 @@ public class CompanyBlockTests
         var renewal = await BlockedByOverdueAsync();
         _plan.Now = END.AddDays(3);
 
-        await _plan.Events.ApplyAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
+        await _plan.ApplyRemoteAsync(renewal.ProviderPaymentId!, GatewayCodes.STATUS_CONFIRMED);
 
         Subscription.IsBlocked.Should().BeFalse();
         Subscription.BlockedPaymentId.Should().BeNull();
@@ -178,7 +178,7 @@ public class CompanyBlockTests
         _plan.CanceledPayments.Should().Equal(renewal.ProviderPaymentId);
         _plan.Changes.Select(c => c.Kind).Should().Equal(
             PlanChangeKind.Blocked, PlanChangeKind.DowngradeApplied, PlanChangeKind.Unblocked);
-        result.Overview.Subscription.Blocked.Should().BeNull();
+        result.Overview!.Subscription.Blocked.Should().BeNull();
     }
 
     [Fact]
@@ -235,9 +235,9 @@ public class CompanyBlockTests
         (await plan.Service.GetSummaryAsync(COMPANY)).Blocked.Should().BeTrue();
         plan.Subscription.BlockedAt.Should().Be(END);
 
-        // Ainda recusando: payment_declined e segue bloqueada.
+        // Ainda recusando: payment_refused e segue bloqueada.
         var declined = () => plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo { Plan = "team", BillingPeriod = "monthly" });
-        (await declined.Should().ThrowAsync<PlanLimitException>()).Which.Code.Should().Be("payment_declined");
+        (await declined.Should().ThrowAsync<PaymentRefusedException>()).Which.Code.Should().Be("payment_refused");
         plan.Subscription.IsBlocked.Should().BeTrue();
 
         plan.Declines = false;

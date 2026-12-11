@@ -1,0 +1,18 @@
+Nova cobrança disponível
+
+{{#firstName}}Olá, {{firstName}}.{{/firstName}}{{^firstName}}Olá.{{/firstName}}
+
+A cobrança da renovação do plano {{planName}} da empresa {{companyName}} já está disponível. Pague pelo {{methodLabel}} na página do plano, no próprio Pontua.
+
+Empresa: {{companyName}}
+Plano: {{planName}}
+Valor: {{amount}}
+Forma: {{methodLabel}}
+Vencimento: {{dueDate}}
+
+Pagar no Pontua:
+{{appUrl}}/empresa/plano
+
+Os dados para pagar pelo {{methodLabel}} ficam na página do plano. Recebeu uma cobrança por outro canal? Confira se ela aparece lá antes de pagar.
+
+Você recebeu este email porque é responsável ou contato de cobrança da empresa {{companyName}} no Pontua.

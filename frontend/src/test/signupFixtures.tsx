@@ -1,6 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { UNVERIFIED_USER, companyInfo, companySummary, memberInfo, planSummary } from "./renderWithProviders";
 import { jsonResponse } from "./fetchMock";
+import { paymentsCapability } from "./fixtures";
 import type { MockRoute } from "./fetchMock";
 import type { UserInfo } from "../types/auth";
 import type { CompanyInfo } from "../types/company";
@@ -31,6 +32,7 @@ export const PLANS: PlanCatalogItem[] = [
 /** Plano de uma empresa recém-criada: Grátis, sem dados de cobrança. */
 export const newCompanyOverview = (overrides: Partial<PlanOverview> = {}): PlanOverview => ({
   paymentMode: "sandbox",
+  payments: paymentsCapability(),
   plans: PLANS,
   subscription: {
     plan: "free",
@@ -38,6 +40,7 @@ export const newCompanyOverview = (overrides: Partial<PlanOverview> = {}): PlanO
     currentPeriodStart: "2026-12-04",
     currentPeriodEnd: null,
     paymentMethod: null,
+    card: null,
     renewalPaymentRequired: false,
     blocked: null,
     scheduledChange: null,
@@ -47,6 +50,7 @@ export const newCompanyOverview = (overrides: Partial<PlanOverview> = {}): PlanO
   overLimit: false,
   canManage: true,
   pendingPayment: null,
+  savedCard: null,
   billingProfileComplete: false,
   ...overrides,
 });

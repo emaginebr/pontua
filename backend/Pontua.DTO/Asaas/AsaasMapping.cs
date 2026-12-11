@@ -61,9 +61,7 @@ public static class AsaasMapping
             ReleasesAccess = status == GatewayCodes.STATUS_CONFIRMED,
             Method = ToGatewayMethod(webhookEvent.Payment?.BillingType),
             AmountCents = webhookEvent.Payment == null ? 0 : ToCents(webhookEvent.Payment.Value),
-            DueDate = ParseDate(webhookEvent.Payment?.DueDate),
-            InvoiceUrl = webhookEvent.Payment?.InvoiceUrl,
-            BankSlipUrl = webhookEvent.Payment?.BankSlipUrl
+            DueDate = ParseDate(webhookEvent.Payment?.DueDate)
         };
     }
 
@@ -98,9 +96,78 @@ public static class AsaasMapping
         Method = ToGatewayMethod(payment.BillingType),
         AmountCents = ToCents(payment.Value),
         DueDate = ParseDate(payment.DueDate),
-        InvoiceUrl = payment.InvoiceUrl,
-        BankSlipUrl = payment.BankSlipUrl
+        CardBrand = NormalizeBrand(payment.CreditCard?.CreditCardBrand),
+        CardLast4 = Last4(payment.CreditCard?.CreditCardNumber)
     };
+
+    /// <summary>Assinatura do Asaas → porta (valor, próximo vencimento; removida ou inativa → <c>Inactive</c>).</summary>
+    public static GatewaySubscriptionInfo ToGatewaySubscription(AsaasSubscriptionInfo subscription) => new()
+    {
+        ProviderSubscriptionId = subscription.Id,
+        AmountCents = ToCents(subscription.Value),
+        NextDueDate = ParseDate(subscription.NextDueDate),
+        Inactive = subscription.Deleted || (subscription.Status != null && subscription.Status != "ACTIVE")
+    };
+
+    /// <summary>
+    /// Situação de uma cobrança no cartão → resultado da porta (008): paga → aprovado; cancelada/recusada/estornada →
+    /// recusado; demais (pendente, em análise de risco) → pendente.
+    /// </summary>
+    public static GatewayCardOutcome ToCardOutcome(string? asaasStatus, bool deleted = false) =>
+        ToGatewayStatus(asaasStatus, deleted) switch
+        {
+            GatewayCodes.STATUS_CONFIRMED => GatewayCardOutcome.Approved,
+            GatewayCodes.STATUS_CANCELED or GatewayCodes.STATUS_DECLINED or GatewayCodes.STATUS_REFUNDED => GatewayCardOutcome.Refused,
+            _ => GatewayCardOutcome.Pending
+        };
+
+    /// <summary>Cartão da porta → <c>creditCard</c> do Asaas (só dígitos no número; ano com 4 dígitos; mês com 2).</summary>
+    public static AsaasCreditCardInfo? ToAsaasCard(GatewayCreditCard? card) => card == null
+        ? null
+        : new AsaasCreditCardInfo
+        {
+            HolderName = card.HolderName.Trim(),
+            Number = OnlyDigits(card.Number),
+            ExpiryMonth = OnlyDigits(card.ExpiryMonth).PadLeft(2, '0'),
+            ExpiryYear = FourDigitYear(card.ExpiryYear),
+            Ccv = OnlyDigits(card.Ccv)
+        };
+
+    /// <summary>Titular da porta → <c>creditCardHolderInfo</c> do Asaas (documento, CEP e telefone só com dígitos).</summary>
+    public static AsaasCreditCardHolderInfo? ToAsaasHolder(GatewayCardHolder? holder) => holder == null
+        ? null
+        : new AsaasCreditCardHolderInfo
+        {
+            Name = holder.Name.Trim(),
+            Email = holder.Email.Trim(),
+            CpfCnpj = OnlyDigits(holder.CpfCnpj),
+            PostalCode = OnlyDigits(holder.PostalCode),
+            AddressNumber = holder.AddressNumber.Trim(),
+            AddressComplement = string.IsNullOrWhiteSpace(holder.AddressComplement) ? null : holder.AddressComplement.Trim(),
+            Phone = string.IsNullOrWhiteSpace(holder.Phone) ? null : OnlyDigits(holder.Phone),
+            MobilePhone = string.IsNullOrWhiteSpace(holder.Phone) ? null : OnlyDigits(holder.Phone)
+        };
+
+    /// <summary>Bandeira em maiúsculas (ex.: <c>VISA</c>) ou nulo.</summary>
+    public static string? NormalizeBrand(string? brand) =>
+        string.IsNullOrWhiteSpace(brand) ? null : brand.Trim().ToUpperInvariant();
+
+    /// <summary>Últimos 4 dígitos (o Asaas devolve só o final) ou nulo.</summary>
+    public static string? Last4(string? number)
+    {
+        var digits = OnlyDigits(number);
+        return digits.Length >= 4 ? digits[^4..] : null;
+    }
+
+    /// <summary>Ano com 2 dígitos → 20xx; 4 dígitos mantidos.</summary>
+    public static string FourDigitYear(string? year)
+    {
+        var digits = OnlyDigits(year);
+        return digits.Length == 2 ? "20" + digits : digits;
+    }
+
+    public static string OnlyDigits(string? value) =>
+        value == null ? string.Empty : new string(value.Where(char.IsAsciiDigit).ToArray());
 
     public static decimal ToReais(int cents) => Math.Round(cents / 100m, 2, MidpointRounding.AwayFromZero);
 

@@ -126,10 +126,10 @@ jobs:
           failed=0
 
           # Padrões de credenciais conhecidos (token da DigitalOcean, chave privada, senha em
-          # connection string, chave de API do Asaas, token da MailerSend). Só os nomes dos
+          # connection string, chave de API de pagamento, token da MailerSend). Só os nomes dos
           # arquivos/linhas são mostrados.
           if grep -rnE 'dop_v1_|BEGIN .*PRIVATE KEY|Password=|\$aact_(hmlg|prod)_[A-Za-z0-9]{8,}|mlsn\.[A-Za-z0-9]{8,}' deploy/k8s/; then
-            echo "::error::deploy/k8s/ contém um padrão de credencial (dop_v1_, chave privada, Password=, chave do Asaas ou token da MailerSend)."
+            echo "::error::deploy/k8s/ contém um padrão de credencial (dop_v1_, chave privada, Password=, chave de API de pagamento ou token da MailerSend)."
             failed=1
           fi
 
@@ -296,10 +296,12 @@ jobs:
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
           PONTUA_CONNECTION_STRING: ${{ secrets.PONTUA_CONNECTION_STRING }}
           PONTUA_JWT_SECRET: ${{ secrets.PONTUA_JWT_SECRET }}
-          PONTUA_ASAAS_API_KEY: ${{ secrets.PONTUA_ASAAS_API_KEY }}
-          PONTUA_ASAAS_WEBHOOK_TOKEN: ${{ secrets.PONTUA_ASAAS_WEBHOOK_TOKEN }}
+          PONTUA_PAYMENT_API_KEY: ${{ secrets.PONTUA_PAYMENT_API_KEY }}
+          PONTUA_PAYMENT_WEBHOOK_TOKEN: ${{ secrets.PONTUA_PAYMENT_WEBHOOK_TOKEN }}
+          PONTUA_SECRET_ENCRYPTION_KEY: ${{ secrets.PONTUA_SECRET_ENCRYPTION_KEY }}
           PONTUA_MAILERSEND_API_TOKEN: ${{ secrets.PONTUA_MAILERSEND_API_TOKEN }}
         run: |
+          set +x
           set -euo pipefail
           missing=0
           # "NOME_NO_GITHUB:VARIÁVEL_DE_AMBIENTE" (o KUBECONFIG usa outro nome no env para não
@@ -309,9 +311,7 @@ jobs:
             GHCR_PULL_USER:GHCR_PULL_USER \
             GHCR_PULL_TOKEN:GHCR_PULL_TOKEN \
             PONTUA_CONNECTION_STRING:PONTUA_CONNECTION_STRING \
-            PONTUA_JWT_SECRET:PONTUA_JWT_SECRET \
-            PONTUA_ASAAS_API_KEY:PONTUA_ASAAS_API_KEY \
-            PONTUA_ASAAS_WEBHOOK_TOKEN:PONTUA_ASAAS_WEBHOOK_TOKEN; do
+            PONTUA_JWT_SECRET:PONTUA_JWT_SECRET; do
             name="${pair%%:*}"
             var="${pair#*:}"
             if [[ -z "${!var:-}" ]]; then
@@ -328,24 +328,41 @@ jobs:
               missing=1
             fi
           fi
-          # A chave do Asaas precisa ser do ambiente configurado no ConfigMap (Asaas__Environment):
+          # Pagamento (opcional): sem PONTUA_PAYMENT_API_KEY a API sobe com o pagamento desligado.
+          # Com a chave, ela precisa ser do ambiente configurado no ConfigMap (Asaas__Environment):
           # Sandbox → $aact_hmlg_, Production → $aact_prod_ (a API recusa subir com os dois
-          # divergentes). Só o prefixo é comparado; o valor nunca é impresso.
+          # divergentes), e PONTUA_PAYMENT_WEBHOOK_TOKEN passa a ser obrigatório. Só o prefixo é
+          # comparado; o valor nunca é impresso.
           configmap="deploy/k8s/$NAMESPACE/api-configmap.yaml"
-          asaas_env="$(sed -nE 's/^[[:space:]]+Asaas__Environment:[[:space:]]*"?([A-Za-z]+)"?.*$/\1/p' "$configmap" | head -n 1)"
-          case "$asaas_env" in
-            Sandbox) expected_prefix='$aact_hmlg_' ;;
-            Production) expected_prefix='$aact_prod_' ;;
-            *)
-              echo "::error file=$configmap::Asaas__Environment ausente ou inválido em $configmap (use Sandbox ou Production)."
-              expected_prefix=''
+          if [[ -n "${PONTUA_PAYMENT_API_KEY:-}" ]]; then
+            payment_env="$(sed -nE 's/^[[:space:]]+Asaas__Environment:[[:space:]]*"?([A-Za-z]+)"?.*$/\1/p' "$configmap" | head -n 1)"
+            case "$payment_env" in
+              Sandbox) expected_prefix='$aact_hmlg_' ;;
+              Production) expected_prefix='$aact_prod_' ;;
+              *)
+                echo "::error file=$configmap::Asaas__Environment ausente ou inválido em $configmap (use Sandbox ou Production)."
+                expected_prefix=''
+                missing=1
+                ;;
+            esac
+            if [[ -n "$expected_prefix" \
+                  && "${PONTUA_PAYMENT_API_KEY:0:${#expected_prefix}}" != "$expected_prefix" ]]; then
+              echo "::error::Secret PONTUA_PAYMENT_API_KEY não é uma chave do ambiente $payment_env (esperado o prefixo $expected_prefix, conforme Asaas__Environment em $configmap)."
               missing=1
-              ;;
-          esac
-          if [[ -n "$expected_prefix" && -n "${PONTUA_ASAAS_API_KEY:-}" \
-                && "${PONTUA_ASAAS_API_KEY:0:${#expected_prefix}}" != "$expected_prefix" ]]; then
-            echo "::error::Secret PONTUA_ASAAS_API_KEY não é uma chave do ambiente $asaas_env do Asaas (esperado o prefixo $expected_prefix, conforme Asaas__Environment em $configmap)."
-            missing=1
+            fi
+            if [[ -z "${PONTUA_PAYMENT_WEBHOOK_TOKEN:-}" ]]; then
+              echo "::error::Secret PONTUA_PAYMENT_WEBHOOK_TOKEN não definido no GitHub (environment production), obrigatório quando PONTUA_PAYMENT_API_KEY existe."
+              missing=1
+            fi
+          fi
+          # Chave de cifragem (opcional; habilita o cartão salvo): 32 bytes em base64
+          # (openssl rand -base64 32), como a API exige na subida. O valor nunca é impresso.
+          if [[ -n "${PONTUA_SECRET_ENCRYPTION_KEY:-}" ]]; then
+            enc_bytes="$(printf '%s' "$PONTUA_SECRET_ENCRYPTION_KEY" | base64 -d 2>/dev/null | wc -c || true)"
+            if [[ "${enc_bytes// /}" != "32" ]]; then
+              echo "::error::Secret PONTUA_SECRET_ENCRYPTION_KEY precisa ser 32 bytes em base64 (gere com: openssl rand -base64 32)."
+              missing=1
+            fi
           fi
           # Token da MailerSend: obrigatório quando o ConfigMap envia emails de verdade
           # (Email__Provider: "mailersend"); com "log" fica opcional. O valor nunca é impresso.
@@ -376,12 +393,14 @@ jobs:
           PONTUA_CONNECTION_STRING: ${{ secrets.PONTUA_CONNECTION_STRING }}
           PONTUA_JWT_SECRET: ${{ secrets.PONTUA_JWT_SECRET }}
           PONTUA_GOOGLE_CLIENT_ID: ${{ vars.PONTUA_GOOGLE_CLIENT_ID }}
-          PONTUA_ASAAS_API_KEY: ${{ secrets.PONTUA_ASAAS_API_KEY }}
-          PONTUA_ASAAS_WEBHOOK_TOKEN: ${{ secrets.PONTUA_ASAAS_WEBHOOK_TOKEN }}
+          PONTUA_PAYMENT_API_KEY: ${{ secrets.PONTUA_PAYMENT_API_KEY }}
+          PONTUA_PAYMENT_WEBHOOK_TOKEN: ${{ secrets.PONTUA_PAYMENT_WEBHOOK_TOKEN }}
+          PONTUA_SECRET_ENCRYPTION_KEY: ${{ secrets.PONTUA_SECRET_ENCRYPTION_KEY }}
           PONTUA_MAILERSEND_API_TOKEN: ${{ secrets.PONTUA_MAILERSEND_API_TOKEN }}
           GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER || vars.GHCR_PULL_USER }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
+          set +x
           set -euo pipefail
           umask 077
           tmp="$RUNNER_TEMP/app-secrets"
@@ -391,8 +410,9 @@ jobs:
             ConnectionStrings__PontuaContext:PONTUA_CONNECTION_STRING \
             Jwt__Secret:PONTUA_JWT_SECRET \
             Google__ClientId:PONTUA_GOOGLE_CLIENT_ID \
-            Asaas__ApiKey:PONTUA_ASAAS_API_KEY \
-            Asaas__WebhookToken:PONTUA_ASAAS_WEBHOOK_TOKEN \
+            Asaas__ApiKey:PONTUA_PAYMENT_API_KEY \
+            Asaas__WebhookToken:PONTUA_PAYMENT_WEBHOOK_TOKEN \
+            Security__SecretEncryptionKey:PONTUA_SECRET_ENCRYPTION_KEY \
             MailerSend__ApiToken:PONTUA_MAILERSEND_API_TOKEN; do
             key="${pair%%:*}"
             var="${pair#*:}"

@@ -5,7 +5,7 @@ import { PunchButton } from "../PunchButton";
 import { QueueIndicator } from "../QueueIndicator";
 import TeamsPage from "../../pages/TeamsPage";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
-import { paymentInfo } from "../../test/fixtures";
+import { paymentInfo, paymentsCapability } from "../../test/fixtures";
 import {
   axeInAct,
   companyInfo,
@@ -30,6 +30,7 @@ const OVERDUE = paymentInfo({ kind: "renewal", plan: "team", amountCents: 3990, 
 
 const blockedOverview: PlanOverview = {
   paymentMode: "sandbox",
+  payments: paymentsCapability(),
   plans: [],
   subscription: {
     plan: "team",
@@ -37,6 +38,7 @@ const blockedOverview: PlanOverview = {
     currentPeriodStart: "2026-11-03",
     currentPeriodEnd: "2026-12-03",
     paymentMethod: "pix",
+    card: null,
     renewalPaymentRequired: false,
     blocked: { since: "2026-12-04", paymentId: 41 },
     scheduledChange: null,
@@ -46,6 +48,7 @@ const blockedOverview: PlanOverview = {
   overLimit: false,
   canManage: true,
   pendingPayment: OVERDUE,
+  savedCard: null,
   billingProfileComplete: true,
 };
 

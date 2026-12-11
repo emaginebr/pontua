@@ -12,6 +12,7 @@ Destino: `react-developer` aplica em T071. Nada em `frontend/src` foi alterado a
 > Feature 004: contraste e foco das peças de planos em [Feature 004 — revisão de contraste e foco (T004)](#feature-004--revisão-de-contraste-e-foco-t004).
 > Feature 006: contraste e foco do cadastro com plano em [Feature 006 — revisão de contraste e foco (T002)](#feature-006--revisão-de-contraste-e-foco-t002).
 > Feature 007: contraste e foco do assistente de cadastro, telas de senha, convites com email e emails transacionais em [Feature 007 — revisão de contraste e foco (T004)](#feature-007--revisão-de-contraste-e-foco-t004).
+> Feature 008: emails de cobrança neutros (`payment-*` e `plan-upgraded`) em [Feature 008 — revisão dos emails de cobrança (T044)](#feature-008--revisão-dos-emails-de-cobrança-t044).
 
 ## Resumo
 
@@ -2116,3 +2117,174 @@ aprovadas na T004 (mesmos tokens).
 ### Contagem
 
 0 bloqueantes · 2 obrigatórios (A-1, A-2) · 8 sugestões. Emails: 0 achados.
+
+---
+
+## Feature 008 — revisão de contraste e foco (T005)
+
+Tarefa T005 de [`specs/008-pagamento-padrao-skill/tasks.md`](../../specs/008-pagamento-padrao-skill/tasks.md).
+Revisão **dos mockups** de [`payment-008.html`](./screens/payment-008.html) (var. 1–23; o app ainda não
+implementa a 008), feita em 10/12/2026 com Chrome headless (molduras de 360 px e 1280 px) e o mesmo
+cálculo de luminância relativa da WCAG 2.1 de `tokens.css`. Especificação em
+[`components.md` §19](./components.md#19-pagamento--feature-008). Mínimos: 4,5:1 texto normal; 3:1
+ícones, bordas de controle e anel de foco. **Nenhum token novo**; ícone novo: `ScanSearch` (selo "Em
+revisão"). Nenhum texto dos mockups cita a instituição de pagamento.
+
+### Combinações novas
+
+| Elemento | Combinação | Razão | Resultado |
+|---|---|---|---|
+| `ProrationSummary` — rótulos · valores · total | `text-muted` / `surface-2` · `text` / `surface-2` · `text` / `surface-2` (750) | 6,40 · 13,53 · 13,53 | ✓ AA / AAA |
+| `ProrationSummary` — crédito "− R$ 26,60" | `success` / `surface-2` | 5,45 | ✓ AA (sinal "−" e rótulo carregam o sentido) |
+| Selo da bandeira (`bg-brand`) — texto · ícone | `text` / `surface-2` · `text-muted` / `surface-2` | 13,53 · 6,40 | ✓ AAA / ✓ |
+| Bandeira em linha ("Visa •••• 4242") — ícone · texto | `text-muted` / `surface` · `text` / `surface` | 7,35 · 15,54 | ✓ |
+| `SavedCardOption` — borda 2 px · título · descrição · `CircleCheck` | `primary` / `primary-soft` · `text` / `primary-soft` · `text-muted` / `primary-soft` · `primary` / `primary-soft` | 6,67 · 13,21 · 6,25 · 6,67 | ✓ AA |
+| `SavedCardOption` — ícone no quadrado | `primary` / `surface` | 7,84 | ✓ |
+| Campos do formulário — borda · texto · ajuda · placeholder "MM/AA" | `border` / `surface` · `text` / `surface` · `text-muted` / `surface` · `text-subtle` / `surface` | 3,96 · 15,54 · 7,35 · 5,74 | ✓ |
+| Campo `readOnly` (enviando) — borda · texto | `separator` / `surface-2` (decorativa) · `text` / `surface-2` | — · 13,53 | ✓ (o texto continua AA; campo bloqueado durante o envio é isento 1.4.11) |
+| Erro de campo — borda 2 px · mensagem · ícone | `danger` / `surface` | 6,57 | ✓ AA |
+| Caixa "Salvar este cartão…" — borda · marcada · ajuda | `border` / `surface` · `primary` + `Check` branco (7,84) · `text-muted` / `surface` | 3,96 · 7,84 · 7,35 | ✓ |
+| Nota de segurança — texto · `ShieldCheck` | `text-muted` / `surface` · `primary` / `surface` | 7,35 · 7,84 | ✓ AA |
+| Avisos de recusa / dados não aceitos / cartão salvo indisponível / indisponível | `text` / `danger-soft` · ícone `danger` / `danger-soft` | 13,59 · 5,75 | ✓ AA |
+| Aviso "Pagamento temporariamente indisponível" (`disabled`) | `text` / `warning-soft` · `TriangleAlert` `warning` / `warning-soft` | 13,91 · 6,09 | ✓ AA |
+| Opções do picker desabilitadas | `text-muted` / `surface` + borda `separator` | 7,35 | ✓ (desabilitado é isento; o texto continua AA) |
+| Botões desabilitados com motivo ("Fazer upgrade", "Alterar", "Continuar para pagamento") | `text-disabled` / `surface-2` + motivo `text` / `warning-soft` | 2,64 + 13,91 | ✓ isento (1.4.3); o **motivo** é AA |
+| Espera "Aguardando confirmação…" / "Ainda não recebemos…" — texto · ícone | `text` / `warning-soft` · `warning` / `warning-soft` | 13,91 · 6,09 | ✓ AA |
+| "Verificar de novo" (`secondary` dentro da caixa de espera) | `primary` / `surface` · borda `border` / `warning-soft` | 7,84 · 3,55 | ✓ |
+| "Cartão salvo para as próximas compras." | `text` / `success-soft` · `CircleCheck` `success` | 13,51 · 5,44 | ✓ AA |
+| "Não foi possível salvar o cartão…" (neutro) | `text` / `neutral-soft` · `Info` `neutral` / `neutral-soft` | 13,69 · 6,25 | ✓ AA |
+| Selo "Em revisão" | `warning` / `warning-soft` | 6,09 | ✓ AA |
+| Selo "Expirada" | `neutral` / `neutral-soft` | 6,25 | ✓ AA |
+| `PaymentsList` — legenda do crédito | `text-muted` / `surface` | 7,35 | ✓ AA |
+| `SavedCardPanel` — ícone · título · data · "Remover cartão" | `primary` / `primary-soft` · `text` / `surface` · `text-muted` / `surface` · `danger` / `surface` | 6,67 · 15,54 · 7,35 · 6,57 | ✓ AA |
+| Confirmação em linha — texto · "Cancelar" · "Remover cartão" | `text` / `warning-soft` · `primary` / `surface` (borda `border` / `warning-soft` 3,55) · branco / `danger` | 13,91 · 7,84 · 6,57 | ✓ AA |
+| Estado vazio do cartão salvo | `text-muted` / `surface` | 7,35 | ✓ AA |
+| "Baixando…" (`secondary` ocupado) | `primary` / `surface` | 7,84 | ✓ |
+
+Razões calculadas sobre os valores de `tokens.css` (`surface-2` #EAF0F5, `primary-soft` #E3EEF8,
+`warning-soft` #FFF1D6, `danger-soft` #FDECEA, `success-soft` #E5F3E3, `neutral-soft` #EDF1F5).
+
+### Foco
+
+| Onde | Combinação | Razão | Demonstrado em |
+|---|---|---|---|
+| "Continuar" do resumo · "Concluir" · "Tentar de novo" | `focus` / `surface` | 5,18 | var. 1, 11, 13, 14 |
+| Opção "Cartão de crédito" do picker | `focus` / `surface` (modal) | 5,18 | var. 2 |
+| "Pagar R$ 73,30 com Visa •••• 4242" | `focus` / `surface` | 5,18 | var. 3 |
+| Número do cartão (padrão, erro, após recusa) | `focus` / `surface` | 5,18 | var. 4, 5, 7–10 |
+| "Verificar de novo" dentro da caixa de espera | `focus` / `warning-soft` | 4,64 | var. 17 |
+| "Alterar" (forma das renovações) | `focus` / `surface` | 5,18 | var. 19 |
+| Pergunta da confirmação em linha (`tabIndex=-1`) | `focus` / `warning-soft` | 4,64 | var. 20 |
+| Selo da bandeira / campos sobre `surface-2` (se focáveis em outro contexto) | `focus` / `surface-2` | 4,51 | — |
+| Itens dentro de `SavedCardOption` (fundo `primary-soft`) | `focus` / `primary-soft` | 4,40 | — (o botão de pagar fica fora da caixa) |
+
+Todos ≥ 3:1. O anel é `outline` com recuo de 2 px (aparece no modo de alto contraste e não encosta no
+vermelho do botão "Remover cartão").
+
+### Outros pontos verificados
+
+- **Nada só por cor (1.4.1)**: bandeira sempre com nome escrito; situação da cobrança = texto + ícone;
+  crédito = rótulo "Crédito de…" + sinal "−"; cartão salvo selecionado = borda + `CircleCheck` +
+  `sr-only` "selecionado"; pagamento desligado = aviso escrito.
+- **Alvos ≥ 44 px**: botões 48 (`sm` 44); campos 48; linha "Salvar este cartão…" 48; opções 72; links
+  terciários 44. Em 360 px, Validade/Código e CEP/Número lado a lado ficam com 148 px cada, sem
+  rolagem horizontal.
+- **Rótulos e erros (1.3.1, 3.3.1, 3.3.2)**: todos os campos com `label` visível; `fieldset`/`legend`;
+  erros com `aria-invalid` + `aria-describedby` (erro + ajuda) e texto fixo da API, sem eco do valor.
+- **Identificar propósito (1.3.5)**: `autocomplete` `cc-number`, `cc-name`, `cc-exp`, `cc-csc`, `name`,
+  `email`, `tel`, `postal-code`.
+- **Anúncios (4.1.3)**: `role="alert"` só em resposta a ação (recusa, dados não aceitos, indisponível,
+  falha ao baixar); `role="status"` na espera (um texto por mudança); `role="note"` no aviso de modo
+  `disabled`; o selo da bandeira **não** é região viva (seria lido a cada tecla).
+- **Valores negativos**: "−" (U+2212) + `sr-only` "menos".
+- **Sem saída do app**: nenhum `target="_blank"`, nenhum `ExternalLink`, nenhuma URL de terceiros nos
+  mockups; o PDF do boleto é um `button` que baixa pela API.
+- **Movimento**: a espera não tem spinner contínuo; spinners só nos botões ("Pagando…", "Baixando…"),
+  parados com `prefers-reduced-motion`.
+- **Pendências para o app**: conferir com leitor de tela (NVDA + Chrome, TalkBack) que o selo da
+  bandeira é lido como descrição do número (uma vez, ao focar); que a recusa é anunciada antes do foco
+  no número; e que "Visa •••• 4242" é lido "Visa final 4242".
+
+Totais: **0 combinações reprovadas**. Nenhuma cor existente mudou.
+
+## Feature 008 — revisão dos emails de cobrança (T044)
+
+Revisão feita em 10/12/2026 por `ux-designer` dos templates que o `dotnet-developer` criou em
+`backend/Pontua.Infra/EmailTemplates/` na T044 de
+[`specs/008-pagamento-padrao-skill/tasks.md`](../../specs/008-pagamento-padrao-skill/tasks.md):
+`payment-created`, `payment-confirmed`, `payment-overdue`, `payment-refused` (novos) e
+`plan-upgraded` (frase da instituição de pagamento retirada). A fonte de design
+[`emails/`](./emails/README.md) foi **sincronizada** com o backend (texto idêntico; só a quebra de
+linha CRLF da pasta `docs/`, que o teste normaliza) e o README dos emails ganhou os quatro tipos e as
+chaves. Com isso, as substituições de `PENDING_DESIGN_CHANGES` em
+`backend/Pontua.Tests/Infra/EmailTemplateRendererTests.cs` deixam de casar e podem ser removidas pelo
+`dotnet-developer` (o teste continua passando com ou sem elas).
+
+### Conferido e aprovado
+
+- **Nenhuma menção à instituição de pagamento** em assunto, pré-cabeçalho, HTML ou texto dos cinco
+  emails (nem nos demais da pasta). A única ação de cada email é a página do plano do Pontua,
+  `{{appUrl}}/empresa/plano`, no botão e no `.txt`.
+- **Contraste**: nenhuma combinação nova — os emails reutilizam só as da tabela "Contraste" de
+  [`emails/README.md`](./emails/README.md): texto `#0A2540`/`#FFFFFF` 15,54; apoio
+  `#44586C`/`#FFFFFF` 7,35; rótulos `#44586C`/`#EAF0F5` 6,40; valores `#0A2540`/`#EAF0F5` 13,53;
+  botão `#FFFFFF`/`#0A5394` 7,84 (modo escuro idem, pelas classes `pt-*`). Tudo AA, quase tudo AAA.
+- **Texto alternativo**: não há `<img>` no conteúdo nem no layout (wordmark "Pontua" em texto), então
+  não há `alt` a escrever; clientes que bloqueiam imagens mostram o email inteiro.
+- **Links descritivos**: "Pagar no Pontua", "Pagar agora no Pontua", "Atualizar o pagamento", "Ver o
+  plano da empresa" — fazem sentido fora do contexto (2.4.4) e dizem para onde levam; nenhum "clique
+  aqui". Destino único e conhecido (o próprio app), por isso sem o "copie e cole" dos links de token.
+- **Estrutura**: um `h1` por email; resumo em tabela de dados com `th scope="row"` e `aria-label`
+  ("Resumo da cobrança…"); tabelas de layout com `role="presentation"`; valores com
+  `tabular-nums`; nada só por cor (situação dita no título: "Cobrança vencida", "Cartão recusado").
+- **Saudação sem nome** para o email de cobrança da empresa (`{{^firstName}}Olá.`) e rodapé que
+  explica por que a pessoa recebeu ("responsável ou contato de cobrança").
+- **Tom**: direto e calmo, sem alarme nem culpa; o vencido diz o efeito (uso suspenso), tranquiliza
+  (dados guardados) e oferece saída (outra forma de pagamento ou plano Grátis). O `payment-created`
+  tem um bom alerta antifraude ("Não pague cobranças recebidas por outros canais sem conferir lá").
+
+### Sugestões de texto (vão para o `dotnet-developer`; templates do backend não foram alterados)
+
+Se aceitas, o `dotnet-developer` muda `backend/` e o `ux-designer` espelha em `docs/design/emails/`
+na mesma entrega (ou o backend registra a diferença em `PENDING_DESIGN_CHANGES`).
+
+1. **`payment-overdue` — coerência com o bloqueio (importante).** O texto afirma "o uso do Pontua
+   fica suspenso", mas `PaymentEventService` só chama `BlockAsync` quando
+   `payment.ProviderSubscriptionId == subscription.ProviderSubscriptionId` e envia o aviso em
+   qualquer caso. Ou o aviso só sai quando o bloqueio acontece, ou o texto deixa de afirmar a
+   suspensão nesses casos. Decisão do backend.
+2. **`payment-overdue` — dizer como volta.** Trocar "Até o pagamento, o uso do Pontua fica suspenso;
+   os dados da empresa continuam guardados." por "Enquanto a cobrança não for paga, o uso do Pontua
+   fica suspenso. Os dados da empresa continuam guardados e o acesso volta assim que o pagamento for
+   confirmado." (html e txt).
+3. **`payment-created` — parágrafo de apoio sem citar a outra forma.** O email vai só para PIX **ou**
+   boleto, mas cita os dois. Trocar "O código PIX e a linha digitável do boleto ficam na página do
+   plano." por "Os dados para pagar pelo {{methodLabel}} ficam na página do plano." e, para clareza,
+   "Não pague cobranças recebidas por outros canais sem conferir lá." por "Recebeu uma cobrança por
+   outro canal? Confira se ela aparece lá antes de pagar."
+4. **`payment-refused` — tirar a dúvida de cobrança em dobro.** Trocar "Uma nova tentativa no mesmo
+   cartão pode acontecer automaticamente nos próximos dias." por "Nos próximos dias, pode haver uma
+   nova tentativa automática no mesmo cartão; se ela for aprovada, você recebe a confirmação por
+   email." (mantém só o que o sistema garante: o `payment-confirmed`).
+5. **`plan-upgraded` — abranger cartão.** Para assinatura no cartão não há `payment-created`, só
+   confirmação ou recusa; "Os avisos das próximas cobranças chegam por email, enviados pelo próprio
+   Pontua." fica mais exato como "Os avisos sobre as próximas cobranças chegam por email, enviados pelo
+   próprio Pontua." (ajuste fino).
+
+### Pendências
+
+- Captura em clientes reais (Gmail web/app, Outlook, Apple Mail) com os emails do outbox em
+  homologação, como na T035 da 007.
+
+Totais: **0 combinações reprovadas**, **0 imagens sem texto alternativo**, **0 links genéricos**;
+1 sugestão importante (coerência do aviso de vencida com o bloqueio) e 4 ajustes de texto.
+
+### Situação das sugestões (10/12/2026)
+
+As cinco sugestões foram **aceitas e aplicadas** pelo `dotnet-developer` em
+`backend/Pontua.Infra/EmailTemplates/` com o texto proposto acima, e o item 1 foi resolvido no
+comportamento: o `payment-overdue` só é enviado quando a empresa é de fato bloqueada, então a frase
+"o uso do Pontua fica suspenso" é sempre verdadeira. `payment-overdue`, `payment-created`,
+`payment-refused` e `plan-upgraded` (html e txt) foram espelhados de novo em
+[`emails/`](./emails/README.md); o teste de identidade passa e as entradas de
+`PENDING_DESIGN_CHANGES` não casam mais com nenhum arquivo do design (podem ser removidas).

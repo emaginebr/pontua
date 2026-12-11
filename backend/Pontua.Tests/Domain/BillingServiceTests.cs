@@ -1,16 +1,18 @@
 using FluentAssertions;
+using Moq;
 using Pontua.Domain.Enums;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Services;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Billing;
 using Pontua.DTO.Payments;
+using Pontua.DTO.Plans;
 using Pontua.Infra.Interfaces.AppServices;
 using Pontua.Tests.Domain.Support;
 
 namespace Pontua.Tests.Domain;
 
-/// <summary>Dados de cobrança e cobranças (005, US1 / T016).</summary>
+/// <summary>Dados de cobrança e cobranças (005, US1 / T016; 008, US2 / T028: PDF do boleto, prazos e duplicidade).</summary>
 public class BillingServiceTests
 {
     private const long COMPANY = PlanFixture.COMPANY;
@@ -61,7 +63,7 @@ public class BillingServiceTests
 
         _plan.Profile!.CpfCnpj.Should().Be("12345678000195");
         _plan.Profile.UpdatedByUserId.Should().Be(OWNER);
-        _plan.Profile.AsaasCustomerId.Should().BeNull("o cliente no Asaas nasce na 1ª cobrança");
+        _plan.Profile.ProviderCustomerId.Should().BeNull("o cliente no provedor nasce na 1ª cobrança");
         info.Should().BeEquivalentTo(new BillingProfileInfo
         {
             Name = "Padaria Sol Ltda", CpfCnpjMasked = "12.***.***/0001-**", PersonType = "company",
@@ -149,11 +151,12 @@ public class BillingServiceTests
     {
         _plan.WithProfile("cus_7");
 
-        await Sut.SaveProfileAsync(COMPANY, OWNER, Info("529.982.247-25", email: "novo@padaria.com"));
+        // Mesmo documento (008, R-10: outro CPF/CNPJ = outro pagador, ver SavedCardServiceTests).
+        await Sut.SaveProfileAsync(COMPANY, OWNER, Info("12.345.678/0001-95", email: "novo@padaria.com"));
 
-        _plan.CustomerRequests.Should().ContainSingle(r => r.ExistingCustomerId == "cus_7" && r.CpfCnpj == PlanFixture.VALID_CPF
+        _plan.CustomerRequests.Should().ContainSingle(r => r.ExistingCustomerId == "cus_7" && r.CpfCnpj == PlanFixture.VALID_CNPJ
             && r.Email == "novo@padaria.com" && r.CompanyId == COMPANY);
-        _plan.Profile!.AsaasCustomerId.Should().Be("cus_7");
+        _plan.Profile!.ProviderCustomerId.Should().Be("cus_7");
     }
 
     [Fact]
@@ -176,7 +179,7 @@ public class BillingServiceTests
 
         var act = () => Sut.SaveProfileAsync(COMPANY, OWNER, Info());
 
-        await act.Should().ThrowAsync<PaymentGatewayException>();
+        await act.Should().ThrowAsync<PaymentUnavailableException>();
     }
 
     [Fact]
@@ -205,14 +208,14 @@ public class BillingServiceTests
         await _plan.Service.ChangeAsync(COMPANY, OWNER, new() { Plan = "business", BillingPeriod = "monthly", PaymentMethod = "pix" });
 
         _plan.CustomerRequests.Should().ContainSingle();
-        _plan.Profile!.AsaasCustomerId.Should().Be("cus_1");
+        _plan.Profile!.ProviderCustomerId.Should().Be("cus_1");
         _plan.Charges.Should().OnlyContain(c => c.CustomerId == "cus_1");
     }
 
     // ---------- Lista de cobranças (US4 / T040) ----------
 
     [Fact]
-    public async Task ListPaymentsAsync_ShouldReturnMostRecentFirst_WithStatusAndInvoice()
+    public async Task ListPaymentsAsync_ShouldReturnMostRecentFirst_WithStatusAndWithoutProviderUrls()
     {
         var contract = _plan.AddPayment(status: PaymentStatus.Confirmed);
         _plan.Now = _plan.Now.AddMonths(1);
@@ -222,8 +225,12 @@ public class BillingServiceTests
 
         list.Select(p => (p.PaymentId, p.Kind, p.Status)).Should().Equal(
             (renewal.PaymentId, "renewal", "overdue"), (contract.PaymentId, "contract", "confirmed"));
-        list[0].InvoiceUrl.Should().NotBeNull();
         list[0].AmountCents.Should().Be(3990);
+        list[0].ListAmountCents.Should().Be(3990, "cobrança anterior à 008: o cheio é o próprio valor cobrado");
+        list[0].CanPay.Should().BeTrue("renovação vencida pode ser paga");
+        list[1].CanCancel.Should().BeFalse();
+        System.Text.Json.JsonSerializer.Serialize(list).Should().NotContain("invoice").And.NotContain("asaas")
+            .And.NotContain("https://");
     }
 
     [Fact]
@@ -259,7 +266,7 @@ public class BillingServiceTests
         detail.Status.Should().Be("pending");
         detail.Kind.Should().Be("contract");
         detail.Method.Should().Be("pix");
-        detail.Pix!.Payload.Should().Be("00020126-pix");
+        detail.Pix!.CopyPaste.Should().Be("00020126-pix");
         detail.Boleto.Should().BeNull();
         _plan.RemoteQueries.Should().Be(0, "a última consulta foi há menos de 30 s");
     }
@@ -271,7 +278,8 @@ public class BillingServiceTests
 
         var detail = await Sut.GetPaymentAsync(COMPANY, OWNER, 1);
 
-        detail.Boleto!.IdentificationField.Should().Be("23793.38128");
+        detail.Boleto!.DigitableLine.Should().Be("23793.38128");
+        detail.Boleto.PdfUrl.Should().Be($"/api/companies/{COMPANY}/payments/1/boleto.pdf", "o PDF sai pela própria API");
         detail.Pix.Should().BeNull();
     }
 
@@ -286,7 +294,6 @@ public class BillingServiceTests
 
         card.Pix.Should().BeNull();
         card.Boleto.Should().BeNull();
-        card.InvoiceUrl.Should().NotBeNull();
         canceled.Pix.Should().BeNull();
     }
 
@@ -335,5 +342,145 @@ public class BillingServiceTests
 
         await FluentActions.Awaiting(() => Sut.CancelPaymentAsync(COMPANY, OWNER, 1)).Should().ThrowAsync<BusinessRuleException>();
         _plan.CanceledSubscriptions.Should().BeEmpty();
+    }
+
+    // ---------- 008, US2 (T028): PIX/boleto no próprio Pontua ----------
+
+    [Fact]
+    public async Task GetBoletoPdfAsync_ShouldReturnThePdf_ForAnOpenBoleto()
+    {
+        _plan.AddPayment(method: PaymentMethod.Boleto);
+
+        var pdf = await Sut.GetBoletoPdfAsync(COMPANY, OWNER, 1);
+
+        pdf.Should().Equal(_plan.BankSlipPdf);
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.Pix, PaymentStatus.Pending)]
+    [InlineData(PaymentMethod.CreditCard, PaymentStatus.Pending)]
+    [InlineData(PaymentMethod.Boleto, PaymentStatus.Confirmed)]
+    [InlineData(PaymentMethod.Boleto, PaymentStatus.Canceled)]
+    public async Task GetBoletoPdfAsync_ShouldReturn404_WhenItIsNotAnOpenBoleto(PaymentMethod method, PaymentStatus status)
+    {
+        _plan.AddPayment(method: method, status: status);
+
+        var act = () => Sut.GetBoletoPdfAsync(COMPANY, OWNER, 1);
+
+        (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(BillingService.BOLETO_NOT_FOUND_MESSAGE);
+    }
+
+    [Fact]
+    public async Task GetBoletoPdfAsync_ShouldReturn404_ForAnotherCompanysPaymentOrMissingPdf()
+    {
+        var other = _plan.AddPayment(method: PaymentMethod.Boleto);
+        other.CompanyId = 99;
+        _plan.AddPayment(method: PaymentMethod.Boleto);
+        _plan.BankSlipPdf = null;
+
+        await FluentActions.Awaiting(() => Sut.GetBoletoPdfAsync(COMPANY, OWNER, 1)).Should().ThrowAsync<NotFoundException>();
+        await FluentActions.Awaiting(() => Sut.GetBoletoPdfAsync(COMPANY, OWNER, 2)).Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task GetBoletoPdfAsync_ShouldBeOwnerOnly()
+    {
+        _plan.AddPayment(method: PaymentMethod.Boleto);
+
+        await FluentActions.Awaiting(() => Sut.GetBoletoPdfAsync(COMPANY, EMPLOYEE, 1)).Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task GetBoletoPdfAsync_ShouldReturn503_WhenTheProviderIsDown()
+    {
+        _plan.AddPayment(method: PaymentMethod.Boleto);
+        _plan.Gateway.Setup(g => g.GetBankSlipPdfAsync(It.IsAny<string>()))
+            .ThrowsAsync(new PaymentGatewayFailureException(PaymentGatewayFailureKind.Unavailable, "fora"));
+
+        await FluentActions.Awaiting(() => Sut.GetBoletoPdfAsync(COMPANY, OWNER, 1)).Should().ThrowAsync<PaymentUnavailableException>();
+    }
+
+    [Fact]
+    public async Task GetPaymentAsync_PixWithoutProviderExpiration_ShouldExpireIn24Hours_InBrasilia()
+    {
+        // Criada 2026-12-02 15:00 UTC (12:00 em Brasília) → válida até 2026-12-03 12:00 em Brasília.
+        _plan.AddPayment(lastSyncedAt: _plan.Now);
+
+        var detail = await Sut.GetPaymentAsync(COMPANY, OWNER, 1);
+
+        detail.Pix!.ExpiresAt.Should().Be(new DateTime(2026, 12, 3, 12, 0, 0));
+    }
+
+    [Fact]
+    public async Task Contracting_ShouldDuePixToday_AndBoletoIn3Days_InBrasilia()
+    {
+        // 2026-12-03 02:00 UTC ainda é 2026-12-02 (23:00) em Brasília.
+        _plan.WithProfile("cus_1");
+        _plan.Now = new DateTime(2026, 12, 3, 2, 0, 0, DateTimeKind.Utc);
+
+        await _plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo
+        {
+            Plan = "team", BillingPeriod = "monthly", Payment = new PaymentInsertInfo { Method = "boleto" }
+        });
+        await _plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo
+        {
+            Plan = "team", BillingPeriod = "yearly", Payment = new PaymentInsertInfo { Method = "pix" }
+        });
+
+        _plan.Charges.Select(c => c.NextDueDate).Should().Equal(new DateOnly(2026, 12, 5), new DateOnly(2026, 12, 2));
+    }
+
+    [Fact]
+    public async Task Contracting_WithTheSamePendingAttempt_ShouldReturn409WithIt_WithoutANewCharge()
+    {
+        _plan.WithProfile("cus_1");
+        var pending = _plan.AddPayment(plan: PlanCode.Team, period: BillingPeriod.Monthly, method: PaymentMethod.Pix);
+
+        var act = () => _plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo
+        {
+            Plan = "team", BillingPeriod = "monthly", Payment = new PaymentInsertInfo { Method = "pix" }
+        });
+
+        var error = (await act.Should().ThrowAsync<PaymentPendingException>()).Which;
+        error.Code.Should().Be("payment_pending");
+        error.Payment!.PaymentId.Should().Be(pending.PaymentId);
+        error.Payment.Pix!.CopyPaste.Should().Be("00020126-pix");
+        _plan.Charges.Should().BeEmpty();
+        pending.Status.Should().Be(PaymentStatus.Pending);
+    }
+
+    [Theory]
+    [InlineData("team", "yearly", "pix")]
+    [InlineData("team", "monthly", "boleto")]
+    [InlineData("business", "monthly", "pix")]
+    public async Task Contracting_WithADifferentAttempt_ShouldCancelThePreviousOne(string plan, string period, string method)
+    {
+        _plan.WithProfile("cus_1");
+        var previous = _plan.AddPayment(plan: PlanCode.Team, period: BillingPeriod.Monthly, method: PaymentMethod.Pix);
+
+        var result = await _plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo
+        {
+            Plan = plan, BillingPeriod = period, Payment = new PaymentInsertInfo { Method = method }
+        });
+
+        result.Result.Should().Be("pending");
+        previous.Status.Should().Be(PaymentStatus.Canceled);
+        previous.FailureReason.Should().Be(SubscriptionService.REPLACED_REASON);
+        _plan.CanceledSubscriptions.Should().Equal("sub_old1");
+        _plan.Payments.Count(p => p.IsChangeAttempt && p.Status == PaymentStatus.Pending).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Contracting_ShouldReturnTheInstructionsReady()
+    {
+        _plan.WithProfile("cus_1");
+
+        var result = await _plan.Service.ChangeAsync(COMPANY, OWNER, new PlanChangeInsertInfo
+        {
+            Plan = "team", BillingPeriod = "monthly", Payment = new PaymentInsertInfo { Method = "boleto" }
+        });
+
+        result.Payment!.Boleto!.DigitableLine.Should().Be("23793.38128");
+        result.Payment.Boleto.PdfUrl.Should().Be($"/api/companies/{COMPANY}/payments/1/boleto.pdf");
     }
 }

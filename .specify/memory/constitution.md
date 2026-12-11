@@ -1,6 +1,15 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 1.3.0 → 1.4.0
+Bump rationale: MINOR — feature 008-pagamento-padrao-skill: a tabela de variáveis ganha
+`Security__SecretEncryptionKey` (cartão salvo) e perde `Asaas__RedirectAfterPayment` (fim do
+redirecionamento); `Payment__Provider=asaas` sem `Asaas__ApiKey` passa a significar pagamento desligado
+em vez de impedir a subida; regra nova de neutralidade da instituição de pagamento nas superfícies
+públicas (Princípio VI). Templates e artefatos: ✅ .env.example, docker-compose.yml; pipeline e
+manifestos k8s pelo devops-engineer.
+
+Histórico anterior:
 Version change: 1.2.2 → 1.3.0
 Bump rationale: MINOR — Princípio VI amplia os endpoints anônimos permitidos para a recuperação de
 senha (`password/forgot`, `password/reset`) e a tabela de variáveis ganha `Email__Provider` e
@@ -202,6 +211,11 @@ no PostgreSQL.
   anônimos, e esses endpoints **DEVEM** ter limite de requisições e resposta que não revele se a
   conta existe.
 - CORS `AllowAnyOrigin` é permitido **apenas** em Development.
+- O nome da instituição de pagamento **NÃO DEVE** aparecer em telas, e-mails, mensagens de erro, rotas
+  públicas, respostas da API, nomes de secrets, colunas do banco nem no bundle do frontend; ele fica
+  restrito à camada de integração do servidor e à sua configuração. Dados de cartão **NUNCA** são
+  gravados, logados ou devolvidos; do cartão só se guardam bandeira, final e, com consentimento, o
+  token cifrado.
 
 **Racional**: JWT dispensa sessão no servidor, permite o login Google sem guardar senha e
 expira sozinho; a chave própria evita colisão com dados de outros apps no mesmo domínio.
@@ -286,13 +300,13 @@ corrigir depois.
 | `ASPNETCORE_ENVIRONMENT` | Sim | Development, Docker (homologação), Production |
 | `Jwt__Secret` | Sim | Chave HMAC do JWT, com pelo menos 32 bytes |
 | `Google__ClientId` | Para login Google | OAuth Client ID usado para validar o ID token |
-| `Payment__Provider` | Sim em Production | Provedor de pagamento: `asaas` (obrigatório em Production) ou `simulated` (padrão em Development e testes) |
+| `Payment__Provider` | Sim em Production | Provedor de pagamento: `asaas` (obrigatório em Production) ou `simulated` (padrão em Development e testes). Com `asaas` e sem `Asaas__ApiKey`, a API sobe com o pagamento desligado: só as ações que cobram respondem 503 |
 | `Payment__SimulatedResult` | Não | Só com `simulated` (dev/testes): `approve` (padrão) ou `decline` |
 | `Asaas__Environment` | Não | `Sandbox` (padrão, inclusive em produção até decisão explícita) ou `Production` |
-| `Asaas__ApiKey` | Com `asaas` | Chave de API do ambiente escolhido (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção). Secret, nunca no Git |
-| `Asaas__WebhookToken` | Com `asaas` | Token enviado pelo Asaas no header `asaas-access-token` do webhook. Secret |
+| `Asaas__ApiKey` | Não | Chave de API do ambiente escolhido (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção); vazia = pagamento desligado. Secret (`PONTUA_PAYMENT_API_KEY` / `PONTUA_HOMOLOG_PAYMENT_API_KEY`), nunca no Git |
+| `Asaas__WebhookToken` | Com `Asaas__ApiKey` | Token enviado pela instituição no header dos avisos de pagamento (`/api/webhooks/payments`). Secret (`PONTUA_PAYMENT_WEBHOOK_TOKEN` / `PONTUA_HOMOLOG_PAYMENT_WEBHOOK_TOKEN`) |
 | `Asaas__UserAgent` | Não | Identificação no header `User-Agent` (padrão `Pontua`) |
-| `Asaas__RedirectAfterPayment` | Não | `true` (padrão): a assinatura envia `callback.successUrl` = `{App:FrontendBaseUrl}/pagamento/retorno` (só com `https`) para o Asaas devolver o cliente ao Pontua após pagar na fatura |
+| `Security__SecretEncryptionKey` | Não | Chave AES-256 (32 bytes em base64) que cifra o token do cartão salvo; vazia = cartão salvo desligado; inválida impede a subida. Secret (`PONTUA_SECRET_ENCRYPTION_KEY` / `PONTUA_HOMOLOG_SECRET_ENCRYPTION_KEY`) |
 | `Email__Provider` | Não | `mailersend` (obrigatório em Production) ou `log` (padrão em Development e testes, sem envio real) |
 | `MailerSend__ApiToken` | Com `mailersend` | Token da API da MailerSend. Secret, nunca no Git |
 | `MailerSend__FromEmail` | Com `mailersend` | Remetente de domínio verificado na MailerSend |
@@ -351,4 +365,4 @@ Antes de submeter qualquer código, verifique:
   justificativa explícita na seção "Complexity Tracking".
 - Revisões de código **DEVEM** verificar o checklist de contribuição acima.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-04
+**Version**: 1.4.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-10

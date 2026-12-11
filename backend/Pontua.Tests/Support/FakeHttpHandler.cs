@@ -18,6 +18,17 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
         return this;
     }
 
+    public FakeHttpHandler RespondBytes(HttpStatusCode status, byte[] content, string contentType)
+    {
+        _responses.Enqueue(_ =>
+        {
+            var body = new ByteArrayContent(content);
+            body.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            return new HttpResponseMessage(status) { Content = body };
+        });
+        return this;
+    }
+
     public FakeHttpHandler Throw(Exception exception)
     {
         _responses.Enqueue(_ => throw exception);

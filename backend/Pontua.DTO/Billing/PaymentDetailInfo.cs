@@ -4,7 +4,7 @@ namespace Pontua.DTO.Billing;
 
 /// <summary>
 /// <c>GET payments/{paymentId}</c>: a cobrança com as instruções de pagamento. <c>pix</c>/<c>boleto</c> só vêm para
-/// cobranças <c>pending</c>/<c>overdue</c> do meio correspondente; cartão usa <c>invoiceUrl</c>.
+/// cobranças <c>pending</c>/<c>overdue</c> do meio correspondente. O PDF do boleto sai pela própria API (<c>pdfUrl</c>).
 /// </summary>
 public class PaymentDetailInfo : PaymentInfo
 {
@@ -18,8 +18,8 @@ public class PaymentDetailInfo : PaymentInfo
 public class PixInstructionsInfo
 {
     /// <summary>PIX copia e cola (alternativa ao QR).</summary>
-    [JsonPropertyName("payload")]
-    public string Payload { get; set; } = string.Empty;
+    [JsonPropertyName("copyPaste")]
+    public string CopyPaste { get; set; } = string.Empty;
 
     /// <summary><c>data:image/png;base64,…</c>.</summary>
     [JsonPropertyName("qrCodeImage")]
@@ -32,9 +32,15 @@ public class PixInstructionsInfo
 
 public class BoletoInstructionsInfo
 {
-    [JsonPropertyName("identificationField")]
-    public string IdentificationField { get; set; } = string.Empty;
+    /// <summary>Linha digitável.</summary>
+    [JsonPropertyName("digitableLine")]
+    public string DigitableLine { get; set; } = string.Empty;
 
-    [JsonPropertyName("bankSlipUrl")]
-    public string? BankSlipUrl { get; set; }
+    /// <summary>Rota da própria API que devolve o PDF (<c>/api/companies/{companyId}/payments/{paymentId}/boleto.pdf</c>).</summary>
+    [JsonPropertyName("pdfUrl")]
+    public string? PdfUrl { get; set; }
+
+    /// <summary>Rota relativa do PDF do boleto na API do Pontua.</summary>
+    public static string PdfRoute(long companyId, long paymentId) =>
+        $"/api/companies/{companyId}/payments/{paymentId}/boleto.pdf";
 }

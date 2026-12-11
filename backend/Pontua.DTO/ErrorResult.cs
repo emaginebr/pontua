@@ -16,8 +16,8 @@ public class ErrorResult
     public List<ErrorItem> Erros { get; set; } = new();
 
     /// <summary>
-    /// Código legível pelo app (004, R-07): <c>plan_limit_teams</c>, <c>plan_limit_members</c>,
-    /// <c>plan_downgrade_blocked</c> ou <c>payment_declined</c>. Omitido quando nulo.
+    /// Código legível pelo app (004, R-07; 005; 008): <c>plan_limit_*</c>, <c>plan_downgrade_blocked</c>,
+    /// <c>payment_unavailable</c>, <c>payment_refused</c>, <c>card_invalid</c>, <c>payer_invalid</c>… Omitido quando nulo.
     /// </summary>
     [JsonPropertyName("codigo")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -27,6 +27,14 @@ public class ErrorResult
     [JsonPropertyName("gap")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DowngradeGapInfo? Gap { get; set; }
+
+    /// <summary>
+    /// Dados do erro (008): a cobrança recusada em <c>payment_refused</c> ou a pendente em <c>payment_pending</c>
+    /// (<c>PaymentDetailInfo</c>, neutra). Omitido quando nulo.
+    /// </summary>
+    [JsonPropertyName("dados")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Dados { get; set; }
 
     /// <summary>Segundos até poder tentar de novo (007: respostas 429). Omitido quando nulo.</summary>
     [JsonPropertyName("retryAfterSeconds")]

@@ -25,4 +25,12 @@ public class BillingProfileInfo
     /// <summary>Data da última alteração no fuso da empresa.</summary>
     [JsonPropertyName("updatedAt")]
     public DateOnly UpdatedAt { get; set; }
+
+    /// <summary>
+    /// Só na resposta do <c>PUT billing-profile</c> (008, R-10): <c>true</c> quando a troca do CPF/CNPJ apagou o cartão
+    /// salvo da empresa. Nulo (omitido) no <c>GET</c>.
+    /// </summary>
+    [JsonPropertyName("savedCardRemoved")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SavedCardRemoved { get; set; }
 }

@@ -1,13 +1,15 @@
 namespace Pontua.Infra.Interfaces.Repository;
 
 /// <summary>
-/// Dados de cobrança, cobranças e avisos do provedor (005, data-model.md). As leituras "para alteração" devolvem a
-/// entidade rastreada e relida do banco (use depois de travar a assinatura, R-04).
+/// Dados de cobrança, cobranças, avisos do provedor (005, data-model.md), cartão salvo e rodadas de conciliação (008).
+/// As leituras "para alteração" devolvem a entidade rastreada e relida do banco (use depois de travar a assinatura, R-04).
 /// </summary>
-public interface IBillingRepository<TProfile, TPayment, TEvent>
+public interface IBillingRepository<TProfile, TPayment, TEvent, TSavedCard, TReconciliationRun>
     where TProfile : class
     where TPayment : class
     where TEvent : class
+    where TSavedCard : class
+    where TReconciliationRun : class
 {
     // ---------- Dados de cobrança ----------
 
@@ -45,6 +47,12 @@ public interface IBillingRepository<TProfile, TPayment, TEvent>
     /// </summary>
     Task<TPayment?> GetConfirmedRenewalStartingAtAsync(long companyId, DateTime periodStart);
 
+    /// <summary>
+    /// Cobrança <c>Confirmed</c> que abriu a vigência iniciada em <paramref name="periodStart"/> (troca ou renovação),
+    /// sem rastreamento, ou nula — base do crédito proporcional (008, R-03).
+    /// </summary>
+    Task<TPayment?> GetConfirmedPaymentOpeningPeriodAsync(long companyId, DateTime periodStart);
+
     /// <summary>Cobrança pendente ou vencida mais recente (troca ou renovação), sem rastreamento, ou nula.</summary>
     Task<TPayment?> GetOpenPaymentAsync(long companyId);
 
@@ -68,6 +76,26 @@ public interface IBillingRepository<TProfile, TPayment, TEvent>
 
     Task<TPayment> UpdatePaymentAsync(TPayment payment);
 
+    /// <summary>
+    /// Ponto único de aplicação (008, R-04): <c>UPDATE payments SET applied_at = @appliedAt, status = Confirmed,
+    /// confirmed_at = coalesce(confirmed_at, @appliedAt) WHERE payment_id = @id AND applied_at IS NULL</c>. <c>true</c> = esta
+    /// chamada aplicou; <c>false</c> = já estava aplicada (ou não existe). Atualiza a cópia rastreada, se houver.
+    /// </summary>
+    Task<bool> TryMarkAppliedAsync(long paymentId, DateTime appliedAt);
+
+    /// <summary>
+    /// Cobranças <c>Pending</c>/<c>Overdue</c> com id no provedor cuja última consulta é anterior a
+    /// <paramref name="syncedBefore"/> (ou nunca consultadas), mais antigas primeiro, no máximo <paramref name="take"/>,
+    /// sem rastreamento (conciliação, R-05).
+    /// </summary>
+    Task<List<TPayment>> ListPaymentsToReconcileAsync(DateTime syncedBefore, int take);
+
+    /// <summary>
+    /// Tentativas de troca <c>Pending</c> sem cobrança no provedor criadas antes de <paramref name="createdBefore"/>
+    /// (cartão interrompido entre gravar a tentativa e ligar a cobrança), sem rastreamento.
+    /// </summary>
+    Task<List<TPayment>> ListUnlinkedChangeAttemptsAsync(DateTime createdBefore, int take);
+
     // ---------- Avisos do provedor ----------
 
     /// <summary>
@@ -76,7 +104,41 @@ public interface IBillingRepository<TProfile, TPayment, TEvent>
     /// </summary>
     Task<bool> TryInsertEventAsync(TEvent webhookEvent);
 
+    /// <summary>
+    /// Empresas com cliente no provedor ainda sem as notificações do provedor desligadas
+    /// (<c>provider_notifications_disabled_at</c> nulo — 008, R-06), no máximo <paramref name="take"/>.
+    /// </summary>
+    Task<List<long>> ListCompanyIdsWithProviderNotificationsPendingAsync(int take);
+
     Task UpdateEventAsync(TEvent webhookEvent);
+
+    // ---------- Cartão salvo (008, R-10) ----------
+
+    /// <summary>Cartão salvo da empresa (rastreado) ou nulo.</summary>
+    Task<TSavedCard?> GetSavedCardAsync(long companyId);
+
+    /// <summary>
+    /// Grava o cartão salvo da empresa: insere ou substitui o existente (um por empresa). Corrida com outra inserção →
+    /// relê e substitui.
+    /// </summary>
+    Task<TSavedCard> UpsertSavedCardAsync(TSavedCard savedCard);
+
+    /// <summary>Apaga o cartão salvo da empresa (o token não fica). <c>true</c> se havia cartão.</summary>
+    Task<bool> DeleteSavedCardAsync(long companyId);
+
+    // ---------- Conciliação (008, R-05) ----------
+
+    /// <summary>
+    /// Registra o início da rotina diária de <paramref name="runDate"/>. Já registrada (índice único parcial) →
+    /// <c>null</c> (a diária roda uma vez por dia, mesmo após reinício).
+    /// </summary>
+    Task<TReconciliationRun?> TryStartDailyRunAsync(DateOnly runDate, DateTime startedAt);
+
+    /// <summary>Insere uma rodada (frequente) ou grava os contadores/fim de uma rodada existente.</summary>
+    Task<TReconciliationRun> SaveReconciliationRunAsync(TReconciliationRun run);
+
+    /// <summary>Apaga as rodadas frequentes iniciadas antes de <paramref name="startedBefore"/> (retenção de 30 dias).</summary>
+    Task<int> DeleteFrequentRunsBeforeAsync(DateTime startedBefore);
 
     // ---------- Bloqueio ----------
 

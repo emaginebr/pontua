@@ -25,4 +25,10 @@ public class GatewaySubscriptionRequest
     public DateOnly NextDueDate { get; set; }
 
     public string? Description { get; set; }
+
+    /// <summary>Cartão (digitado ou token) quando <see cref="Method"/> é <c>creditCard</c> (008, R-01): a 1ª cobrança é
+    /// capturada na criação da assinatura. Nulo em PIX/boleto.</summary>
+    public GatewayCardPayment? Card { get; set; }
+
+    public override string ToString() => $"{Plan}/{BillingPeriod}/{Method}";
 }

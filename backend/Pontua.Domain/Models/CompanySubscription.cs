@@ -44,6 +44,21 @@ public class CompanySubscription
     /// <summary>Cobrança que causou o bloqueio.</summary>
     public long? BlockedPaymentId { get; set; }
 
+    /// <summary>
+    /// Preço cheio das renovações quando a 1ª cobrança teve crédito proporcional (008, FR-027); nulo no Grátis. A rotina
+    /// diária garante que a assinatura no provedor cobre este valor.
+    /// </summary>
+    public int? FullAmountCents { get; set; }
+
+    /// <summary>Bandeira do cartão da assinatura (008); nula fora do cartão.</summary>
+    public string? CardBrand { get; set; }
+
+    /// <summary>Últimos 4 dígitos do cartão da assinatura (008).</summary>
+    public string? CardLast4 { get; set; }
+
+    /// <summary>Cancelamento no provedor pendente porque o pagamento estava desligado (008, R-07).</summary>
+    public DateTime? ProviderCancelPendingAt { get; set; }
+
     public bool IsBlocked => BlockedAt != null;
 
     public bool HasScheduledChange => ScheduledPlan != null;

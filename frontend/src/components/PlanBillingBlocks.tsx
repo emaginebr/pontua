@@ -7,19 +7,24 @@ import { useAuth } from "../hooks/useAuth";
 import { useBilling } from "../hooks/useBilling";
 import { usePlan } from "../hooks/usePlan";
 import { toErrorMessage } from "../Services/apiClient";
-import type { PaymentInfo, PaymentMethod } from "../types/payment";
+import type { CardInfo, PaymentInfo, PaymentInsertInfo, PaymentMethod } from "../types/payment";
 import type { PlanOverview } from "../types/plan";
 import { formatYmdDayMonth, formatYmdNumeric } from "../utils/dateTime";
-import { notifyError, notifySuccess } from "../utils/notify";
+import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
+import { isPaymentOff } from "../utils/payment";
 import { formatCents } from "../utils/plan";
 import { BillingProfileForm } from "./BillingProfileForm";
 import { Button } from "./Button";
+import { CardName } from "./CardName";
 import { ConfirmModal } from "./ConfirmModal";
+import { CardCheckout } from "./CardCheckout";
+import { cardSubmitResultOf } from "./CreditCardForm";
+import type { CreditCardSubmitResult } from "./CreditCardForm";
 import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { Modal, ModalClose, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 import { Notice } from "./Notice";
-import { PaymentMethodPicker } from "./PaymentMethodPicker";
+import { METHOD_UNAVAILABLE_NOTICE_ID, PaymentMethodPicker } from "./PaymentMethodPicker";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 
 const CARD = "flex flex-col gap-3 rounded-card border border-separator bg-surface p-4 shadow-sm";
@@ -40,13 +45,25 @@ export interface PendingPaymentCardProps {
    * "Mudar para o Grátis" ao lado de "Pagar"
    */
   onFree?: () => void;
+  /**
+   * Pagamento desligado (`paymentMode = disabled`, §19.10): "Pagar" fica `aria-disabled` e
+   * aponta para o aviso da página por este id
+   */
+  payDisabledReasonId?: string | null;
 }
 
 /**
  * Bloco "Cobrança pendente" de `/empresa/plano` (components.md §15.6, 👑): troca pendente ou
  * renovação vencida, com "Pagar" e — só para troca — "Cancelar cobrança" (com confirmação).
  */
-export const PendingPaymentCard = ({ overview, payment, offline, onPay, onFree }: PendingPaymentCardProps) => {
+export const PendingPaymentCard = ({
+  overview,
+  payment,
+  offline,
+  onPay,
+  onFree,
+  payDisabledReasonId = null,
+}: PendingPaymentCardProps) => {
   const { t } = useTranslation();
   const { cancelPayment } = useBilling();
   const { refreshAfterPayment } = usePlan();
@@ -79,7 +96,7 @@ export const PendingPaymentCard = ({ overview, payment, offline, onPay, onFree }
         <h2 id="pagamento-pendente" className="text-title-sm text-text">
           {t("pagamento:page.pendingTitle")}
         </h2>
-        <PaymentStatusBadge status={payment.status} />
+        <PaymentStatusBadge status={payment.status} kind={payment.kind} />
       </div>
       <dl className={DL}>
         <dt className="text-muted">{t("pagamento:page.plan")}</dt>
@@ -100,10 +117,12 @@ export const PendingPaymentCard = ({ overview, payment, offline, onPay, onFree }
       )}
       <div className="flex flex-col gap-2 lg:flex-row">
         <Button
-          aria-disabled={offline || undefined}
-          aria-describedby={offline ? "pagamento-pendente-offline" : undefined}
+          aria-disabled={offline || payDisabledReasonId !== null || undefined}
+          aria-describedby={
+            [offline ? "pagamento-pendente-offline" : null, payDisabledReasonId].filter(Boolean).join(" ") || undefined
+          }
           onClick={() => {
-            if (!offline) onPay();
+            if (!offline && payDisabledReasonId === null) onPay();
           }}
         >
           {t("pagamento:page.pay")}
@@ -222,8 +241,10 @@ export const BillingProfileCard = ({ offline }: { offline: boolean }) => {
           <BillingProfileForm
             initial={profile}
             defaultEmail={user?.email ?? ""}
-            onSaved={() => {
+            onSaved={(saved) => {
               notifySuccess(t("pagamento:profile.saved"));
+              // Outro CPF/CNPJ: o cartão salvo não vale mais e foi apagado pela API (008)
+              if (saved.savedCardRemoved) notifyInfo(t("pagamento:savedCard.removedByProfile"));
               setEditOpen(false);
               void loadOverview();
             }}
@@ -258,11 +279,20 @@ export const RenewalNotice = ({ payment, onPay }: { payment: PaymentInfo; onPay:
   const { t } = useTranslation();
   const value = formatCents(payment.amountCents);
   const card = payment.method === "creditCard";
+  const date = formatYmdDayMonth(payment.dueDate);
   return (
     <Notice variant="info" icon={CalendarClock} role={null}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="flex-1 tabular-nums">
-          {t(card ? "empresa:renewal.dueCard" : "empresa:renewal.due", { value, date: formatYmdDayMonth(payment.dueDate) })}
+          {card && payment.card ? (
+            // "Sua renovação de R$ 99,90 será cobrada no cartão Visa •••• 4242 em 10/01." (§19.11)
+            <>
+              {t("pagamento:renewalNotice.cardBefore", { value })} <CardName card={payment.card} />{" "}
+              {t("pagamento:renewalNotice.cardAfter", { date })}
+            </>
+          ) : (
+            t(card ? "empresa:renewal.dueCard" : "empresa:renewal.due", { value, date })
+          )}
         </span>
         {!card && (
           <Button variant="secondary" size="sm" aria-label={t("empresa:renewal.payLabel", { value })} onClick={onPay}>
@@ -283,11 +313,14 @@ export const RenewalRequiredNotice = ({
   periodEnd,
   offline,
   onPay,
+  payDisabledReasonId = null,
 }: {
   planLabel: string;
   periodEnd: string | null;
   offline: boolean;
   onPay: () => void;
+  /** Pagamento desligado: "Pagar a renovação" `aria-disabled`, apontando para o aviso */
+  payDisabledReasonId?: string | null;
 }) => {
   const { t } = useTranslation();
   return (
@@ -297,10 +330,12 @@ export const RenewalRequiredNotice = ({
         variant="secondary"
         size="sm"
         className="mt-2"
-        aria-disabled={offline || undefined}
-        aria-describedby={offline ? "renovacao-exigida-offline" : undefined}
+        aria-disabled={offline || payDisabledReasonId !== null || undefined}
+        aria-describedby={
+          [offline ? "renovacao-exigida-offline" : null, payDisabledReasonId].filter(Boolean).join(" ") || undefined
+        }
         onClick={() => {
-          if (!offline) onPay();
+          if (!offline && payDisabledReasonId === null) onPay();
         }}
       >
         {t("pagamento:renewalRequired.pay")}
@@ -316,27 +351,53 @@ export const RenewalRequiredNotice = ({
 
 const METHOD_ICONS: Record<PaymentMethod, LucideIcon> = { pix: QrCode, boleto: Barcode, creditCard: CreditCard };
 
+export interface RenewalMethodProps {
+  method: PaymentMethod;
+  /** Cartão das renovações (`subscription.card`) */
+  card: CardInfo | null;
+  overview: PlanOverview;
+  offline: boolean;
+  /** Pagamento desligado: "Alterar" `aria-disabled`, apontando para o aviso por este id */
+  disabledReasonId?: string | null;
+}
+
 /**
- * Meio das renovações em "Seu plano" (components.md §15.3 uso 2 e §15.6): "Renovação por PIX" +
- * "Alterar", que abre o seletor em modal e salva com `PUT plan/payment-method`.
+ * Meio das renovações em "Seu plano" (components.md §15.3 uso 2, §15.6 e §19.11): "Renovação por
+ * PIX" / "Renovação no Cartão Visa •••• 4242" + "Alterar", que abre o seletor em modal. PIX/boleto
+ * salvam com `PUT plan/payment-method`; cartão abre o `CreditCardForm` ("Usar este cartão nas
+ * renovações") — nada é cobrado agora.
  */
-export const RenewalMethod = ({ method, offline }: { method: PaymentMethod; offline: boolean }) => {
+export const RenewalMethod = ({ method, card, overview, offline, disabledReasonId = null }: RenewalMethodProps) => {
   const { t } = useTranslation();
-  const { changePaymentMethod } = usePlan();
+  const { user } = useAuth();
+  const { changePaymentMethod, loadOverview } = usePlan();
+  const { profile } = useBilling();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<PaymentMethod>(method);
   const [saving, setSaving] = useState(false);
+  const [cardBusy, setCardBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const Icon = METHOD_ICONS[method];
+  const busy = saving || cardBusy;
+  const methods = overview.payments.methods.length > 0 ? overview.payments.methods : undefined;
+  // Trocar o cartão das renovações cobra pelo provedor: indisponível com o pagamento desligado,
+  // também dentro do modal (FR-028)
+  const paymentOff = isPaymentOff(overview);
+  const unavailable = disabledReasonId !== null || paymentOff;
+  const showCard = value === "creditCard" && !paymentOff;
+
+  const done = () => {
+    notifySuccess(t("pagamento:method.saved"));
+    setOpen(false);
+  };
 
   const save = async () => {
-    if (saving || offline) return;
+    if (busy || offline || paymentOff) return;
     setSaving(true);
     setFormError(null);
     try {
-      await changePaymentMethod({ paymentMethod: value });
-      notifySuccess(t("pagamento:method.saved"));
-      setOpen(false);
+      await changePaymentMethod({ method: value });
+      done();
     } catch (err) {
       setFormError(toErrorMessage(err));
     } finally {
@@ -344,28 +405,73 @@ export const RenewalMethod = ({ method, offline }: { method: PaymentMethod; offl
     }
   };
 
+  const saveCard = async (info: PaymentInsertInfo): Promise<CreditCardSubmitResult> => {
+    try {
+      await changePaymentMethod(info);
+      done();
+      return { status: "done" };
+    } catch (err) {
+      const result = cardSubmitResultOf(err, { currentPlan: "", savedCard: info.useSavedCard === true });
+      // Recusa aqui não muda plano nenhum: só a mensagem da recusa
+      return result.status === "refused" ? { ...result, detail: undefined } : result;
+    }
+  };
+
+  const picker = (
+    <div className="flex flex-col gap-3">
+      <PaymentMethodPicker
+        value={value}
+        onChange={(next) => {
+          setFormError(null);
+          setValue(next);
+        }}
+        label={t("pagamento:method.title")}
+        methods={methods}
+        renewal
+        disabled={busy}
+        unavailable={paymentOff}
+        showFooter={false}
+      />
+      {!showCard && !paymentOff && <p className="text-caption text-muted">{t("pagamento:method.hint")}</p>}
+      {formError && (
+        <Notice variant="danger" role="alert">
+          {formError}
+        </Notice>
+      )}
+    </div>
+  );
+
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-separator pt-3">
       <p className="flex items-center gap-1.5 text-body-sm text-text">
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted" />
         <span>
-          <Trans
-            i18nKey="pagamento:method.renewalBy"
-            values={{ method: t(`pagamento:methods.${method}`) }}
-            components={{ strong: <strong className="font-bold" /> }}
-          />
+          {method === "creditCard" && card ? (
+            <>
+              {t("pagamento:method.renewalOn")}{" "}
+              <strong className="font-bold">
+                {t("pagamento:method.cardWord")} <CardName card={card} />
+              </strong>
+            </>
+          ) : (
+            <Trans
+              i18nKey="pagamento:method.renewalBy"
+              values={{ method: t(`pagamento:methods.${method}`) }}
+              components={{ strong: <strong className="font-bold" /> }}
+            />
+          )}
         </span>
       </p>
       <Button
         variant="secondary"
         size="sm"
         aria-label={t("pagamento:method.changeLabel")}
-        aria-disabled={offline || undefined}
-        aria-describedby={offline ? "meio-renovacao-offline" : undefined}
+        aria-disabled={offline || unavailable || undefined}
+        aria-describedby={[offline ? "meio-renovacao-offline" : null, disabledReasonId].filter(Boolean).join(" ") || undefined}
         icon={<Pencil aria-hidden="true" className="size-4" />}
         onClick={() => {
-          if (offline) return;
-          setValue(method);
+          if (offline || unavailable) return;
+          setValue(methods && !methods.includes(method) ? (methods[0] ?? method) : method);
           setFormError(null);
           setOpen(true);
         }}
@@ -377,36 +483,67 @@ export const RenewalMethod = ({ method, offline }: { method: PaymentMethod; offl
           {t("comum:availableOnline")}
         </p>
       )}
-      <Modal open={open} onOpenChange={(next) => (!saving || next ? setOpen(next) : undefined)}>
-        <ModalContent aria-describedby={undefined}>
+      <Modal open={open} onOpenChange={(next) => (!busy || next ? setOpen(next) : undefined)}>
+        <ModalContent
+          size={showCard ? "lg" : "md"}
+          closeDisabled={busy}
+          aria-describedby={undefined}
+          onEscapeKeyDown={(event) => {
+            if (busy) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (busy) event.preventDefault();
+          }}
+        >
           <ModalHeader>
             <ModalTitle>{t("pagamento:method.title")}</ModalTitle>
           </ModalHeader>
-          <div className="flex flex-col gap-3">
-            <PaymentMethodPicker
-              value={value}
-              onChange={setValue}
-              label={t("pagamento:method.title")}
-              disabled={saving}
-              showFooter={false}
+          {showCard ? (
+            <CardCheckout
+              label={t("pagamento:card.renewalFormLabel")}
+              header={picker}
+              holderDefaults={{
+                name: profile?.name ?? "",
+                email: profile?.email ?? user?.email ?? "",
+                documentMasked: profile?.cpfCnpjMasked ?? null,
+              }}
+              savedCard={overview.savedCard}
+              savedCardEnabled={overview.payments.savedCardEnabled}
+              onSavedCardUnavailable={() => void loadOverview()}
+              onSubmit={saveCard}
+              onBusyChange={setCardBusy}
+              footer={({ busy: formBusy, submit }) => (
+                <ModalFooter className="mt-2">
+                  <ModalClose asChild>
+                    <Button variant="tertiary" disabled={formBusy}>
+                      {t("comum:cancel")}
+                    </Button>
+                  </ModalClose>
+                  {submit}
+                </ModalFooter>
+              )}
             />
-            <p className="text-caption text-muted">{t("pagamento:method.hint")}</p>
-            {formError && (
-              <Notice variant="danger" role="alert">
-                {formError}
-              </Notice>
-            )}
-          </div>
-          <ModalFooter>
-            <ModalClose asChild>
-              <Button variant="tertiary" disabled={saving}>
-                {t("comum:cancel")}
-              </Button>
-            </ModalClose>
-            <Button loading={saving} loadingText={t("comum:saving")} onClick={() => void save()}>
-              {t("pagamento:method.save")}
-            </Button>
-          </ModalFooter>
+          ) : (
+            <>
+              {picker}
+              <ModalFooter>
+                <ModalClose asChild>
+                  <Button variant="tertiary" disabled={saving}>
+                    {t("comum:cancel")}
+                  </Button>
+                </ModalClose>
+                <Button
+                  loading={saving}
+                  loadingText={t("comum:saving")}
+                  aria-disabled={paymentOff || undefined}
+                  aria-describedby={paymentOff ? METHOD_UNAVAILABLE_NOTICE_ID : undefined}
+                  onClick={() => void save()}
+                >
+                  {t("pagamento:method.save")}
+                </Button>
+              </ModalFooter>
+            </>
+          )}
         </ModalContent>
       </Modal>
     </div>

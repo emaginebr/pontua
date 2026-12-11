@@ -48,8 +48,9 @@ falta e sem imprimir valores.
 |---|---|---|---|---|
 | `PONTUA_CONNECTION_STRING` | secret (repositório; ou environment `production`) | **obrigatório** | chave `ConnectionStrings__PontuaContext` de `pontua-api-secrets` (PostgreSQL ≥ 15) | — (montada no `docker-compose.yml` a partir de `POSTGRES_*`) |
 | `PONTUA_JWT_SECRET` | secret (repositório; ou environment `production`) | **obrigatório**, ≥ 32 bytes | chave `Jwt__Secret` de `pontua-api-secrets` | `PONTUA_JWT_SECRET` (obrigatório) |
-| `PONTUA_ASAAS_API_KEY` | secret (recomendado: environment `production`) | **obrigatório**; prefixo conforme `Asaas__Environment` do ConfigMap (Sandbox `$aact_hmlg_`, Production `$aact_prod_`) | chave `Asaas__ApiKey` de `pontua-api-secrets` | `PONTUA_ASAAS_API_KEY` (opcional; vazio + `PAYMENT_PROVIDER=simulated`) |
-| `PONTUA_ASAAS_WEBHOOK_TOKEN` | secret (recomendado: environment `production`) | **obrigatório** | chave `Asaas__WebhookToken` de `pontua-api-secrets` | `PONTUA_ASAAS_WEBHOOK_TOKEN` (opcional) |
+| `PONTUA_PAYMENT_API_KEY` | secret do environment `production` | opcional — sem ele a API sobe com o pagamento **desligado**; se existir, prefixo conforme `Asaas__Environment` do ConfigMap (Sandbox `$aact_hmlg_`, Production `$aact_prod_`) | chave `Asaas__ApiKey` de `pontua-api-secrets` (só se existir) | `PONTUA_HOMOLOG_PAYMENT_API_KEY` (opcional; vazio = pagamento desligado) |
+| `PONTUA_PAYMENT_WEBHOOK_TOKEN` | secret do environment `production` | **obrigatório se** `PONTUA_PAYMENT_API_KEY` existir | chave `Asaas__WebhookToken` de `pontua-api-secrets` (só se existir) | `PONTUA_HOMOLOG_PAYMENT_WEBHOOK_TOKEN` |
+| `PONTUA_SECRET_ENCRYPTION_KEY` | secret do environment `production` | opcional — habilita o cartão salvo; se existir, 32 bytes em base64 (`openssl rand -base64 32`) | chave `Security__SecretEncryptionKey` de `pontua-api-secrets` (só se existir) | `PONTUA_HOMOLOG_SECRET_ENCRYPTION_KEY` (valor **diferente** do de produção) |
 | `PONTUA_MAILERSEND_API_TOKEN` | secret (recomendado: environment `production`) | **obrigatório** quando `Email__Provider` do ConfigMap é `mailersend` (opcional com `log`) | chave `MailerSend__ApiToken` de `pontua-api-secrets` | `PONTUA_MAILERSEND_API_TOKEN` (opcional; vazio + `EMAIL_PROVIDER=log`) |
 | `PONTUA_GOOGLE_CLIENT_ID` | **variable** (repositório ou environment `production`) | opcional | chave `Google__ClientId` de `pontua-api-secrets` e build arg `VITE_GOOGLE_CLIENT_ID` do PWA. Vazia: login com Google desabilitado (`POST /api/auth/google` → 404) e botão oculto; o deploy não falha | `PONTUA_GOOGLE_CLIENT_ID` (API e build arg do frontend) |
 | `KUBECONFIG` | secret do environment `production` | obrigatório (infra da pipeline) | — (kubeconfig da ServiceAccount `pontua-deployer`, gerado no bootstrap) | — |
@@ -60,65 +61,82 @@ GitHub, e o par `Chave__DoNet:PONTUA_*` nos passos **Validar secrets** (se obrig
 **Secrets do cluster** de `.github/workflows/deploy-prod.yml`.
 
 Configuração não secreta (ConfigMap `pontua-api-env`): `ASPNETCORE_ENVIRONMENT=Production`,
-`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, `Payment__Provider=asaas`, `Asaas__Environment=Sandbox`,
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, `Payment__Provider=asaas`, `Asaas__Environment=Production`,
 `Email__Provider=mailersend`, `MailerSend__FromEmail=noreply@pontua.site` (a confirmar),
 `MailerSend__FromName=Pontua` e `Database__MigrateOnStartup=true` — com 1 réplica as
 migrations rodam no startup do pod (a `startupProbe` dá até 5 min). Antes de aumentar as réplicas,
 mover as migrations para um `Job`. Domínio, CORS (`https://pontua.site`) e URL dos convites ficam em
 `backend/Pontua.API/appsettings.Production.json`.
 
-## Asaas (secrets `PONTUA_ASAAS_API_KEY` e `PONTUA_ASAAS_WEBHOOK_TOKEN`)
+## Pagamento (secrets `PONTUA_PAYMENT_API_KEY`, `PONTUA_PAYMENT_WEBHOOK_TOKEN` e `PONTUA_SECRET_ENCRYPTION_KEY`)
 
-> **Atenção — pré-requisito do deploy da 005 (pagamento Asaas).** Com `Payment__Provider=asaas`, a
-> API em Production **não sobe** sem `Asaas__ApiKey` e `Asaas__WebhookToken` válidos: a validação
-> é intencional (FR-020) e derruba o startup em vez de rodar sem pagamento. Também falha se a chave
-> não bater com `Asaas__Environment` (chave `$aact_hmlg_…` com `Production`, ou `$aact_prod_…` com
-> `Sandbox`). Por isso os dois secrets **precisam estar no GitHub antes** do primeiro deploy da 005;
-> sem eles (ou com a chave de outro ambiente) o passo **Validar secrets** falha antes de tocar no
-> cluster, e a versão anterior segue no ar.
+Os três são **opcionais** e cada um só entra no Secret `pontua-api-secrets` se existir no GitHub.
+Com `Payment__Provider=asaas` e sem `PONTUA_PAYMENT_API_KEY`, a API sobe com o pagamento
+**desligado** (ações que cobram respondem `503 payment_unavailable`; ponto, leitura e downgrade
+agendado seguem). Se a chave existir, o passo **Validar secrets** falha antes de tocar no cluster
+(a versão anterior segue no ar) quando:
 
-| Secret no GitHub | Chave no cluster | Valor |
+- o prefixo da chave não bate com `Asaas__Environment` do ConfigMap (`$aact_hmlg_…` com `Sandbox`,
+  `$aact_prod_…` com `Production`) — a API também recusaria subir;
+- falta `PONTUA_PAYMENT_WEBHOOK_TOKEN`;
+- `PONTUA_SECRET_ENCRYPTION_KEY` existe mas não é 32 bytes em base64.
+
+As mensagens citam só o nome do secret, nunca o valor.
+
+| Secret no GitHub (environment `production`) | Chave no cluster | Valor |
 |---|---|---|
-| `PONTUA_ASAAS_API_KEY` | `Asaas__ApiKey` | chave de API da conta Asaas do ambiente configurado em `Asaas__Environment` (Sandbox: começa com `$aact_hmlg_`; Produção: `$aact_prod_`) |
-| `PONTUA_ASAAS_WEBHOOK_TOKEN` | `Asaas__WebhookToken` | token de autenticação do webhook (ex.: `openssl rand -hex 32`); o **mesmo** valor vai no campo *Token de autenticação* do webhook no painel do Asaas, que o envia no header `asaas-access-token` |
+| `PONTUA_PAYMENT_API_KEY` | `Asaas__ApiKey` | chave de API da conta do provedor no ambiente configurado em `Asaas__Environment` (Sandbox: começa com `$aact_hmlg_`; Produção: `$aact_prod_`) |
+| `PONTUA_PAYMENT_WEBHOOK_TOKEN` | `Asaas__WebhookToken` | token de autenticação do aviso de pagamento (`openssl rand -hex 32`); o **mesmo** valor vai no campo *Token de autenticação* do webhook no painel do provedor, que o envia no header `asaas-access-token` |
+| `PONTUA_SECRET_ENCRYPTION_KEY` | `Security__SecretEncryptionKey` | chave AES de 32 bytes em base64 (`openssl rand -base64 32`) que cifra o token do cartão salvo. **Sem ela, o cartão salvo fica desabilitado**. Trocá-la torna ilegíveis os cartões já salvos (os clientes precisam salvar de novo) |
 
-A pipeline grava as duas chaves no Secret `pontua-api-secrets` junto com as demais, a cada deploy.
+> **Migração da 008.** Os nomes antigos `PONTUA_ASAAS_API_KEY` e `PONTUA_ASAAS_WEBHOOK_TOKEN`
+> **não são mais lidos**. A pipeline recria `pontua-api-secrets` a cada deploy só com o que existe
+> no GitHub: se o primeiro deploy da 008 rodar sem os secrets novos, as chaves `Asaas__*` saem do
+> cluster e o pagamento em produção fica desligado. Cadastre os secrets novos **antes** desse
+> deploy (mesmos valores dos antigos para chave e token) e apague os antigos só depois do primeiro
+> deploy verde. O mesmo vale para um rollback para uma ref anterior à 008: aquela API exige
+> `Asaas__ApiKey`/`Asaas__WebhookToken`, que agora vêm dos secrets `PONTUA_PAYMENT_*`.
 
 **Cadastrar** (na raiz do repositório, com o `gh` autenticado; o `gh` lê o valor da entrada
 padrão — sem eco no terminal e sem ficar no histórico do shell; mantenha as aspas, a chave começa
-com `$`):
+com `$`). Criar ou trocar estes secrets exige a autorização do responsável pela conta de pagamento:
 
 ```bash
-read -rs PONTUA_ASAAS_API_KEY && echo          # cole a chave de API do Asaas e tecle Enter
-printf '%s' "$PONTUA_ASAAS_API_KEY" | gh secret set PONTUA_ASAAS_API_KEY --env production
-unset PONTUA_ASAAS_API_KEY
+read -rs PONTUA_PAYMENT_API_KEY && echo          # cole a chave de API e tecle Enter
+printf '%s' "$PONTUA_PAYMENT_API_KEY" | gh secret set PONTUA_PAYMENT_API_KEY --env production
+unset PONTUA_PAYMENT_API_KEY
 
-openssl rand -hex 32                    # gera o token do webhook; copie-o para o painel do Asaas
-read -rs PONTUA_ASAAS_WEBHOOK_TOKEN && echo    # cole o mesmo token e tecle Enter
-printf '%s' "$PONTUA_ASAAS_WEBHOOK_TOKEN" | gh secret set PONTUA_ASAAS_WEBHOOK_TOKEN --env production
-unset PONTUA_ASAAS_WEBHOOK_TOKEN
+openssl rand -hex 32                             # gera o token do webhook; copie-o para o painel
+read -rs PONTUA_PAYMENT_WEBHOOK_TOKEN && echo    # cole o mesmo token e tecle Enter
+printf '%s' "$PONTUA_PAYMENT_WEBHOOK_TOKEN" | gh secret set PONTUA_PAYMENT_WEBHOOK_TOKEN --env production
+unset PONTUA_PAYMENT_WEBHOOK_TOKEN
 
-gh secret list --env production         # mostra só nomes e datas
+printf '%s' "$(openssl rand -base64 32)" | gh secret set PONTUA_SECRET_ENCRYPTION_KEY --env production   # gera e grava sem exibir
+
+gh secret list --env production                  # mostra só nomes e datas
 ```
 
-(Sem `--env production` o secret vai para o nível do repositório, que a pipeline também lê.)
-
-**Webhook no painel do Asaas** (Integrações → Webhooks, na conta do ambiente da chave): URL
-`https://pontua.site/api/webhooks/asaas`, *Token de autenticação* = o mesmo valor de
-`PONTUA_ASAAS_WEBHOOK_TOKEN`, eventos de cobrança e de assinatura. Depois do deploy, conferir no
-painel que as entregas respondem 200.
+**Webhook no painel do provedor** (Integrações → Webhooks, na conta do ambiente da chave), **em
+cada ambiente** (Sandbox e Produção): o endereço do aviso de pagamento passou a ser
+`https://pontua.site/api/webhooks/payments` (o antigo `/api/webhooks/asaas` deixou de existir na
+008 — recadastre a URL), *Token de autenticação* = o mesmo valor de `PONTUA_PAYMENT_WEBHOOK_TOKEN`,
+API v3, eventos de cobrança e de assinatura, fila ativa. Depois do deploy, conferir no painel que as
+entregas respondem 200 (um aviso sem o header deve responder 401). Entre o deploy e o recadastro,
+avisos para a URL antiga falham; o provedor os reenvia e a reconciliação cobre o intervalo.
 
 - **Rotação** (chave ou token): atualizar o secret no GitHub com o mesmo bloco acima e rodar
   **Deploy Production** (pode ser com a ref atual e `skip_tests=true`). O deploy recria
   `pontua-api-secrets`, e o rollout sobe pods novos com os valores novos. Ao trocar o token,
-  atualizar também o painel do Asaas — entre a troca no painel e o fim do deploy, entregas podem
-  ser recusadas com 401; o Asaas as reenvia e a reconciliação cobre o intervalo.
-- **Sandbox → Produção**: no mesmo deploy, trocar `PONTUA_ASAAS_API_KEY` no GitHub pela chave
-  `$aact_prod_…` **e** `Asaas__Environment` para `"Production"` em `pontua/api-configmap.yaml`
-  (via PR). Cadastrar o webhook na conta de produção (com o token de `PONTUA_ASAAS_WEBHOOK_TOKEN`,
-  ou um novo). Com chave e ambiente divergentes o passo **Validar secrets** falha antes do apply.
-- Nunca colocar os valores em arquivo versionado; o job `manifests` da pipeline barra chaves do
-  Asaas em `deploy/k8s/`.
+  atualizar também o painel — entre a troca no painel e o fim do deploy, entregas podem ser
+  recusadas com 401; o provedor as reenvia e a reconciliação cobre o intervalo.
+  `PONTUA_SECRET_ENCRYPTION_KEY` **não** se rotaciona sem perder os cartões salvos.
+- **Sandbox ↔ Produção**: no mesmo deploy, trocar `PONTUA_PAYMENT_API_KEY` no GitHub pela chave do
+  outro ambiente **e** `Asaas__Environment` em `pontua/api-configmap.yaml` (via PR). Cadastrar o
+  webhook (`/api/webhooks/payments`) na conta do ambiente novo. Com chave e ambiente divergentes o
+  passo **Validar secrets** falha antes do apply.
+- **Desligar o pagamento**: remover `PONTUA_PAYMENT_API_KEY` (e o token) do GitHub e rodar o deploy.
+- Nunca colocar os valores em arquivo versionado; o job `manifests` da pipeline barra chaves de API
+  de pagamento em `deploy/k8s/`.
 
 ## MailerSend (secret `PONTUA_MAILERSEND_API_TOKEN`)
 
@@ -176,8 +194,8 @@ nunca vai para o GitHub nem para o repositório.
    rm -f "$TMP/pontua-deployer.kubeconfig"
    ```
 
-   Cadastrar também os demais secrets no GitHub (seção [Secrets](#secrets)), inclusive os do
-   Asaas (seção [Asaas](#asaas-secrets-pontua_asaas_api_key-e-pontua_asaas_webhook_token)) e o
+   Cadastrar também os demais secrets no GitHub (seção [Secrets](#secrets)), inclusive os de
+   pagamento, se for ligar o pagamento (seção [Pagamento](#pagamento-secrets-pontua_payment_api_key-pontua_payment_webhook_token-e-pontua_secret_encryption_key)) e o
    da MailerSend (seção [MailerSend](#mailersend-secret-pontua_mailersend_api_token)).
 
 ## Deploy
@@ -242,5 +260,5 @@ proxies de outros servidores e remover do GitHub os secrets do deploy antigo (ex
 | Logs | `kubectl -n pontua logs deploy/pontua-api --tail=200 -f` |
 | Status | `kubectl -n pontua get deploy,pods,ingress -o wide` / `kubectl -n pontua describe pod <pod>` |
 | Túnel | `kubectl -n cloudflared logs deploy/cloudflared --tail=50` (erro 1033 na Cloudflare = túnel sem conector) |
-| Rotacionar chave/token do Asaas, token da MailerSend (ou outro secret `PONTUA_*`) | atualizar o secret no GitHub (`gh secret set … --env production`, seções Asaas/MailerSend) e rodar Deploy Production (ref atual, `skip_tests=true`) |
+| Rotacionar chave/token de pagamento, token da MailerSend (ou outro secret `PONTUA_*`) | atualizar o secret no GitHub (`gh secret set … --env production`, seções Pagamento/MailerSend) e rodar Deploy Production (ref atual, `skip_tests=true`) |
 | Rotacionar a credencial da pipeline | apagar o Secret `pontua-deployer-token`, reaplicar `bootstrap/deployer-rbac.yaml`, gerar outro kubeconfig e atualizar o secret `KUBECONFIG` |

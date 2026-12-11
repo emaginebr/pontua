@@ -41,6 +41,8 @@ public class CompanyBlockFilterTests
         "PUT api/companies/{companyId:long}/plan/payment-method",
         "PUT api/companies/{companyId:long}/billing-profile",
         "POST api/companies/{companyId:long}/payments/{paymentId:long}/cancel",
+        "POST api/companies/{companyId:long}/payments/{paymentId:long}/pay", // 008: pagar a renovação desbloqueia
+        "DELETE api/companies/{companyId:long}/saved-card", // 008 (R-10): remover o cartão salvo no bloqueio
         "POST api/companies/{companyId:long}/punches/offline"
     };
 

@@ -5,11 +5,14 @@ import { useCompany } from "../hooks/useCompany";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { planService } from "../Services/planService";
 import type {
+  BillingPeriod,
   PaymentMethodInsertInfo,
   PlanChangeInfo,
   PlanChangeInsertInfo,
   PlanChangeResult,
+  PlanCode,
   PlanOverview,
+  PlanPreviewInfo,
 } from "../types/plan";
 
 export interface PlanContextType {
@@ -38,6 +41,12 @@ export interface PlanContextType {
   refreshAfterPayment: () => Promise<void>;
   /** Troca o meio das renovações (005); depois recarrega o `overview`. Erros são relançados */
   changePaymentMethod: (data: PaymentMethodInsertInfo) => Promise<void>;
+  /**
+   * Cotação da troca (008, `GET plan/preview`; só o responsável): preço cheio, crédito
+   * proporcional, total agora e próxima cobrança. Não fica no estado (cada passo de resumo busca a
+   * sua). Erros são relançados
+   */
+  getPreview: (plan: PlanCode, billingPeriod: BillingPeriod) => Promise<PlanPreviewInfo>;
   loadHistory: () => Promise<void>;
   clearError: () => void;
 }
@@ -164,10 +173,17 @@ export const PlanProvider = ({ children }: { children: ReactNode }) => {
     [requireCompany, loadOverview],
   );
 
+  const getPreview = useCallback(
+    async (plan: PlanCode, billingPeriod: BillingPeriod): Promise<PlanPreviewInfo> =>
+      planService.preview(requireCompany(), plan, billingPeriod),
+    [requireCompany],
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<PlanContextType>(
     () => ({
+      getPreview,
       overview,
       loading,
       error,
@@ -184,6 +200,7 @@ export const PlanProvider = ({ children }: { children: ReactNode }) => {
       clearError,
     }),
     [
+      getPreview,
       overview,
       loading,
       error,

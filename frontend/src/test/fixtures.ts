@@ -1,6 +1,7 @@
 /** Dados de exemplo para os testes das telas de histórico, aprovações e membros. */
 import type { PendingPanelDay, PendingPanelMember } from "../types/approval";
-import type { PaymentDetailInfo, PaymentInfo } from "../types/payment";
+import type { PaymentDetailInfo, PaymentInfo, PaymentsCapabilityInfo, SavedCardInfo } from "../types/payment";
+import type { PlanPreviewInfo } from "../types/plan";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import type { HoursSummary } from "../types/summary";
 import { addDays, todayInZone } from "../utils/dateTime";
@@ -66,25 +67,39 @@ export const panelMember = (overrides: Partial<PendingPanelMember> = {}): Pendin
 
 export const panelDay = (members: PendingPanelMember[], date: string = YESTERDAY): PendingPanelDay => ({ date, members });
 
-/** Cobrança de troca (feature 005): Empresa mensal por PIX, aguardando pagamento. */
-export const paymentInfo = (overrides: Partial<PaymentInfo> = {}): PaymentInfo => ({
-  paymentId: 41,
-  kind: "change",
-  plan: "business",
-  billingPeriod: "monthly",
-  amountCents: 9990,
-  method: "pix",
-  status: "pending",
-  dueDate: "2026-12-04",
-  confirmedAt: null,
-  periodStart: null,
-  periodEnd: null,
-  invoiceUrl: "https://sandbox.asaas.com/i/abc123",
-  failureReason: null,
-  ...overrides,
-});
+/**
+ * Cobrança de troca (feature 005/008): Empresa mensal por PIX, aguardando pagamento. Sem URL
+ * externa (008): o PDF do boleto sai pela rota da própria API.
+ */
+export const paymentInfo = (overrides: Partial<PaymentInfo> = {}): PaymentInfo => {
+  const amountCents = overrides.amountCents ?? 9990;
+  const status = overrides.status ?? "pending";
+  const payable = status === "pending" || status === "overdue";
+  return {
+    paymentId: 41,
+    kind: "change",
+    plan: "business",
+    billingPeriod: "monthly",
+    listAmountCents: amountCents,
+    prorationCreditCents: 0,
+    amountCents,
+    method: "pix",
+    card: null,
+    paidWithSavedCard: false,
+    status,
+    dueDate: "2026-12-04",
+    confirmedAt: null,
+    periodStart: null,
+    periodEnd: null,
+    failureReason: null,
+    canPay: payable,
+    canCancel: payable && (overrides.kind ?? "change") !== "renewal",
+    ...overrides,
+  };
+};
 
 export const PIX_PAYLOAD = "00020126580014br.gov.bcb.pix0136a3f1c2d4-7e8b-4c19-9a0f-2b6d5e8c1f475204000053039865406099.90";
+export const BOLETO_LINE = "23793.38128 60082.677132 47000.063306 1 12340000009990";
 
 /** Cobrança com as instruções do meio (PIX ou boleto). */
 export const paymentDetail = (overrides: Partial<PaymentDetailInfo> = {}): PaymentDetailInfo => {
@@ -93,12 +108,47 @@ export const paymentDetail = (overrides: Partial<PaymentDetailInfo> = {}): Payme
     ...base,
     pix:
       base.method === "pix"
-        ? { payload: PIX_PAYLOAD, qrCodeImage: "data:image/png;base64,iVBORw0KGgo=", expiresAt: "2026-12-04T23:59:59" }
+        ? { copyPaste: PIX_PAYLOAD, qrCodeImage: "data:image/png;base64,iVBORw0KGgo=", expiresAt: "2026-12-04T23:59:59" }
         : null,
     boleto:
       base.method === "boleto"
-        ? { identificationField: "23793.38128 60082.677132 47000.063306 1 12340000009990", bankSlipUrl: "https://sandbox.asaas.com/b/pdf/abc" }
+        ? { digitableLine: BOLETO_LINE, pdfUrl: `/api/companies/3/payments/${base.paymentId}/boleto.pdf` }
         : null,
     ...overrides,
   };
 };
+
+/** Capacidades de pagamento com tudo ligado (`PlanOverview.payments`, 008). */
+export const paymentsCapability = (overrides: Partial<PaymentsCapabilityInfo> = {}): PaymentsCapabilityInfo => ({
+  enabled: true,
+  methods: ["pix", "boleto", "creditCard"],
+  savedCardEnabled: true,
+  minimumChargeCents: 500,
+  ...overrides,
+});
+
+/** Prévia da troca (`GET plan/preview`, 008): Empresa mensal sem crédito proporcional. */
+export const planPreview = (overrides: Partial<PlanPreviewInfo> = {}): PlanPreviewInfo => ({
+  changeKind: "contract",
+  listAmountCents: 9990,
+  prorationCreditCents: 0,
+  prorationDays: 0,
+  totalAmountCents: 9990,
+  minimumApplied: false,
+  effectiveAt: "on_payment",
+  effectiveDate: null,
+  nextChargeAmountCents: 9990,
+  nextChargeDate: "2027-01-10",
+  ...overrides,
+});
+
+/** Rota da prévia para o `mockFetch` (empresa 3). */
+export const PREVIEW_URL = "/api/companies/3/plan/preview";
+
+/** Cartão salvo da empresa (008). */
+export const savedCard = (overrides: Partial<SavedCardInfo> = {}): SavedCardInfo => ({
+  brand: "VISA",
+  last4: "4242",
+  savedAt: "2026-12-10",
+  ...overrides,
+});

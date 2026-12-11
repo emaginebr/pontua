@@ -25,6 +25,8 @@ public class AsaasAppServiceTests
         var factory = new Mock<IHttpClientFactory>();
         factory.Setup(f => f.CreateClient(AsaasAppService.HTTP_CLIENT_NAME))
             .Returns(() => new HttpClient(_handler, disposeHandler: false) { BaseAddress = new Uri(settings.ResolveApiUrl()) });
+        factory.Setup(f => f.CreateClient(AsaasAppService.DOWNLOAD_HTTP_CLIENT_NAME))
+            .Returns(() => new HttpClient(_handler, disposeHandler: false));
         return new AsaasAppService(factory.Object, Options.Create(settings), _logger);
     }
 
@@ -78,34 +80,6 @@ public class AsaasAppServiceTests
     }
 
     [Fact]
-    public async Task CreateSubscriptionAsync_ShouldSendCallbackInCamelCase_WhenPresent()
-    {
-        _handler.Respond(HttpStatusCode.OK, """{ "id": "sub_1", "status": "ACTIVE" }""");
-
-        await CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest
-        {
-            Customer = "cus_1", BillingType = AsaasBillingType.CREDIT_CARD, Value = 39.90m, NextDueDate = "2026-12-03",
-            Callback = new AsaasCallbackInfo { SuccessUrl = "https://pontua.site/pagamento/retorno", AutoRedirect = true }
-        });
-
-        using var json = JsonDocument.Parse(_handler.Requests.Single().Body!);
-        var callback = json.RootElement.GetProperty("callback");
-        callback.GetProperty("successUrl").GetString().Should().Be("https://pontua.site/pagamento/retorno");
-        callback.GetProperty("autoRedirect").GetBoolean().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task CreateSubscriptionAsync_ShouldOmitCallback_WhenNull()
-    {
-        _handler.Respond(HttpStatusCode.OK, """{ "id": "sub_1", "status": "ACTIVE" }""");
-
-        await CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest { Customer = "cus_1", Value = 39.90m, NextDueDate = "2026-12-03" });
-
-        using var json = JsonDocument.Parse(_handler.Requests.Single().Body!);
-        json.RootElement.TryGetProperty("callback", out _).Should().BeFalse("nulos são omitidos");
-    }
-
-    [Fact]
     public async Task ListSubscriptionPaymentsAsync_ShouldReadTheDataList()
     {
         _handler.Respond(HttpStatusCode.OK, """{ "hasMore": false, "totalCount": 1, "data": [ { "id": "pay_1", "status": "PENDING", "value": 39.9 } ] }""");
@@ -117,7 +91,7 @@ public class AsaasAppServiceTests
     }
 
     [Fact]
-    public async Task BadRequest_ShouldBecomeAsaasExceptionWithCodesAndDescription_WithoutLoggingTheDescription()
+    public async Task BadRequest_ShouldBecomeAsaasExceptionWithCodes_WithoutTheProviderDescription()
     {
         _handler.Respond(HttpStatusCode.BadRequest,
             $$"""{ "errors": [ { "code": "invalid_cpfCnpj", "description": "O CPF {{CPF}} informado é inválido." } ] }""");
@@ -127,7 +101,8 @@ public class AsaasAppServiceTests
         var error = (await act.Should().ThrowAsync<AsaasException>()).Which;
         error.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         error.ErrorCodes.Should().Equal("invalid_cpfCnpj");
-        error.Description.Should().Contain("inválido");
+        error.Message.Should().NotContain("informado").And.NotContain(CPF, "a descrição do provedor não vira mensagem (FR-016)");
+        error.IsCardRefusal.Should().BeFalse();
         error.IsTransient.Should().BeFalse();
         _logger.All.Should().Contain("invalid_cpfCnpj").And.NotContain(CPF).And.NotContain(API_KEY);
     }
@@ -209,5 +184,202 @@ public class AsaasAppServiceTests
 
         await act.Should().ThrowAsync<AsaasException>();
         _logger.All.Should().Contain("customers").And.NotContain(CPF);
+    }
+
+    // ---------- 008: cartão no próprio Pontua ----------
+
+    private const string CARD_NUMBER = "5162306219378829";
+    private const string CCV = "318";
+    private const string TOKEN = "76496073-536f-4835-80db-c45d00f33695";
+
+    private static AsaasCreditCardInfo Card() => new()
+    {
+        HolderName = "MARIA S SOUZA", Number = CARD_NUMBER, ExpiryMonth = "05", ExpiryYear = "2030", Ccv = CCV
+    };
+
+    private static AsaasCreditCardHolderInfo Holder() => new()
+    {
+        Name = "Maria", Email = "m@p.com", CpfCnpj = CPF, PostalCode = "01310100", AddressNumber = "100", Phone = "11987654321"
+    };
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_ShouldSendCreditCardHolderAndRemoteIp_WithoutLoggingThem()
+    {
+        _handler.Respond(HttpStatusCode.OK, """{ "id": "sub_1", "status": "ACTIVE" }""");
+
+        await CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest
+        {
+            Customer = "cus_1", BillingType = AsaasBillingType.CREDIT_CARD, Value = 39.90m, NextDueDate = "2026-12-10",
+            CreditCard = Card(), CreditCardHolderInfo = Holder(), RemoteIp = "200.1.2.3"
+        });
+
+        using var json = JsonDocument.Parse(_handler.Requests.Single().Body!);
+        json.RootElement.GetProperty("creditCard").GetProperty("number").GetString().Should().Be(CARD_NUMBER);
+        json.RootElement.GetProperty("creditCard").GetProperty("ccv").GetString().Should().Be(CCV);
+        json.RootElement.GetProperty("creditCardHolderInfo").GetProperty("postalCode").GetString().Should().Be("01310100");
+        json.RootElement.GetProperty("remoteIp").GetString().Should().Be("200.1.2.3");
+        json.RootElement.TryGetProperty("callback", out _).Should().BeFalse("sem fatura hospedada nem retorno");
+        _logger.All.Should().NotContain(CARD_NUMBER).And.NotContain(CCV).And.NotContain(CPF);
+    }
+
+    [Fact]
+    public async Task CreateSubscriptionAsync_WithCardButNoRemoteIp_ShouldThrowWithoutCallingTheHandler()
+    {
+        var act = () => CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest
+        {
+            Customer = "cus_1", BillingType = AsaasBillingType.CREDIT_CARD, CreditCardToken = TOKEN
+        });
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        _handler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CardBadRequest_ShouldBeACardRefusal_OnlyWithInvalidCreditCard()
+    {
+        _handler.Respond(HttpStatusCode.BadRequest,
+            """{ "errors": [ { "code": "invalid_creditCard", "description": "Transação não autorizada." } ] }""");
+
+        var act = () => CreateSut().CreateSubscriptionAsync(new AsaasSubscriptionRequest
+        {
+            Customer = "cus_1", BillingType = AsaasBillingType.CREDIT_CARD, CreditCard = Card(), CreditCardHolderInfo = Holder(),
+            RemoteIp = "1.1.1.1"
+        });
+
+        var error = (await act.Should().ThrowAsync<AsaasException>()).Which;
+        error.IsCardRefusal.Should().BeTrue();
+        error.Message.Should().NotContain("Transação");
+        _logger.All.Should().NotContain(CARD_NUMBER).And.NotContain(CCV).And.NotContain("Transação");
+    }
+
+    [Fact]
+    public async Task TokenizeCreditCardAsync_ShouldPostToTheTokenizeEndpoint_AndNeverLogTheToken()
+    {
+        _handler.Respond(HttpStatusCode.OK,
+            $$"""{ "creditCardNumber": "8829", "creditCardBrand": "MASTERCARD", "creditCardToken": "{{TOKEN}}" }""");
+
+        var result = await CreateSut().TokenizeCreditCardAsync(new AsaasTokenizeCardRequest
+        {
+            Customer = "cus_1", CreditCard = Card(), CreditCardHolderInfo = Holder(), RemoteIp = "200.1.2.3"
+        });
+
+        result.CreditCardToken.Should().Be(TOKEN);
+        result.ToString().Should().Be("***");
+        var request = _handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Post);
+        request.Uri.AbsolutePath.Should().Be("/v3/creditCard/tokenizeCreditCard");
+        request.Body.Should().Contain("\"remoteIp\":\"200.1.2.3\"").And.Contain("\"customer\":\"cus_1\"");
+        _logger.All.Should().NotContain(TOKEN).And.NotContain(CARD_NUMBER).And.NotContain(CCV);
+    }
+
+    [Fact]
+    public async Task TokenizeCreditCardAsync_WithoutRemoteIp_ShouldThrowWithoutCallingTheHandler()
+    {
+        var act = () => CreateSut().TokenizeCreditCardAsync(new AsaasTokenizeCardRequest { Customer = "cus_1", CreditCard = Card() });
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        _handler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task PayWithCreditCardAsync_ShouldPostTheTokenToTheExistingPayment()
+    {
+        _handler.Respond(HttpStatusCode.OK, """{ "id": "pay_9", "status": "CONFIRMED", "value": 39.9 }""");
+
+        var payment = await CreateSut().PayWithCreditCardAsync("pay_9", new AsaasCreditCardPaymentRequest
+        {
+            CreditCardToken = TOKEN, RemoteIp = "1.1.1.1"
+        });
+
+        payment.Status.Should().Be("CONFIRMED");
+        var request = _handler.Requests.Single();
+        request.Uri.AbsolutePath.Should().Be("/v3/payments/pay_9/payWithCreditCard");
+        request.Body.Should().Contain("creditCardToken").And.NotContain("\"creditCard\"");
+        _logger.All.Should().NotContain(TOKEN);
+    }
+
+    [Fact]
+    public async Task PayWithCreditCardAsync_WithoutCardOrToken_ShouldThrowWithoutCallingTheHandler()
+    {
+        var act = () => CreateSut().PayWithCreditCardAsync("pay_9", new AsaasCreditCardPaymentRequest { RemoteIp = "1.1.1.1" });
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        _handler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateSubscriptionCreditCardAsync_ShouldPutTheCardOnTheSubscription()
+    {
+        _handler.Respond(HttpStatusCode.OK, """{ "id": "sub_1", "status": "ACTIVE" }""");
+
+        await CreateSut().UpdateSubscriptionCreditCardAsync("sub_1", new AsaasCreditCardPaymentRequest
+        {
+            CreditCard = Card(), CreditCardHolderInfo = Holder(), RemoteIp = "1.1.1.1"
+        });
+
+        var request = _handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Put);
+        request.Uri.AbsolutePath.Should().Be("/v3/subscriptions/sub_1/creditCard");
+        _logger.All.Should().NotContain(CARD_NUMBER).And.NotContain(CCV);
+    }
+
+    [Fact]
+    public async Task UpdateCustomerNotificationsAsync_ShouldSendOnlyNotificationDisabled()
+    {
+        _handler.Respond(HttpStatusCode.OK, """{ "id": "cus_1" }""");
+
+        await CreateSut().UpdateCustomerNotificationsAsync("cus_1", true);
+
+        var request = _handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Put);
+        request.Uri.AbsolutePath.Should().Be("/v3/customers/cus_1");
+        request.Body.Should().Be("{\"notificationDisabled\":true}");
+    }
+
+    [Fact]
+    public async Task DownloadBankSlipAsync_ShouldReturnThePdf_WithoutSendingTheApiKey()
+    {
+        var pdf = "%PDF-1.4 boleto"u8.ToArray();
+        _handler.RespondBytes(HttpStatusCode.OK, pdf, "application/pdf");
+
+        var bytes = await CreateSut().DownloadBankSlipAsync("https://sandbox.asaas.com/b/pdf/abc123");
+
+        bytes.Should().Equal(pdf);
+        var request = _handler.Requests.Single();
+        request.Uri.ToString().Should().Be("https://sandbox.asaas.com/b/pdf/abc123");
+        request.Headers.Should().NotContainKey("access_token");
+    }
+
+    [Theory]
+    [InlineData("http://sandbox.asaas.com/b/pdf/abc")]
+    [InlineData("https://evil.example.com/b/pdf/abc")]
+    [InlineData("https://asaas.com.evil.io/b.pdf")]
+    [InlineData("")]
+    public async Task DownloadBankSlipAsync_ShouldRefuseUrlsOutsideTheProvider(string url)
+    {
+        var act = () => CreateSut().DownloadBankSlipAsync(url);
+
+        await act.Should().ThrowAsync<AsaasException>();
+        _handler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DownloadBankSlipAsync_ShouldRefuseContentThatIsNotPdf()
+    {
+        _handler.RespondBytes(HttpStatusCode.OK, "<html>login</html>"u8.ToArray(), "text/html");
+
+        var act = () => CreateSut().DownloadBankSlipAsync("https://www.asaas.com/b/pdf/abc");
+
+        await act.Should().ThrowAsync<AsaasException>();
+    }
+
+    [Fact]
+    public void CardDtos_ShouldNeverPrintCardData()
+    {
+        Card().ToString().Should().Be("***");
+        Holder().ToString().Should().Be("***");
+        new AsaasTokenizeCardRequest { CreditCard = Card() }.ToString().Should().Be("***");
+        new AsaasCreditCardPaymentRequest { CreditCardToken = TOKEN }.ToString().Should().Be("***");
+        new AsaasSubscriptionRequest { CreditCard = Card() }.ToString().Should().Be("***");
     }
 }

@@ -22,6 +22,17 @@ public interface ISubscriptionRepository<TSubscription, TChange>
     Task<TSubscription?> GetByProviderSubscriptionIdAsync(string providerSubscriptionId);
 
     Task<TSubscription> InsertAsync(TSubscription subscription);
+
+    // ---------- Conciliação (008, R-05/R-07) ----------
+
+    /// <summary>Empresas não bloqueadas com a vigência terminada até <paramref name="utcNow"/> (virada pendente), no máximo <paramref name="take"/>.</summary>
+    Task<List<long>> ListCompanyIdsDueForTurnoverAsync(DateTime utcNow, int take);
+
+    /// <summary>Empresas em plano pago com assinatura no provedor ativa (sem cancelamento pendente), no máximo <paramref name="take"/>.</summary>
+    Task<List<long>> ListCompanyIdsWithProviderSubscriptionAsync(int take);
+
+    /// <summary>Empresas com cancelamento da assinatura no provedor pendente (<c>provider_cancel_pending_at</c>).</summary>
+    Task<List<long>> ListCompanyIdsWithProviderCancelPendingAsync(int take);
     Task<TSubscription> UpdateAsync(TSubscription subscription);
 
     Task<TChange> InsertChangeAsync(TChange change);

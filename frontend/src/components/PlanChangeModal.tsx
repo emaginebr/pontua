@@ -3,33 +3,46 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowLeftRight,
   ArrowRight,
   CalendarClock,
   ChevronLeft,
   CircleAlert,
   CircleArrowUp,
   CircleCheck,
+  Info,
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
 import "../i18n/pagamento";
 import { useAuth } from "../hooks/useAuth";
+import { useBilling } from "../hooks/useBilling";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
-import { usePaymentPolling } from "../hooks/usePaymentPolling";
+import { usePaymentStatus } from "../hooks/usePaymentStatus";
 import { usePlan } from "../hooks/usePlan";
 import {
   isApiError,
   isBillingProfileRequiredError,
-  isPaymentGatewayError,
-  PAYMENT_DECLINED,
+  isPaymentPendingError,
+  isPaymentRefusedError,
+  isPaymentUnavailableError,
+  paymentOfError,
   toErrorMessage,
 } from "../Services/apiClient";
-import type { PaymentInfo, PaymentMethod } from "../types/payment";
-import type { BillingPeriod, DowngradeGap, PlanCatalogItem, PlanChangeResult, PlanCode, PlanOverview } from "../types/plan";
+import type { PaymentDetailInfo, PaymentInfo, PaymentInsertInfo, PaymentMethod } from "../types/payment";
+import type {
+  BillingPeriod,
+  DowngradeGap,
+  PlanCatalogItem,
+  PlanChangeResult,
+  PlanCode,
+  PlanOverview,
+  PlanPreviewInfo,
+} from "../types/plan";
 import { formatYmdNumeric, todayInZone } from "../utils/dateTime";
 import { notifyError, notifyInfo, notifySuccess } from "../utils/notify";
-import { isInvalidPayment } from "../utils/payment";
+import { isInvalidPayment, isPaymentOff, shownPaymentOf } from "../utils/payment";
 import { clearPlanIntent, markDeferred, readPlanIntent } from "../utils/planIntent";
 import {
   addMonthsYmd,
@@ -44,11 +57,22 @@ import {
 } from "../utils/plan";
 import { BillingProfileForm } from "./BillingProfileForm";
 import { Button } from "./Button";
+import { CardName } from "./CardName";
+import { ConfirmModal } from "./ConfirmModal";
+import { CardCheckout } from "./CardCheckout";
+import { cardSubmitResultOf } from "./CreditCardForm";
+import type { CreditCardFormNotice, CreditCardSubmitResult } from "./CreditCardForm";
+import { LoadingState } from "./LoadingState";
 import { Modal, ModalBody, ModalClose, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 import { Notice } from "./Notice";
+import { METHOD_UNAVAILABLE_NOTICE_ID } from "./PaymentMethodPicker";
 import { PaymentModeNotice } from "./PaymentModeNotice";
 import { PaymentMethodStep, PaymentWaitStep } from "./PaymentSteps";
 import type { PaymentChangeError } from "./PaymentSteps";
+import { ProrationSummary } from "./ProrationSummary";
+
+/** Aviso "Pagamento temporariamente indisponível." no resumo de uma troca que cobra (FR-028). */
+const SUMMARY_PAYMENT_OFF_ID = "plano-modal-pagamento-indisponivel";
 
 /** Plano e periodicidade escolhidos no cartão (`billingPeriod` nulo = Grátis). */
 export interface PlanChangeTarget {
@@ -91,8 +115,34 @@ interface BlockedState {
   gap: DowngradeGap;
 }
 
-/** Passos do fluxo com pagamento real (components.md §15.5). */
-type Step = "summary" | "profile" | "method" | "payment" | "confirmed";
+/** Passos do fluxo com pagamento real (components.md §15.5 e §19). */
+type Step = "summary" | "profile" | "method" | "card" | "payment" | "confirmed";
+
+/** Resultado de um pagamento (troca de plano ou pagamento de uma renovação em aberto). */
+interface CheckoutOutcome {
+  result: PlanChangeResult["result"];
+  payment?: PaymentDetailInfo;
+  overview: PlanOverview;
+  cardSaved?: boolean | null;
+}
+
+/** "Pagar" uma renovação no cartão abre direto o formulário (`POST payments/{id}/pay`). */
+const opensCardForm = (payment: PaymentInfo): boolean =>
+  payment.kind === "renewal" && payment.method === "creditCard" && payment.status !== "review" && payment.canPay;
+
+/**
+ * Passo inicial de cada abertura. Com o pagamento desligado, "Pagar" uma renovação no cartão abre
+ * a forma de pagamento desabilitada (com o motivo), nunca o formulário.
+ */
+const startStep = (payment: PaymentInfo | null, renewal: boolean, profileComplete: boolean, paymentOff: boolean): Step => {
+  if (payment) return opensCardForm(payment) ? (paymentOff ? "method" : "card") : "payment";
+  if (renewal) return profileComplete || paymentOff ? "method" : "profile";
+  return "summary";
+};
+
+/** Cobrança paga por `POST payments/{id}/pay` (só renovação; as trocas usam `POST plan/change`). */
+const payTargetOf = (payment: PaymentInfo | null): number | null =>
+  payment && payment.kind === "renewal" ? payment.paymentId : null;
 
 const STEP_LINK =
   "inline-flex min-h-touch items-center gap-1 self-start text-body-sm font-[650] text-primary underline underline-offset-2";
@@ -101,9 +151,11 @@ const STEP_LINK =
  * Troca de plano (components.md §13.9 e §15.5, skill `react-modal`).
  * - Simulado (dev/testes) ou sem cobrança imediata (agendamento, Grátis): um passo só, como na
  *   004 — "Confirmar" (A: cobra e vale na hora no simulado; B: agendado; C: bloqueado).
- * - Asaas (`sandbox`/`production`) com cobrança imediata: resumo → dados de cobrança (só se
- *   faltarem) → forma de pagamento → instruções com espera (consulta a cada 5 s) → confirmado.
- * - `payment`: abre direto nas instruções de uma cobrança pendente ("Pagar").
+ * - Pagamento real (`sandbox`/`production`) com cobrança imediata: resumo → dados de cobrança (só
+ *   se faltarem) → forma de pagamento → cartão (`CreditCardForm`) ou PIX/boleto → espera
+ *   (`usePaymentStatus`, 3 s por até 30 min) → confirmado. Tudo no próprio Pontua.
+ * - `payment`: abre direto numa cobrança em aberto ("Pagar"): instruções do PIX/boleto, espera do
+ *   cartão em análise ou, na renovação no cartão, o formulário (`POST payments/{id}/pay`).
  * A classificação é feita no cliente; a resposta do servidor é a fonte da verdade.
  */
 export const PlanChangeModal = ({
@@ -123,18 +175,51 @@ export const PlanChangeModal = ({
   const { user } = useAuth();
   const { activeCompany } = useCompany();
   const { isOnline } = useConnectivity();
-  const { change, loadOverview, refreshAfterPayment } = usePlan();
+  const { change, loadOverview, refreshAfterPayment, getPreview } = usePlan();
+  const {
+    profile: billingProfile,
+    profileLoaded,
+    loading: profileLoading,
+    loadProfile,
+    getPayment,
+    cancelPayment,
+    payPayment,
+    downloadBoleto,
+  } = useBilling();
+  const offeredMethods = overview.payments.methods.length > 0 ? overview.payments.methods : undefined;
+  /** Pagamento desligado: só o que cobra fica indisponível (o modal confere sozinho — FR-028) */
+  const paymentOff = isPaymentOff(overview);
+  const defaultMethod = (): PaymentMethod => {
+    const preferred = overview.subscription.paymentMethod ?? "pix";
+    return !offeredMethods || offeredMethods.includes(preferred) ? preferred : (offeredMethods[0] ?? "pix");
+  };
   const [submitting, setSubmitting] = useState(false);
   const [declined, setDeclined] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [serverBlocked, setServerBlocked] = useState<BlockedState | null>(null);
-  const [step, setStep] = useState<Step>(payment ? "payment" : "summary");
+  const [step, setStep] = useState<Step>(() => startStep(payment, renewal, overview.billingProfileComplete, paymentOff));
   const [startedAtPayment, setStartedAtPayment] = useState(Boolean(payment));
   const [needsProfile, setNeedsProfile] = useState(!overview.billingProfileComplete);
   const [profileRequired, setProfileRequired] = useState(false);
-  const [method, setMethod] = useState<PaymentMethod>(overview.subscription.paymentMethod ?? "pix");
+  const [method, setMethod] = useState<PaymentMethod>(defaultMethod);
   const [currentPayment, setCurrentPayment] = useState<PaymentInfo | null>(payment);
+  const [payTargetId, setPayTargetId] = useState<number | null>(payTargetOf(payment));
   const [changeError, setChangeError] = useState<PaymentChangeError | null>(null);
+  /** Aviso ao abrir o cartão (recusa vinda da análise) */
+  const [cardNotice, setCardNotice] = useState<CreditCardFormNotice | null>(null);
+  /** Cartão sendo enviado: "Voltar", `X` e `Esc` desabilitados */
+  const [cardBusy, setCardBusy] = useState(false);
+  /** 409 `payment_pending`: mostra a cobrança que já aguardava */
+  const [pendingExists, setPendingExists] = useState(false);
+  /** Cobrança paga (cartão aprovado na hora) e o resultado do "Salvar este cartão" */
+  const [paidPayment, setPaidPayment] = useState<PaymentDetailInfo | null>(null);
+  const [cardSaved, setCardSaved] = useState<boolean | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  /** Prévia da troca (`GET plan/preview`, 008 US7): crédito proporcional e total agora */
+  const [preview, setPreview] = useState<PlanPreviewInfo | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [trackedOpen, setTrackedOpen] = useState(open);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -150,15 +235,25 @@ export const PlanChangeModal = ({
       setDeclined(false);
       setFormError(null);
       setServerBlocked(null);
-      setStep(payment ? "payment" : renewal ? (overview.billingProfileComplete ? "method" : "profile") : "summary");
+      setStep(startStep(payment, renewal, overview.billingProfileComplete, paymentOff));
       setStartedAtPayment(Boolean(payment));
       setNeedsProfile(!overview.billingProfileComplete);
       setProfileRequired(false);
-      setMethod(overview.subscription.paymentMethod ?? "pix");
+      setMethod(defaultMethod());
       setCurrentPayment(payment);
+      setPayTargetId(payTargetOf(payment));
       setChangeError(null);
+      setCardNotice(null);
+      setCardBusy(false);
+      setPendingExists(false);
+      setPaidPayment(null);
+      setCardSaved(null);
+      setCancelOpen(false);
+      setPreview(null);
+      setPreviewError(null);
     }
   }
+  const busy = submitting || cardBusy;
 
   const { subscription, usage, plans } = overview;
   const nameOf = (code: PlanCode): string => plans.find((plan) => plan.code === code)?.name ?? t(`plano:names.${code}`);
@@ -202,7 +297,7 @@ export const PlanChangeModal = ({
   const planName = target?.plan.name ?? "";
   const direction = target ? classifyChange(target.plan, target.billingPeriod, subscription, plans) : "same";
   const charge = direction === "upgrade" || direction === "periodUp";
-  /** Cobrança real em passos: Asaas (sandbox/produção) com cobrança imediata ou "Pagar" */
+  /** Cobrança real em passos: pagamento real (sandbox/produção) com cobrança imediata ou "Pagar" */
   const stepped = startedAtPayment || renewal || (overview.paymentMode !== "simulated" && charge);
   /** Grátis com a empresa bloqueada: vale na hora e desbloqueia (dentro dos limites) */
   const blockedFree = companyBlocked && target !== null && isFreePlan(target.plan);
@@ -215,18 +310,71 @@ export const PlanChangeModal = ({
       : (serverBlocked ??
         (clientGap && isGapBlocking(clientGap) ? { message: blockedMessage(clientGap, planName), gap: clientGap } : null));
 
+  // --- Prévia (US7) ----------------------------------------------------------------------------
+  // Troca que cobra agora, no fluxo em passos: o resumo mostra preço cheio, crédito proporcional e
+  // total; o botão e a legenda do cartão usam o total da prévia (o servidor recalcula ao contratar)
+  const targetCode = target?.plan.code ?? null;
+  const targetPeriod = target?.billingPeriod ?? null;
+  const needsPreview =
+    open && stepped && charge && !renewal && !startedAtPayment && !blockedFree && !paymentOff && targetCode !== null && targetPeriod !== null;
+  useEffect(() => {
+    if (!needsPreview || targetCode === null || targetPeriod === null) return;
+    let active = true;
+    setPreviewLoading(true);
+    setPreviewError(null);
+    getPreview(targetCode, targetPeriod)
+      .then((data) => {
+        if (active) setPreview(data);
+      })
+      .catch((err: unknown) => {
+        if (active) setPreviewError(toErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [needsPreview, targetCode, targetPeriod, getPreview, previewAttempt]);
+  // Sem prévia por erro não dá para seguir (o valor é desconhecido); enquanto carrega, os passos
+  // seguintes usam o preço cheio e se atualizam quando ela chega
+  const previewPending = needsPreview && preview === null && previewError !== null;
+
   // --- Espera do pagamento ---------------------------------------------------------------------
-  const polling = usePaymentPolling(currentPayment?.paymentId ?? null, open && step === "payment");
-  const detail = polling.detail;
+  const paymentStatus = usePaymentStatus({
+    paymentId: currentPayment?.paymentId ?? null,
+    active: open && step === "payment",
+    load: getPayment,
+  });
+  const detail = paymentStatus.detail;
   const invalid = detail !== null && isInvalidPayment(detail);
   const detailStatus = detail?.status ?? null;
+  const shownPayment = step === "payment" ? shownPaymentOf(detail, currentPayment) : null;
 
-  // Confirmado: recarrega o plano e a empresa **na hora** (limites novos valem já)
+  // Confirmado: recarrega o plano e a empresa **na hora** (limites novos valem já, sem recarregar
+  // a página). Cartão recusado na análise: volta ao formulário com o aviso da recusa
   useEffect(() => {
-    if (step !== "payment" || detailStatus !== "confirmed") return;
-    setStep("confirmed");
-    void refreshAfterPayment();
-  }, [step, detailStatus, refreshAfterPayment]);
+    if (step !== "payment" || !detail) return;
+    if (detailStatus === "confirmed") {
+      setPaidPayment(detail);
+      setStep("confirmed");
+      void refreshAfterPayment();
+      if (!welcome) notifySuccess(t("pagamento:confirmed.announce"));
+    } else if (detailStatus === "declined" && detail.method === "creditCard") {
+      setCardNotice({
+        kind: "refused",
+        message: detail.failureReason ?? t("pagamento:card.refused"),
+        detail: welcome ? t("pagamento:welcome.declinedDetail") : t("pagamento:card.refusedKeep", { plan: currentName }),
+      });
+      setCurrentPayment(null);
+      setStep("card");
+    }
+  }, [step, detail, detailStatus, refreshAfterPayment, welcome, currentName, t]);
+
+  // Cartão: o titular vem dos dados de cobrança (nome e e-mail; o documento só mascarado)
+  useEffect(() => {
+    if (open && step === "card" && !profileLoaded && overview.billingProfileComplete) void loadProfile();
+  }, [open, step, profileLoaded, overview.billingProfileComplete, loadProfile]);
 
   // Troca de passo: foco no título do passo (ou no "Concluir" do confirmado)
   useEffect(() => {
@@ -252,7 +400,7 @@ export const PlanChangeModal = ({
       onOpenChange(true);
       return;
     }
-    if (submitting) return;
+    if (busy) return;
     if (welcome) {
       // Modo boas-vindas (§16.5): toda saída vai para o app, sem toast. Com cobrança gerada ou
       // confirmada a intenção sai (o aviso de pagamento pendente assume); antes disso, fica adiada
@@ -296,7 +444,7 @@ export const PlanChangeModal = ({
       onOpenChange(false);
       onDone(result.result);
     } catch (err) {
-      if (isApiError(err) && err.codigo === PAYMENT_DECLINED) {
+      if (isPaymentRefusedError(err)) {
         setDeclined(true);
         notifyError(t("plano:toasts.declined"));
       } else if (isApiError(err) && err.codigo === "plan_downgrade_blocked") {
@@ -311,32 +459,127 @@ export const PlanChangeModal = ({
     }
   };
 
-  /** Passo 3 → 4: gera a cobrança no Asaas (`POST plan/change` com `paymentMethod`). */
+  /**
+   * Envia o bloco de pagamento: `POST payments/{id}/pay` (renovação em aberto) ou
+   * `POST plan/change` (contratação/troca). O bloco não é guardado aqui.
+   */
+  const checkout = async (info: PaymentInsertInfo): Promise<CheckoutOutcome | null> => {
+    if (payTargetId !== null) {
+      const result = await payPayment(payTargetId, info);
+      // Paga: limites e bloqueio mudam na hora; em espera: o bloco "Cobrança pendente" muda
+      void (result.result === "applied" ? refreshAfterPayment() : loadOverview());
+      return result;
+    }
+    if (!target) return null;
+    return change({ plan: target.plan.code, billingPeriod: target.billingPeriod, payment: info });
+  };
+
+  /** Resposta do pagamento: espera (PIX/boleto/cartão em análise), confirmado ou agendado. */
+  const applyOutcome = (outcome: CheckoutOutcome) => {
+    if (outcome.result === "pending" && outcome.payment) {
+      discardIntent();
+      setPendingExists(false);
+      setCurrentPayment(outcome.payment);
+      setStep("payment");
+    } else if (outcome.result === "applied") {
+      discardIntent();
+      if (outcome.payment) {
+        setCurrentPayment(outcome.payment);
+        setPaidPayment(outcome.payment);
+      }
+      setCardSaved(outcome.cardSaved ?? null);
+      setStep("confirmed");
+      if (!welcome && outcome.payment) notifySuccess(t("pagamento:confirmed.announce"));
+    } else {
+      const effectiveAt = outcome.overview.subscription.scheduledChange?.effectiveAt ?? subscription.currentPeriodEnd;
+      notifySuccess(t("plano:toasts.scheduled", { date: effectiveAt ? formatYmdNumeric(effectiveAt) : "" }));
+      onOpenChange(false);
+      onDone(outcome.result);
+    }
+  };
+
+  /**
+   * Erros que mudam de passo (iguais para cartão e PIX/boleto): dados de cobrança faltando → passo
+   * dos dados; 409 `payment_pending` → mostra a cobrança que já aguardava (`dados`).
+   */
+  const handleStepError = (err: unknown): boolean => {
+    if (isBillingProfileRequiredError(err)) {
+      setNeedsProfile(true);
+      setProfileRequired(true);
+      setStep("profile");
+      return true;
+    }
+    if (isPaymentPendingError(err)) {
+      const pending = paymentOfError(err);
+      if (!pending) return false;
+      discardIntent();
+      setCurrentPayment(pending);
+      setPendingExists(true);
+      setStep("payment");
+      return true;
+    }
+    return false;
+  };
+
+  /** Envio do `CreditCardForm` (o formulário limpa os campos conforme o resultado). */
+  const submitCard = async (info: PaymentInsertInfo): Promise<CreditCardSubmitResult> => {
+    try {
+      const outcome = await checkout(info);
+      if (outcome) applyOutcome(outcome);
+      return { status: "done" };
+    } catch (err) {
+      if (handleStepError(err)) return { status: "done" };
+      const result = cardSubmitResultOf(err, {
+        currentPlan: currentName,
+        unavailableDetail: welcome ? t("pagamento:welcome.gatewayDetail") : undefined,
+        savedCard: info.useSavedCard === true,
+      });
+      if (welcome && result.status === "refused") return { ...result, detail: t("pagamento:welcome.declinedDetail") };
+      return result;
+    }
+  };
+
+  /** "Cancelar cobrança" (ConfirmModal): volta à escolha do meio ou fecha. */
+  const handleCancelCharge = async () => {
+    const openCharge = shownPayment ?? currentPayment;
+    if (!openCharge) return;
+    try {
+      await cancelPayment(openCharge.paymentId);
+    } catch (err) {
+      notifyError(toErrorMessage(err));
+      throw err;
+    }
+    notifySuccess(t("pagamento:page.canceled"));
+    void loadOverview();
+    setPendingExists(false);
+    setCurrentPayment(null);
+    if (target && payTargetId === null) {
+      setStartedAtPayment(false);
+      setChangeError(null);
+      setStep("method");
+    } else {
+      onOpenChange(false);
+    }
+  };
+
+  /** Passo 3 → 4: cartão abre o formulário; PIX/boleto geram a cobrança (`payment.method`). */
   const handleStartPayment = async () => {
-    if (!target || submitting || offline) return;
+    if (submitting || offline || paymentOff) return;
+    if (method === "creditCard") {
+      setChangeError(null);
+      setCardNotice(null);
+      setStep("card");
+      return;
+    }
     setSubmitting(true);
     setChangeError(null);
     try {
-      const result = await change({ plan: target.plan.code, billingPeriod: target.billingPeriod, paymentMethod: method });
-      if (result.result === "pending" && result.payment) {
-        discardIntent();
-        setCurrentPayment(result.payment);
-        setStep("payment");
-      } else if (result.result === "applied") {
-        discardIntent();
-        setStep("confirmed");
-      } else {
-        const effectiveAt = result.overview.subscription.scheduledChange?.effectiveAt ?? subscription.currentPeriodEnd;
-        notifySuccess(t("plano:toasts.scheduled", { date: effectiveAt ? formatYmdNumeric(effectiveAt) : "" }));
-        onOpenChange(false);
-        onDone(result.result);
-      }
+      const outcome = await checkout({ method });
+      if (outcome) applyOutcome(outcome);
     } catch (err) {
-      if (isBillingProfileRequiredError(err)) {
-        setNeedsProfile(true);
-        setProfileRequired(true);
-        setStep("profile");
-      } else if (isApiError(err) && err.codigo === PAYMENT_DECLINED) {
+      if (handleStepError(err)) {
+        // passo já trocado
+      } else if (isPaymentRefusedError(err)) {
         setChangeError({
           message: t("plano:modal.declined"),
           detail: welcome
@@ -344,7 +587,7 @@ export const PlanChangeModal = ({
             : t("pagamento:change.declinedDetail", { plan: currentName }),
           retry: true,
         });
-      } else if (isPaymentGatewayError(err)) {
+      } else if (isPaymentUnavailableError(err)) {
         setChangeError({
           message: err.mensagem,
           detail: welcome ? t("pagamento:welcome.gatewayDetail") : t("pagamento:change.gatewayDetail"),
@@ -366,8 +609,8 @@ export const PlanChangeModal = ({
   const offset = renewal ? 1 : 0;
   const totalSteps = (needsProfile ? 4 : 3) - offset;
   const stepNumber: Partial<Record<Step, number>> = needsProfile
-    ? { summary: 1, profile: 2 - offset, method: 3 - offset, payment: 4 - offset }
-    : { summary: 1, method: 2 - offset, payment: 3 - offset };
+    ? { summary: 1, profile: 2 - offset, method: 3 - offset, card: 4 - offset, payment: 4 - offset }
+    : { summary: 1, method: 2 - offset, card: 3 - offset, payment: 3 - offset };
   const currentStepNumber = stepNumber[step];
   const showIndicator = stepped && !startedAtPayment && currentStepNumber !== undefined && !blocked;
   const indicator = showIndicator ? t("pagamento:steps.indicator", { current: currentStepNumber, total: totalSteps }) : null;
@@ -461,11 +704,12 @@ export const PlanChangeModal = ({
               type="button"
               className={STEP_LINK}
               onClick={() => {
-                // Mesmo modal, direto nas instruções da cobrança vencida
+                // Mesmo modal, direto na cobrança vencida (instruções ou o cartão da renovação)
                 setCurrentPayment(overduePayment);
+                setPayTargetId(payTargetOf(overduePayment));
                 setStartedAtPayment(true);
                 setServerBlocked(null);
-                setStep("payment");
+                setStep(startStep(overduePayment, false, true, paymentOff));
               }}
             >
               {t("pagamento:blocked.payNow")}
@@ -512,8 +756,24 @@ export const PlanChangeModal = ({
     const pending = overview.pendingPayment;
     const cancelsPending = stepped && pending !== null && pending.kind !== "renewal" && pending.status === "pending";
 
+    // Cobrança imediata no fluxo em passos: a prévia do servidor (crédito proporcional, total agora
+    // e próxima cobrança) substitui a tabela da 004 (components.md §19.3)
+    const summaryBox = needsPreview && period ? (
+      <ProrationSummary
+        preview={preview}
+        loading={previewLoading}
+        error={previewError}
+        onRetry={() => setPreviewAttempt((attempt) => attempt + 1)}
+        currentPlanName={currentName}
+        targetPlanName={planName}
+        billingPeriod={period}
+        minimumChargeCents={overview.payments.minimumChargeCents}
+      />
+    ) : null;
+
     return (
       <>
+        {summaryBox ?? (
         <dl
           aria-label={t("plano:modal.summaryLabel")}
           className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-control bg-surface-2 px-3.5 py-3 text-body-sm"
@@ -541,6 +801,13 @@ export const PlanChangeModal = ({
             )}
           </dd>
         </dl>
+        )}
+
+        {stepped && charge && paymentOff && (
+          <Notice id={SUMMARY_PAYMENT_OFF_ID} variant="warning" icon={TriangleAlert} role="note">
+            <strong className="font-bold">{t("pagamento:mode.disabledStrong")}</strong> {t("pagamento:mode.disabledText")}
+          </Notice>
+        )}
 
         {charge && direction === "upgrade" && (
           <p className="flex items-center gap-2 text-body-sm font-semibold text-text">
@@ -607,35 +874,124 @@ export const PlanChangeModal = ({
   };
 
   // Forma de pagamento e espera: etapas compartilhadas com o passo 5 do cadastro (007, `PaymentSteps`)
-  const renderMethod = (destination: PlanChangeTarget): ReactNode => (
+  /** Plano/periodicidade, valor e legenda do que está sendo pago (troca ou renovação em aberto). */
+  const payingCode: PlanCode = currentPayment?.plan ?? target?.plan.code ?? subscription.plan;
+  const payingPeriod: BillingPeriod =
+    currentPayment?.billingPeriod ?? target?.billingPeriod ?? subscription.billingPeriod ?? "monthly";
+  const payingCatalog = plans.find((plan) => plan.code === payingCode) ?? null;
+  const listPrice = payingCatalog ? priceCents(payingCatalog, payingPeriod) : 0;
+  const renewalCharge = payTargetId !== null ? currentPayment : null;
+  /** Valor cobrado agora: o da cobrança em aberto, o total da prévia (com crédito) ou o preço cheio */
+  const chargeAmount = renewalCharge ? renewalCharge.amountCents : (preview?.totalAmountCents ?? listPrice);
+  /** Valor das próximas cobranças (renovações pelo preço cheio) */
+  const nextAmount = preview?.nextChargeAmountCents ?? listPrice;
+
+  const renderMethod = (): ReactNode => (
     <PaymentMethodStep
       summary={{
-        planLabel: withPeriod(destination.plan.code, destination.billingPeriod),
-        amountCents: priceCents(destination.plan, destination.billingPeriod ?? "monthly"),
+        planLabel: withPeriod(payingCode, payingPeriod),
+        amountCents: chargeAmount,
       }}
       method={method}
       onMethodChange={setMethod}
+      methods={offeredMethods}
       disabled={submitting || offline}
       mode={overview.paymentMode}
+      unavailable={paymentOff}
+      savedCard={overview.payments.savedCardEnabled ? overview.savedCard : null}
       error={changeError}
     />
   );
 
+  const cardCaption = (): string => {
+    const label = withPeriod(payingCode, payingPeriod);
+    if (renewalCharge) {
+      const key = renewalCharge.status === "overdue" ? "captionRenewalOverdue" : "captionRenewalDue";
+      return t(`pagamento:card.${key}`, { plan: label, date: formatYmdNumeric(renewalCharge.dueDate) });
+    }
+    return t(payingPeriod === "yearly" ? "pagamento:card.captionYearly" : "pagamento:card.captionMonthly", {
+      plan: label,
+      value: formatCents(nextAmount),
+    });
+  };
+
+  const otherMethods = (offeredMethods ?? ["pix", "boleto", "creditCard"]).some((item) => item !== "creditCard");
+
+  const renderCard = (): ReactNode => {
+    // Titular pré-preenchido com os dados de cobrança: espera a leitura (rápida) antes de montar
+    if (!profileLoaded && profileLoading) {
+      return (
+        <ModalBody aria-busy="true">
+          <LoadingState lines={4} label={t("pagamento:page.loading")} />
+        </ModalBody>
+      );
+    }
+    return (
+      <CardCheckout
+        amountCents={chargeAmount}
+        caption={cardCaption()}
+        holderDefaults={{
+          name: billingProfile?.name ?? "",
+          email: billingProfile?.email ?? user?.email ?? "",
+          documentMasked: billingProfile?.cpfCnpjMasked ?? null,
+        }}
+        savedCard={overview.savedCard}
+        savedCardEnabled={overview.payments.savedCardEnabled}
+        onSavedCardUnavailable={() => void loadOverview()}
+        initialNotice={cardNotice}
+        onSubmit={submitCard}
+        onBusyChange={setCardBusy}
+        header={
+          renewalCharge && otherMethods ? (
+            <Button
+              variant="tertiary"
+              className="self-start"
+              icon={<ArrowLeftRight aria-hidden="true" className="size-5" />}
+              onClick={() => {
+                setChangeError(null);
+                setMethod(offeredMethods?.find((item) => item !== "creditCard") ?? "pix");
+                setStep("method");
+              }}
+            >
+              {t("pagamento:card.otherWay")}
+            </Button>
+          ) : undefined
+        }
+        footer={({ busy: formBusy, submit }) => (
+          <ModalFooter className="mt-2">
+            {/* Boas-vindas: ninguém fica preso no pagamento (recusa, indisponível — US2-4) */}
+            {welcome && payLaterButton}
+            {renewalCharge && startedAtPayment ? (
+              <ModalClose asChild>
+                <Button variant="tertiary" disabled={formBusy}>
+                  {t("comum:cancel")}
+                </Button>
+              </ModalClose>
+            ) : (
+              backButton(() => setStep("method"), formBusy)
+            )}
+            {submit}
+          </ModalFooter>
+        )}
+      />
+    );
+  };
+
   const renderPayment = (): ReactNode => (
     <PaymentWaitStep
       payment={currentPayment}
-      polling={polling}
+      status={paymentStatus}
       planLabel={currentPayment ? withPeriod(currentPayment.plan, currentPayment.billingPeriod) : ""}
       waitText={welcome ? t("pagamento:welcome.waitText") : t("pagamento:wait.text")}
       mode={overview.paymentMode}
-      // Cartão (§18): a volta do Asaas cai em `/pagamento/retorno` e segue para `/empresa/plano`
-      origin="plan"
-      companyId={activeCompany?.companyId ?? null}
+      onDownloadBoleto={downloadBoleto}
+      pendingExists={pendingExists}
       onNewCharge={
         target && currentPayment?.kind !== "renewal"
           ? () => {
               setCurrentPayment(null);
               setStartedAtPayment(false);
+              setPendingExists(false);
               setChangeError(null);
               setStep("method");
             }
@@ -654,26 +1010,48 @@ export const PlanChangeModal = ({
       : currentPayment?.kind === "renewal"
         ? t("pagamento:confirmed.renewalPaid", { plan: name })
         : t("pagamento:confirmed.planChanged", { plan: name });
-    const periodEnd = detail?.periodEnd ?? overview.subscription.currentPeriodEnd;
+    const paid = paidPayment ?? detail;
+    const periodEnd = paid?.periodEnd ?? overview.subscription.currentPeriodEnd;
     const gain = catalogPlan ? gainTextOf(catalogPlan) : null;
+    const paidCard = paid?.method === "creditCard" ? paid.card : null;
+    const renewalValue = catalogPlan && paid ? formatCents(priceCents(catalogPlan, paid.billingPeriod)) : null;
     return (
-      <div role="status" aria-live="polite" className="flex flex-col items-center gap-2 py-2 text-center">
-        <span className="grid size-[72px] place-items-center rounded-full bg-success-soft text-success">
-          <CircleCheck aria-hidden="true" className="size-10" />
-        </span>
-        <span className="sr-only">
-          {welcome ? t("pagamento:welcome.confirmedAnnounce", { company, plan: name }) : t("pagamento:confirmed.announce")}
-        </span>
-        <p className="text-[1.0625rem] font-bold text-text">{headline}</p>
-        {gain && currentPayment?.kind !== "renewal" && (
-          <p className="text-body-sm text-muted">
-            {t("pagamento:confirmed.limits", { limits: gain.charAt(0).toLocaleLowerCase("pt-BR") + gain.slice(1) })}
-          </p>
+      <div className="flex flex-col gap-4">
+        <div role="status" aria-live="polite" className="flex flex-col items-center gap-2 py-2 text-center">
+          <span className="grid size-[72px] place-items-center rounded-full bg-success-soft text-success">
+            <CircleCheck aria-hidden="true" className="size-10" />
+          </span>
+          <span className="sr-only">
+            {welcome ? t("pagamento:welcome.confirmedAnnounce", { company, plan: name }) : t("pagamento:confirmed.announce")}
+          </span>
+          <p className="text-[1.0625rem] font-bold text-text">{headline}</p>
+          {paid && paidCard && (
+            <p className="text-body-sm text-text tabular-nums">
+              {t("pagamento:confirmed.paidWith", { value: formatCents(paid.amountCents) })} <CardName card={paidCard} />.
+            </p>
+          )}
+          {gain && currentPayment?.kind !== "renewal" && (
+            <p className="text-body-sm text-muted">
+              {t("pagamento:confirmed.limits", { limits: gain.charAt(0).toLocaleLowerCase("pt-BR") + gain.slice(1) })}
+            </p>
+          )}
+          {periodEnd && (
+            <p className="text-caption text-muted tabular-nums">
+              {paidCard && renewalValue
+                ? t("pagamento:confirmed.validUntilCard", { date: formatYmdNumeric(periodEnd), value: renewalValue })
+                : t("pagamento:confirmed.validUntil", { date: formatYmdNumeric(periodEnd) })}
+            </p>
+          )}
+        </div>
+        {cardSaved === true && (
+          <Notice variant="success" role={null}>
+            {t("pagamento:confirmed.cardSaved")}
+          </Notice>
         )}
-        {periodEnd && (
-          <p className="text-caption text-muted tabular-nums">
-            {t("pagamento:confirmed.validUntil", { date: formatYmdNumeric(periodEnd) })}
-          </p>
+        {cardSaved === false && (
+          <Notice variant="neutral" icon={Info} role={null}>
+            {t("pagamento:confirmed.cardNotSaved")}
+          </Notice>
         )}
       </div>
     );
@@ -686,6 +1064,10 @@ export const PlanChangeModal = ({
       ? t("pagamento:steps.profileTitle")
       : step === "method"
         ? t("pagamento:steps.methodTitle")
+        : step === "card"
+          ? renewalCharge
+            ? t("pagamento:steps.renewalPayTitle")
+            : t("pagamento:instructions.titles.creditCard")
         : step === "payment"
           ? t(`pagamento:instructions.titles.${paymentMethodShown}`)
           : step === "confirmed"
@@ -741,7 +1123,7 @@ export const PlanChangeModal = ({
   /** "Pagar depois" (modo boas-vindas): sai para o app com a contratação adiada (§16.5). */
   const payLaterButton = (
     <ModalClose asChild>
-      <Button variant="tertiary" disabled={submitting}>
+      <Button variant="tertiary" disabled={busy}>
         {t("pagamento:welcome.payLater")}
       </Button>
     </ModalClose>
@@ -758,8 +1140,14 @@ export const PlanChangeModal = ({
       );
     }
     if (step === "payment") {
+      const cancellable = shownPayment !== null && shownPayment.canCancel && shownPayment.status === "pending";
       return (
         <ModalFooter>
+          {cancellable && (
+            <Button variant="tertiary" className="lg:mr-auto" aria-haspopup="dialog" onClick={() => setCancelOpen(true)}>
+              {t("pagamento:page.cancelCharge")}
+            </Button>
+          )}
           <ModalClose asChild>
             <Button variant="secondary">{welcome ? t("pagamento:welcome.goToApp") : t("plano:modal.close")}</Button>
           </ModalClose>
@@ -772,7 +1160,10 @@ export const PlanChangeModal = ({
           {welcome && changeError?.retry ? (
             // Recusa ou serviço indisponível: ninguém fica preso no pagamento (US2-4)
             payLaterButton
-          ) : !renewal || needsProfile ? (
+          ) : payTargetId !== null && !paymentOff ? (
+            // Renovação em aberto ("Pagar de outra forma"): volta ao cartão
+            backButton(() => setStep("card"), submitting)
+          ) : (!renewal || needsProfile) && !startedAtPayment ? (
             backButton(() => setStep(needsProfile ? "profile" : "summary"), submitting)
           ) : (
             <ModalClose asChild>
@@ -786,8 +1177,12 @@ export const PlanChangeModal = ({
               fullWidth
               loading={submitting}
               loadingText={t("pagamento:steps.generating")}
-              aria-disabled={offline || undefined}
-              aria-describedby={offline ? "plano-modal-offline" : undefined}
+              aria-disabled={offline || paymentOff || undefined}
+              aria-describedby={
+                [offline ? "plano-modal-offline" : null, paymentOff ? METHOD_UNAVAILABLE_NOTICE_ID : null]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               icon={changeError?.retry ? <RefreshCw aria-hidden="true" className="size-5" /> : undefined}
               onClick={() => void handleStartPayment()}
             >
@@ -825,10 +1220,15 @@ export const PlanChangeModal = ({
             <Button
               ref={confirmRef}
               fullWidth
-              aria-disabled={offline || undefined}
-              aria-describedby={offline ? "plano-modal-offline" : undefined}
+              // Sem a prévia ainda (ou com erro) não dá para seguir; pagamento desligado também não
+              aria-disabled={offline || paymentOff || previewPending || undefined}
+              aria-describedby={
+                [offline ? "plano-modal-offline" : null, paymentOff ? SUMMARY_PAYMENT_OFF_ID : null]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               onClick={() => {
-                if (!offline) setStep(needsProfile ? "profile" : "method");
+                if (!offline && !paymentOff && !previewPending) setStep(needsProfile ? "profile" : "method");
               }}
             >
               {t("pagamento:steps.continue")}
@@ -902,9 +1302,10 @@ export const PlanChangeModal = ({
         />
       );
     }
+    if (step === "card") return renderCard();
     const body =
-      step === "method" && target
-        ? renderMethod(target)
+      step === "method" && (target || payTargetId !== null)
+        ? renderMethod()
         : step === "payment"
           ? renderPayment()
           : step === "confirmed"
@@ -922,23 +1323,25 @@ export const PlanChangeModal = ({
     );
   };
 
-  const wide = step === "payment" && paymentMethodShown === "pix";
+  // Cartão e PIX: 640 px (§19.5/§19.6)
+  const wide = step === "card" || (step === "payment" && paymentMethodShown === "pix");
+  const cancelPlanLabel = shownPayment ? withPeriod(shownPayment.plan, shownPayment.billingPeriod) : "";
 
   return (
     <Modal open={open} onOpenChange={close}>
       <ModalContent
         size={wide ? "lg" : "md"}
-        closeDisabled={submitting}
+        closeDisabled={busy}
         {...(fullDescription ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (blocked ? closeRef : step === "summary" ? confirmRef : titleRef).current?.focus();
         }}
         onEscapeKeyDown={(event) => {
-          if (submitting) event.preventDefault();
+          if (busy) event.preventDefault();
         }}
         onPointerDownOutside={(event) => {
-          if (submitting) event.preventDefault();
+          if (busy) event.preventDefault();
         }}
       >
         <ModalHeader>
@@ -963,6 +1366,18 @@ export const PlanChangeModal = ({
           {fullDescription && <ModalDescription className="sr-only">{fullDescription}</ModalDescription>}
         </ModalHeader>
         {renderContent()}
+        <ConfirmModal
+          open={cancelOpen}
+          onOpenChange={setCancelOpen}
+          onConfirm={handleCancelCharge}
+          elevated
+          variant="danger"
+          title={t("pagamento:page.cancelConfirmTitle", { plan: cancelPlanLabel })}
+          description={t("pagamento:page.cancelConfirmText")}
+          confirmLabel={t("pagamento:page.cancelCharge")}
+          confirmLoadingLabel={t("pagamento:page.canceling")}
+          cancelLabel={t("pagamento:page.keep")}
+        />
       </ModalContent>
     </Modal>
   );

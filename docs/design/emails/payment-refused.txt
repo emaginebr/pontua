@@ -1,0 +1,16 @@
+Cartão recusado
+
+{{#firstName}}Olá, {{firstName}}.{{/firstName}}{{^firstName}}Olá.{{/firstName}}
+
+O cartão cadastrado foi recusado na renovação do plano {{planName}} da empresa {{companyName}}. Para evitar a suspensão, troque o cartão ou pague a cobrança por outra forma na página do plano.
+
+Empresa: {{companyName}}
+Plano: {{planName}}
+Valor: {{amount}}
+
+Atualizar o pagamento:
+{{appUrl}}/empresa/plano
+
+Nos próximos dias, pode haver uma nova tentativa automática no mesmo cartão; se ela for aprovada, você recebe a confirmação por email.
+
+Você recebeu este email porque é responsável ou contato de cobrança da empresa {{companyName}} no Pontua.

@@ -41,13 +41,19 @@ public class PontuaContext : DbContext
     public const string INVITATIONS_MAX_USES_CHECK = "invitations_max_uses_ck";
     public const string COMPANY_SUBSCRIPTIONS_COMPANY_INDEX = "ix_company_subscriptions_company_id";
 
-    // 005: pagamento pelo Asaas.
+    // 005: pagamento pelo provedor.
     public const string BILLING_PROFILES_COMPANY_INDEX = "ix_company_billing_profiles_company_id";
     public const string PAYMENTS_PROVIDER_PAYMENT_INDEX = "ix_payments_provider_payment_id";
 
     /// <summary>Índice único parcial <c>(company_id) WHERE kind IN (1, 2) AND status = 1</c>: uma tentativa de troca pendente por empresa (FR-007).</summary>
     public const string PAYMENTS_COMPANY_PENDING_CHANGE_INDEX = "ix_payments_company_pending_change";
     public const string WEBHOOK_EVENTS_PROVIDER_EVENT_INDEX = "ix_payment_webhook_events_provider_event_id";
+
+    /// <summary>008 (R-10): um cartão salvo por empresa.</summary>
+    public const string SAVED_CARDS_COMPANY_INDEX = "ix_company_saved_cards_company_id";
+
+    /// <summary>008 (R-05): a rotina diária da conciliação roda uma vez por dia.</summary>
+    public const string RECONCILIATION_RUNS_DAILY_DATE_INDEX = "ix_payment_reconciliation_runs_daily_date";
 
     // 007: emails transacionais, validação de email e assistente de cadastro.
     public const string EMAIL_VERIFICATIONS_USER_CREATED_INDEX = "ix_email_verifications_user_created";
@@ -81,6 +87,8 @@ public class PontuaContext : DbContext
     public DbSet<CompanyBillingProfile> CompanyBillingProfiles => Set<CompanyBillingProfile>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
+    public DbSet<CompanySavedCard> CompanySavedCards => Set<CompanySavedCard>();
+    public DbSet<PaymentReconciliationRun> PaymentReconciliationRuns => Set<PaymentReconciliationRun>();
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
@@ -559,6 +567,10 @@ public class PontuaContext : DbContext
             entity.Property(e => e.ProviderSubscriptionId).HasColumnName("provider_subscription_id").HasMaxLength(60);
             entity.Property(e => e.BlockedAt).HasColumnName("blocked_at");
             entity.Property(e => e.BlockedPaymentId).HasColumnName("blocked_payment_id");
+            entity.Property(e => e.FullAmountCents).HasColumnName("full_amount_cents");                         // 008
+            entity.Property(e => e.CardBrand).HasColumnName("card_brand").HasMaxLength(20);                      // 008
+            entity.Property(e => e.CardLast4).HasColumnName("card_last4").HasMaxLength(4).IsFixedLength();       // 008
+            entity.Property(e => e.ProviderCancelPendingAt).HasColumnName("provider_cancel_pending_at");         // 008
             entity.Ignore(e => e.HasScheduledChange);
             entity.Ignore(e => e.IsBlocked);
 
@@ -625,7 +637,8 @@ public class PontuaContext : DbContext
             entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(120).IsRequired();
             entity.Property(e => e.CpfCnpj).HasColumnName("cpf_cnpj").HasMaxLength(14).IsRequired();
             entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(260).IsRequired();
-            entity.Property(e => e.AsaasCustomerId).HasColumnName("asaas_customer_id").HasMaxLength(60);
+            entity.Property(e => e.ProviderCustomerId).HasColumnName("provider_customer_id").HasMaxLength(60);
+            entity.Property(e => e.ProviderNotificationsDisabledAt).HasColumnName("provider_notifications_disabled_at");
             entity.Property(e => e.UpdatedByUserId).HasColumnName("updated_by_user_id");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
@@ -650,14 +663,19 @@ public class PontuaContext : DbContext
             entity.Property(e => e.Kind).HasColumnName("kind").HasConversion<short>().HasColumnType("smallint");
             entity.Property(e => e.Plan).HasColumnName("plan").HasConversion<short>().HasColumnType("smallint");
             entity.Property(e => e.BillingPeriod).HasColumnName("billing_period").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.ListAmountCents).HasColumnName("list_amount_cents");                          // 008
+            entity.Property(e => e.ProrationCreditCents).HasColumnName("proration_credit_cents").HasDefaultValue(0); // 008
             entity.Property(e => e.AmountCents).HasColumnName("amount_cents");
             entity.Property(e => e.Method).HasColumnName("method").HasConversion<short>().HasColumnType("smallint");
             entity.Property(e => e.Status).HasColumnName("status").HasConversion<short>().HasColumnType("smallint");
             entity.Property(e => e.DueDate).HasColumnName("due_date").HasColumnType("date");
             entity.Property(e => e.ProviderPaymentId).HasColumnName("provider_payment_id").HasMaxLength(60);
             entity.Property(e => e.ProviderSubscriptionId).HasColumnName("provider_subscription_id").HasMaxLength(60);
-            entity.Property(e => e.InvoiceUrl).HasColumnName("invoice_url").HasMaxLength(500);
-            entity.Property(e => e.BankSlipUrl).HasColumnName("bank_slip_url").HasMaxLength(500);
+            entity.Property(e => e.CardBrand).HasColumnName("card_brand").HasMaxLength(20);                      // 008
+            entity.Property(e => e.CardLast4).HasColumnName("card_last4").HasMaxLength(4).IsFixedLength();       // 008
+            entity.Property(e => e.PaidWithSavedCard).HasColumnName("paid_with_saved_card").HasDefaultValue(false);   // 008
+            entity.Property(e => e.SavedCardOnPayment).HasColumnName("saved_card_on_payment").HasDefaultValue(false); // 008
+            entity.Property(e => e.AppliedAt).HasColumnName("applied_at");                                       // 008
             entity.Property(e => e.PeriodStart).HasColumnName("period_start");
             entity.Property(e => e.PeriodEnd).HasColumnName("period_end");
             entity.Property(e => e.FailureReason).HasColumnName("failure_reason").HasMaxLength(260);
@@ -699,8 +717,59 @@ public class PontuaContext : DbContext
             entity.Property(e => e.ReceivedAt).HasColumnName("received_at");
             entity.Property(e => e.ProcessedAt).HasColumnName("processed_at");
             entity.Property(e => e.Error).HasColumnName("error").HasMaxLength(500);
+            entity.Property(e => e.Outcome).HasColumnName("outcome").HasConversion<short>().HasColumnType("smallint")
+                .HasDefaultValue(PaymentWebhookOutcome.Received).HasSentinel((PaymentWebhookOutcome)0);           // 008
 
             entity.HasIndex(e => e.ProviderEventId).IsUnique().HasDatabaseName(WEBHOOK_EVENTS_PROVIDER_EVENT_INDEX);
+        });
+
+        // 008 (R-10): cartão salvo da empresa — só o token cifrado, a bandeira e o final.
+        modelBuilder.Entity<CompanySavedCard>(entity =>
+        {
+            entity.ToTable("company_saved_cards");
+            entity.HasKey(e => e.CompanySavedCardId).HasName("company_saved_cards_pkey");
+            entity.Property(e => e.CompanySavedCardId).HasColumnName("company_saved_card_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.ProviderCustomerId).HasColumnName("provider_customer_id").HasMaxLength(60).IsRequired();
+            entity.Property(e => e.TokenEncrypted).HasColumnName("token_encrypted").HasMaxLength(512).IsRequired();
+            entity.Property(e => e.Brand).HasColumnName("brand").HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Last4).HasColumnName("last4").HasMaxLength(4).IsFixedLength().IsRequired();
+            entity.Property(e => e.SavedByUserId).HasColumnName("saved_by_user_id");
+            entity.Property(e => e.SourcePaymentId).HasColumnName("source_payment_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_company_saved_card").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.SavedByUserId)
+                .HasConstraintName("fk_user_company_saved_card").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Payment>().WithMany().HasForeignKey(e => e.SourcePaymentId)
+                .HasConstraintName("fk_payment_company_saved_card").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => e.CompanyId).IsUnique().HasDatabaseName(SAVED_CARDS_COMPANY_INDEX);
+            entity.HasIndex(e => e.SavedByUserId).HasFilter("saved_by_user_id IS NOT NULL")
+                .HasDatabaseName("ix_company_saved_cards_saved_by_user_id");
+            entity.HasIndex(e => e.SourcePaymentId).HasFilter("source_payment_id IS NOT NULL")
+                .HasDatabaseName("ix_company_saved_cards_source_payment_id");
+        });
+
+        // 008 (R-05): rodadas da conciliação — só contadores.
+        modelBuilder.Entity<PaymentReconciliationRun>(entity =>
+        {
+            entity.ToTable("payment_reconciliation_runs");
+            entity.HasKey(e => e.PaymentReconciliationRunId).HasName("payment_reconciliation_runs_pkey");
+            entity.Property(e => e.PaymentReconciliationRunId).HasColumnName("payment_reconciliation_run_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.Kind).HasColumnName("kind").HasConversion<short>().HasColumnType("smallint");
+            entity.Property(e => e.RunDate).HasColumnName("run_date").HasColumnType("date");
+            entity.Property(e => e.StartedAt).HasColumnName("started_at");
+            entity.Property(e => e.FinishedAt).HasColumnName("finished_at");
+            entity.Property(e => e.ItemsChecked).HasColumnName("items_checked").HasDefaultValue(0);
+            entity.Property(e => e.ItemsChanged).HasColumnName("items_changed").HasDefaultValue(0);
+            entity.Property(e => e.ItemsFailed).HasColumnName("items_failed").HasDefaultValue(0);
+
+            entity.HasIndex(e => e.RunDate).IsUnique().HasFilter("kind = 2")
+                .HasDatabaseName(RECONCILIATION_RUNS_DAILY_DATE_INDEX);
+            entity.HasIndex(e => new { e.Kind, e.StartedAt }).HasDatabaseName("ix_payment_reconciliation_runs_kind_started_at");
         });
     }
 

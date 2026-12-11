@@ -43,6 +43,12 @@ export interface AppPlanCardProps extends PlanCardCommonProps {
    * para o aviso único acima da grade (id); o Grátis continua habilitado
    */
   lockedReasonId?: string;
+  /**
+   * Pagamento desligado (008, FR-028): só as trocas que **cobram agora** (upgrade e mensal → anual)
+   * ficam `aria-disabled` apontando para o aviso por este id; downgrade (inclusive para plano pago
+   * menor), anual → mensal e Grátis continuam (são agendados ou não cobram)
+   */
+  chargeLockedReasonId?: string;
 }
 
 /** Cartão da landing pública (components.md §14.6): sem "Plano atual", CTA é um link. */
@@ -165,6 +171,7 @@ const AppPlanCard = ({
   offline = false,
   onSelect,
   lockedReasonId,
+  chargeLockedReasonId,
 }: AppPlanCardProps) => {
   const { t } = useTranslation();
   const titleId = useId();
@@ -213,7 +220,14 @@ const AppPlanCard = ({
             ? t("plano:card.toYearlyLabel", { plan: plan.name })
             : t("plano:card.toMonthlyLabel", { plan: plan.name });
     const Icon = up ? CircleArrowUp : CircleArrowDown;
-    const locked = lockedReasonId !== undefined && !free;
+    // Bloqueio por falta de pagamento: só o Grátis; pagamento desligado: só o que não cobra agora
+    const reasonId =
+      lockedReasonId !== undefined && !free
+        ? lockedReasonId
+        : chargeLockedReasonId !== undefined && up
+          ? chargeLockedReasonId
+          : undefined;
+    const locked = reasonId !== undefined;
     const unavailable = offline || locked;
     return (
       <div className="flex flex-col gap-1">
@@ -222,7 +236,7 @@ const AppPlanCard = ({
           fullWidth
           aria-label={ariaLabel}
           aria-disabled={unavailable || undefined}
-          aria-describedby={locked ? lockedReasonId : offline ? offlineId : undefined}
+          aria-describedby={locked ? reasonId : offline ? offlineId : undefined}
           onClick={() => {
             if (!unavailable) onSelect(plan, targetPeriod);
           }}

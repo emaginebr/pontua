@@ -123,7 +123,7 @@ public sealed class PlanLimitConcurrencyTests : IAsyncLifetime
             var result = await scope.ServiceProvider.GetRequiredService<ISubscriptionService>()
                 .ChangeAsync(companyId, ownerUserId, new PlanChangeInsertInfo { Plan = "team", BillingPeriod = "yearly" });
             result.Result.Should().Be(PlanCodes.RESULT_APPLIED);
-            result.Overview.Limits.MaxTeams.Should().Be(5);
+            result.Overview!.Limits.MaxTeams.Should().Be(5);
         }
 
         using (var scope = _provider!.CreateScope())

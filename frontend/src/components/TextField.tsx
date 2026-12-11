@@ -18,6 +18,10 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   revealable?: boolean;
   /** Classe do contêiner */
   containerClassName?: string;
+  /** Conteúdo à direita do rótulo, fora dele (ex.: selo da bandeira do cartão) */
+  labelAside?: ReactNode;
+  /** Ids extras para o `aria-describedby` (somados aos da ajuda e do erro) */
+  describedBy?: string;
 }
 
 /**
@@ -26,7 +30,21 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
  */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
   (
-    { label, id, error, help, optional = false, revealable = false, containerClassName, className, type = "text", readOnly, ...rest },
+    {
+      label,
+      id,
+      error,
+      help,
+      optional = false,
+      revealable = false,
+      containerClassName,
+      className,
+      type = "text",
+      readOnly,
+      labelAside,
+      describedBy: extraDescribedBy,
+      ...rest
+    },
     ref,
   ) => {
     const { t } = useTranslation();
@@ -36,15 +54,26 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
     const errorId = `${inputId}-erro`;
     const [revealed, setRevealed] = useState(false);
     const hasError = Boolean(error);
-    const describedBy = [help ? helpId : null, hasError ? errorId : null].filter(Boolean).join(" ") || undefined;
+    const describedBy =
+      [extraDescribedBy ?? null, help ? helpId : null, hasError ? errorId : null].filter(Boolean).join(" ") || undefined;
     const inputType = revealable ? (revealed ? "text" : "password") : type;
+    const labelElement = (
+      <label htmlFor={inputId} className="text-label text-text">
+        {label}
+        {optional && <span className="font-medium text-muted"> {t("comum:optional")}</span>}
+      </label>
+    );
 
     return (
       <div className={cn("flex flex-col gap-1.5", containerClassName)}>
-        <label htmlFor={inputId} className="text-label text-text">
-          {label}
-          {optional && <span className="font-medium text-muted"> {t("comum:optional")}</span>}
-        </label>
+        {labelAside ? (
+          <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
+            {labelElement}
+            {labelAside}
+          </div>
+        ) : (
+          labelElement
+        )}
         <div className="relative">
           <input
             ref={ref}

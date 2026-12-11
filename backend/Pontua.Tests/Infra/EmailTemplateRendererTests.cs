@@ -42,14 +42,42 @@ public class EmailTemplateRendererTests
         {
             ["firstName"] = "Ana", ["companyName"] = "Padaria", ["currentPlan"] = "Equipe mensal", ["canceledPlan"] = "Grátis"
         },
+        // 008 (R-06): avisos de cobrança do próprio Pontua (firstName só para o responsável).
+        EmailType.PaymentCreated => new()
+        {
+            ["firstName"] = "Ana", ["companyName"] = "Padaria", ["planName"] = "Equipe mensal", ["amount"] = "R$ 99,90",
+            ["methodLabel"] = "PIX", ["dueDate"] = "04/01/2027"
+        },
+        EmailType.PaymentConfirmed => new()
+        {
+            ["firstName"] = "Ana", ["companyName"] = "Padaria", ["planName"] = "Equipe mensal", ["amount"] = "R$ 99,90",
+            ["validUntil"] = "04/02/2027"
+        },
+        EmailType.PaymentOverdue => new()
+        {
+            ["firstName"] = "Ana", ["companyName"] = "Padaria", ["planName"] = "Equipe mensal", ["amount"] = "R$ 99,90",
+            ["dueDate"] = "04/01/2027"
+        },
+        EmailType.PaymentRefused => new()
+        {
+            ["firstName"] = "Ana", ["companyName"] = "Padaria", ["planName"] = "Equipe mensal", ["amount"] = "R$ 99,90"
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
+
+    /// <summary>Tipos de aviso de cobrança (008, R-06).</summary>
+    private static readonly EmailType[] PAYMENT_TYPES =
+        { EmailType.PaymentCreated, EmailType.PaymentConfirmed, EmailType.PaymentOverdue, EmailType.PaymentRefused };
 
     /// <summary>Chaves opcionais (README › Tipos e chaves).</summary>
     private static readonly Dictionary<EmailType, string[]> OPTIONAL = new()
     {
         [EmailType.Invitation] = new[] { "teamName" },
-        [EmailType.PlanDowngradeScheduled] = new[] { "effectiveDate" }
+        [EmailType.PlanDowngradeScheduled] = new[] { "effectiveDate" },
+        [EmailType.PaymentCreated] = new[] { "firstName" },
+        [EmailType.PaymentConfirmed] = new[] { "firstName", "validUntil" },
+        [EmailType.PaymentOverdue] = new[] { "firstName" },
+        [EmailType.PaymentRefused] = new[] { "firstName" }
     };
 
     public static IEnumerable<object[]> AllTypes() => Enum.GetValues<EmailType>().Select(t => new object[] { t });
@@ -239,6 +267,44 @@ public class EmailTemplateRendererTests
             EmailTemplateRenderer.ReadResource(Path.GetFileName(file)).Should().Be(expected,
                 $"{Path.GetFileName(file)} é copiado sem alterar o texto (README dos emails)");
         }
+    }
+
+    // ---------- 008 (R-06): avisos de cobrança neutros ----------
+
+    public static IEnumerable<object[]> PaymentTypes() => PAYMENT_TYPES.Select(t => new object[] { t });
+
+    [Theory]
+    [MemberData(nameof(PaymentTypes))]
+    public void PaymentEmails_ShouldLinkToThePlanPage_AndNeverNameThePaymentInstitution(EmailType type)
+    {
+        var content = Sut().Render(type.TemplateName(), RECIPIENT, FullValues(type));
+
+        content.Html.Should().Contain("href=\"https://pontua.app/empresa/plano\"");
+        content.Text.Should().Contain("https://pontua.app/empresa/plano");
+        foreach (var part in new[] { content.Subject, content.Html, content.Text })
+            part.Should().NotContainEquivalentOf("asaas");
+    }
+
+    [Theory]
+    [MemberData(nameof(PaymentTypes))]
+    public void PaymentEmails_WithoutFirstName_ShouldGreetWithoutAName(EmailType type)
+    {
+        var values = FullValues(type);
+        values.Remove("firstName");
+
+        var content = Sut().Render(type.TemplateName(), RECIPIENT, values);
+
+        content.Text.Should().Contain("Olá.").And.NotContain("Olá, ");
+        AssertNoPlaceholder(content);
+    }
+
+    [Fact]
+    public void PlanUpgraded_ShouldNotNameThePaymentInstitution()
+    {
+        var content = Sut().Render("plan-upgraded", RECIPIENT, FullValues(EmailType.PlanUpgraded));
+
+        foreach (var part in new[] { content.Subject, content.Html, content.Text })
+            part.Should().NotContainEquivalentOf("asaas");
     }
 
     private static void AssertNoPlaceholder(Pontua.DTO.Email.EmailContentInfo content)

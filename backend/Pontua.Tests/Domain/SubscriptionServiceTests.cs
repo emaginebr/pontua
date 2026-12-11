@@ -137,7 +137,7 @@ public class SubscriptionServiceTests
         _plan.Changes.Should().ContainSingle(c => c.Kind == PlanChangeKind.Upgrade && c.FromPlan == PlanCode.Free
             && c.ToPlan == PlanCode.Team && c.ToBillingPeriod == BillingPeriod.Yearly && c.AmountCents == 39900
             && c.PaymentResult == PaymentResult.Approved && c.PaymentReference == "sim-1" && c.ChangedByUserId == OWNER);
-        result.Overview.Subscription.Plan.Should().Be("team");
+        result.Overview!.Subscription.Plan.Should().Be("team");
         result.Overview.Subscription.BillingPeriod.Should().Be("yearly");
         result.Overview.Subscription.CurrentPeriodEnd.Should().Be(new DateOnly(2027, 12, 2));
         result.Overview.Limits.MaxTeams.Should().Be(5);
@@ -164,9 +164,9 @@ public class SubscriptionServiceTests
 
         var act = () => Sut.ChangeAsync(COMPANY, OWNER, PlanFixture.Change("business", "monthly"));
 
-        var error = (await act.Should().ThrowAsync<PlanLimitException>()).Which;
-        error.Code.Should().Be("payment_declined");
-        error.Message.Should().Be("Pagamento não aprovado. Tente novamente.");
+        var error = (await act.Should().ThrowAsync<PaymentRefusedException>()).Which;
+        error.Code.Should().Be("payment_refused");
+        error.Message.Should().Be("O cartão foi recusado. Use outro cartão.");
         Subscription.Plan.Should().Be(PlanCode.Free);
         Subscription.CurrentPeriodEnd.Should().BeNull();
         _plan.Changes.Should().ContainSingle(c => c.Kind == PlanChangeKind.Upgrade
@@ -357,7 +357,7 @@ public class SubscriptionServiceTests
         _plan.Changes.Should().ContainSingle(c => c.Kind == PlanChangeKind.DowngradeScheduled && c.ToPlan == PlanCode.Team
             && c.PaymentResult == PaymentResult.NotApplicable && c.ChangedByUserId == OWNER
             && c.EffectiveAt == Subscription.CurrentPeriodEnd);
-        result.Overview.Subscription.ScheduledChange.Should().BeEquivalentTo(new ScheduledChangeInfo
+        result.Overview!.Subscription.ScheduledChange.Should().BeEquivalentTo(new ScheduledChangeInfo
         {
             Plan = "team", BillingPeriod = "monthly", EffectiveAt = new DateOnly(2027, 11, 2)
         });

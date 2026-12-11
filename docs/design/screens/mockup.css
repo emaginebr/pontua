@@ -997,3 +997,63 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* Convites com email */
 .inv-mail { display: flex; gap: 6px; align-items: center; font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); color: var(--pt-text-muted); margin-top: 4px; overflow-wrap: anywhere; }
 .inv-mail .ic { width: 16px; height: 16px; flex: none; }
+
+/* =============================================================================
+   Feature 008 — pagamento no próprio Pontua (T004–T005) — screens/payment-008.html
+   Especificação: components.md §19. Classes só para os mockups; nenhum token novo.
+   ============================================================================= */
+
+/* ProrationSummary */
+.prorate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-surface-2); font-size: .9375rem; line-height: 1.375rem; }
+.prorate dt { color: var(--pt-text-muted); font-weight: 600; }
+.prorate dd { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prorate dd.credit { color: var(--pt-success); }
+.prorate .tot { border-top: 1px solid var(--pt-separator); padding-top: 10px; margin-top: 2px; color: var(--pt-text); font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 750; }
+.prorate dd .cap { display: block; color: var(--pt-text-muted); font-weight: 550; white-space: normal; }
+
+/* Bandeira: ícone + texto (nunca só cor/logo) */
+.cbrand { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; white-space: nowrap; }
+.cbrand .ic { width: 16px; height: 16px; color: var(--pt-text-muted); }
+.bg-brand { background: var(--pt-surface-2); color: var(--pt-text); }
+.bg-brand .ic { color: var(--pt-text-muted); }
+.lblrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+
+/* CreditCardForm */
+.cardform { display: flex; flex-direction: column; gap: 16px; }
+.fs { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.fs > legend { padding: 0; margin-bottom: 4px; font-size: var(--pt-text-title-sm); line-height: 1.5rem; font-weight: 700; }
+.fs > legend + .cap { margin-top: -8px; }
+.fields-2d { display: flex; flex-direction: column; gap: 12px; }
+@container app (min-width: 1024px) { .fields-2d { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } }
+.input.mono { font-family: var(--pt-font-mono); letter-spacing: .02em; }
+.input.cleared { background: var(--pt-surface); }
+.chk { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 0; cursor: pointer; font-weight: 600; }
+.chk input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--pt-primary); }
+.chk .help { display: block; font-weight: 500; margin-top: 2px; }
+.secnote { display: flex; gap: 8px; align-items: flex-start; font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); font-weight: 550; color: var(--pt-text-muted); }
+.secnote .ic { width: 16px; height: 16px; margin-top: 1px; color: var(--pt-primary); }
+.mock-omit { border: 1px dashed var(--pt-border); border-radius: var(--pt-radius-md); padding: 10px 12px; font-size: .8125rem; color: var(--pt-text-muted); }
+
+/* SavedCardOption */
+.savedopt { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 11px 13px; border: 2px solid var(--pt-primary); border-radius: var(--pt-radius-lg); background: var(--pt-primary-soft); }
+.savedopt .mi { width: 40px; height: 40px; flex: none; border-radius: var(--pt-radius-md); display: grid; place-items: center; background: var(--pt-surface); color: var(--pt-primary); }
+.savedopt .mt { display: block; font-weight: 700; line-height: 1.375rem; }
+.savedopt .md { display: block; font-size: .875rem; color: var(--pt-text-muted); line-height: 1.25rem; }
+.savedopt .sel { margin-left: auto; color: var(--pt-primary); }
+
+/* Aviso neutro (cardSaved = false) */
+.n-neutral { background: var(--pt-neutral-soft); color: var(--pt-text); } .n-neutral .ic { color: var(--pt-neutral); }
+
+/* SavedCardPanel */
+.scard { display: flex; align-items: center; gap: 12px; }
+.scard .mi { width: 40px; height: 40px; flex: none; border-radius: var(--pt-radius-md); display: grid; place-items: center; background: var(--pt-primary-soft); color: var(--pt-primary); }
+.scard .mt { display: block; font-weight: 700; }
+.inlconfirm { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-warning-soft); font-size: .875rem; line-height: 1.25rem; }
+.inlconfirm .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* PaymentsList — valor com crédito */
+.hist .amt .credit { font-size: .8125rem; font-weight: 550; color: var(--pt-text-muted); }
+.hist .pact { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.hist .pact .btn + .btn { margin-left: 0; }
+.prorate dd.tot { margin-left: -16px; padding-left: 16px; }
+.hist .pact .btn { white-space: nowrap; }

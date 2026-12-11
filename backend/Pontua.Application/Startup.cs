@@ -51,6 +51,8 @@ public static class Startup
         services.Configure<DatabaseSettings>(configuration.GetSection(DATABASE_SECTION));
         services.Configure<PaymentSettings>(configuration.GetSection(PaymentSettings.SECTION));
         services.Configure<AsaasSettings>(configuration.GetSection(AsaasSettings.SECTION_NAME));
+        services.Configure<PaymentsSettings>(configuration.GetSection(PaymentsSettings.SECTION_NAME));   // 008
+        services.Configure<SecuritySettings>(configuration.GetSection(SecuritySettings.SECTION_NAME));   // 008
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SECTION_NAME));             // 007
         services.Configure<MailerSendSettings>(configuration.GetSection(MailerSendSettings.SECTION_NAME));   // 007
 
@@ -70,7 +72,7 @@ public static class Startup
         services.AddScoped<IInvitationRepository<Invitation>, InvitationRepository>();
         services.AddScoped<IPunchRepository<Punch, PunchStatusChange>, PunchRepository>();
         services.AddScoped<ISubscriptionRepository<CompanySubscription, PlanChange>, SubscriptionRepository>();
-        services.AddScoped<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent>, BillingRepository>(); // 005
+        services.AddScoped<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun>, BillingRepository>(); // 005
         services.AddScoped<IEmailVerificationRepository<EmailVerification>, EmailVerificationRepository>(); // 007
         services.AddScoped<IPasswordResetRepository<PasswordReset>, PasswordResetRepository>();             // 007
         services.AddScoped<IEmailMessageRepository<EmailMessage>, EmailMessageRepository>();                // 007
@@ -110,9 +112,13 @@ public static class Startup
         services.AddScoped<ITeamService, TeamService>();            // 003: US2 e US3 (equipes, colaboradores, gerentes)
         services.AddScoped<ITeamOverviewService, TeamOverviewService>(); // 003: US4 (visão de equipes)
         services.AddScoped<ISubscriptionService, SubscriptionService>(); // 004: planos de assinatura
+        // 008: o SubscriptionService aplica o cartão aprovado pelo ponto único, que depende dele (ciclo) → fábrica.
+        services.AddScoped<Func<IPaymentEventService>>(sp => () => sp.GetRequiredService<IPaymentEventService>());
         services.AddScoped<IPlanLimitGuard, PlanLimitGuard>();          // 004: limites do plano
         services.AddScoped<IPaymentEventService, PaymentEventService>(); // 005: webhook e reconciliação
         services.AddScoped<IBillingService, BillingService>();          // 005: dados de cobrança e cobranças
+        services.AddScoped<ISavedCardService, SavedCardService>();      // 008 (R-10): cartão salvo da empresa
+        services.AddScoped<IPaymentEmails, PaymentEmails>();            // 008 (R-06): avisos de cobrança pelo Pontua
         services.AddScoped<IEmailVerificationService, EmailVerificationService>(); // 007: código de validação do email
         services.AddScoped<IOnboardingService, OnboardingService>();               // 007: assistente de cadastro
         services.AddScoped<IPasswordResetService, PasswordResetService>();         // 007: recuperação de senha
@@ -132,22 +138,49 @@ public static class Startup
     }
 
     /// <summary>
-    /// Provedor de pagamento (005, R-09, FR-020/FR-022): <c>Payment:Provider</c> = <c>asaas</c> registra o
-    /// <see cref="AsaasAppService"/> (HttpClient nomeado com URL do ambiente, timeout, User-Agent e, no lugar dos loggers
-    /// padrão, o <see cref="AsaasHttpClientLogger"/> — sem query string, headers ou corpo) e o gateway Asaas;
-    /// <c>simulated</c> (padrão fora de Production) registra o simulado. A subida falha — com mensagens que nomeiam o
-    /// item, nunca o valor — quando: provedor desconhecido; Production sem provedor ou com <c>simulated</c>; Asaas sem
-    /// chave/token ou com chave de outro ambiente.
+    /// Provedor de pagamento (005, R-09, FR-020/FR-022; 008, R-07): <c>Payment:Provider</c> = <c>asaas</c> com
+    /// <c>Asaas:ApiKey</c> registra o <see cref="AsaasAppService"/> (HttpClient nomeado com URL do ambiente, timeout,
+    /// User-Agent e, no lugar dos loggers padrão, o <see cref="AsaasHttpClientLogger"/> — sem query string, headers ou
+    /// corpo; mais o cliente de download do PDF do boleto, sem a chave) e o gateway real; <c>asaas</c> <b>sem</b> chave
+    /// registra o <see cref="DisabledPaymentGatewayAppService"/> (a API sobe, inclusive em Production, com o pagamento
+    /// desligado); <c>simulated</c> (padrão fora de Production) registra o simulado. A subida falha — com mensagens que
+    /// nomeiam o item, nunca o valor — quando: provedor desconhecido; Production sem provedor ou com <c>simulated</c>;
+    /// chave de outro ambiente ou chave sem token do webhook; <c>Payments:*</c> inválido; <c>Security:SecretEncryptionKey</c>
+    /// presente e inválida. Registra também o <see cref="IClientIpAccessor"/> (<c>remoteIp</c> do cartão), a porta dos
+    /// avisos (<see cref="IPaymentWebhookAppService"/>) e, com <c>asaas</c>, a conciliação em segundo plano
+    /// (<see cref="PaymentReconciliationService"/>).
     /// </summary>
     public static void AddPontuaPayment(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         var payment = configuration.GetSection(PaymentSettings.SECTION).Get<PaymentSettings>() ?? new PaymentSettings();
         var asaas = configuration.GetSection(AsaasSettings.SECTION_NAME).Get<AsaasSettings>() ?? new AsaasSettings();
+        var payments = configuration.GetSection(PaymentsSettings.SECTION_NAME).Get<PaymentsSettings>() ?? new PaymentsSettings();
+        var security = configuration.GetSection(SecuritySettings.SECTION_NAME).Get<SecuritySettings>() ?? new SecuritySettings();
         EnsurePaymentConfiguration(payment, asaas, environment.IsProduction());
+        EnsurePaymentRulesConfiguration(payments, security);
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<IClientIpAccessor, HttpContextClientIpAccessor>();
+        // 008 (R-05): avisos em /api/webhooks/payments; sem token configurado todo aviso recebe 401.
+        services.AddScoped<IPaymentWebhookAppService, AsaasWebhookAppService>();
+        // 008 (R-10): cifra do token do cartão salvo só com a chave; sem ela o SavedCardService fica desligado.
+        if (security.IsSavedCardEnabled)
+            services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
 
         if (!payment.UsesAsaas)
         {
             services.AddScoped<IPaymentGatewayAppService, SimulatedPaymentGatewayAppService>();
+            return;
+        }
+
+        // 008 (R-05): conciliação em segundo plano só com o provedor real (desligado → só as partes locais).
+        services.AddSingleton<IPaymentReconciliationRunner, PaymentReconciliationRunner>();
+        services.AddHostedService<PaymentReconciliationService>();
+
+        if (!asaas.IsEnabled)
+        {
+            // 008 (R-07): sem chave = pagamento desligado; ações que cobram respondem 503 payment_unavailable.
+            services.AddScoped<IPaymentGatewayAppService, DisabledPaymentGatewayAppService>();
             return;
         }
 
@@ -161,6 +194,16 @@ public static class Startup
         })
             // SC-005: os loggers padrão (System.Net.Http.HttpClient.Asaas.*) gravam a URL completa — a busca de clientes
             // leva o CPF/CNPJ na query. Saem todos; fica só o log próprio, com método, caminho sem query e status.
+            .RemoveAllLoggers()
+            .AddLogger(sp => new AsaasHttpClientLogger(sp.GetRequiredService<ILogger<AsaasHttpClientLogger>>()));
+        // 008 (R-02): PDF do boleto (outro host, sem a chave de API); mesmos cuidados de log.
+        services.AddHttpClient(AsaasAppService.DOWNLOAD_HTTP_CLIENT_NAME, (sp, client) =>
+        {
+            var settings = sp.GetRequiredService<IOptions<AsaasSettings>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/pdf");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(settings.UserAgent.Trim());
+        })
             .RemoveAllLoggers()
             .AddLogger(sp => new AsaasHttpClientLogger(sp.GetRequiredService<ILogger<AsaasHttpClientLogger>>()));
         services.AddScoped<IAsaasAppService, AsaasAppService>();
@@ -177,6 +220,17 @@ public static class Startup
             throw new InvalidOperationException("Configuração de pagamento inválida: " + string.Join(" ", errors));
     }
 
+    /// <summary>
+    /// 008: regras de pagamento (<c>Payments:*</c>) e chave de cifragem do cartão salvo
+    /// (<c>Security:SecretEncryptionKey</c>, opcional; presente e inválida derruba a subida). Nunca mostra valores.
+    /// </summary>
+    public static void EnsurePaymentRulesConfiguration(PaymentsSettings payments, SecuritySettings security)
+    {
+        var errors = payments.Validate().Concat(security.Validate()).ToList();
+        if (errors.Count > 0)
+            throw new InvalidOperationException("Configuração de pagamento inválida: " + string.Join(" ", errors));
+    }
+
     /// <summary>Registra na subida o provedor e o ambiente de pagamento — nunca a chave nem o token.</summary>
     public static void LogPaymentProvider(this IServiceProvider serviceProvider)
     {
@@ -189,8 +243,18 @@ public static class Startup
             return;
         }
 
+        if (gateway.Mode == Pontua.DTO.Payments.GatewayCodes.MODE_DISABLED)
+        {
+            logger.LogWarning("Pagamento DESLIGADO: Payment:Provider = asaas sem Asaas:ApiKey. Ações que cobram respondem 503 " +
+                              "(payment_unavailable); o ponto e as leituras seguem funcionando.");
+            return;
+        }
+
         var asaas = scope.ServiceProvider.GetRequiredService<IOptions<AsaasSettings>>().Value;
         logger.LogInformation("Pagamento pelo Asaas em {Environment} ({ApiUrl}).", asaas.Environment, asaas.ResolveApiUrl());
+        var security = scope.ServiceProvider.GetRequiredService<IOptions<SecuritySettings>>().Value;
+        if (!security.IsSavedCardEnabled)
+            logger.LogInformation("Cartão salvo desligado (Security:SecretEncryptionKey ausente).");
     }
 
     /// <summary>

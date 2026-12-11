@@ -11,7 +11,13 @@ public enum EmailType
     Invitation = 6,
     PlanUpgraded = 7,
     PlanDowngradeScheduled = 8,
-    PlanDowngradeCanceled = 9
+    PlanDowngradeCanceled = 9,
+
+    // 008 (R-06): avisos de cobrança enviados pelo Pontua (o provedor não manda e-mail/SMS ao pagador).
+    PaymentCreated = 10,
+    PaymentConfirmed = 11,
+    PaymentOverdue = 12,
+    PaymentRefused = 13
 }
 
 public static class EmailTypeExtensions
@@ -28,6 +34,10 @@ public static class EmailTypeExtensions
         EmailType.PlanUpgraded => "plan-upgraded",
         EmailType.PlanDowngradeScheduled => "plan-downgrade-scheduled",
         EmailType.PlanDowngradeCanceled => "plan-downgrade-canceled",
+        EmailType.PaymentCreated => "payment-created",
+        EmailType.PaymentConfirmed => "payment-confirmed",
+        EmailType.PaymentOverdue => "payment-overdue",
+        EmailType.PaymentRefused => "payment-refused",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
     };
 

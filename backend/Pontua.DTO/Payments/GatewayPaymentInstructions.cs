@@ -23,7 +23,4 @@ public class GatewayBoletoInstructions
 {
     /// <summary>Linha digitável.</summary>
     public string IdentificationField { get; set; } = string.Empty;
-
-    /// <summary>PDF do boleto.</summary>
-    public string? BankSlipUrl { get; set; }
 }

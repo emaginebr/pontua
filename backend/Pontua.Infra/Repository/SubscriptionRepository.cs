@@ -44,6 +44,30 @@ public class SubscriptionRepository : ISubscriptionRepository<CompanySubscriptio
     public Task<CompanySubscription?> GetByProviderSubscriptionIdAsync(string providerSubscriptionId) =>
         _context.CompanySubscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.ProviderSubscriptionId == providerSubscriptionId);
 
+    public Task<List<long>> ListCompanyIdsDueForTurnoverAsync(DateTime utcNow, int take) =>
+        _context.CompanySubscriptions.AsNoTracking()
+            .Where(s => s.CurrentPeriodEnd != null && s.CurrentPeriodEnd <= utcNow && s.BlockedAt == null)
+            .OrderBy(s => s.CurrentPeriodEnd).ThenBy(s => s.CompanyId)
+            .Select(s => s.CompanyId)
+            .Take(take)
+            .ToListAsync();
+
+    public Task<List<long>> ListCompanyIdsWithProviderSubscriptionAsync(int take) =>
+        _context.CompanySubscriptions.AsNoTracking()
+            .Where(s => s.ProviderSubscriptionId != null && s.ProviderCancelPendingAt == null && s.Plan != PlanCode.Free)
+            .OrderBy(s => s.CompanyId)
+            .Select(s => s.CompanyId)
+            .Take(take)
+            .ToListAsync();
+
+    public Task<List<long>> ListCompanyIdsWithProviderCancelPendingAsync(int take) =>
+        _context.CompanySubscriptions.AsNoTracking()
+            .Where(s => s.ProviderCancelPendingAt != null)
+            .OrderBy(s => s.ProviderCancelPendingAt).ThenBy(s => s.CompanyId)
+            .Select(s => s.CompanyId)
+            .Take(take)
+            .ToListAsync();
+
     public async Task<CompanySubscription> InsertAsync(CompanySubscription subscription)
     {
         _context.CompanySubscriptions.Add(subscription);

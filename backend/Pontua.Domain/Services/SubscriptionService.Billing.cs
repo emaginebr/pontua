@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Pontua.Domain.Enums;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Models;
+using Pontua.DTO.Billing;
 using Pontua.DTO.Payments;
 using Pontua.DTO.Plans;
 
@@ -44,8 +45,15 @@ public partial class SubscriptionService
             ? (scheduled, subscription.ScheduledBillingPeriod ?? subscription.BillingPeriod!.Value)
             : (subscription.Plan, subscription.BillingPeriod!.Value);
 
-    public async Task ApplyRenewalAsync(CompanySubscription subscription, Payment payment, DateTime at)
+    public async Task<bool> ApplyRenewalAsync(CompanySubscription subscription, Payment payment, DateTime at)
     {
+        // 008 (R-04): ponto único — só quem marca applied_at aplica a vigência.
+        if (!await _billingRepository.TryMarkAppliedAsync(payment.PaymentId, at))
+        {
+            _logger.LogInformation("Renovação {PaymentId} da empresa {CompanyId} já aplicada: sem efeito.", payment.PaymentId, payment.CompanyId);
+            return false;
+        }
+
         // Pagamento atrasado não estende a vigência: começa no fim da anterior (Assumptions).
         var start = payment.PeriodStart ?? subscription.CurrentPeriodEnd ?? at;
         var downgrade = payment.Plan != subscription.Plan || payment.BillingPeriod != subscription.BillingPeriod;
@@ -61,6 +69,7 @@ public partial class SubscriptionService
 
         payment.Status = PaymentStatus.Confirmed;
         payment.ConfirmedAt ??= at;
+        payment.AppliedAt ??= at;
         payment.PeriodStart = start;
         payment.PeriodEnd = subscription.CurrentPeriodEnd;
         payment.FailureReason = null;
@@ -76,6 +85,7 @@ public partial class SubscriptionService
         if (subscription.IsBlocked)
             await UnblockAsync(subscription, at);
         await AlignNextDueDateAfterCommitAsync(subscription);
+        return true;
     }
 
     /// <summary>Simulado: cobra na hora o próximo período (004) e grava a cobrança <c>renewal</c> (aprovada fica pendente até aplicar).</summary>
@@ -102,6 +112,7 @@ public partial class SubscriptionService
             Kind = PaymentKind.Renewal,
             Plan = plan,
             BillingPeriod = period,
+            ListAmountCents = amount,
             AmountCents = amount,
             Method = method,
             Status = approved ? PaymentStatus.Pending : PaymentStatus.Declined,
@@ -145,8 +156,28 @@ public partial class SubscriptionService
 
         if (!IsSimulated)
             await CancelOpenRenewalsAsync(subscription.CompanyId, SCHEDULED_FREE_RENEWAL_REASON, end);
-        if (previous != null)
-            _unitOfWork.AfterCommit(() => _paymentGateway.CancelSubscriptionAsync(previous));
+        CancelProviderSubscriptionLater(subscription, previous, end);
+    }
+
+    /// <summary>
+    /// Cancela no provedor a assinatura que deixou de valer (Grátis): depois do commit, em melhor esforço. Com o
+    /// pagamento desligado (008, R-07) não há como chamar o provedor: guarda o id e marca
+    /// <c>provider_cancel_pending_at</c>; a rodada frequente da conciliação cancela quando a chave voltar.
+    /// </summary>
+    private void CancelProviderSubscriptionLater(CompanySubscription subscription, string? previous, DateTime at)
+    {
+        if (previous == null)
+            return;
+        if (_paymentGateway.Mode == GatewayCodes.MODE_DISABLED)
+        {
+            subscription.ProviderSubscriptionId = previous;
+            subscription.ProviderCancelPendingAt = at;
+            _logger.LogWarning("Pagamento desligado: cancelamento da assinatura da empresa {CompanyId} no provedor fica pendente.",
+                subscription.CompanyId);
+            return;
+        }
+
+        _unitOfWork.AfterCommit(() => _paymentGateway.CancelSubscriptionAsync(previous));
     }
 
     /// <summary>
@@ -164,8 +195,10 @@ public partial class SubscriptionService
             renewal.FailureReason = reason;
             renewal.UpdatedAt = now;
             await _billingRepository.UpdatePaymentAsync(renewal);
+            await _savedCards.ForgetIfSavedByAsync(renewal); // R-10
             var providerPaymentId = renewal.ProviderPaymentId;
-            if (!IsSimulated && IsRealProviderId(providerPaymentId))
+            // R-07: desligado → a cobrança cai junto com a assinatura no cancelamento pendente.
+            if (!IsSimulated && !PaymentsDisabled && IsRealProviderId(providerPaymentId))
                 _unitOfWork.AfterCommit(() => _paymentGateway.CancelPaymentAsync(providerPaymentId!));
             _logger.LogInformation("Renovação {PaymentId} da empresa {CompanyId} cancelada: {Reason}", renewal.PaymentId, companyId, reason);
         }
@@ -174,7 +207,9 @@ public partial class SubscriptionService
     /// <summary>
     /// Decisão 6 (alinhamento do ciclo): depois de uma vigência nova, o próximo vencimento da assinatura no provedor passa
     /// a ser o fim da vigência no Pontua (dia local da empresa) — o boleto pago dias depois do vencimento ou a R-10
-    /// criada com vencimento hoje deixariam o ciclo do Asaas defasado. Depois do commit, em melhor esforço.
+    /// criada com vencimento hoje deixariam o ciclo do provedor defasado. 008 (FR-027): com crédito proporcional na 1ª
+    /// cobrança, a mesma chamada volta o valor ao preço cheio (<c>updatePendingPayments</c>). Depois do commit, em melhor
+    /// esforço (a rotina diária corrige).
     /// </summary>
     private async Task AlignNextDueDateAfterCommitAsync(CompanySubscription subscription)
     {
@@ -183,8 +218,14 @@ public partial class SubscriptionService
             return;
         var company = await RequireCompanyAsync(subscription.CompanyId);
         var nextDue = _companyClock.LocalDate(subscription.CurrentPeriodEnd.Value, company.TimeZone);
+        var fullAmount = subscription.FullAmountCents;
         _unitOfWork.AfterCommit(() => _paymentGateway.UpdateSubscriptionAsync(providerSubscription,
-            new GatewaySubscriptionUpdate { NextDueDate = nextDue }));
+            new GatewaySubscriptionUpdate
+            {
+                NextDueDate = nextDue,
+                AmountCents = fullAmount,
+                UpdatePendingPayments = fullAmount != null
+            }));
     }
 
     // ---------- Bloqueio (R-06) ----------
@@ -236,13 +277,12 @@ public partial class SubscriptionService
             if (payment.Status == PaymentStatus.Declined)
             {
                 await RecordDeclinedRenewalAsync(subscription, payment, now);
-                return (PlanCodes.RESULT_APPLIED,
-                    new Attempt(payment, new PlanLimitException(PlanLimitException.PAYMENT_DECLINED, PAYMENT_DECLINED_MESSAGE)));
+                return (PlanCodes.RESULT_APPLIED, new Attempt(payment, true));
             }
 
             await ApplyRenewalAsync(subscription, payment, now);
             await EnsureCurrentAsync(subscription, now);
-            return (PlanCodes.RESULT_APPLIED, new Attempt(payment, null));
+            return (PlanCodes.RESULT_APPLIED, new Attempt(payment, false));
         }
 
         throw new CompanyBlockedException(isOwner: true);
@@ -274,8 +314,8 @@ public partial class SubscriptionService
             PlanCode.Free, null, 0, PaymentResult.NotApplicable, null, userId, now, ownerDowngradeNow: true);
         await UnblockAsync(subscription, now);
 
-        if (previous != null)
-            _unitOfWork.AfterCommit(() => _paymentGateway.CancelSubscriptionAsync(previous));
+        CancelProviderSubscriptionLater(subscription, previous, now);
+        await _subscriptionRepository.UpdateAsync(subscription);
         _logger.LogInformation("Empresa bloqueada {CompanyId} foi para o Grátis pelo usuário {UserId}.", subscription.CompanyId, userId);
     }
 
@@ -293,6 +333,10 @@ public partial class SubscriptionService
     private bool NeedsProviderSubscription(CompanySubscription subscription) =>
         !IsSimulated && subscription.Plan != PlanCode.Free && RealProviderSubscription(subscription) == null;
 
+    /// <summary>Assinatura ativa no provedor: real e sem cancelamento pendente (R-07).</summary>
+    private static string? ActiveProviderSubscription(CompanySubscription subscription) =>
+        subscription.ProviderCancelPendingAt == null ? RealProviderSubscription(subscription) : null;
+
     private static bool InRenewalWindow(CompanySubscription subscription, DateTime utcNow) =>
         subscription.CurrentPeriodEnd != null && subscription.CurrentPeriodEnd.Value - RENEWAL_WINDOW <= utcNow;
 
@@ -307,10 +351,13 @@ public partial class SubscriptionService
     /// (ou hoje, se já passou — decisão 6) e grava a cobrança <c>renewal</c> da vigência seguinte. Mesmo fluxo da
     /// contratação: provedor fora da transação, gravação curta com trava, compensação.
     /// </summary>
-    private async Task<PlanChangeResult> PayRenewalWithProviderAsync(long companyId, long userId, PaymentMethod? method)
+    private async Task<PaymentCheckoutResult> PayRenewalWithProviderAsync(long companyId, long userId, PaymentInsertInfo? paymentInfo)
     {
-        if (method == null)
+        var method = PaymentMapper.ParseMethod(paymentInfo?.Method);
+        if (method == null || paymentInfo == null)
             throw new Exceptions.ValidationException("paymentMethod", PAYMENT_METHOD_REQUIRED_MESSAGE);
+        EnsurePaymentsEnabled(); // R-07
+        await ValidatePaymentAsync(paymentInfo, "payment");
 
         var company = await RequireCompanyAsync(companyId);
         var customerId = await EnsureCustomerAsync(companyId);
@@ -320,10 +367,19 @@ public partial class SubscriptionService
         var periodEndDate = _companyClock.LocalDate(current.CurrentPeriodEnd!.Value, company.TimeZone);
         if (periodEndDate > request.NextDueDate)
             request.NextDueDate = periodEndDate;
+        PreparedCard? prepared = null;
+        if (method == PaymentMethod.CreditCard)
+        {
+            prepared = await PrepareCardAsync(companyId, paymentInfo, customerId); // R-10
+            request.Card = prepared.Card;
+        }
         var created = await GatewayErrors.CallAsync(() => _paymentGateway.CreateSubscriptionAsync(request));
+        // Dados do cartão rejeitados (não é recusa): nada criado no provedor, nada gravado.
+        if (created.Outcome == GatewayCardOutcome.Invalid)
+            throw new CardInvalidException();
 
         Payment payment;
-        PlanLimitException? declined = null;
+        var declined = false;
         await _unitOfWork.BeginTransactionAsync();
         try
         {
@@ -334,7 +390,7 @@ public partial class SubscriptionService
 
             var first = created.FirstPayment;
             var status = PaymentMapper.ParseStatus(first.Status);
-            var isDeclined = status is PaymentStatus.Declined or PaymentStatus.Canceled;
+            declined = status is PaymentStatus.Declined or PaymentStatus.Canceled || created.Outcome == GatewayCardOutcome.Refused;
             var start = subscription.CurrentPeriodEnd!.Value;
             payment = await _billingRepository.InsertPaymentAsync(new Payment
             {
@@ -342,36 +398,38 @@ public partial class SubscriptionService
                 Kind = PaymentKind.Renewal,
                 Plan = plan,
                 BillingPeriod = period,
+                ListAmountCents = PlanCatalog.PriceCents(plan, period),
                 AmountCents = PlanCatalog.PriceCents(plan, period),
                 Method = method.Value,
-                Status = isDeclined ? PaymentStatus.Declined : PaymentStatus.Pending,
+                Status = declined ? PaymentStatus.Declined : PaymentStatus.Pending,
                 DueDate = first.DueDate ?? request.NextDueDate,
-                ProviderPaymentId = first.ProviderPaymentId,
-                ProviderSubscriptionId = created.ProviderSubscriptionId,
-                InvoiceUrl = first.InvoiceUrl,
-                BankSlipUrl = first.BankSlipUrl,
-                PeriodStart = start,
-                PeriodEnd = start.AddMonths((int)period),
-                FailureReason = isDeclined ? first.FailureReason ?? PAYMENT_DECLINED_MESSAGE : null,
+                ProviderPaymentId = string.IsNullOrEmpty(first.ProviderPaymentId) ? null : first.ProviderPaymentId,
+                ProviderSubscriptionId = string.IsNullOrEmpty(created.ProviderSubscriptionId) ? null : created.ProviderSubscriptionId,
+                CardBrand = method == PaymentMethod.CreditCard ? first.CardBrand ?? prepared?.Brand : null,
+                CardLast4 = method == PaymentMethod.CreditCard ? first.CardLast4 ?? prepared?.Last4 : null,
+                PaidWithSavedCard = prepared?.UsesSavedCard == true,
+                FailureReason = declined ? (method == PaymentMethod.CreditCard ? CARD_REFUSED_REASON : PAYMENT_DECLINED_MESSAGE) : null,
                 LastSyncedAt = now,
                 CreatedByUserId = userId,
-                CanceledAt = isDeclined ? now : null,
+                CanceledAt = declined ? now : null,
                 CreatedAt = now,
                 UpdatedAt = now
             });
 
-            if (isDeclined)
+            if (declined)
             {
                 await RecordDeclinedRenewalAsync(subscription, payment, now);
-                declined = new PlanLimitException(PlanLimitException.PAYMENT_DECLINED, PAYMENT_DECLINED_MESSAGE);
                 var orphan = created.ProviderSubscriptionId;
-                _unitOfWork.AfterCommit(() => _paymentGateway.CancelSubscriptionAsync(orphan));
+                if (!string.IsNullOrEmpty(orphan))
+                    _unitOfWork.AfterCommit(() => _paymentGateway.CancelSubscriptionAsync(orphan));
             }
             else
             {
                 // A assinatura nova passa a ser a da empresa: as renovações seguintes chegam por ela.
                 subscription.ProviderSubscriptionId = created.ProviderSubscriptionId;
                 subscription.PaymentMethod = method.Value;
+                subscription.CardBrand = payment.CardBrand;
+                subscription.CardLast4 = payment.CardLast4;
                 subscription.UpdatedAt = now;
                 await _subscriptionRepository.UpdateAsync(subscription);
                 if (status == PaymentStatus.Confirmed)
@@ -388,15 +446,17 @@ public partial class SubscriptionService
         catch
         {
             await _unitOfWork.RollbackAsync();
-            await CompensateAsync(companyId, created.ProviderSubscriptionId);
+            await CompensateAsync(companyId, created.ProviderSubscriptionId,
+                created.Outcome == GatewayCardOutcome.Approved ? created.FirstPayment.ProviderPaymentId : null);
             throw;
         }
 
-        if (declined != null)
-            throw declined;
+        if (declined)
+            throw new PaymentRefusedException(await DetailAsync(companyId, payment), prepared?.UsesSavedCard == true);
         _logger.LogInformation("Renovação {PaymentId} da paga herdada (R-10) criada na empresa {CompanyId} pelo usuário {UserId}.",
             payment.PaymentId, companyId, userId);
-        return await BuildChangeResultAsync(companyId, ResultOf(payment), payment);
+        var cardSaved = prepared == null ? null : await _savedCards.SaveAsync(companyId, userId, prepared, payment.PaymentId);
+        return await BuildChangeResultAsync(companyId, ResultOf(payment), payment, cardSaved);
     }
 
     /// <summary>Renovação paga antes do fim da vigência: fica confirmada e é aplicada na virada.</summary>
@@ -416,7 +476,7 @@ public partial class SubscriptionService
     /// do destino pago, ou <c>endDate</c> no Grátis) fora da transação — falha → 503, nada agendado; depois grava o
     /// agendamento; se a gravação falhar, restaura a assinatura (compensação).
     /// </summary>
-    private async Task<PlanChangeResult> ScheduleWithProviderAsync(
+    private async Task<PaymentCheckoutResult> ScheduleWithProviderAsync(
         long companyId, long userId, CompanySubscription current, PlanCode target, BillingPeriod? targetPeriod)
     {
         var destination = PlanCatalog.Get(target);
@@ -424,7 +484,8 @@ public partial class SubscriptionService
         if (!gap.Fits)
             throw new PlanLimitException(PlanLimitException.PLAN_DOWNGRADE_BLOCKED, DowngradeBlockedMessage(gap, destination.Name), gap);
 
-        var providerSubscription = RealProviderSubscription(current);
+        // R-07: pagamento desligado → agenda só no Pontua; a rotina diária realinha o valor/fim quando a chave voltar.
+        var providerSubscription = PaymentsDisabled ? null : RealProviderSubscription(current);
         if (providerSubscription != null)
         {
             var company = await RequireCompanyAsync(companyId);
@@ -434,7 +495,8 @@ public partial class SubscriptionService
 
         try
         {
-            return await ChangeInTransactionAsync(companyId, userId, target, targetPeriod, PaymentMethod.Pix);
+            return await ChangeInTransactionAsync(companyId, userId, target, targetPeriod,
+                new PaymentInsertInfo { Method = PaymentInsertInfo.METHOD_PIX });
         }
         catch
         {
@@ -485,25 +547,52 @@ public partial class SubscriptionService
         }
     }
 
-    // ---------- Meio das renovações (FR-004, T030) ----------
+    // ---------- Meio das renovações (FR-004; 008 R-01: troca do cartão) ----------
 
     public async Task ChangePaymentMethodAsync(long companyId, long userId, PaymentMethodInsertInfo info)
     {
         await _accessPolicy.RequireOwnerAsync(companyId, userId);
-        var method = PaymentMapper.ParseMethod(info.PaymentMethod) ?? throw new Exceptions.ValidationException("paymentMethod",
-            string.IsNullOrWhiteSpace(info.PaymentMethod)
+        var field = string.IsNullOrWhiteSpace(info.Method) ? "paymentMethod" : "method";
+        var method = PaymentMapper.ParseMethod(info.EffectiveMethod) ?? throw new Exceptions.ValidationException(field,
+            string.IsNullOrWhiteSpace(info.EffectiveMethod)
                 ? PAYMENT_METHOD_REQUIRED_MESSAGE
                 : Validators.PlanChangeInsertInfoValidator.PAYMENT_METHOD_INVALID_MESSAGE);
+        info.Method = PaymentMapper.CodeOf(method);
+        if (method == PaymentMethod.CreditCard)
+            await ValidatePaymentAsync(info, null);
 
         var current = await GetCurrentAsync(companyId);
         if (current.Plan == PlanCode.Free)
             throw new BusinessRuleException(FREE_HAS_NO_PAYMENT_MESSAGE);
 
-        // Provedor antes da gravação (falha → 503, nada muda); a assinatura e as cobranças pendentes dela mudam de meio.
+        // R-07: pagamento desligado → 503 antes de qualquer mudança.
+        EnsurePaymentsEnabled();
         var providerSubscription = IsSimulated ? null : RealProviderSubscription(current);
-        if (providerSubscription != null)
+        string? cardBrand = null, cardLast4 = null;
+        if (method == PaymentMethod.CreditCard)
+        {
+            // R-01: troca o cartão das renovações no provedor (PUT subscriptions/{id}/creditCard); sem assinatura → 422.
+            if (!IsSimulated && providerSubscription == null)
+                throw new BusinessRuleException(FREE_HAS_NO_PAYMENT_MESSAGE);
+            // R-10: cartão salvo (ou "salvar este") também vale para as renovações; o token é do cliente da empresa.
+            var customerId = !IsSimulated || info.UseSavedCard || info.SaveCard ? await EnsureCustomerAsync(companyId) : null;
+            var prepared = await PrepareCardAsync(companyId, info, customerId);
+            var result = await GatewayErrors.CallAsync(() =>
+                _paymentGateway.UpdateSubscriptionCardAsync(providerSubscription ?? current.ProviderSubscriptionId ?? string.Empty,
+                    prepared.Card));
+            if (result.Outcome == GatewayCardOutcome.Refused)
+                throw new PaymentRefusedException(savedCard: prepared.UsesSavedCard);
+            if (result.Outcome == GatewayCardOutcome.Invalid)
+                throw new CardInvalidException();
+            (cardBrand, cardLast4) = (result.CardBrand ?? prepared.Brand, result.CardLast4 ?? prepared.Last4);
+            await _savedCards.SaveAsync(companyId, userId, prepared, null); // 204: o resultado aparece no overview
+        }
+        else if (providerSubscription != null)
+        {
+            // Provedor antes da gravação (falha → 503, nada muda); a assinatura e as cobranças pendentes dela mudam de meio.
             await GatewayErrors.CallAsync(() => _paymentGateway.UpdateSubscriptionAsync(providerSubscription,
                 new GatewaySubscriptionUpdate { Method = PaymentMapper.CodeOf(method), UpdatePendingPayments = true }));
+        }
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -511,9 +600,14 @@ public partial class SubscriptionService
             var now = _clock.UtcNow;
             var subscription = await LockCurrentAsync(companyId);
             subscription.PaymentMethod = method;
+            subscription.CardBrand = cardBrand;
+            subscription.CardLast4 = cardLast4;
             subscription.UpdatedAt = now;
             await _subscriptionRepository.UpdateAsync(subscription);
-            foreach (var renewal in await _billingRepository.ListOpenRenewalsAsync(companyId))
+            // PIX/boleto: as cobranças pendentes mudaram de meio no provedor. Cartão: só as próximas renovações (as
+            // abertas se pagam pela rota de pagamento, com o cartão).
+            var openRenewals = method == PaymentMethod.CreditCard ? new List<Payment>() : await _billingRepository.ListOpenRenewalsAsync(companyId);
+            foreach (var renewal in openRenewals)
             {
                 renewal.Method = method;
                 renewal.UpdatedAt = now;
