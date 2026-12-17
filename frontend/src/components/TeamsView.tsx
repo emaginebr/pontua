@@ -14,6 +14,7 @@ import type { CollaboratorStatus } from "../types/team";
 import { cn } from "../utils/cn";
 import { DEFAULT_TIME_ZONE, formatYmdShort, todayInZone } from "../utils/dateTime";
 import { notifyError, notifySuccess } from "../utils/notify";
+import { pendingWindow } from "../utils/pendingWindow";
 import { planOf } from "../utils/plan";
 import { matchesSearch } from "../utils/search";
 import { Button } from "./Button";
@@ -53,7 +54,8 @@ const matchesSituation = (item: CollaboratorStatus, situation: Situation): boole
   situation === "no-punch"
     ? item.daySituation === "missing"
     : situation === "pending"
-      ? item.pendingPunches > 0
+      ? // Feature 011 (FR-009): dias com pendência na janela ou marcações aguardando aprovação
+        item.pendingDays > 0 || item.pendingPunches > 0
       : true;
 
 interface SituationChipsProps {
@@ -488,8 +490,17 @@ export const TeamsView = () => {
         t("equipes:card.pending", { count: pendingCount }),
       ].join(" · ")
     : null;
+  // Feature 011: com dias com pendência, a linha (e a indicação dentro dela) abre as marcações do
+  // colaborador já filtradas por `issues` na mesma janela de 30 dias do contador (R-04/R-07)
+  const issuesWindow = pendingWindow(todayInZone(timeZone));
   const rowHref = (item: CollaboratorStatus) =>
-    paths.collaboratorPunches(isUnassigned ? UNASSIGNED_KEY : String(openTeam), item.memberId);
+    paths.collaboratorPunches(
+      isUnassigned ? UNASSIGNED_KEY : String(openTeam),
+      item.memberId,
+      item.pendingDays > 0
+        ? { [QUERY.filter]: "issues", [QUERY.start]: issuesWindow.start, [QUERY.end]: issuesWindow.end }
+        : undefined,
+    );
   const filtered = search.trim() !== "" || situation !== "all";
 
   return (

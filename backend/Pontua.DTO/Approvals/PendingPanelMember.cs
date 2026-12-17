@@ -9,6 +9,7 @@ public class PendingPanelMember
 {
     public const string SITUATION_MISSING = "missing";
     public const string SITUATION_PENDING = "pending";
+    public const string SITUATION_INCOMPLETE = "incomplete";
 
     [JsonPropertyName("memberId")]
     public long MemberId { get; set; }
@@ -27,7 +28,12 @@ public class PendingPanelMember
     [JsonPropertyName("teams")]
     public List<TeamRef> Teams { get; set; } = new();
 
-    /// <summary><c>missing</c> (dia útil sem marcação efetiva) ou <c>pending</c> (alguma marcação pendente).</summary>
+    /// <summary>
+    /// Motivo principal do dia (<see cref="Pontua.DTO.Punches.DayIssues"/>, prioridade pending &gt; incomplete &gt;
+    /// missing): <c>pending</c> (alguma marcação aguardando aprovação, inclusive hoje), <c>incomplete</c> (dia
+    /// passado com número ímpar de marcações válidas/aprovadas) ou <c>missing</c> (dia útil passado sem marcação
+    /// efetiva). O membro aparece no máximo uma vez por dia; hoje só aparece como <c>pending</c>.
+    /// </summary>
     [JsonPropertyName("situation")]
     public string Situation { get; set; } = string.Empty;
 

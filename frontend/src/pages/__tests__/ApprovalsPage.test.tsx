@@ -288,6 +288,38 @@ describe("ApprovalsPage", () => {
     expect(screen.getAllByText("Padeiro").some((element) => element.tagName === "P")).toBe(true);
   });
 
+  it("dia incompleto: etiqueta 'Incompleto' com as marcações do dia e filtro 'Incompleto' (feature 011), sem violações", async () => {
+    const entry = punch({ punchId: 760, memberId: 17, localTime: "08:02", periodName: "Entrada" });
+    const lunch = punch({ punchId: 761, memberId: 17, localTime: "12:01", periodName: "Pausa" });
+    const back = punch({ punchId: 762, memberId: 17, localTime: "13:00", periodName: "Retorno" });
+    const { api, view, user } = await setup({
+      list: () => [
+        panelDay([
+          panelMember({ punches: [correction] }),
+          panelMember({ memberId: 17, name: "Carla Dias", situation: "incomplete", punches: [entry, lunch, back] }),
+        ]),
+      ],
+    });
+
+    const card = screen.getByRole("article", { name: /Carla Dias/ });
+    expect(within(card).getByText("Incompleto")).toBeInTheDocument();
+    expect(within(card).getByText("08:02")).toBeInTheDocument();
+    expect(within(card).getByText("12:01")).toBeInTheDocument();
+    expect(within(card).getByText("13:00")).toBeInTheDocument();
+    // Dia incompleto não tem o que aprovar
+    expect(within(card).queryByRole("button", { name: /^Aprovar/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/1 dia incompleto/)).toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+
+    const situation = screen.getByRole("radiogroup", { name: "Situação" });
+    await user.click(within(situation).getByRole("radio", { name: "Incompleto" }));
+    await waitFor(() =>
+      expect(
+        api.requestsTo("/api/companies/3/approvals", "GET").some((request) => request.path.includes("type=incomplete")),
+      ).toBe(true),
+    );
+  });
+
   it("filtro \"Equipe\": responsável escolhe entre todas as equipes e a API recebe o teamId", async () => {
     const { api, user } = await setup();
 

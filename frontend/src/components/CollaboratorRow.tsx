@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Hourglass, ShieldCheck } from "lucide-react";
+import { CalendarClock, ChevronRight, Hourglass, ShieldCheck } from "lucide-react";
 import type { CollaboratorStatus } from "../types/team";
 import { cn } from "../utils/cn";
 import { Avatar } from "./Avatar";
@@ -23,6 +23,7 @@ export const COLLABORATOR_GRID = "lg:grid lg:grid-cols-[40px_minmax(0,1fr)_minma
  * Linha-link do resumo da equipe (components.md §12.5): nome, cargo (+ "Gerente"), selo da
  * situação de hoje e pendências. Nome acessível único no link ("Bia Souza, Atendente, Em
  * jornada, 1 pendência"); o conteúdo visual fica `aria-hidden`. `noPunch` continua clicável.
+ * Feature 011: "N dias com pendência" (janela de 30 dias); com dias, o `href` já vem filtrado.
  */
 export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorRowProps) => {
   const { t } = useTranslation();
@@ -30,6 +31,9 @@ export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorR
   const showPunches = item.daySituation === "working" || item.daySituation === "complete";
   const punches = t("equipes:row.punchesToday", { count: item.punchesToday });
   const pending = t("equipes:card.pending", { count: item.pendingPunches });
+  // Feature 011 (FR-009): dias com pendência nos últimos 30 dias (sem dado antigo → 0)
+  const hasPendingDays = item.pendingDays > 0;
+  const pendingDays = t("equipes:row.pendingDays", { count: item.pendingDays });
 
   const label = [
     item.name,
@@ -39,6 +43,7 @@ export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorR
     t(`equipes:situation.${item.daySituation}`),
     showPunches ? punches : null,
     item.pendingPunches > 0 ? pending : null,
+    hasPendingDays ? pendingDays : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -76,15 +81,20 @@ export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorR
           <span className="lg:flex">
             <DaySituationBadge situation={item.daySituation} />
           </span>
-          <span className="lg:flex">
-            {item.pendingPunches > 0 ? (
-              <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-warning-soft px-2 text-caption font-semibold text-warning">
+          <span className="flex flex-wrap items-center gap-1.5 lg:flex-col lg:items-start lg:gap-1">
+            {item.pendingPunches > 0 && (
+              <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
                 <Hourglass className="size-3.5" strokeWidth={2.25} />
                 {pending}
               </span>
-            ) : (
-              <span className="hidden text-subtle lg:inline">—</span>
             )}
+            {hasPendingDays && (
+              <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-danger-soft px-2 text-caption font-semibold whitespace-nowrap text-danger">
+                <CalendarClock className="size-3.5" strokeWidth={2.25} />
+                {pendingDays}
+              </span>
+            )}
+            {item.pendingPunches === 0 && !hasPendingDays && <span className="hidden text-subtle lg:inline">—</span>}
           </span>
         </span>
       </span>

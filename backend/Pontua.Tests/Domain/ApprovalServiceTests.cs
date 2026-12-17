@@ -227,10 +227,9 @@ public class ApprovalServiceTests
 
         var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
 
-        panel.Select(d => d.Date).Should().Equal(WED, TUE, MON);
+        // Hoje (quarta) está em curso: sem marcação não é pendência (011, R-03).
+        panel.Select(d => d.Date).Should().Equal(TUE, MON);
         Flatten(panel).Should().Equal(
-            (WED, "Maria Souza", "missing"),
-            (WED, "Pedro Alves", "missing"),
             (TUE, "João Lima", "pending"),
             (TUE, "Maria Souza", "pending"),
             (TUE, "Pedro Alves", "missing"),
@@ -244,10 +243,11 @@ public class ApprovalServiceTests
     }
 
     [Theory]
-    [InlineData("missing", 4)]
+    [InlineData("missing", 2)]
     [InlineData("pending", 2)]
-    [InlineData("all", 6)]
-    [InlineData(null, 6)]
+    [InlineData("incomplete", 0)]
+    [InlineData("all", 4)]
+    [InlineData(null, 4)]
     public async Task GetPanelAsync_ShouldFilterByType(string? type, int expected)
     {
         Scenario();
@@ -256,7 +256,7 @@ public class ApprovalServiceTests
 
         var entries = Flatten(panel).ToList();
         entries.Should().HaveCount(expected);
-        if (type is "missing" or "pending")
+        if (type is "missing" or "pending" or "incomplete" && expected > 0)
             entries.Should().OnlyContain(e => e.Situation == type);
     }
 
@@ -347,7 +347,7 @@ public class ApprovalServiceTests
         var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
 
         var maria = EntriesOf(panel, MARIA).ToList();
-        maria.Should().HaveCount(2);
+        maria.Should().HaveCount(1, "Maria só tem a terça pendente; a quarta é hoje");
         foreach (var entry in maria)
             entry.Teams.Select(t => (t.TeamId, t.Name)).Should().Equal(
                 (ABERTURA_TEAM, "Abertura"), (ATENDIMENTO_TEAM, "Atendimento"));
@@ -464,19 +464,80 @@ public class ApprovalServiceTests
     [Fact]
     public async Task GetPanelAsync_ShouldIgnoreDaysBeforeActiveSince()
     {
-        _memberStore.Single(m => m.MemberId == PEDRO).ActiveSince = WED;
+        _memberStore.Single(m => m.MemberId == PEDRO).ActiveSince = TUE;
 
         var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, "missing"));
 
-        Flatten(panel).Where(e => e.Name == "Pedro Alves").Should().ContainSingle().Which.Date.Should().Be(WED);
+        Flatten(panel).Where(e => e.Name == "Pedro Alves").Should().ContainSingle().Which.Date.Should().Be(TUE);
     }
 
     [Fact]
-    public async Task GetPanelAsync_ShouldNotReportMissing_ForFutureDays()
+    public async Task GetPanelAsync_ShouldNotReportMissing_ForTodayOrFutureDays()
     {
-        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(WED, WED.AddDays(2), "missing"));
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(TUE, WED.AddDays(2), "missing"));
 
-        panel.Select(d => d.Date).Should().Equal(WED);
+        panel.Select(d => d.Date).Should().Equal(TUE);
+    }
+
+    // ---------- Dia incompleto (011, US2) ----------
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldListIncomplete_WhenPastDayHasThreeValidPunchesAndNonePending()
+    {
+        // Defeito relatado em produção: 3 marcações válidas, nenhuma pendente → o dia sumia do painel.
+        AddPunch(MARIA, TUE, "08:00");
+        AddPunch(MARIA, TUE, "12:00");
+        AddPunch(MARIA, TUE, "13:00");
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(TUE, TUE));
+
+        var maria = EntriesOf(panel, MARIA).Should().ContainSingle().Subject;
+        maria.Situation.Should().Be(PendingPanelMember.SITUATION_INCOMPLETE);
+        maria.Punches.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldFilterIncomplete_WhenTypeIsIncomplete()
+    {
+        Scenario();
+        AddPunch(PEDRO, MON, "08:00");
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, PanelQuery.TYPE_INCOMPLETE));
+
+        Flatten(panel).Should().Equal((MON, "Pedro Alves", "incomplete"));
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldListPendingOnce_WhenDayIsAlsoIncomplete()
+    {
+        AddPunch(MARIA, TUE, "08:00");
+        AddPunch(MARIA, TUE, "12:00");
+        AddPunch(MARIA, TUE, "13:00");
+        AddPunch(MARIA, TUE, "17:00", PunchStatus.Pending, PunchKind.Manual);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(TUE, TUE));
+
+        EntriesOf(panel, MARIA).Should().ContainSingle().Which.Situation.Should().Be(PendingPanelMember.SITUATION_PENDING);
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldNotListToday_WhenTodayIsOnlyIncomplete()
+    {
+        AddPunch(MARIA, WED, "08:00");
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(WED, WED));
+
+        EntriesOf(panel, MARIA).Should().BeEmpty("o dia de hoje ainda está em curso");
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldListToday_WhenTodayHasPendingPunch()
+    {
+        AddPunch(MARIA, WED, "08:00", PunchStatus.Pending, PunchKind.Manual);
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(WED, WED));
+
+        EntriesOf(panel, MARIA).Should().ContainSingle().Which.Situation.Should().Be(PendingPanelMember.SITUATION_PENDING);
     }
 
     // ---------- Aprovação / rejeição ----------

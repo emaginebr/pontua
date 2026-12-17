@@ -201,3 +201,40 @@ describe("DayCard — dia em que o cargo não registra ponto (feature 003)", () 
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("DayCard — etiquetas a partir de day.issue (feature 011, R-06)", () => {
+  const entry = punch({ punchId: 701, localTime: "08:00", workDate: YESTERDAY });
+
+  it("issue 'incomplete' → Incompleto (servidor manda, sem recálculo local)", async () => {
+    // `incomplete: false` no dado: o cálculo antigo não marcaria; o `issue` do servidor marca
+    const { container } = renderCard(dayRecord({ issue: "incomplete", incomplete: false, punches: [entry] }));
+    expect(screen.getByText("Incompleto")).toBeInTheDocument();
+    expect(screen.queryByText("Sem marcação")).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("issue 'missing' → Sem marcação", () => {
+    renderCard(dayRecord({ issue: "missing" }));
+    expect(screen.getByText("Sem marcação")).toBeInTheDocument();
+    expect(screen.queryByText("Incompleto")).not.toBeInTheDocument();
+  });
+
+  it("issue null → nenhuma etiqueta de pendência, mesmo sem marcação em dia útil", () => {
+    renderCard(dayRecord({ issue: null }));
+    expect(screen.queryByText("Sem marcação")).not.toBeInTheDocument();
+    expect(screen.queryByText("Incompleto")).not.toBeInTheDocument();
+  });
+
+  it("issue 'pending' → só o selo de pendentes, sem etiqueta duplicada", () => {
+    const pendingPunch = punch({ punchId: 702, status: "pending", kind: "manual", pendingReason: "manual", workDate: YESTERDAY });
+    renderCard(dayRecord({ issue: "pending", hasPending: true, punches: [pendingPunch] }));
+    expect(screen.getByText("1 pendente")).toBeInTheDocument();
+    expect(screen.queryByText("Incompleto")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sem marcação")).not.toBeInTheDocument();
+  });
+
+  it("sem o campo (cache antigo) → cálculo local de antes", () => {
+    renderCard(dayRecord());
+    expect(screen.getByText("Sem marcação")).toBeInTheDocument();
+  });
+});

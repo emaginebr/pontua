@@ -27,6 +27,14 @@ public class CollaboratorStatus
     [JsonPropertyName("pendingPunches")]
     public int PendingPunches { get; set; }
 
+    /// <summary>
+    /// Dias com pendência (motivo <c>pending</c>, <c>incomplete</c> ou <c>missing</c>, ver
+    /// <see cref="Pontua.DTO.Punches.DayIssues"/>) na janela <c>[hoje − 30, hoje − 1]</c> no fuso da empresa — o mesmo
+    /// número que <c>GET members/{memberId}/punches?filter=issues</c> devolve nessa janela. Hoje não entra.
+    /// </summary>
+    [JsonPropertyName("pendingDays")]
+    public int PendingDays { get; set; }
+
     /// <summary>Gerente ativo da equipe consultada (sempre <c>false</c> no grupo "Sem equipe").</summary>
     [JsonPropertyName("isManager")]
     public bool IsManager { get; set; }

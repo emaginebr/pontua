@@ -146,9 +146,8 @@ public class ApprovalService : IApprovalService
                     punchesByMemberDay.TryGetValue((member.MemberId, day), out var dayPunches) ? dayPunches : new List<Punch>(),
                     countsExpected: day <= today);
 
-                var situation = evaluation.HasPending
-                    ? PendingPanelMember.SITUATION_PENDING
-                    : evaluation.Missing ? PendingPanelMember.SITUATION_MISSING : null;
+                // Regra única (011, R-02/R-03): pending > incomplete > missing; hoje só como pending.
+                var situation = DayIssueClassifier.Classify(evaluation, today);
                 if (situation == null || (type != PanelQuery.TYPE_ALL && type != situation))
                     continue;
 
@@ -282,9 +281,9 @@ public class ApprovalService : IApprovalService
         if (string.IsNullOrWhiteSpace(type))
             return PanelQuery.TYPE_ALL;
         var normalized = type.Trim().ToLowerInvariant();
-        return normalized is PanelQuery.TYPE_ALL or PanelQuery.TYPE_MISSING or PanelQuery.TYPE_PENDING
+        return normalized is PanelQuery.TYPE_ALL or PanelQuery.TYPE_MISSING or PanelQuery.TYPE_PENDING or PanelQuery.TYPE_INCOMPLETE
             ? normalized
-            : throw new Exceptions.ValidationException("type", "Tipo inválido. Use all, missing ou pending.");
+            : throw new Exceptions.ValidationException("type", "Tipo inválido. Use all, missing, pending ou incomplete.");
     }
 
     private async Task<Company> RequireCompanyAsync(long companyId) =>

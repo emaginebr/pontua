@@ -65,6 +65,9 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
   do precache), abas em `/app/:tab?` e formulários como páginas (`FormPageLayout`); PWA com
   `start_url` `/app?source=pwa` e o mesmo `id`; links do servidor em `/invite/`, `/reset-password`,
   `/company/plan` (009-rotas-por-pagina)
+- Sem pacote nem migration novos; regra única de dia com pendência (`DayIssues.Classify`:
+  aguardando aprovação > incompleto > sem marcação), `DayRecord.issue`, filtro `issues`, painel com
+  `incomplete` e `CollaboratorStatus.pendingDays` (janela de 30 dias) (011-pendencias-colaborador)
 
 ## Commits e versionamento
 

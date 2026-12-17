@@ -46,6 +46,7 @@ const collaborator = (overrides: Partial<CollaboratorStatus> = {}): Collaborator
   recordsPunches: true,
   daySituation: "working",
   pendingPunches: 1,
+  pendingDays: 0,
   isManager: false,
   punchesToday: 2,
   ...overrides,
@@ -178,9 +179,14 @@ describe("CollaboratorPunchesPage", () => {
     await screen.findByRole("button", { name: "Aprovar Saída 18:00 de Bia Souza" });
     expect(filterOf(punchRequests(api)[0] as RecordedRequest)).toBeNull();
 
-    await user.click(screen.getByRole("radio", { name: "Pendentes" }));
+    await user.click(screen.getByRole("radio", { name: "Aguardando aprovação" }));
     expect(location()).toContain(`${QUERY.filter}=pending`);
     await waitFor(() => expect(punchRequests(api).some((request) => filterOf(request) === "pending")).toBe(true));
+
+    // Feature 011: "Com pendência" = `issues`
+    await user.click(screen.getByRole("radio", { name: "Com pendência" }));
+    expect(location()).toContain(`${QUERY.filter}=issues`);
+    await waitFor(() => expect(punchRequests(api).some((request) => filterOf(request) === "issues")).toBe(true));
 
     await user.click(screen.getByRole("radio", { name: "Manuais" }));
     expect(location()).toContain(`${QUERY.filter}=manual`);

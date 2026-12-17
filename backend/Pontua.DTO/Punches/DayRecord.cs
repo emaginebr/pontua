@@ -30,6 +30,14 @@ public class DayRecord
     [JsonPropertyName("hasPending")]
     public bool HasPending { get; set; }
 
+    /// <summary>
+    /// Motivo principal da pendência do dia (<see cref="DayIssues"/>): <c>pending</c>, <c>incomplete</c>,
+    /// <c>missing</c> ou <c>null</c> (sem pendência). Prioridade pending &gt; incomplete &gt; missing; hoje só pode
+    /// ser <c>pending</c>.
+    /// </summary>
+    [JsonPropertyName("issue")]
+    public string? Issue { get; set; }
+
     [JsonPropertyName("periods")]
     public List<DayPeriodInfo> Periods { get; set; } = new();
 

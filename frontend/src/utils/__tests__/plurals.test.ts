@@ -37,6 +37,10 @@ describe("plurais pt-BR (N-05)", () => {
     expect(t("historico:day.pending", { count: 0 })).toBe("0 pendentes");
     expect(t("empresa:hub.days", { count: 0 })).toBe("0 dias");
     expect(t("aprovacoes:people", { count: 0 })).toBe("0 pessoas");
+    // Feature 011
+    expect(t("ponto:pendingDays", { count: 1 })).toBe("1 dia com pendência");
+    expect(t("ponto:pendingDays", { count: 3 })).toBe("3 dias com pendência");
+    expect(t("equipes:row.pendingDays", { count: 2 })).toBe("2 dias com pendência");
   });
 
   it("toda chave com `_one` tem `_zero` (pt-BR trata 0 como `one`)", () => {

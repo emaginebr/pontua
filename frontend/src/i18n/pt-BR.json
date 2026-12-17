@@ -223,6 +223,11 @@
     "errors": {
       "tooSoon": "Você marcou há menos de 1 minuto. Aguarde um pouco para marcar de novo — nada foi registrado em duplicidade."
     },
+    "pendingDays_zero": "{{count}} dias com pendência",
+    "pendingDays_one": "{{count}} dia com pendência",
+    "pendingDays_other": "{{count}} dias com pendência",
+    "pendingDaysText": "Nos últimos 30 dias. Inclua as marcações que faltam ou aguarde a aprovação.",
+    "pendingDaysLink": "Ver dias com pendência",
     "clock": {
       "zone": "Horário de {{city}}",
       "zoneOffline": "Horário de {{city}} · sem conexão",
@@ -341,6 +346,16 @@
     "empty": "Nenhuma marcação neste período.",
     "emptyText": "Quando houver marcações, os dias aparecem aqui com as horas e o saldo.",
     "listLabel": "Dias do período",
+    "filter": "Situação",
+    "filters": {
+      "all": "Todos",
+      "issues": "Com pendência",
+      "pending": "Aguardando aprovação"
+    },
+    "showAll": "Ver todos",
+    "emptyIssues": "Nenhum dia com pendência neste período.",
+    "emptyIssuesText": "Os dias sem marcação, incompletos ou aguardando aprovação aparecem aqui.",
+    "emptyPending": "Nenhuma marcação aguardando aprovação neste período.",
     "workedOf": "trabalhado {{worked}} de {{expected}} previstos",
     "duration": {
       "hours_zero": "{{count}} horas",
@@ -477,6 +492,9 @@
     "pendingCount_zero": "Nenhuma pendência",
     "pendingCount_one": "{{count}} pendência",
     "pendingCount_other": "{{count}} pendências",
+    "incompleteCount_zero": "{{count}} dias incompletos",
+    "incompleteCount_one": "{{count}} dia incompleto",
+    "incompleteCount_other": "{{count}} dias incompletos",
     "missingCount_zero": "nenhum dia útil sem marcação",
     "missingCount_one": "{{count}} dia útil sem marcação",
     "missingCount_other": "{{count}} dias úteis sem marcação",
@@ -484,6 +502,7 @@
     "types": {
       "all": "Todas",
       "pending": "Pendências",
+      "incomplete": "Incompleto",
       "missing": "Sem marcação"
     },
     "positionFilter": "Cargo",
@@ -492,7 +511,7 @@
     "allTeams": "Todas as equipes",
     "offline": "Sem conexão: aprovar e rejeitar ficam disponíveis quando a internet voltar.",
     "empty": "Nenhuma pendência neste período",
-    "emptyText": "Quando alguém pedir uma marcação manual ou faltar uma marcação em dia útil, aparece aqui.",
+    "emptyText": "Quando alguém pedir uma marcação manual, faltar uma marcação ou deixar um dia útil incompleto, aparece aqui.",
     "seeMonth": "Ver {{month}}",
     "people_zero": "{{count}} pessoas",
     "people_one": "{{count}} pessoa",
@@ -500,6 +519,7 @@
     "you": "você",
     "situation": {
       "missing": "Sem marcação",
+      "incomplete": "Incompleto",
       "reviewed": "Analisadas",
       "pending_zero": "{{count}} pendências",
       "pending_one": "{{count}} pendência",
@@ -1321,7 +1341,10 @@
       "manager": "gerente",
       "punchesToday_zero": "{{count}} marcações hoje",
       "punchesToday_one": "{{count}} marcação hoje",
-      "punchesToday_other": "{{count}} marcações hoje"
+      "punchesToday_other": "{{count}} marcações hoje",
+      "pendingDays_zero": "{{count}} dias com pendência",
+      "pendingDays_one": "{{count}} dia com pendência",
+      "pendingDays_other": "{{count}} dias com pendência"
     },
     "view": {
       "today": "Hoje, {{date}}",
@@ -1359,11 +1382,13 @@
       "filter": "Situação",
       "filters": {
         "all": "Todas",
-        "pending": "Pendentes",
+        "issues": "Com pendência",
+        "pending": "Aguardando aprovação",
         "manual": "Manuais"
       },
       "showAll": "Ver todas",
-      "emptyPending": "Nenhuma marcação pendente neste período.",
+      "emptyIssues": "Nenhum dia com pendência neste período.",
+      "emptyPending": "Nenhuma marcação aguardando aprovação neste período.",
       "emptyManual": "Nenhuma marcação manual neste período.",
       "emptyManualText": "{{name}} não pediu inclusões nem correções neste período.",
       "ownPunch": "Você não pode aprovar a própria marcação. Outro gerente da equipe ou o responsável aprova.",

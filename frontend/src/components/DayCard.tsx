@@ -6,7 +6,7 @@ import { useIsDesktop } from "../hooks/useMediaQuery";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import { cn } from "../utils/cn";
 import { formatDateTimeShortInZone, formatYmdShort } from "../utils/dateTime";
-import { actionPunchOf, buildDayRows, daysOffLabel, isMissingDay, isNoPunchDay, isStruckPunch } from "../utils/dayRows";
+import { actionPunchOf, buildDayRows, dayIssueFlags, daysOffLabel, isNoPunchDay, isStruckPunch } from "../utils/dayRows";
 import type { DayRow } from "../utils/dayRows";
 import { Button } from "./Button";
 import { CorrectionPair } from "./CorrectionPair";
@@ -86,12 +86,13 @@ export const DayCard = ({
   const isToday = day.date === today;
   // Feature 003: dia em que o cargo não registra ponto — selo e sem "Incluir marcação"
   const noPunchDay = isNoPunchDay(day);
-  const missing = isMissingDay(day, today);
+  // Feature 011 (R-06): "Sem marcação"/"Incompleto" vêm de `day.issue` (regra única do servidor);
+  // o cálculo local só vale para dado antigo do cache, sem o campo (`issue` ausente).
+  const { missing, incomplete } = dayIssueFlags(day, today);
   const pendingCount = day.punches.filter((punch) => punch.status === "pending").length;
   // < 1024 px: abertos por padrão só hoje, dias com pendência e dias úteis sem marcação (I-09)
   const [expanded, setExpanded] = useState(() => defaultExpanded ?? (isToday || pendingCount > 0 || missing));
   const open = isDesktop || expanded;
-  const incomplete = !missing && day.incomplete && day.isWorkDay && day.date < today;
   const rows = buildDayRows(day);
   const dateLabel = formatYmdShort(day.date);
 
