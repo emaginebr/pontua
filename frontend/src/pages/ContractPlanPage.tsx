@@ -172,7 +172,7 @@ const ContractPlanPage = () => {
                 onClick={() => {
                   if (!offline) void go(company.companyId);
                 }}
-                className={cn(OPTION_CLASSES, offline ? "cursor-not-allowed text-muted" : "hover:bg-surface-2")}
+                className={cn(OPTION_CLASSES, offline ? "cursor-not-allowed text-muted" : "hover:bg-surface-2 active:bg-pressed")}
               >
                 <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-primary-soft text-primary">
                   <Building2 aria-hidden="true" className="size-6" />

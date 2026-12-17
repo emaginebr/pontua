@@ -154,7 +154,7 @@ const PeriodList = ({ periods, onChange, errorPrefix, errors, idPrefix, disabled
                   onChange={(event) => update(index, { expectedTime: event.target.value })}
                   error={errors[timeKey]}
                 />
-              <div className="col-span-full -mt-1 flex justify-end gap-1 @min-[36rem]:col-span-1 @min-[36rem]:mt-0 @min-[36rem]:pb-0.5">
+              <div className="col-span-full -mt-1 flex justify-end gap-2 @min-[36rem]:col-span-1 @min-[36rem]:mt-0 @min-[36rem]:pb-0.5">
                 <Button
                   variant="icon"
                   id={`${idPrefix}-${period.id}-up`}
@@ -471,7 +471,7 @@ export const ScheduleEditor = ({
           <section className="rounded-card border border-separator bg-surface p-4 shadow-sm">
             <fieldset aria-describedby={workDaysError ? field("workDays") : undefined}>
               <legend className="mb-2 text-label text-text">{t("cargos:editor.workDays")}</legend>
-              <div className="grid grid-cols-4 gap-1.5 min-[460px]:grid-cols-7">
+              <div className="grid grid-cols-4 gap-2 min-[460px]:grid-cols-7">
                 {WEEK_ORDER.map((dow) => {
                   const checked = value.workDays.includes(dow);
                   return (
@@ -543,7 +543,7 @@ export const ScheduleEditor = ({
              <div className="grid items-start gap-4 @min-[41rem]:grid-cols-[15rem_minmax(0,1fr)] @min-[60rem]:grid-cols-[17.5rem_minmax(0,1fr)]">
               <ul
                 aria-label={t("cargos:editor.daysTabsLabel")}
-                className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-1.5 @min-[41rem]:flex @min-[41rem]:flex-col"
+                className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2 @min-[41rem]:flex @min-[41rem]:flex-col"
               >
                 {WEEK_ORDER.map((dow) => {
                   const day = value.days[dow];

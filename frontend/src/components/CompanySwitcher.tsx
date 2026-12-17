@@ -53,7 +53,7 @@ export const CompanySwitcher = ({ className }: CompanySwitcherProps) => {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         className={cn(
-          "flex min-h-touch min-w-0 items-center gap-2 rounded-control px-2 py-1 text-left hover:bg-surface-2",
+          "flex min-h-touch min-w-0 items-center gap-2 rounded-control px-2 py-1 text-left hover:bg-surface-2 active:bg-pressed",
           className,
         )}
       >
@@ -85,7 +85,7 @@ export const CompanySwitcher = ({ className }: CompanySwitcherProps) => {
                     key={company.companyId}
                     className={cn(
                       "flex min-h-14 cursor-pointer items-center gap-3 rounded-control px-3 py-2",
-                      checked ? "bg-primary-soft" : "hover:bg-surface-2",
+                      checked ? "bg-primary-soft active:brightness-95" : "hover:bg-surface-2 active:bg-pressed",
                     )}
                   >
                     <input

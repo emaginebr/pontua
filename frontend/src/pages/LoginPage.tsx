@@ -226,7 +226,7 @@ const LoginPage = () => {
 
       <p className="text-center text-body-sm">
         {t("auth:login.noAccount")}{" "}
-        <Link to={{ pathname: paths.signup(), search }} state={location.state} className="font-bold text-primary underline-offset-2 hover:underline">
+        <Link to={{ pathname: paths.signup(), search }} state={location.state} className="inline-hit font-bold text-primary underline-offset-2 hover:underline active:bg-primary-soft">
           {t("auth:login.createAccount")}
         </Link>
       </p>

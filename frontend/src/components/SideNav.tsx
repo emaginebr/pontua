@@ -4,8 +4,8 @@ import { UserRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useRole } from "../hooks/useRole";
 import { paths } from "../routes/paths";
-import { LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "../utils/assets";
 import { cn } from "../utils/cn";
+import { BrandHomeLink } from "./BrandHomeLink";
 import { CompanySwitcher } from "./CompanySwitcher";
 import { InstallAppButton } from "./InstallAppButton";
 import { homeNavIsClock, isNavItemActive, navItemDisplay, visibleNavItems } from "./navItems";
@@ -39,9 +39,7 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
         className,
       )}
     >
-      <Link to={paths.app()} className="mx-2 mb-3 self-start rounded-control">
-        <img src={LOGO_SRC} alt={t("comum:appName")} width={LOGO_WIDTH} height={LOGO_HEIGHT} className="h-9 w-auto" />
-      </Link>
+      <BrandHomeLink logoClassName="h-9 w-auto" className="mx-2 mb-3 self-start" />
       <CompanySwitcher className="mb-2 border border-separator" />
       <div>
         <ul className="flex flex-col gap-1">
@@ -58,7 +56,7 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
                     "relative flex min-h-control items-center gap-3 rounded-control px-3 text-[0.9375rem]",
                     isActive
                       ? "bg-primary-soft font-bold text-primary before:absolute before:-left-3 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-r-sm before:bg-primary"
-                      : "font-semibold text-muted hover:bg-surface-2",
+                      : "font-semibold text-muted hover:bg-surface-2 active:bg-pressed",
                   )}
                 >
                   <Icon aria-hidden="true" className="size-5" />
@@ -83,7 +81,7 @@ export const SideNav = ({ pendingCount = 0, className }: SideNavProps) => {
         className={({ isActive }) =>
           cn(
             "flex min-h-14 items-center gap-2.5 rounded-control border-t border-separator p-2 text-text",
-            isActive ? "bg-primary-soft" : "hover:bg-surface-2",
+            isActive ? "bg-primary-soft" : "hover:bg-surface-2 active:bg-pressed",
           )
         }
       >

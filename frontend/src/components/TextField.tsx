@@ -88,7 +88,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
           {revealable && (
             <button
               type="button"
-              className="absolute right-0.5 top-0.5 inline-grid size-touch place-items-center rounded-full text-text hover:bg-surface-2"
+              className="absolute right-0.5 top-0.5 inline-grid size-touch place-items-center rounded-full text-text hover:bg-surface-2 active:bg-pressed"
               aria-label={revealed ? t("comum:hidePassword") : t("comum:showPassword")}
               aria-pressed={revealed}
               aria-controls={inputId}

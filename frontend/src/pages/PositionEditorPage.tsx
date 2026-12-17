@@ -8,6 +8,7 @@ import { ArchivedPositionView } from "../components/ArchivedPositionView";
 import { Button } from "../components/Button";
 import { DaySituationBadge } from "../components/DaySituationBadge";
 import { ErrorState } from "../components/ErrorState";
+import { FormActionBar } from "../components/FormActionBar";
 import { LoadingState } from "../components/LoadingState";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
@@ -20,6 +21,7 @@ import { StaleDataNotice } from "../components/StaleDataNotice";
 import { TextField } from "../components/TextField";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
+import { useIsDesktop } from "../hooks/useMediaQuery";
 import { usePositions } from "../hooks/usePositions";
 import { useRole } from "../hooks/useRole";
 import { QUERY_VALUES, paths } from "../routes/paths";
@@ -77,6 +79,7 @@ const PositionEditorPage = () => {
   const { activeCompany, reloadActiveCompany } = useCompany();
   const { isOnline } = useConnectivity();
   const { isOwner } = useRole();
+  const isDesktop = useIsDesktop();
   const { get, create, rename, saveSchedule, unarchive, stale, fetchedAt } = usePositions();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = todayInZone(timeZone);
@@ -443,6 +446,24 @@ const PositionEditorPage = () => {
     </p>
   );
 
+  /** "Salvar cargo": no `aside` fixo (≥ 1024) ou na `FormActionBar` (celular) — nunca duplicado. */
+  const saveButton = (
+    <Button
+      type="submit"
+      fullWidth
+      loading={saving}
+      loadingText={t("comum:saving")}
+      disabled={offline}
+      aria-disabled={createAtLimit || createBlocked || undefined}
+      aria-describedby={
+        offline ? "cargo-offline" : createBlocked ? "cargo-bloqueio" : createAtLimit ? "cargo-limite" : undefined
+      }
+      icon={<Save aria-hidden="true" className="size-5" />}
+    >
+      {t("cargos:save")}
+    </Button>
+  );
+
   return (
     <>
       <PageHeader title={title} backTo={POSITIONS_PATH} backLabel={t("cargos:title")} />
@@ -472,6 +493,7 @@ const PositionEditorPage = () => {
                 id={NAME_FIELD_ID}
                 label={t("cargos:fields.name")}
                 autoComplete="off"
+                enterKeyHint="done"
                 value={name}
                 maxLength={POSITION_NAME_MAX_LENGTH + 20}
                 onChange={(event) => {
@@ -584,20 +606,7 @@ const PositionEditorPage = () => {
                   : ""}
               </p>
             )}
-            <Button
-              type="submit"
-              fullWidth
-              loading={saving}
-              loadingText={t("comum:saving")}
-              disabled={offline}
-              aria-disabled={createAtLimit || createBlocked || undefined}
-              aria-describedby={
-                offline ? "cargo-offline" : createBlocked ? "cargo-bloqueio" : createAtLimit ? "cargo-limite" : undefined
-              }
-              icon={<Save aria-hidden="true" className="size-5" />}
-            >
-              {t("cargos:save")}
-            </Button>
+            {isDesktop && saveButton}
             {createBlocked && <BlockedReason id="cargo-bloqueio" inline />}
             {offline && (
               <p id="cargo-offline" className="text-caption text-muted">
@@ -642,7 +651,7 @@ const PositionEditorPage = () => {
                   </p>
                   <Link
                     to={paths.members()}
-                    className="inline-flex min-h-touch items-center gap-1.5 self-start text-body-sm font-[650] text-primary underline underline-offset-2"
+                    className="inline-flex min-h-touch items-center gap-1.5 self-start rounded-sm text-body-sm font-[650] text-primary underline underline-offset-2 active:bg-primary-soft"
                   >
                     <Users aria-hidden="true" className="size-4 shrink-0" />
                     {t("cargos:archive.goMembers")}
@@ -687,6 +696,8 @@ const PositionEditorPage = () => {
           )}
           </aside>
         </div>
+        {/* Celular: "Salvar cargo" ao alcance do polegar (components.md §21.5); um só botão no DOM */}
+        {!isDesktop && <FormActionBar aboveTabBar>{saveButton}</FormActionBar>}
       </form>
 
       {modals}

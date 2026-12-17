@@ -115,7 +115,7 @@ const SituationChips = ({ value, counts, onChange }: SituationChipsProps) => {
                 "inline-flex min-h-touch items-center gap-1.5 rounded-full border px-3.5 text-body-sm font-semibold",
                 checked
                   ? "border-primary bg-primary-soft text-primary"
-                  : "border-border bg-surface text-text hover:bg-surface-2",
+                  : "border-border bg-surface text-text hover:bg-surface-2 active:bg-pressed",
               )}
             >
               {checked && <Check aria-hidden="true" className="size-4" />}

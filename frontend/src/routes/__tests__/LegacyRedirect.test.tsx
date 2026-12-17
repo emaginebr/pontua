@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { ComponentProps } from "react";
 import { AppRoutes } from "../../App";
-import { RootRoute } from "../../components/RouteGuards";
+import { LandingUnavailable, RootRoute } from "../../components/RouteGuards";
 import { jsonResponse, mockFetch } from "../../test/fetchMock";
 import { AppProviders, seedSession } from "../../test/renderWithProviders";
 
@@ -100,7 +100,6 @@ describe("Raiz com parâmetros antigos (R-05)", () => {
     ["/?acao=registrar", "/app?action=punch"],
     ["/?aba=ponto", "/app"],
     ["/?aba=equipes&equipe=3&busca=bia&situacao=com-pendencia&lista=1", "/app/teams?team=3&q=bia&status=pending&list=1"],
-    ["/", "/app"],
   ])("com sessão, %s → %s", async (entry, expected) => {
     renderRoot(entry, true);
 
@@ -108,9 +107,49 @@ describe("Raiz com parâmetros antigos (R-05)", () => {
     expect(where().textContent).toBe(expected);
   });
 
+  it("com sessão e sem parâmetro antigo, a raiz mostra a landing (feature 010, FR-001)", async () => {
+    renderRoot("/?utm_source=x", true);
+
+    expect(await screen.findByText("landing")).toBeInTheDocument();
+    expect(where().textContent).toBe("/?utm_source=x");
+  });
+
   it("sem sessão no navegador, segue a regra da raiz (landing)", async () => {
     renderRoot("/?acao=registrar", false);
 
     expect(await screen.findByText("landing")).toBeInTheDocument();
+  });
+});
+
+describe("Landing indisponível sem conexão (feature 010)", () => {
+  const renderUnavailable = (withSession: boolean) => {
+    if (withSession) seedSession();
+    mockFetch([{ method: "GET", url: "/api/companies", response: jsonResponse([]) }]);
+    return render(
+      <AppProviders>
+        <MemoryRouter initialEntries={["/"]}>
+          <Routes>
+            <Route path="/" element={<RootRoute visitorHome={<LandingUnavailable />} />} />
+            <Route path="/app/:tab?" element={<p>app</p>} />
+            <Route path="/login" element={<p>login</p>} />
+          </Routes>
+          <Probe />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+  };
+
+  it("com sessão vai para /app", async () => {
+    renderUnavailable(true);
+
+    expect(await screen.findByText("app")).toBeInTheDocument();
+    expect(where().textContent).toBe("/app");
+  });
+
+  it("sem sessão vai para /login", async () => {
+    renderUnavailable(false);
+
+    expect(await screen.findByText("login")).toBeInTheDocument();
+    expect(where().textContent).toBe("/login");
   });
 });

@@ -145,7 +145,7 @@ const PositionsPage = () => {
           <li key={position.positionId}>
             <Link
               to={paths.position(position.positionId)}
-              className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2"
+              className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2 active:bg-pressed"
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-title-sm">{position.name}</span>
@@ -301,7 +301,7 @@ const ArchivedPositionCard = ({ position, offline, canManage, onUnarchived, onDe
     <li className="overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
       <Link
         to={paths.position(position.positionId)}
-        className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2"
+        className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2 active:bg-pressed"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2">

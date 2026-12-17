@@ -39,7 +39,7 @@ export const BottomNav = ({ pendingCount = 0, className }: BottomNavProps) => {
                 to={item.to}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex min-h-touch flex-1 flex-col items-center justify-center gap-0.5 text-caption",
+                  "flex min-h-touch flex-1 flex-col items-center justify-center gap-0.5 text-caption active:bg-pressed",
                   isActive ? "font-bold text-primary" : "font-semibold text-muted",
                 )}
               >

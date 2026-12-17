@@ -226,3 +226,46 @@ real é preciso vetorizar a marca.
   ≥ 1024 viram diálogo central de até 480 px.
 - Toasts (sonner): topo-centro no celular (não cobre o botão de ponto nem a barra inferior),
   canto inferior direito no computador.
+
+## 10. Feature 010 — logomarca-link e app feito para o polegar
+
+Spec: [`specs/010-raiz-independente-mobile/spec.md`](../../specs/010-raiz-independente-mobile/spec.md)
+(FR-005–FR-012). Especificação completa e inventário de implementação em
+[`components.md` §21](./components.md#21-toque-e-logomarca-link--feature-010); mockup em
+[`screens/touch-010.html`](./screens/touch-010.html). A direção continua "Expediente": nenhuma cor de
+marca, fonte ou ícone de navegação novo; o que muda é a **densidade de toque** e a **logomarca como
+caminho de volta**.
+
+### 10.1 Logomarca = "início"
+
+- Toda logomarca **visível em cabeçalho ou menu** é um link. Destino único, resolvido no componente
+  `BrandHomeLink`: **`/app` com sessão guardada** no navegador (mesmo que expirada — o `/app` manda ao
+  login) e **`/` sem sessão**. Nome acessível diz o destino: "Pontua — início do app" /
+  "Pontua — página inicial".
+- Logomarcas que não estão num cabeçalho/menu (rodapé da landing, prévia do celular na landing,
+  estados vazios, e-mails) são **decorativas** (`alt=""`).
+- Alvo ≥ 44 × 44, foco visível (anel `focus`; `focus-on-dark` no painel navy) e pressionado
+  `bg-pressed` (ou o selo branco escurece para `surface-2` sobre navy). Sem sublinhado, sem hover
+  diferente do resto do cabeçalho.
+
+### 10.2 Princípios de toque (complementam o §8)
+
+1. **44 em todo lugar, 48 no que importa.** Todo alvo tem no mínimo 44 × 44 em qualquer largura
+   (constituição, Princípio IX). Ações principais (registrar ponto, salvar, confirmar, avançar,
+   enviar) e campos têm 48. O desktop **não** encolhe abaixo disso: compacta só na horizontal
+   (largura automática, botões em linha, menos recuo).
+2. **8 px entre alvos.** Dois alvos distintos vizinhos têm pelo menos 8 px livres entre as áreas de
+   toque (`gap-2`). Exceção: segmentos do mesmo controle segmentado/abas, que são uma peça só.
+3. **Todo toque responde em ≤ 100 ms.** No Tailwind 4 `hover:` só existe com mouse
+   (`@media (hover:hover)`), então **todo** elemento com `hover:` precisa também de `active:`. O
+   pressionado é: fundo um passo acima (`bg-pressed`/`primary-pressed`) + `scale(0.98)` só em
+   botões. O flash cinza nativo sai (`-webkit-tap-highlight-color: transparent`).
+4. **Nada depende de hover.** Nenhuma ação aparece só ao passar o mouse; nenhum texto essencial em
+   `title`. (Levantamento de hoje: nenhuma ocorrência — a regra é preventiva.)
+5. **Ação principal ao alcance do polegar.** Em formulário que é a tarefa da tela, a ação principal
+   fica numa barra fixa no rodapé no celular (`FormActionBar`, 72 px + safe-area), no lugar da barra
+   inferior. Em folhas (modais no celular) o rodapé de botões gruda no fim da folha.
+6. **Ícone pequeno, alvo grande.** Ícone-botão desenha ícone de 20 px (24 na navegação) num alvo de
+   44; quando o desenho precisa ser menor que 44, a área de toque é estendida (`touch-hit`).
+7. **Links em frase** ganham alvo vertical de ≈ 44 px sem mexer na linha (`inline-hit`); link que é a
+   única ação de um bloco vira link de bloco (`min-h-touch`).

@@ -158,6 +158,17 @@
   --pt-tab-indicator: 3px;          /* barra da aba ativa */
   --pt-checkbox: 24px;              /* caixa visual do MemberPickerModal (alvo = linha de 56 px) */
 
+  /* Toque — feature 010 (components.md §21). Valem em TODAS as larguras: o mínimo de 44 px
+     é da constituição (Princípio IX); o desktop compacta na horizontal, nunca abaixo de 44. */
+  --pt-touch-gap: 8px;              /* espaço mínimo entre dois alvos vizinhos distintos */
+  --pt-control-h-lg: 56px;          /* botão `lg` (CTAs da landing, ação única de tela) */
+  --pt-action-bar-pad: 12px;        /* padding vertical da barra de ação fixa */
+  --pt-action-bar-h: 72px;          /* 48 + 2 × 12 — sem o safe-area (somar env(safe-area-inset-bottom)) */
+  --pt-inline-link-pad: 12px;       /* padding vertical de link dentro de frase (alvo ≈ 44 px sem mexer na linha) */
+  --pt-pressed: var(--pt-surface-3);            /* fundo pressionado de linha/chip/ícone sobre surface/bg */
+  --pt-pressed-on-dark: rgb(255 255 255 / 0.16); /* pressionado sobre navy (branco sobre o resultado 8,7:1) */
+  --pt-pressed-scale: 0.98;         /* escala de botões ao pressionar (some com reduced-motion) */
+
   /* ---------------------------------------------------------------------------
      7. CAMADAS (z-index)
      ------------------------------------------------------------------------- */

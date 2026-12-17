@@ -147,7 +147,7 @@ const payTargetOf = (payment: PaymentInfo | null): number | null =>
   payment && payment.kind === "renewal" ? payment.paymentId : null;
 
 const STEP_LINK =
-  "inline-flex min-h-touch items-center gap-1 self-start text-body-sm font-[650] text-primary underline underline-offset-2";
+  "inline-flex min-h-touch items-center gap-1 self-start rounded-sm text-body-sm font-[650] text-primary underline underline-offset-2 active:bg-primary-soft";
 
 /**
  * Troca de plano (components.md §13.9 e §15.5, skill `react-modal`).

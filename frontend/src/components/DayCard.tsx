@@ -290,7 +290,7 @@ export const DayCard = ({
             )}
           </div>
           {onInclude && !noPunchDay && (
-            <div className="flex flex-wrap gap-1 border-t border-separator px-2 py-1.5">
+            <div className="flex flex-wrap gap-2 border-t border-separator px-2 py-1.5">
               <Button
                 variant={missing ? "secondary" : "tertiary"}
                 size="sm"

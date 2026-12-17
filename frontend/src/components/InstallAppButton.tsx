@@ -78,7 +78,7 @@ export const InstallAppButton = ({ variant = "card", className }: InstallAppButt
           type="button"
           onClick={() => void start()}
           className={cn(
-            "flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-body-sm font-semibold text-primary hover:bg-surface-2",
+            "flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-body-sm font-semibold text-primary hover:bg-surface-2 active:bg-pressed",
             className,
           )}
         >

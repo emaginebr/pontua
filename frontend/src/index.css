@@ -128,6 +128,10 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-b
 html [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:hover [data-close-button]:hover {
   background: var(--pt-surface-2);
 }
+/* Feature 010 (components.md §21.3): no celular não há hover — o fechar responde ao toque */
+html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:active {
+  background: var(--pt-pressed);
+}
 html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible {
   outline: var(--pt-focus-width) solid var(--pt-focus);
   outline-offset: -4px;

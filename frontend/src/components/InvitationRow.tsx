@@ -151,7 +151,7 @@ export const InvitationRow = ({
           className={cn(
             "flex flex-wrap items-center",
             // Linha: o texto dos botões terciários (px-3) alinha com o conteúdo acima
-            isRow ? "-mx-3 gap-x-0.5" : "gap-1 border-t border-separator px-2 py-1.5",
+            isRow ? "-mx-3 gap-x-2" : "gap-2 border-t border-separator px-2 py-1.5",
           )}
         >
           {shareSupported && (

@@ -258,7 +258,7 @@ export const MemberPickerModal = ({
                 <label
                   htmlFor={inputId}
                   className={cn(
-                    "flex min-h-14 cursor-pointer items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-2",
+                    "flex min-h-14 cursor-pointer items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-2 active:bg-pressed",
                     checked && "bg-primary-soft hover:bg-primary-soft",
                   )}
                 >
@@ -327,7 +327,7 @@ export const MemberPickerModal = ({
             disabled={busy}
           />
           {multiple && count > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-caption text-muted">{t("equipes:picker.selected")}</span>
               {selected.map((item) => (
                 <span
@@ -340,7 +340,7 @@ export const MemberPickerModal = ({
                     disabled={busy}
                     aria-label={t("equipes:picker.unselect", { name: item.name })}
                     onClick={() => toggle(item)}
-                    className="inline-grid size-touch place-items-center rounded-full hover:bg-surface-2"
+                    className="inline-grid size-touch place-items-center rounded-full hover:bg-surface-2 active:bg-pressed"
                   >
                     <X aria-hidden="true" className="size-3.5" />
                   </button>

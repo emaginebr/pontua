@@ -146,7 +146,7 @@ const ModalContent = forwardRef<ComponentRef<typeof DialogPrimitive.Content>, Mo
             <DialogPrimitive.Close
               className={cn(
                 "absolute right-2 top-2 inline-grid size-touch place-items-center rounded-full lg:right-3 lg:top-3",
-                closeDisabled ? "cursor-not-allowed text-disabled" : "text-muted hover:bg-surface-2",
+                closeDisabled ? "cursor-not-allowed text-disabled" : "text-muted hover:bg-surface-2 active:bg-pressed",
               )}
               disabled={closeDisabled}
               aria-label={t("comum:close")}
@@ -172,10 +172,18 @@ const ModalBody = ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => (
 );
 ModalBody.displayName = "ModalBody";
 
-/** Rodapé: botões empilhados em largura total no celular, lado a lado (confirmar à direita) ≥ 1024. */
+/**
+ * Rodapé: botões empilhados em largura total no celular, lado a lado (confirmar à direita) ≥ 1024.
+ * No celular gruda no fim da folha (o `Content` é o contêiner de rolagem — components.md §21.6 item 28).
+ */
 const ModalFooter = ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("mt-6 flex flex-col-reverse gap-2 lg:flex-row lg:justify-end [&>*]:w-full lg:[&>*]:w-auto", className)}
+    className={cn(
+      "mt-6 flex flex-col-reverse gap-2 lg:flex-row lg:justify-end [&>*]:w-full lg:[&>*]:w-auto",
+      "max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:border-t max-lg:border-separator max-lg:bg-surface max-lg:px-4 max-lg:pt-3",
+      "max-lg:-mb-[max(1rem,env(safe-area-inset-bottom))] max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]",
+      className,
+    )}
     {...props}
   />
 );

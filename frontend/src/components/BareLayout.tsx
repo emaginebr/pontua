@@ -3,7 +3,7 @@ import { Link, Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { paths } from "../routes/paths";
-import { LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "../utils/assets";
+import { BrandHomeLink } from "./BrandHomeLink";
 import { buttonClasses } from "./buttonStyles";
 import { OfflineBanner } from "./OfflineBanner";
 import { SkipLink } from "./SkipLink";
@@ -21,10 +21,8 @@ export const BareLayout = ({ children }: BareLayoutProps) => {
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
       <SkipLink />
-      <header className="sticky top-0 z-(--z-nav) flex h-topbar items-center gap-2 border-b border-separator bg-surface pr-2 pl-4 lg:pl-6">
-        <Link to={paths.app()} className="rounded-control">
-          <img src={LOGO_SRC} alt={t("comum:appName")} width={LOGO_WIDTH} height={LOGO_HEIGHT} className="h-7 w-auto" />
-        </Link>
+      <header className="sticky top-0 z-(--z-nav) flex h-topbar items-center gap-2 border-b border-separator bg-surface pr-2 pl-2.5 lg:pl-4.5">
+        <BrandHomeLink logoClassName="h-7 w-auto" />
         <div className="flex-1" />
         <Link to={paths.account()} aria-label={t("comum:nav.account")} className={buttonClasses({ variant: "icon" })}>
           <UserRound aria-hidden="true" className="size-6" />

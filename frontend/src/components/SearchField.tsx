@@ -51,7 +51,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
                 onChange("");
                 (event.currentTarget.previousElementSibling as HTMLInputElement | null)?.focus();
               }}
-              className="absolute top-0.5 right-0.5 inline-grid size-touch place-items-center rounded-full text-muted hover:bg-surface-2"
+              className="absolute top-0.5 right-0.5 inline-grid size-touch place-items-center rounded-full text-muted hover:bg-surface-2 active:bg-pressed"
             >
               <X aria-hidden="true" className="size-4" />
             </button>

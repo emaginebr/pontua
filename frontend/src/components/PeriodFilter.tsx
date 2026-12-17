@@ -127,7 +127,7 @@ export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
         ];
 
   return (
-    <div className={cn("flex min-h-control items-center gap-1", className)}>
+    <div className={cn("flex min-h-control items-center gap-2", className)}>
       <Button
         variant="icon"
         aria-label={t("comum:period.previous")}
@@ -145,11 +145,11 @@ export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
         icon={<ChevronRight aria-hidden="true" className="size-6" />}
       />
       {filter.isRange ? (
-        <span className="flex items-center rounded-control bg-primary-soft text-primary">
+        <span className="flex items-center gap-2 rounded-control bg-primary-soft text-primary">
           <button
             type="button"
             onClick={openModal}
-            className="min-h-touch rounded-control px-3 text-body-sm font-semibold"
+            className="min-h-touch rounded-control px-3 text-body-sm font-semibold active:bg-pressed"
           >
             {t("comum:period.custom")}
           </button>
@@ -157,7 +157,7 @@ export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
             type="button"
             onClick={filter.clearRange}
             aria-label={t("comum:period.clear")}
-            className="inline-grid size-touch place-items-center rounded-control"
+            className="inline-grid size-touch place-items-center rounded-control active:bg-pressed"
           >
             <X aria-hidden="true" className="size-5" />
           </button>

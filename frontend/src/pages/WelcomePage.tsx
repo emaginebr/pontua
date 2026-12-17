@@ -16,7 +16,7 @@ import { extractInviteToken } from "../utils/invite";
 import { isLeadingIntent } from "../utils/planIntent";
 
 const OPTION_CLASSES =
-  "flex min-h-[88px] w-full items-start gap-3.5 rounded-card border border-separator bg-surface p-4 text-left text-text shadow-sm hover:bg-surface-2";
+  "flex min-h-[88px] w-full items-start gap-3.5 rounded-card border border-separator bg-surface p-4 text-left text-text shadow-sm hover:bg-surface-2 active:bg-pressed";
 
 /**
  * Sem empresa (`/welcome`, mockup welcome.html; US1-4): "Criar empresa" ou "Tenho um convite"

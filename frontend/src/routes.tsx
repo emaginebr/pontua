@@ -48,9 +48,10 @@ const lazyPage = (load: () => Promise<{ default: ComponentType }>): LazyExoticCo
   });
 
 /**
- * Landing pública (`/` sem sessão): chunk próprio e **fora do precache** (`vite.config.ts`), pois
- * só serve ao visitante com conexão no navegador. Falhou o download: com conexão, recarrega uma
- * vez (deploy novo, como `lazyPage`); sem conexão (ou na segunda falha), vai para `/login`.
+ * Landing pública (`/` no navegador, com ou sem sessão — feature 010): chunk próprio e **fora do
+ * precache** (`vite.config.ts`), pois só serve com conexão no navegador. Falhou o download: com
+ * conexão, recarrega uma vez (deploy novo, como `lazyPage`); sem conexão (ou na segunda falha), vai
+ * para `/app` com sessão ou `/login` sem sessão (`LandingUnavailable`).
  */
 const LandingPage = lazy(async () => {
   try {
@@ -67,7 +68,7 @@ const LandingPage = lazy(async () => {
   }
 });
 
-/** `/` do visitante: a landing ocupa a tela toda (sem casca), então o fallback também. */
+/** `/` no navegador: a landing ocupa a tela toda (sem casca), então o fallback também. */
 const visitorHome = (
   <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
     <LandingPage />

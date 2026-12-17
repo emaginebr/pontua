@@ -24,18 +24,28 @@ export interface RootRouteProps {
 }
 
 /**
- * Raiz `/` (pública, research R-05): com sessão → `/app` (replace), traduzindo os parâmetros antigos
- * da tela inicial (`translateLegacyRoot`, contracts/ui-routes.md §2 — inclusive o atalho do PWA
- * instalado antes da 009, também sem conexão); PWA instalado (standalone) sem sessão → `/login`; navegador sem sessão →
- * landing.
+ * Raiz `/` (pública; feature 010 FR-001..FR-004, research R-05 da 009):
+ * - **App instalado** (standalone): com sessão → `/app`, sem sessão → `/login` (replace).
+ * - **Navegador**: a raiz é independente do app — mostra a landing com ou sem sessão (com sessão,
+ *   a landing troca "Entrar"/"Criar conta" por "Abrir o app").
+ * - Exceção (com sessão, em qualquer modo): parâmetros antigos da tela inicial (ver
+ *   `translateLegacyRoot`, inclusive o atalho do PWA instalado antes da 009, também sem conexão) →
+ *   endereço novo (replace, contracts/ui-routes.md §2).
  */
 export const RootRoute = ({ visitorHome }: RootRouteProps) => {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   if (isAuthenticated) {
-    return <Navigate to={translateLegacyRoot(location.search) ?? paths.app()} replace state={location.state as unknown} />;
+    const legacyTarget = translateLegacyRoot(location.search);
+    if (legacyTarget) return <Navigate to={legacyTarget} replace state={location.state as unknown} />;
   }
-  if (isStandaloneDisplay()) return <Navigate to={paths.login()} replace />;
+  if (isStandaloneDisplay()) {
+    return isAuthenticated ? (
+      <Navigate to={paths.app()} replace state={location.state as unknown} />
+    ) : (
+      <Navigate to={paths.login()} replace />
+    );
+  }
   return <>{visitorHome}</>;
 };
 
@@ -69,8 +79,14 @@ export const RequireSignupStep = () => {
   return <Outlet />;
 };
 
-/** Landing indisponível (sem conexão; o chunk fica fora do precache): segue para o login. */
-export const LandingUnavailable = () => <Navigate to={paths.login()} replace />;
+/**
+ * Landing indisponível (sem conexão; o chunk fica fora do precache): com sessão segue para o app
+ * (feature 010 — a raiz não redireciona mais quem tem sessão), sem sessão para o login.
+ */
+export const LandingUnavailable = () => {
+  const { isAuthenticated } = useAuth();
+  return <Navigate to={isAuthenticated ? paths.app() : paths.login()} replace />;
+};
 
 /**
  * Passo do assistente sem conexão e sem o chunk (fora do precache, feature 007): aviso de falta

@@ -16,7 +16,7 @@ export const NoActivePositionsHelp = () => {
     <Trans
       t={t}
       i18nKey="cargos:noActive.withLink"
-      components={{ link: <Link to={paths.positions()} className="font-[650] text-primary underline underline-offset-2" /> }}
+      components={{ link: <Link to={paths.positions()} className="inline-hit font-[650] text-primary underline underline-offset-2 active:bg-primary-soft" /> }}
     />
   );
 };

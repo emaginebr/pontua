@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { usePendingCount } from "../hooks/usePendingCount";
 import { paths } from "../routes/paths";
-import { LOGO_SYMBOL_SRC } from "../utils/assets";
 import { BottomNav } from "./BottomNav";
+import { BrandHomeLink } from "./BrandHomeLink";
 import { buttonClasses } from "./buttonStyles";
 import { CompanySwitcher } from "./CompanySwitcher";
 import { OfflineBanner } from "./OfflineBanner";
@@ -42,11 +42,9 @@ export const AppShell = ({ pendingCount: pendingOverride, banners, children, top
       <SkipLink />
       <SideNav pendingCount={pendingCount} className="hidden lg:flex" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-(--z-nav) flex h-topbar items-center gap-1 border-b border-separator bg-surface pr-2 pl-1.5 lg:hidden">
-          {/* Alvo de 44 px com o símbolo em 28 px (A-04) */}
-          <Link to={paths.app()} className="grid min-h-touch min-w-touch shrink-0 place-items-center rounded-control">
-            <img src={LOGO_SYMBOL_SRC} alt={t("comum:appName")} width={28} height={28} className="size-7 object-contain" />
-          </Link>
+        <header className="sticky top-0 z-(--z-nav) flex h-topbar items-center gap-2 border-b border-separator bg-surface pr-2 pl-1.5 lg:hidden">
+          {/* Alvo de 44 px com o símbolo em 28 px (A-04); destino conforme a sessão (§21.1) */}
+          <BrandHomeLink variant="symbol" className="shrink-0" />
           <CompanySwitcher className="flex-1" />
           <Link
             to={paths.account()}

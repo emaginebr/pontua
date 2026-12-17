@@ -160,8 +160,19 @@ const loggedInHome = {
 };
 
 const MATRIX: Array<[string, Record<Profile, Outcome>]> = [
-  // Raiz: navegador sem sessão → landing; PWA sem sessão → login; com sessão → `/app`
-  ["/", { visitante: page(LANDING_H1), "visitante PWA": toLogin(), ...loggedInHome }],
+  // Raiz no navegador (feature 010): landing para todos, com ou sem sessão; PWA sem sessão → login
+  [
+    "/",
+    {
+      visitante: page(LANDING_H1),
+      "visitante PWA": toLogin(),
+      colaborador: page(LANDING_H1),
+      gestor: page(LANDING_H1),
+      "responsável": page(LANDING_H1),
+      "sem empresa": page(LANDING_H1),
+      "cadastro pendente": page(LANDING_H1),
+    },
+  ],
   // Pública de entrada: com sessão segue para o destino de depois de entrar
   [paths.login(), { visitante: page("Entrar"), "visitante PWA": page("Entrar"), ...loggedInHome }],
   [paths.signup(), { visitante: page("Crie sua conta"), "visitante PWA": page("Crie sua conta"), ...loggedInHome }],

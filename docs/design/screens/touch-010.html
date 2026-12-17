@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toque e logomarca-link (feature 010) · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* ---- Só deste mockup (feature 010). Valores = tokens de components.md §21.0 ---- */
+  html { -webkit-tap-highlight-color: transparent; }
+
+  /* BrandHomeLink */
+  .brandlink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: var(--pt-touch-min); min-height: var(--pt-touch-min); padding: 0 6px; border-radius: var(--pt-radius-md); text-decoration: none; color: var(--pt-text); flex: none; transition: background-color var(--pt-duration-fast); }
+  .brandlink.sym { width: var(--pt-touch-min); height: var(--pt-touch-min); padding: 0; }
+  .brandlink img { display: block; }
+  .brandlink.sym img { width: 28px; height: 28px; object-fit: contain; }
+  .brandlink:active, .brandlink.is-pressed { background: var(--pt-pressed); }
+  @media (hover: hover) { .brandlink:hover { background: var(--pt-surface-2); } }
+  .brandlink:focus-visible, .brandlink.is-focus { outline: var(--pt-focus-width, 3px) solid var(--pt-focus); outline-offset: 2px; }
+  .brandlink .name { font-weight: 700; font-size: .875rem; }
+
+  /* Barra superior com gap 8 entre os três alvos */
+  .topbar.t010 { gap: 8px; padding: 0 8px 0 6px; }
+
+  /* Pressionado genérico */
+  .switcher:active, .switcher.is-pressed, .iconbtn:active { background: var(--pt-pressed); }
+  .tabbar a:active, .tabbar a.is-pressed { background: var(--pt-pressed); }
+
+  /* FormActionBar (< 1024) — acima da BottomNav dentro do AppShell */
+  .actionbar { position: sticky; bottom: var(--pt-tabbar-h); z-index: var(--pt-z-sticky); margin: 24px -16px 0; padding: 12px 16px; background: var(--pt-surface); box-shadow: var(--pt-shadow-nav); display: flex; flex-direction: column; gap: 8px; }
+  .actionbar.no-nav { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .actionbar .note { font-size: var(--pt-text-caption); line-height: var(--pt-text-caption--lh); color: var(--pt-text-muted); text-align: center; }
+  .actionbar .acts { display: flex; flex-wrap: wrap-reverse; gap: 8px; }
+  .actionbar .acts .btn { flex: 1 1 auto; }
+  .actionbar .acts .btn.pri { flex: 1 1 12rem; }
+  .actionbar .acts .btn:only-child { flex-basis: 100%; }
+  .actionbar.kb-hidden { display: none; }
+
+  /* Teclado virtual (ilustração) */
+  .kb { position: absolute; inset: auto 0 0 0; height: 290px; background: #d3d8de; border-top: 1px solid #b7c0ca; display: grid; grid-template-rows: repeat(4, 1fr); gap: 8px; padding: 10px 6px 14px; z-index: 50; }
+  .kb .r { display: flex; gap: 6px; justify-content: center; }
+  .kb .r span { flex: 1; max-width: 32px; background: #fff; border-radius: 6px; box-shadow: 0 1px 0 #8e98a3; }
+  .kb .r span.w { max-width: 120px; flex: 3; }
+  .kb .r span.go { max-width: 76px; flex: 2; background: var(--pt-primary); color: #fff; font-size: .8125rem; font-weight: 700; display: grid; place-items: center; }
+
+  /* Mostrar áreas de toque */
+  .show-hit .hit { outline: 2px dashed #d9480f; outline-offset: -1px; }
+  .show-hit .hit-gap { box-shadow: inset 0 0 0 999px rgb(217 72 15 / .06); }
+
+  /* Campos e cartão do formulário */
+  .formcard { background: var(--pt-surface); border: 1px solid var(--pt-separator); border-radius: var(--pt-radius-lg); box-shadow: var(--pt-shadow-sm); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--pt-border); background: var(--pt-surface); font-weight: 600; font-size: .875rem; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { background: var(--pt-primary-soft); border-color: var(--pt-primary); color: var(--pt-primary); }
+  .chip:active { background: var(--pt-pressed); }
+  .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px; margin-left: -4px; border-radius: var(--pt-radius-sm); color: var(--pt-primary); font-weight: 600; font-size: .9375rem; text-decoration: none; }
+  .back:active { background: var(--pt-primary-soft); }
+  .rowcheck { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: .9375rem; }
+  .rowcheck input { width: 22px; height: 22px; accent-color: var(--pt-primary); }
+
+  /* Landing com sessão */
+  .lp-head.t010 .lp-in { gap: 8px; }
+  .lp-head .brandlink { margin-right: auto; margin-left: -6px; }
+  .lp-head .brandlink img { height: 28px; }
+  .frame.d .lp-head .brandlink img { height: 34px; }
+  .openapp .ic { order: 2; }
+
+  /* Legenda numerada */
+  .callouts { font-size: .875rem; color: var(--pt-text-muted); max-width: 90ch; margin-top: 12px; padding-left: 20px; }
+  .callouts li { margin: 4px 0; }
+  .toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+  .toggle input { width: 22px; height: 22px; accent-color: var(--pt-primary); }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Toque e logomarca-link (feature 010)</h1><p class="lead">FR-005–FR-012. A logomarca de todo cabeçalho/menu vira link de "início" (<code>/app</code> com sessão, <code>/</code> sem), com alvo de 44 × 44, foco visível e pressionado. Todo alvo tem ≥ 44 px, ações principais e campos 48 px, 8 px entre alvos vizinhos, resposta ao toque em todos os elementos e a ação principal do formulário numa barra fixa ao alcance do polegar. Especificação em <a href="../components.md#21-toque-e-logomarca-link--feature-010">components.md §21</a>.</p></div></header>
+
+  <label class="toggle"><input type="checkbox" id="hit"> Mostrar áreas de toque (contorno laranja tracejado = alvo)</label>
+
+  <!-- ====================== A. Barra do app ====================== -->
+  <section class="variant">
+    <h2>A. Barra superior do app no celular — logomarca-link</h2>
+    <p>Símbolo 28 px num alvo de 44 × 44 (<code>BrandHomeLink variant="symbol"</code>), nome acessível "Pontua — início do app", <code>img alt=""</code>. Os três alvos da barra (logomarca, empresa, conta) têm 8 px entre si (hoje 4). Estados: repouso, foco por teclado (anel <code>focus</code> 3 px + recuo 2 px) e pressionado (<code>bg-pressed</code>, sem escala).</p>
+    <div class="frames">
+      <figure class="frame m"><figcaption>Celular · 360 px — repouso</figcaption>
+        <div class="fi" style="width:360px;height:236px"><div class="vp"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink sym hit" href="#/app" aria-label="Pontua — início do app" aria-current="page"><img src="../assets/logo-symbol.png" alt=""></a>
+            <button class="switcher hit" aria-label="Empresa: Padaria Sol, Responsável. Trocar de empresa"><span class="grow"><span class="nm">Padaria Sol</span><span class="rl">Responsável</span></span><i data-i="chevrons-up-down"></i></button>
+            <button class="iconbtn hit" aria-label="Minha conta"><i data-i="user-round" class="s24"></i></button>
+          </header>
+          <main class="main"><div class="page"><p class="sm muted">Conteúdo da tela…</p></div></main>
+        </div></div></div></div>
+      </figure>
+      <figure class="frame m"><figcaption>Celular · 360 px — foco por teclado</figcaption>
+        <div class="fi" style="width:360px;height:236px"><div class="vp"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink sym is-focus hit" href="#/app" aria-label="Pontua — início do app"><img src="../assets/logo-symbol.png" alt=""></a>
+            <button class="switcher hit" aria-label="Empresa: Padaria Sol, Responsável. Trocar de empresa"><span class="grow"><span class="nm">Padaria Sol</span><span class="rl">Responsável</span></span><i data-i="chevrons-up-down"></i></button>
+            <button class="iconbtn hit" aria-label="Minha conta"><i data-i="user-round" class="s24"></i></button>
+          </header>
+          <main class="main"><div class="page"><p class="sm muted">O primeiro <kbd>Tab</kbd> depois do "Pular para o conteúdo" chega na logomarca.</p></div></main>
+        </div></div></div></div>
+      </figure>
+      <figure class="frame m"><figcaption>Celular · 360 px — pressionado</figcaption>
+        <div class="fi" style="width:360px;height:236px"><div class="vp"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink sym is-pressed hit" href="#/app" aria-label="Pontua — início do app"><img src="../assets/logo-symbol.png" alt=""></a>
+            <button class="switcher hit" aria-label="Empresa: Padaria Sol, Responsável. Trocar de empresa"><span class="grow"><span class="nm">Padaria Sol</span><span class="rl">Responsável</span></span><i data-i="chevrons-up-down"></i></button>
+            <button class="iconbtn hit" aria-label="Minha conta"><i data-i="user-round" class="s24"></i></button>
+          </header>
+          <main class="main"><div class="page"><p class="sm muted">Fundo <code>surface-3</code> enquanto o dedo está no alvo; ao soltar, vai a <code>/app</code>.</p></div></main>
+        </div></div></div></div>
+      </figure>
+      <figure class="frame m"><figcaption>Celular · 360 px — cadastro (sem empresa)</figcaption>
+        <div class="fi" style="width:360px;height:236px"><div class="vp"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink hit" href="#/" aria-label="Pontua — página inicial" style="padding:0 8px 0 6px"><img src="../assets/logo-symbol.png" alt="" style="width:28px;height:28px"><span class="name">Pontua</span></a>
+            <span class="grow"></span>
+            <a class="btn btn-tertiary btn-sm hit" href="#/login"><i data-i="log-in" class="s16"></i>Entrar</a>
+          </header>
+          <main class="main"><div class="page"><p class="sm muted">No <code>SignupLayout</code>, símbolo + "Pontua" formam um único link. Sem sessão leva à página inicial.</p></div></main>
+        </div></div></div></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ====================== B. Landing com sessão ====================== -->
+  <section class="variant">
+    <h2>B. Cabeçalho da página inicial com sessão aberta</h2>
+    <p>"Entrar" e "Criar conta" dão lugar a um único botão <code>primary sm</code> (44 px) "Abrir o app" com <code>ArrowRight</code> depois do texto, que leva a <code>/app</code>. A logomarca também leva a <code>/app</code>; na própria raiz sem sessão, tocar nela rola ao topo.</p>
+    <div class="frames">
+      <figure class="frame m"><figcaption>Celular · 320 px — com sessão</figcaption>
+        <div class="fi" style="width:320px;height:150px"><div class="vp">
+          <header class="lp-head t010"><div class="lp-in">
+            <a class="brandlink hit" href="#/app" aria-label="Pontua — início do app"><img src="../assets/logo.png" alt=""></a>
+            <a class="btn btn-primary btn-sm openapp hit" href="#/app">Abrir o app<i data-i="arrow-right" class="s20"></i></a>
+          </div></header>
+        </div></div>
+      </figure>
+      <figure class="frame m"><figcaption>Celular · 360 px — sem sessão (como hoje)</figcaption>
+        <div class="fi" style="width:360px;height:150px"><div class="vp">
+          <header class="lp-head t010"><div class="lp-in">
+            <a class="brandlink hit" href="#/" aria-label="Pontua — página inicial" aria-current="page"><img src="../assets/logo.png" alt=""></a>
+            <a class="lp-link hit" href="#/login" style="min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font-weight:650;text-decoration:none">Entrar</a>
+            <a class="btn btn-primary btn-sm hit" href="#/signup">Criar conta</a>
+          </div></header>
+        </div></div>
+      </figure>
+    </div>
+    <div class="frames desk">
+      <figure class="frame d"><figcaption>Computador · 1280 px — com sessão</figcaption>
+        <div class="fi" style="width:1280px;height:120px"><div class="vp">
+          <header class="lp-head t010"><div class="lp-in" style="min-height:72px;padding:0 24px">
+            <a class="brandlink hit" href="#/app" aria-label="Pontua — início do app"><img src="../assets/logo.png" alt=""></a>
+            <a class="hit" href="#planos" style="min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font-weight:650;text-decoration:none;color:var(--pt-text)">Planos</a>
+            <a class="btn btn-primary btn-sm openapp hit" href="#/app">Abrir o app<i data-i="arrow-right" class="s20"></i></a>
+          </div></header>
+        </div></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ====================== C. Formulário com barra de ação ====================== -->
+  <section class="variant">
+    <h2>C. Formulário com a ação principal ao alcance do polegar (<code>FormActionBar</code>)</h2>
+    <p>"Novo cargo" (<code>PositionEditorPage</code>). No celular, "Salvar cargo" (48 px, largura total) fica numa barra fixa logo acima da barra inferior; ela é o último item da coluna (não cobre o fim do formulário). Com o teclado aberto, a barra some e o formulário é enviado pela tecla do teclado (<code>enterKeyHint</code>); ao fechar o teclado, a barra volta. No computador, o botão fica no resumo lateral, como hoje.</p>
+    <div class="frames">
+      <figure class="frame m"><figcaption>Celular · 360 px — rolando o formulário</figcaption>
+        <div class="fi" style="width:360px;height:720px"><div class="vp"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink sym hit" href="#/app" aria-label="Pontua — início do app"><img src="../assets/logo-symbol.png" alt=""></a>
+            <button class="switcher hit" aria-label="Empresa: Padaria Sol, Responsável. Trocar de empresa"><span class="grow"><span class="nm">Padaria Sol</span><span class="rl">Responsável</span></span><i data-i="chevrons-up-down"></i></button>
+            <button class="iconbtn hit" aria-label="Minha conta"><i data-i="user-round" class="s24"></i></button>
+          </header>
+          <main class="main" style="padding-bottom:0"><div class="page">
+            <a class="back hit" href="#/company/positions"><i data-i="chevron-left" class="s20"></i>Cargos</a>
+            <h1 style="font-size:var(--pt-text-title-lg);line-height:var(--pt-text-title-lg--lh);font-weight:700;margin:4px 0 16px">Novo cargo</h1>
+            <form class="formcard" id="cargo-form" onsubmit="return false">
+              <div class="field"><label for="c1">Nome do cargo</label><input class="input hit" id="c1" value="Atendente"></div>
+              <div class="field"><label for="c2">Jornada</label><select class="input hit" id="c2"><option>Fixa por dia da semana</option></select></div>
+              <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="lbl" style="margin-bottom:6px">Dias de trabalho</legend>
+                <div class="chips">
+                  <button type="button" class="chip hit" aria-pressed="true">Seg</button><button type="button" class="chip hit" aria-pressed="true">Ter</button><button type="button" class="chip hit" aria-pressed="true">Qua</button><button type="button" class="chip hit" aria-pressed="true">Qui</button><button type="button" class="chip hit" aria-pressed="true">Sex</button><button type="button" class="chip hit" aria-pressed="false">Sáb</button><button type="button" class="chip hit" aria-pressed="false">Dom</button>
+                </div>
+                <p class="help" style="margin-top:6px">8 px entre os dias (hoje 6).</p>
+              </fieldset>
+              <div class="fields-2" style="grid-template-columns:1fr 1fr"><div class="field"><label for="c3">Entrada</label><input class="input hit" id="c3" value="08:00" inputmode="numeric"></div><div class="field"><label for="c4">Saída</label><input class="input hit" id="c4" value="17:00" inputmode="numeric"></div></div>
+              <label class="rowcheck hit"><input type="checkbox" checked> Registra ponto</label>
+              <div class="field"><label for="c5">Válido a partir de</label><input class="input hit" id="c5" value="01/01/2027" enterkeyhint="done"></div>
+            </form>
+            <div class="actionbar" data-action-bar>
+              <div class="acts"><button class="btn btn-primary pri hit" type="submit" form="cargo-form"><svg class="ic s20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>Salvar cargo</button></div>
+            </div>
+          </div></main>
+          <nav class="tabbar" aria-label="Principal">
+            <a href="#/app" class="hit"><span class="pill"><i data-i="clock" class="s24"></i></span><span>Ponto</span></a>
+            <a href="#/history" class="hit"><span class="pill"><i data-i="history" class="s24"></i></span><span>Histórico</span></a>
+            <a href="#/approvals" class="hit"><span class="pill"><i data-i="clipboard-check" class="s24"></i></span><span>Aprovações</span></a>
+            <a href="#/company" class="hit" aria-current="page"><span class="pill"><i data-i="building-2" class="s24"></i></span><span>Empresa</span></a>
+          </nav>
+        </div></div></div></div>
+      </figure>
+
+      <figure class="frame m"><figcaption>Celular · 360 px — teclado aberto (barra escondida)</figcaption>
+        <div class="fi" style="width:360px;height:720px"><div class="vp" style="overflow:hidden"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink sym" href="#/app" aria-label="Pontua — início do app"><img src="../assets/logo-symbol.png" alt=""></a>
+            <button class="switcher" aria-label="Empresa: Padaria Sol, Responsável. Trocar de empresa"><span class="grow"><span class="nm">Padaria Sol</span><span class="rl">Responsável</span></span><i data-i="chevrons-up-down"></i></button>
+            <button class="iconbtn" aria-label="Minha conta"><i data-i="user-round" class="s24"></i></button>
+          </header>
+          <main class="main"><div class="page">
+            <form class="formcard" onsubmit="return false">
+              <div class="field"><label for="k4">Saída</label><input class="input" id="k4" value="17:00"></div>
+              <div class="field"><label for="k5">Válido a partir de</label><input class="input" id="k5" value="01/01/20" style="outline:3px solid var(--pt-focus);outline-offset:2px"><p class="help">Campo focado fica visível acima do teclado. "Concluir" no teclado envia o formulário.</p></div>
+            </form>
+            <div class="actionbar kb-hidden" data-action-bar></div>
+          </div></main>
+        </div></div></div>
+          <div class="kb" aria-hidden="true">
+            <div class="r"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="r"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="r"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="r"><span></span><span class="w"></span><span class="go">Concluir</span></div>
+          </div>
+        </div>
+      </figure>
+
+      <figure class="frame m"><figcaption>Celular · 360 px — fora do AppShell (cadastro): barra no rodapé + safe-area</figcaption>
+        <div class="fi" style="width:360px;height:720px"><div class="vp"><div class="app"><div class="col">
+          <header class="topbar t010" style="display:flex">
+            <a class="brandlink hit" href="#/app" aria-label="Pontua — início do app" style="padding:0 8px 0 6px"><img src="../assets/logo-symbol.png" alt="" style="width:28px;height:28px"><span class="name">Pontua</span></a>
+            <span class="grow"></span>
+            <button class="btn btn-tertiary btn-sm hit">Sair</button>
+          </header>
+          <main class="main" style="padding-bottom:0;display:flex;flex-direction:column;flex:1"><div class="page" style="flex:1;display:flex;flex-direction:column;max-width:none;width:100%">
+            <p class="sm muted" style="font-weight:650">Passo 2 de 4</p>
+            <h1 style="font-size:var(--pt-text-title-lg);line-height:var(--pt-text-title-lg--lh);font-weight:700;margin:4px 0 16px">Sua empresa</h1>
+            <form class="formcard" id="emp-form" onsubmit="return false">
+              <div class="field"><label for="e1">Nome da empresa</label><input class="input hit" id="e1" value="Padaria Sol"></div>
+              <div class="field"><label for="e2">Fuso horário</label><select class="input hit" id="e2"><option>Brasília (GMT-3)</option></select></div>
+            </form>
+            <span style="flex:1"></span>
+            <div class="actionbar no-nav" data-action-bar>
+              <div class="acts"><button class="btn btn-secondary hit" type="button">Voltar</button><button class="btn btn-primary pri hit" type="submit" form="emp-form">Continuar</button></div>
+            </div>
+          </div></main>
+        </div></div></div></div>
+      </figure>
+    </div>
+    <ol class="callouts">
+      <li>Ordem no DOM: secundária antes da primária; quando não cabem lado a lado (texto em 200 %), quebram e a primária fica em cima, largura total.</li>
+      <li>Dentro do <code>AppShell</code>, <code>bottom</code> = altura da BottomNav + safe-area (a BottomNav já soma o safe-area). Fora dele, <code>bottom: 0</code> e <code>padding-bottom: 12px + env(safe-area-inset-bottom)</code>.</li>
+      <li><code>html:has([data-action-bar])</code> recebe <code>scroll-padding-bottom</code> para o campo focado nunca ficar atrás da barra.</li>
+    </ol>
+  </section>
+</div>
+<script src="mockup.js"></script>
+<script>
+  document.getElementById("hit").addEventListener("change", (e) => document.body.classList.toggle("show-hit", e.target.checked));
+</script>
+</body>
+</html>

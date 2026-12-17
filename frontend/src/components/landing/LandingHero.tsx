@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, CircleCheck, Smartphone } from "lucide-react";
+import { ArrowDown, ArrowRight, CircleCheck, Smartphone } from "lucide-react";
 import { buttonClasses } from "../buttonStyles";
-import { PLANS_ID, SIGN_IN_ROUTE, SIGN_UP_ROUTE, handleAnchorClick } from "./landingLinks";
+import { PLANS_ID, SIGN_UP_ROUTE, handleAnchorClick, useLandingAccess } from "./landingLinks";
 import { ProductPreview } from "./ProductPreview";
 
 /** CTAs `lg`: empilhados e `w-full` < 600 px; lado a lado ≥ 600 px. */
@@ -10,10 +10,12 @@ const CTA = "w-full min-[600px]:w-auto";
 
 /**
  * Hero (components.md §14.3): selo, `h1` com o trecho final em `brand-green`, lead, CTAs
- * "Criar conta grátis"/"Já tenho conta", fatos curtos e, ≥ 1024 px, a prévia à direita.
+ * "Criar conta grátis"/"Já tenho conta" ("Abrir o app" com sessão, §21.2), fatos curtos e,
+ * ≥ 1024 px, a prévia à direita.
  */
 export const LandingHero = () => {
   const { t } = useTranslation();
+  const access = useLandingAccess("hero");
   return (
     <section aria-labelledby="hero-t" className="px-4 pt-7 pb-10 lg:px-6 lg:pt-14 lg:pb-16">
       <div className="mx-auto flex w-full max-w-content flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-12">
@@ -32,8 +34,9 @@ export const LandingHero = () => {
             <Link to={SIGN_UP_ROUTE} className={buttonClasses({ variant: "primary", size: "lg", className: CTA })}>
               {t("landing:hero.signUp")}
             </Link>
-            <Link to={SIGN_IN_ROUTE} className={buttonClasses({ variant: "secondary", size: "lg", className: CTA })}>
-              {t("landing:hero.signIn")}
+            <Link to={access.to} className={buttonClasses({ variant: "secondary", size: "lg", className: CTA })}>
+              {t(access.labelKey)}
+              {access.isAuthenticated && <ArrowRight aria-hidden="true" className="size-5" />}
             </Link>
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-body-sm font-[550] text-muted">
