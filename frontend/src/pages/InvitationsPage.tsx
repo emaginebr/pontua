@@ -8,7 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { InvitationRow } from "../components/InvitationRow";
 import { LoadingState } from "../components/LoadingState";
-import { NewInvitationModal } from "../components/NewInvitationModal";
+import { LazyNewInvitationModal } from "../components/lazyModals";
 import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
 import { Select } from "../components/Select";
@@ -210,7 +210,7 @@ const InvitationsPage = () => {
         </ul>
       )}
 
-      <NewInvitationModal open={newOpen} onOpenChange={setNewOpen} teamOptions={teamOptions} />
+      <LazyNewInvitationModal open={newOpen} onOpenChange={setNewOpen} teamOptions={teamOptions} />
 
       <ConfirmModal
         open={revokeTarget !== null}

@@ -32,6 +32,10 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   // pelo login para traduzir `pontua:returnTo`); a raiz `/?aba=`/`?acao=` fica na casca
   // (`routes/legacyEntry.ts`)
   /\/src\/routes\/(LegacyRedirect\.tsx|legacy\.ts)$/,
+  // Modais de gestão que só funcionam com conexão (gerar convite, incluir colaboradores/gerente na
+  // equipe): o botão que os abre fica desabilitado offline. Carregados sob demanda por
+  // `components/lazyModals.ts` (fix precache: 011 passou o teto de 900 KiB)
+  /\/src\/components\/(NewInvitationModal|MemberPickerModal)\.tsx$/,
 ];
 
 /**
