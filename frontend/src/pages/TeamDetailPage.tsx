@@ -25,9 +25,8 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { InvitationRow } from "../components/InvitationRow";
 import { LoadingState } from "../components/LoadingState";
-import { MemberPickerModal } from "../components/MemberPickerModal";
+import { LazyMemberPickerModal, LazyNewInvitationModal } from "../components/lazyModals";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "../components/Modal";
-import { INVITE_MAX_DAYS, NewInvitationModal } from "../components/NewInvitationModal";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { SearchField } from "../components/SearchField";
@@ -45,6 +44,7 @@ import type { InvitationInfo } from "../types/invitation";
 import type { TeamCollaboratorInfo, TeamDetail, TeamManagerInfo } from "../types/team";
 import { DEFAULT_TIME_ZONE, addDays, formatYmdNumeric, toYmdInZone, todayInZone } from "../utils/dateTime";
 import { cn } from "../utils/cn";
+import { INVITE_MAX_DAYS } from "../utils/invitationLimits";
 import { notifyError, notifySuccess } from "../utils/notify";
 import { joinNames, matchesSearch } from "../utils/search";
 
@@ -530,7 +530,7 @@ const TeamDetailPage = () => {
         </div>
       </div>
 
-      <MemberPickerModal
+      <LazyMemberPickerModal
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         teamId={team.teamId}
@@ -541,7 +541,7 @@ const TeamDetailPage = () => {
       />
 
       {isOwner && (
-        <MemberPickerModal
+        <LazyMemberPickerModal
           open={managerPickerOpen}
           onOpenChange={setManagerPickerOpen}
           teamId={team.teamId}
@@ -648,7 +648,7 @@ const TeamDetailPage = () => {
       <ChangePositionModal target={positionTarget} onClose={() => setPositionTarget(null)} onChanged={handlePositionChanged} />
 
       {managesThis && (
-        <NewInvitationModal
+        <LazyNewInvitationModal
           open={inviteOpen}
           onOpenChange={setInviteOpen}
           team={{ teamId: team.teamId, name: team.name }}

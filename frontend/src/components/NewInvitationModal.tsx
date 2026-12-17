@@ -11,6 +11,7 @@ import { fieldErrorsOf, isPlanLimitError, toErrorMessage } from "../Services/api
 import type { InvitationInfo } from "../types/invitation";
 import type { TeamRef } from "../types/team";
 import { DEFAULT_TIME_ZONE, formatYmdNumeric, toYmdInZone } from "../utils/dateTime";
+import { INVITE_MAX_DAYS, INVITE_MAX_USES, INVITE_MIN_DAYS, INVITE_MIN_USES } from "../utils/invitationLimits";
 import { notifySuccess } from "../utils/notify";
 import { freeSeats, planOf } from "../utils/plan";
 import { isValidEmail } from "../utils/validation";
@@ -25,12 +26,7 @@ import { Select } from "./Select";
 import { TextField } from "./TextField";
 import { UpgradeLink } from "./UpgradeLink";
 
-export const INVITE_MIN_DAYS = 1;
-export const INVITE_MAX_DAYS = 30;
 const DEFAULT_DAYS = 7;
-/** Vagas por convite (feature 004): 1–500, padrão 1. */
-export const INVITE_MIN_USES = 1;
-export const INVITE_MAX_USES = 500;
 /** "Copiado" volta a "Copiar link" depois de 2 s. */
 const COPIED_FEEDBACK_MS = 2_000;
 
