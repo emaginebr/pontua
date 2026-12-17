@@ -10,6 +10,8 @@ namespace Pontua.Domain.Services;
 /// Visão de equipes (R-08 da 003), montada em lote: colaboradores ativos (1 consulta), versões de cargo e jornada,
 /// marcações de hoje (1 consulta) e pendências de qualquer data (1 consulta agregada por membro); a avaliação do dia
 /// usa o mesmo <see cref="IScheduleResolver"/> + <see cref="DayEvaluator"/> do painel e do resumo de horas.
+/// Nas listas de colaboradores, <c>pendingDays</c> (011, R-07) avalia em lote a janela de pendências
+/// (<see cref="DayIssueClassifier.Window"/>) com a mesma regra do histórico e do painel.
 /// </summary>
 public class TeamOverviewService : ITeamOverviewService
 {
@@ -114,7 +116,7 @@ public class TeamOverviewService : ITeamOverviewService
             .ToList();
         var managerIds = (await _teamRepository.ListManagersAsync(team.TeamId)).Select(l => l.MemberId).ToHashSet();
 
-        var today = await EvaluateTodayAsync(companyId, memberIds);
+        var today = await EvaluateTodayAsync(companyId, memberIds, withPendingDays: true);
         return ToStatuses(today, memberIds, managerIds);
     }
 
@@ -123,7 +125,7 @@ public class TeamOverviewService : ITeamOverviewService
         await _accessPolicy.RequireOwnerAsync(companyId, userId);
 
         var memberIds = await _teamRepository.ListUnassignedActiveMembersAsync(companyId);
-        var today = await EvaluateTodayAsync(companyId, memberIds);
+        var today = await EvaluateTodayAsync(companyId, memberIds, withPendingDays: true);
         return ToStatuses(today, memberIds, new HashSet<long>());
     }
 
@@ -173,15 +175,22 @@ public class TeamOverviewService : ITeamOverviewService
         IReadOnlyDictionary<long, Member> Members,
         IReadOnlyDictionary<long, DayEvaluation> Days,
         IReadOnlyDictionary<long, string?> Positions,
-        IReadOnlyDictionary<long, int> Pending);
+        IReadOnlyDictionary<long, int> Pending,
+        IReadOnlyDictionary<long, int> PendingDays);
 
-    private async Task<TodayData> EvaluateTodayAsync(long companyId, IReadOnlyCollection<long> memberIds)
+    /// <summary>
+    /// Avalia hoje para os membros ativos. Com <paramref name="withPendingDays"/>, conta também os dias com pendência
+    /// (<see cref="DayIssueClassifier.Classify"/> diferente de <c>null</c>) na janela
+    /// <see cref="DayIssueClassifier.Window"/>, só nos dias em que o membro estava ativo — a mesma contagem que o
+    /// histórico devolve com <c>filter=issues</c> nessa janela. Uma única consulta de marcações cobre janela e hoje.
+    /// </summary>
+    private async Task<TodayData> EvaluateTodayAsync(long companyId, IReadOnlyCollection<long> memberIds, bool withPendingDays = false)
     {
         if (memberIds.Count == 0)
         {
             return new TodayData(
                 new Dictionary<long, Member>(), new Dictionary<long, DayEvaluation>(),
-                new Dictionary<long, string?>(), new Dictionary<long, int>());
+                new Dictionary<long, string?>(), new Dictionary<long, int>(), new Dictionary<long, int>());
         }
 
         var company = await _companyRepository.GetByIdAsync(companyId)
@@ -197,13 +206,16 @@ public class TeamOverviewService : ITeamOverviewService
         if (ids.Count == 0)
         {
             return new TodayData(
-                members, new Dictionary<long, DayEvaluation>(), new Dictionary<long, string?>(), new Dictionary<long, int>());
+                members, new Dictionary<long, DayEvaluation>(), new Dictionary<long, string?>(),
+                new Dictionary<long, int>(), new Dictionary<long, int>());
         }
 
+        var window = DayIssueClassifier.Window(today);
+        var start = withPendingDays ? window.Start : today;
         var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, ids);
-        var schedules = _scheduleResolver.ResolveRange(ids, today, today, versions.MemberPositions, versions.Schedules);
-        var punches = (await _punchRepository.ListByCompanyAsync(companyId, today, today, ids))
-            .GroupBy(p => p.MemberId)
+        var schedules = _scheduleResolver.ResolveRange(ids, start, today, versions.MemberPositions, versions.Schedules);
+        var punches = (await _punchRepository.ListByCompanyAsync(companyId, start, today, ids))
+            .GroupBy(p => (p.MemberId, p.WorkDate))
             .ToDictionary(g => g.Key, g => g.ToList());
         var pending = await _punchRepository.CountPendingByMembersAsync(companyId, ids);
 
@@ -217,10 +229,28 @@ public class TeamOverviewService : ITeamOverviewService
             id => DayEvaluator.Evaluate(
                 today,
                 schedules[id].GetValueOrDefault(today),
-                punches.TryGetValue(id, out var memberPunches) ? memberPunches : new List<Punch>(),
+                punches.TryGetValue((id, today), out var memberPunches) ? memberPunches : new List<Punch>(),
                 countsExpected: MemberActivity.IsActiveOn(members[id], today, company.TimeZone, _companyClock)));
 
-        return new TodayData(members, days, positions, pending);
+        // Janela de pendências (011, R-04/R-07): só dias em que o membro estava ativo; todos são passados.
+        var pendingDays = new Dictionary<long, int>();
+        if (withPendingDays)
+        {
+            foreach (var id in ids)
+            {
+                pendingDays[id] = window.Days()
+                    .Where(day => MemberActivity.IsActiveOn(members[id], day, company.TimeZone, _companyClock))
+                    .Count(day => DayIssueClassifier.Classify(
+                        DayEvaluator.Evaluate(
+                            day,
+                            schedules[id].GetValueOrDefault(day),
+                            punches.TryGetValue((id, day), out var dayPunches) ? dayPunches : new List<Punch>(),
+                            countsExpected: true),
+                        today) != null);
+            }
+        }
+
+        return new TodayData(members, days, positions, pending, pendingDays);
     }
 
     private static TeamOverview Summarize(
@@ -257,6 +287,7 @@ public class TeamOverviewService : ITeamOverviewService
                     RecordsPunches = day.RecordsPunches,
                     DaySituation = SituationOf(day),
                     PendingPunches = today.Pending.GetValueOrDefault(id),
+                    PendingDays = today.PendingDays.GetValueOrDefault(id),
                     IsManager = managerIds.Contains(id),
                     PunchesToday = EffectivePunches(day)
                 };

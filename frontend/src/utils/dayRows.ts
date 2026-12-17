@@ -36,9 +36,23 @@ export const isNoPunchDay = (day: DayRecord): boolean => day.recordsPunches === 
 export const isMissingDay = (day: DayRecord, today: string): boolean =>
   !isNoPunchDay(day) && day.isWorkDay && day.date < today && !day.punches.some(isLivePunch);
 
-/** Dia de folga sem marcações (cartão recolhido "Folga"). */
+/**
+ * Etiquetas de pendência do dia (feature 011, R-06): com `day.issue` presente (inclusive `null`), a
+ * regra é a do servidor — `missing` → "Sem marcação", `incomplete` → "Incompleto"; `pending` não
+ * gera etiqueta aqui (o selo "N pendentes" já mostra o que aguarda aprovação). Só dado antigo do
+ * cache, sem o campo (`undefined`), cai no cálculo local de antes.
+ */
+export const dayIssueFlags = (day: DayRecord, today: string): { missing: boolean; incomplete: boolean } => {
+  if (day.issue !== undefined) {
+    return { missing: day.issue === "missing", incomplete: day.issue === "incomplete" };
+  }
+  const missing = isMissingDay(day, today);
+  return { missing, incomplete: !missing && day.incomplete && day.isWorkDay && day.date < today };
+};
+
+/** Dia de folga sem marcações (cartão recolhido "Folga"); dia com pendência nunca é recolhido. */
 export const isQuietDayOff = (day: DayRecord): boolean =>
-  !isNoPunchDay(day) && !day.isWorkDay && day.punches.length === 0;
+  !isNoPunchDay(day) && !day.isWorkDay && day.punches.length === 0 && !day.issue;
 
 /** Dia sem ponto e sem marcações (cartão recolhido "Não registra ponto"). */
 export const isQuietNoPunchDay = (day: DayRecord): boolean => isNoPunchDay(day) && day.punches.length === 0;

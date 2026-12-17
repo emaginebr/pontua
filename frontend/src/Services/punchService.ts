@@ -43,7 +43,8 @@ class PunchService {
 
   /**
    * Histórico por dia do chamador (network-first: sem conexão devolve o último dado guardado).
-   * `filter` (feature 003): `pending`/`manual` trazem só os dias filtrados; `all` não vai na URL.
+   * `filter` (feature 003/011): `pending`/`manual`/`issues` trazem só os dias filtrados; `all` não
+   * vai na URL.
    */
   async getMyDays(companyId: number, range: DateRangeQuery, filter: PunchDayFilter = "all"): Promise<ApiResponse<DayRecord[]>> {
     return apiRequest<DayRecord[]>(`${companyPath(companyId)}/punches/me`, {

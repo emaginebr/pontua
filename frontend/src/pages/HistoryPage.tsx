@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Ban, Ellipsis, Eye, History, PenLine, Plus } from "lucide-react";
+import { Ban, CircleCheck, ClipboardCheck, Ellipsis, Eye, History, PenLine, Plus } from "lucide-react";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -14,6 +14,7 @@ import type { ManualOriginal } from "../components/ManualPunchModal";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { SummaryHeader } from "../components/SummaryHeader";
 import { useCompany } from "../hooks/useCompany";
@@ -22,9 +23,9 @@ import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
-import { paths } from "../routes/paths";
+import { QUERY, paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
-import type { DayRecord, ManualPunchInput, PunchInfo } from "../types/punch";
+import type { DayRecord, ManualPunchInput, PunchDayFilter, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, applyServerOffset, formatTimeInZone, formatYmdShort, todayInZone } from "../utils/dateTime";
 import { groupDays } from "../utils/dayRows";
 import { isInManualWindow, manualWindow } from "../utils/manualWindow";
@@ -33,6 +34,16 @@ import { isCompanyBlocked } from "../utils/plan";
 import { BlockedReason } from "../components/BlockedReason";
 
 const NO_DAYS: DayRecord[] = [];
+
+/**
+ * Situação do histórico (`?filter=`, feature 011, research R-05): "Todos", "Com pendência"
+ * (`issues`: sem marcação, incompleto ou aguardando aprovação) e "Aguardando aprovação" (`pending`).
+ */
+type HistorySituation = Extract<PunchDayFilter, "all" | "issues" | "pending">;
+const HISTORY_SITUATIONS: HistorySituation[] = ["all", "issues", "pending"];
+
+const isHistorySituation = (value: string | null): value is HistorySituation =>
+  value !== null && (HISTORY_SITUATIONS as string[]).includes(value);
 
 interface ManualState {
   mode: "include" | "correct";
@@ -61,7 +72,23 @@ const HistoryPage = () => {
   const { activeCompany, me } = useCompany();
   const { hasClock } = useRole();
   const { isOnline, serverOffset } = useConnectivity();
-  const { days, summary, memberId, loading, error, stale, fetchedAt, load, createManual, cancel } = useHistory();
+  const {
+    days,
+    summary,
+    memberId,
+    filter: loadedFilter,
+    loading,
+    error,
+    stale,
+    fetchedAt,
+    load,
+    createManual,
+    cancel,
+  } = useHistory();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Feature 011: `?filter=issues|pending` (o aviso da tela de ponto abre `issues` com a janela)
+  const rawSituation = searchParams.get(QUERY.filter);
+  const situation: HistorySituation = isHistorySituation(rawSituation) ? rawSituation : "all";
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = todayInZone(timeZone, applyServerOffset(serverOffset));
   const manualRange = manualWindow(today, activeCompany?.manualRetroDays ?? 0, me?.joinedAt, timeZone);
@@ -75,11 +102,23 @@ const HistoryPage = () => {
   const [cancelTarget, setCancelTarget] = useState<ActionTarget | null>(null);
 
   useEffect(() => {
-    void load({ month, start, end });
-  }, [load, month, start, end]);
+    void load({ month, start, end }, null, situation);
+  }, [load, month, start, end, situation]);
 
-  // Dados de outro membro (detalhe de membro) não aparecem aqui
-  const ownDays = memberId === null ? days : NO_DAYS;
+  const setSituation = (value: HistorySituation) => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        if (value === "all") params.delete(QUERY.filter);
+        else params.set(QUERY.filter, value);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  // Dados de outro membro (detalhe de membro) ou de outro filtro não aparecem aqui
+  const ownDays = memberId === null && loadedFilter === situation ? days : NO_DAYS;
   const ownSummary = memberId === null ? summary : null;
   const items = useMemo(() => groupDays(ownDays, today), [ownDays, today]);
   /** Marcações com correção pendente (não se pede outra em cima) */
@@ -183,18 +222,36 @@ const HistoryPage = () => {
         )
       )}
 
-      <PeriodFilter filter={filter} className="mb-4 rounded-control border border-separator bg-surface p-0.5" />
+      <PeriodFilter filter={filter} className="mb-3 rounded-control border border-separator bg-surface p-0.5" />
+      <SegmentedControl
+        label={t("historico:filter")}
+        value={situation}
+        onChange={setSituation}
+        options={HISTORY_SITUATIONS.map((value) => ({ value, label: t(`historico:filters.${value}`) }))}
+        className="mb-4 flex-wrap"
+      />
       <StaleDataNotice stale={stale} fetchedAt={fetchedAt} timeZone={timeZone} className="mb-4" />
 
       {showSkeleton ? (
         <LoadingState lines={6} />
       ) : showError ? (
-        <ErrorState message={error} onRetry={() => void load({ month, start, end })} retrying={loading} />
+        <ErrorState message={error} onRetry={() => void load({ month, start, end }, null, situation)} retrying={loading} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
           <div className="flex flex-col gap-3">
             {!isDesktop && summaryCard}
-            {items.length === 0 ? (
+            {items.length === 0 && situation !== "all" ? (
+              <EmptyState
+                icon={situation === "issues" ? CircleCheck : ClipboardCheck}
+                title={t(situation === "issues" ? "historico:emptyIssues" : "historico:emptyPending")}
+                description={situation === "issues" ? t("historico:emptyIssuesText") : undefined}
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => setSituation("all")}>
+                    {t("historico:showAll")}
+                  </Button>
+                }
+              />
+            ) : items.length === 0 ? (
               <EmptyState
                 icon={History}
                 title={t("historico:empty")}

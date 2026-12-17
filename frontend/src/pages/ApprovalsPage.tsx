@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { CalendarX, Check, ChevronLeft, CircleCheck, ClipboardCheck, Hourglass, X } from "lucide-react";
+import { CalendarX, Check, ChevronLeft, CircleCheck, ClipboardCheck, Hourglass, TriangleAlert, X } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -47,7 +47,7 @@ import { JUSTIFICATION_MAX_LENGTH } from "../components/ManualPunchModal";
 const TYPE_PARAM = QUERY.type;
 const POSITION_PARAM = QUERY.position;
 const TEAM_PARAM = QUERY.team;
-const TYPES: PanelType[] = ["all", "pending", "missing"];
+const TYPES: PanelType[] = ["all", "pending", "incomplete", "missing"];
 
 const isPanelType = (value: string | null): value is PanelType => value !== null && (TYPES as string[]).includes(value);
 
@@ -117,6 +117,10 @@ const ApprovalsPage = () => {
   const pendingTotal = countPending(days);
   const missingTotal = days.reduce(
     (total, day) => total + day.members.filter((member) => member.situation === "missing").length,
+    0,
+  );
+  const incompleteTotal = days.reduce(
+    (total, day) => total + day.members.filter((member) => member.situation === "incomplete").length,
     0,
   );
 
@@ -210,6 +214,14 @@ const ApprovalsPage = () => {
           {t("aprovacoes:situation.missing")}
         </span>
       );
+    // Feature 011: dia anterior incompleto (sem pendente) — as marcações do dia aparecem abaixo
+    if (member.situation === "incomplete")
+      return (
+        <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
+          <TriangleAlert aria-hidden="true" className="size-3.5" />
+          {t("aprovacoes:situation.incomplete")}
+        </span>
+      );
     if (pending === 0)
       return (
         <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-success-soft px-2 text-caption font-semibold whitespace-nowrap text-success">
@@ -229,8 +241,11 @@ const ApprovalsPage = () => {
     days.length > 0
       ? [
           t("aprovacoes:pendingCount", { count: pendingTotal }),
+          incompleteTotal > 0 ? t("aprovacoes:incompleteCount", { count: incompleteTotal }) : null,
           t("aprovacoes:missingCount", { count: missingTotal }),
-        ].join(" · ")
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : undefined;
 
   const previousMonth = filter.period.kind === "month" ? shiftMonth(filter.period.month, -1) : null;
@@ -247,7 +262,7 @@ const ApprovalsPage = () => {
             value={type}
             onChange={(value) => setParam(TYPE_PARAM, value === "all" ? null : value)}
             options={TYPES.map((value) => ({ value, label: t(`aprovacoes:types.${value}`) }))}
-            className="lg:flex-1"
+            className="flex-wrap lg:flex-1"
           />
           {teamOptions.length > 0 && (
             <Select
@@ -340,6 +355,7 @@ const ApprovalsPage = () => {
                       className={cn(
                         "overflow-hidden rounded-card border border-separator bg-surface shadow-sm",
                         member.situation === "missing" && "shadow-[inset_4px_0_0_var(--pt-danger)]",
+                        member.situation === "incomplete" && "shadow-[inset_4px_0_0_var(--pt-warning)]",
                       )}
                     >
                       <div className="flex items-center gap-3 px-4 py-3.5">

@@ -1,10 +1,14 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Pontua.Domain.Enums;
 using Pontua.Domain.Exceptions;
 using Pontua.Domain.Interfaces;
 using Pontua.Domain.Models;
 using Pontua.Domain.Services;
+using Pontua.Domain.Validators;
+using Pontua.DTO.Common;
+using Pontua.DTO.Punches;
 using Pontua.DTO.Teams;
 using Pontua.Infra.Interfaces.Repository;
 using Pontua.Tests.Domain.Support;
@@ -61,6 +65,7 @@ public class TeamOverviewServiceTests
     private readonly CompanyClock _companyClock;
     private long _lastNsr;
 
+    private readonly ICompanyAccessPolicy _accessPolicy;
     private readonly TeamOverviewService _sut;
 
     public TeamOverviewServiceTests()
@@ -129,7 +134,12 @@ public class TeamOverviewServiceTests
         AddPunch(CAIO, TODAY.AddDays(-1), "09:00", PunchStatus.Pending);
         AddPunch(DUDA, TODAY, "08:00");
 
-        var accessPolicy = TestAccessPolicy.Create(_companies.Object, _members.Object, _teams, _schedules, _companyClock, () => _scheduleStore);
+        _punches.Setup(r => r.ListByMemberAsync(It.IsAny<long>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>()))
+            .ReturnsAsync((long memberId, DateOnly start, DateOnly end) => _store
+                .Where(p => p.MemberId == memberId && p.WorkDate >= start && p.WorkDate <= end)
+                .OrderBy(p => p.PunchedAt).ToList());
+
+        var accessPolicy = _accessPolicy = TestAccessPolicy.Create(_companies.Object, _members.Object, _teams, _schedules, _companyClock, () => _scheduleStore);
         _sut = new TeamOverviewService(
             _teams.Object,
             _members.Object,
@@ -437,5 +447,126 @@ public class TeamOverviewServiceTests
             .Should().Be(DaySituations.COMPLETE, "marcações efetivas ≥ períodos");
         TeamOverviewService.SituationOf(Day(UNTIMED_PERIODS, statuses: PunchStatus.Pending))
             .Should().Be(DaySituations.WORKING);
+    }
+
+    // ---------- Dias com pendência (011, US3) ----------
+
+    /// <summary>Histórico real (<see cref="PunchService"/>) sobre os mesmos dados em memória, para conferir a contagem.</summary>
+    private PunchService History() => new(
+        _punches.Object,
+        _members.Object,
+        _schedules.Object,
+        _companies.Object,
+        new Mock<IUserRepository<User>>().Object,
+        new Mock<INsrAllocator>().Object,
+        new Mock<IUnitOfWork>().Object,
+        _accessPolicy,
+        new ScheduleResolver(),
+        _companyClock,
+        _clock.Object,
+        new OfflinePunchBatchInfoValidator(),
+        new ManualPunchInsertInfoValidator(),
+        new Mock<ISubscriptionService>().Object,
+        NullLogger<PunchService>.Instance);
+
+    private static DateRangeQuery WindowQuery()
+    {
+        var window = DayIssueClassifier.Window(TODAY);
+        return new DateRangeQuery { Start = window.Start.ToString("yyyy-MM-dd"), End = window.End.ToString("yyyy-MM-dd") };
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldCountPendingDaysInWindow_ExcludingToday()
+    {
+        // Bia ativa desde domingo (22/11): na janela restam seg 23 e ter 24, ambos sem marcação; hoje não conta.
+        _memberStore.Single(m => m.MemberId == BIA).ActiveSince = TODAY.AddDays(-3);
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        bia.PendingDays.Should().Be(2);
+        bia.DaySituation.Should().Be(DaySituations.MISSING, "a situação de hoje não muda");
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldCountIncompleteAndPendingDays_OncePerDay()
+    {
+        var bia = _memberStore.Single(m => m.MemberId == BIA);
+        bia.ActiveSince = TODAY.AddDays(-3);
+        foreach (var time in new[] { "08:00", "12:00", "13:00" })
+            AddPunch(BIA, TODAY.AddDays(-2), time);                 // seg: 3 válidas → incompleto
+        foreach (var time in new[] { "08:00", "12:00", "13:00" })
+            AddPunch(BIA, TODAY.AddDays(-1), time);
+        AddPunch(BIA, TODAY.AddDays(-1), "17:00", PunchStatus.Pending); // ter: pendente (conta uma vez)
+
+        var status = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        status.PendingDays.Should().Be(2);
+        status.PendingPunches.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldNotCountDay_WhenPastDayIsComplete()
+    {
+        _memberStore.Single(m => m.MemberId == BIA).ActiveSince = TODAY.AddDays(-3);
+        foreach (var time in new[] { "08:00", "12:00", "13:00", "17:00" })
+            AddPunch(BIA, TODAY.AddDays(-1), time);
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        bia.PendingDays.Should().Be(1, "só a segunda continua sem marcação");
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldNotCountPendingPunchOfToday_InPendingDays()
+    {
+        _memberStore.Single(m => m.MemberId == DUDA).ActiveSince = TODAY;
+        AddPunch(DUDA, TODAY, "12:00", PunchStatus.Pending);
+
+        var duda = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == DUDA);
+
+        duda.PendingDays.Should().Be(0, "a janela termina ontem");
+        duda.PendingPunches.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldReportZeroPendingDays_WhenMemberHasNoWorkDays()
+    {
+        var zeca = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, VENDAS)).Single(c => c.MemberId == ZECA);
+
+        zeca.PendingDays.Should().Be(0, "sem jornada não há dia útil nem marcação");
+    }
+
+    [Theory]
+    [InlineData(SUPORTE)]
+    [InlineData(VENDAS)]
+    public async Task GetCollaboratorsAsync_ShouldMatchIssuesFilterOfHistory_ForEveryCollaborator(long teamId)
+    {
+        // Variedade na janela: Bia com dias incompletos/completos/pendentes, Caio com pendente de ontem, demais sem marcação.
+        foreach (var time in new[] { "08:00", "12:00", "13:00" })
+            AddPunch(BIA, TODAY.AddDays(-6), time);
+        foreach (var time in new[] { "08:00", "12:00", "13:00", "17:00" })
+            AddPunch(BIA, TODAY.AddDays(-7), time);
+        AddPunch(BIA, TODAY.AddDays(-8), "08:00", PunchStatus.Pending);
+        AddPunch(BIA, TODAY.AddDays(-40), "08:00", PunchStatus.Pending); // fora da janela
+
+        var list = await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, teamId);
+
+        list.Should().NotBeEmpty();
+        foreach (var status in list)
+        {
+            var issues = await History().GetDaysAsync(COMPANY, ANA_USER, status.MemberId, WindowQuery(), DayFilters.ISSUES);
+            status.PendingDays.Should().Be(issues.Count, $"pendingDays de {status.Name} = histórico com filter=issues");
+        }
+        list.Should().Contain(c => c.PendingDays > 0);
+    }
+
+    [Fact]
+    public async Task GetUnassignedAsync_ShouldFillPendingDays()
+    {
+        _memberStore.Single(m => m.MemberId == BETO).ActiveSince = TODAY.AddDays(-3);
+
+        var beto = (await _sut.GetUnassignedAsync(COMPANY, ANA_USER)).Single(c => c.MemberId == BETO);
+
+        beto.PendingDays.Should().Be(2);
     }
 }

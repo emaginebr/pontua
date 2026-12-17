@@ -17,6 +17,8 @@ import {
   toIsoWithDeviceOffset,
   todayInZone,
 } from "../utils/dateTime";
+import { pendingWindow } from "../utils/pendingWindow";
+import type { PendingWindow } from "../utils/pendingWindow";
 
 /** Status do "aguarde 1 minuto" (`POST /punches` < 60 s após a anterior). */
 export const PUNCH_TOO_SOON_STATUS = 422;
@@ -50,10 +52,19 @@ export interface PunchContextType {
   lastPunchAt: number | null;
   /** Resumo da semana corrente (segunda a domingo) — cartão "Esta semana" */
   week: HoursSummary | null;
+  /**
+   * Dias com pendência na janela de 30 dias até ontem (feature 011, R-04); `null` = sem dado
+   * (nem da rede nem do cache offline) — o aviso não aparece.
+   */
+  pendingDays: number | null;
+  /** Janela usada na última contagem (`start`/`end` do link do aviso) */
+  pendingWindow: PendingWindow | null;
   // Métodos
   loadToday: () => Promise<void>;
   /** `summary/me` da semana corrente (network-first; falha mantém o último valor) */
   loadWeek: () => Promise<void>;
+  /** `punches/me?filter=issues` da janela (network-first; falha mantém o último valor) */
+  loadPendingDays: () => Promise<void>;
   /** Registra o ponto: online → `POST /punches`; sem conexão/falha de rede → fila offline */
   punch: () => Promise<PunchOutcome>;
   clearError: () => void;
@@ -80,6 +91,9 @@ export const PunchProvider = ({ children }: { children: ReactNode }) => {
   const [lastPunchAt, setLastPunchAt] = useState<number | null>(null);
   const [week, setWeek] = useState<HoursSummary | null>(null);
   const weekRequestId = useRef(0);
+  const [pendingDays, setPendingDays] = useState<number | null>(null);
+  const [pendingRange, setPendingRange] = useState<PendingWindow | null>(null);
+  const pendingRequestId = useRef(0);
   const [trackedCompany, setTrackedCompany] = useState<number | null>(companyId);
   const requestId = useRef(0);
   const companyIdRef = useRef(companyId);
@@ -96,6 +110,8 @@ export const PunchProvider = ({ children }: { children: ReactNode }) => {
     setFetchedAt(null);
     setLastPunchAt(null);
     setWeek(null);
+    setPendingDays(null);
+    setPendingRange(null);
   }
 
   const handleError = useCallback((err: unknown): never => {
@@ -136,6 +152,21 @@ export const PunchProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [companyId, timeZone]);
 
+  const loadPendingDays = useCallback(async (): Promise<void> => {
+    if (companyId === null) return;
+    const ticket = ++pendingRequestId.current;
+    const range = pendingWindow(todayInZone(timeZone, applyServerOffset(serverOffsetRef.current)));
+    try {
+      const result = await punchService.getMyDays(companyId, range, "issues");
+      if (ticket !== pendingRequestId.current || companyIdRef.current !== companyId) return;
+      // A API devolve só os dias com pendência (R-04); conta os que trazem o motivo (`issue`)
+      setPendingDays(result.data.filter((day) => day.issue != null).length);
+      setPendingRange(range);
+    } catch {
+      // Aviso secundário: sem dado (rede nem cache), mantém o último valor (ou não aparece)
+    }
+  }, [companyId, timeZone]);
+
   const punch = useCallback(async (): Promise<PunchOutcome> => {
     if (companyId === null) throw new Error(i18n.t("erros:semEmpresa"));
     // Horário do toque (não o do fim de um timeout) para a cópia offline
@@ -156,6 +187,7 @@ export const PunchProvider = ({ children }: { children: ReactNode }) => {
         setLastPunchAt(Number.isNaN(at) ? serverNow() : at);
         void loadToday();
         void loadWeek();
+        void loadPendingDays();
         return { kind: "online", punch: result };
       } catch (err) {
         // Falha de rede/timeout: a marcação vai para a fila (trade-off do research R-06)
@@ -171,7 +203,7 @@ export const PunchProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setPunching(false);
     }
-  }, [companyId, isOnline, enqueue, loadToday, loadWeek, handleError]);
+  }, [companyId, isOnline, enqueue, loadToday, loadWeek, loadPendingDays, handleError]);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -185,12 +217,31 @@ export const PunchProvider = ({ children }: { children: ReactNode }) => {
       punching,
       lastPunchAt,
       week,
+      pendingDays,
+      pendingWindow: pendingRange,
       loadToday,
       loadWeek,
+      loadPendingDays,
       punch,
       clearError,
     }),
-    [today, loading, error, stale, fetchedAt, punching, lastPunchAt, week, loadToday, loadWeek, punch, clearError],
+    [
+      today,
+      loading,
+      error,
+      stale,
+      fetchedAt,
+      punching,
+      lastPunchAt,
+      week,
+      pendingDays,
+      pendingRange,
+      loadToday,
+      loadWeek,
+      loadPendingDays,
+      punch,
+      clearError,
+    ],
   );
 
   return <PunchContext.Provider value={value}>{children}</PunchContext.Provider>;

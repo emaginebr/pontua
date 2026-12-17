@@ -2,8 +2,11 @@
 import type { PunchInfo } from "./punch";
 import type { TeamRef } from "./team";
 
-/** `missing` = dia útil sem marcação efetiva; `pending` = alguma marcação pendente. */
-export type PanelSituation = "missing" | "pending";
+/**
+ * `missing` = dia útil sem marcação efetiva; `pending` = alguma marcação pendente; `incomplete`
+ * (feature 011) = dia anterior a hoje com marcações em número ímpar ou faltando, sem pendente.
+ */
+export type PanelSituation = "missing" | "pending" | "incomplete";
 
 /** Filtro de situação do painel. */
 export type PanelType = PanelSituation | "all";

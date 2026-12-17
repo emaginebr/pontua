@@ -8,8 +8,9 @@ public interface IApprovalService
 {
     /// <summary>
     /// Painel (R-12): para cada (membro, dia) do intervalo em que o membro estava ativo e dentro do escopo
-    /// (responsável: todos; gerente: colaboradores das equipes que gerencia, exceto ele mesmo), situação
-    /// <c>missing</c> (dia útil até hoje sem marcação efetiva) ou <c>pending</c> (alguma marcação pendente). Dias
+    /// (responsável: todos; gerente: colaboradores das equipes que gerencia, exceto ele mesmo), situação pela regra
+    /// única do <c>DayIssueClassifier</c> (011): <c>pending</c> (alguma marcação pendente, inclusive hoje) &gt;
+    /// <c>incomplete</c> (dia passado com marcações ímpares) &gt; <c>missing</c> (dia útil passado sem marcação). Dias
     /// decrescentes, membros por nome. Filtros: tipo, cargo e equipe (<c>teamId</c>: colaboradores atuais; gerente só
     /// com equipe que gerencia → 403). Membro comum → 403.
     /// </summary>

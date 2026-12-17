@@ -32,6 +32,7 @@ import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { Notice } from "./Notice";
 import { PunchBadge } from "./PunchBadge";
+import { PendingDaysNotice } from "./PendingDaysNotice";
 import { PunchButton } from "./PunchButton";
 import { QueueIndicator } from "./QueueIndicator";
 import { StaleDataNotice } from "./StaleDataNotice";
@@ -355,6 +356,9 @@ export const ClockTabContent = () => {
               </ol>
             )}
           </ClockFace>
+
+          {/* Feature 011: dias anteriores com pendência (some com 0 ou sem dado) */}
+          <PendingDaysNotice todayYmd={todayYmd} />
 
           {outsideWorkday && (
             <Notice variant="warning">

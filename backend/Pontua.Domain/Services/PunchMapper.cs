@@ -39,12 +39,16 @@ public static class PunchMapper
         };
     }
 
-    /// <summary>Dia avaliado → <see cref="DayRecord"/> com períodos previstos e todas as marcações do dia.</summary>
+    /// <summary>
+    /// Dia avaliado → <see cref="DayRecord"/> com períodos previstos e todas as marcações do dia. Com
+    /// <paramref name="today"/>, preenche <see cref="DayRecord.Issue"/> pela regra do <see cref="DayIssueClassifier"/>.
+    /// </summary>
     public static DayRecord ToDayRecord(
         DayEvaluation evaluation,
         string timeZoneId,
         ICompanyClock companyClock,
-        IReadOnlyDictionary<long, ReviewInfo>? reviews = null) => new()
+        IReadOnlyDictionary<long, ReviewInfo>? reviews = null,
+        DateOnly? today = null) => new()
     {
         Date = evaluation.Date,
         IsWorkDay = evaluation.IsWorkDay,
@@ -54,6 +58,7 @@ public static class PunchMapper
         BalanceMinutes = evaluation.BalanceMinutes,
         Incomplete = evaluation.Incomplete,
         HasPending = evaluation.HasPending,
+        Issue = today == null ? null : DayIssueClassifier.Classify(evaluation, today.Value),
         Periods = evaluation.Periods
             .Select(slot => new DayPeriodInfo
             {

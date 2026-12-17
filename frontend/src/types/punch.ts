@@ -76,14 +76,25 @@ export interface DayRecord {
   periods: DayPeriodInfo[];
   /** Todas as marcações do dia, ordenadas por horário */
   punches: PunchInfo[];
+  /**
+   * Motivo da pendência do dia (feature 011, contracts/api.md §1; regra única no servidor):
+   * `pending` (marcação aguardando aprovação), `incomplete` (dia passado com número ímpar de
+   * marcações válidas) ou `missing` (dia útil passado sem marcação); `null` = sem pendência.
+   * `undefined` só em dados guardados antes da feature (cache offline antigo).
+   */
+  issue?: DayIssue | null;
 }
+
+/** Motivo de um dia com pendência (feature 011). */
+export type DayIssue = "pending" | "incomplete" | "missing";
 
 /**
  * Filtro dos dias do histórico (`filter` de `GET .../punches/me` e `.../members/{id}/punches`,
- * feature 003): `all` (padrão) = todos os dias; `pending` = só dias com marcação pendente;
- * `manual` = só dias com marcação manual (qualquer status). `pending`/`manual` vêm em ordem crescente.
+ * feature 003): `all` (padrão) = todos os dias; `pending` = só dias com marcação aguardando
+ * aprovação; `manual` = só dias com marcação manual (qualquer status); `issues` (feature 011) = dias
+ * com pendência (`issue != null`). Os filtros (exceto `all`) vêm em ordem crescente.
  */
-export type PunchDayFilter = "all" | "pending" | "manual";
+export type PunchDayFilter = "all" | "pending" | "manual" | "issues";
 
 /** `POST .../punches/manual` */
 export interface ManualPunchInput {

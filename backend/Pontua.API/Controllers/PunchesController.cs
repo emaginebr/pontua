@@ -114,11 +114,14 @@ public class PunchesController : ControllerBase
 
     /// <summary>
     /// Histórico por dia do chamador (todos os dias do período, inclusive sem marcações), opcionalmente só os dias com
-    /// marcação pendente ou manual.
+    /// marcação pendente, manual ou com pendência. Cada dia traz <c>issue</c>, o motivo principal da pendência.
     /// </summary>
     /// <param name="companyId">Empresa.</param>
     /// <param name="query"><c>month</c> ou <c>start</c>/<c>end</c>; padrão mês corrente.</param>
-    /// <param name="filter"><c>all</c> (padrão), <c>pending</c> (dias com marcação pendente) ou <c>manual</c> (dias com marcação manual).</param>
+    /// <param name="filter">
+    /// <c>all</c> (padrão), <c>pending</c> (dias com marcação aguardando aprovação), <c>manual</c> (dias com marcação
+    /// manual) ou <c>issues</c> (dias com pendência: <c>issue</c> = <c>pending</c>, <c>incomplete</c> ou <c>missing</c>).
+    /// </param>
     /// <response code="400">Filtro de datas ou <c>filter</c> inválido.</response>
     [HttpGet("punches/me")]
     [ProducesResponseType(typeof(List<DayRecord>), StatusCodes.Status200OK)]
@@ -136,12 +139,16 @@ public class PunchesController : ControllerBase
 
     /// <summary>
     /// Histórico por dia de um membro (o próprio, o responsável ou o gerente de uma equipe de que o membro é
-    /// colaborador), opcionalmente só os dias com marcação pendente ou manual.
+    /// colaborador), opcionalmente só os dias com marcação pendente, manual ou com pendência. Cada dia traz
+    /// <c>issue</c>, o motivo principal da pendência.
     /// </summary>
     /// <param name="companyId">Empresa.</param>
     /// <param name="memberId">Membro.</param>
     /// <param name="query"><c>month</c> ou <c>start</c>/<c>end</c>; padrão mês corrente.</param>
-    /// <param name="filter"><c>all</c> (padrão), <c>pending</c> (dias com marcação pendente) ou <c>manual</c> (dias com marcação manual).</param>
+    /// <param name="filter">
+    /// <c>all</c> (padrão), <c>pending</c> (dias com marcação aguardando aprovação), <c>manual</c> (dias com marcação
+    /// manual) ou <c>issues</c> (dias com pendência: <c>issue</c> = <c>pending</c>, <c>incomplete</c> ou <c>missing</c>).
+    /// </param>
     /// <response code="400">Filtro de datas ou <c>filter</c> inválido.</response>
     /// <response code="403">O chamador não supervisiona o membro.</response>
     [HttpGet("members/{memberId:long}/punches")]

@@ -34,7 +34,8 @@ public interface IPunchService
 
     /// <summary>
     /// Histórico por dia do chamador: todos os dias do intervalo, inclusive sem marcações, ou só os dias com marcação
-    /// pendente (<paramref name="filter"/> = <c>pending</c>) ou manual (<c>manual</c>). Filtro inválido → 400.
+    /// pendente (<paramref name="filter"/> = <c>pending</c>), manual (<c>manual</c>) ou com pendência (<c>issues</c>,
+    /// regra do <c>DayIssueClassifier</c>). Cada dia traz <c>issue</c>. Filtro inválido → 400.
     /// </summary>
     Task<List<DayRecord>> GetMyDaysAsync(long companyId, long userId, DateRangeQuery? query, string? filter = null);
 

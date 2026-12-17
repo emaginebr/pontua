@@ -783,6 +783,7 @@ public class PunchServiceTests
     [Theory]
     [InlineData("pendentes")]
     [InlineData("manuais")]
+    [InlineData("issue")]
     public async Task GetMyDaysAsync_ShouldThrowValidation_WhenFilterIsInvalid(string filter)
     {
         var act = () => _sut.GetMyDaysAsync(COMPANY, OWNER_USER, Week, filter);
@@ -796,5 +797,86 @@ public class PunchServiceTests
         var act = () => _sut.GetDaysAsync(COMPANY, OWNER_USER, OTHER_MEMBER, Week, "x");
 
         await act.Should().ThrowAsync<ValidationException>().WithMessage(PunchService.INVALID_DAY_FILTER_MESSAGE);
+    }
+    // ---------- Dias com pendência (011, US1) ----------
+
+    private static DateRangeQuery IssuesRange => new() { Start = "2026-11-19", End = "2026-11-25" };
+
+    /// <summary>
+    /// Qui 19: dia completo (nada); sex 20: sem marcação (missing); sáb/dom: não úteis (nada); seg 23: offline pendente
+    /// (pending); ter 24: uma manual aprovada (incomplete); qua 25 (hoje): uma válida (nada — o dia está em curso).
+    /// </summary>
+    private void IssuesScenario()
+    {
+        FilterScenario();
+        foreach (var (hour, minute) in new[] { (8, 0), (12, 0), (13, 0), (17, 0) })
+            AddPunch(new DateOnly(2026, 11, 19), hour, minute);
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldFillIssue_ForEveryDay()
+    {
+        IssuesScenario();
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, IssuesRange);
+
+        days.ToDictionary(d => d.Date, d => d.Issue).Should().Equal(new Dictionary<DateOnly, string?>
+        {
+            [new DateOnly(2026, 11, 19)] = null,
+            [new DateOnly(2026, 11, 20)] = DayIssues.MISSING,
+            [new DateOnly(2026, 11, 21)] = null,
+            [new DateOnly(2026, 11, 22)] = null,
+            [MONDAY] = DayIssues.PENDING,
+            [TUESDAY] = DayIssues.INCOMPLETE,
+            [WEDNESDAY] = null
+        });
+    }
+
+    [Theory]
+    [InlineData("issues")]
+    [InlineData(" ISSUES ")]
+    public async Task GetMyDaysAsync_ShouldReturnOnlyDaysWithIssues_WhenFilterIsIssues(string filter)
+    {
+        IssuesScenario();
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, IssuesRange, filter);
+
+        days.Select(d => (d.Date, d.Issue)).Should().Equal(
+            (new DateOnly(2026, 11, 20), DayIssues.MISSING),
+            (MONDAY, DayIssues.PENDING),
+            (TUESDAY, DayIssues.INCOMPLETE));
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldReturnTodayAsPending_WhenTodayHasPendingPunch()
+    {
+        IssuesScenario();
+        AddManual(WEDNESDAY, 7);
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, IssuesRange, DayFilters.ISSUES);
+
+        days.Should().Contain(d => d.Date == WEDNESDAY && d.Issue == DayIssues.PENDING);
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldKeepPendingMeaning_WhenFilterIsPending()
+    {
+        IssuesScenario();
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, IssuesRange, DayFilters.PENDING);
+
+        days.Should().ContainSingle().Which.Date.Should().Be(MONDAY, "incompleto e sem marcação não são \"pending\"");
+    }
+
+    [Fact]
+    public async Task GetDaysAsync_ShouldApplyIssuesFilter_ForASupervisedMember()
+    {
+        IssuesScenario();
+        _access.Setup(a => a.RequireCanSuperviseAsync(It.Is<AccessContext>(c => c.UserId == OTHER_USER), MEMBER))
+            .Returns(Task.CompletedTask);
+
+        var days = await _sut.GetDaysAsync(COMPANY, OTHER_USER, MEMBER, IssuesRange, DayFilters.ISSUES);
+
+        days.Select(d => d.Date).Should().Equal(new DateOnly(2026, 11, 20), MONDAY, TUESDAY);
     }
 }

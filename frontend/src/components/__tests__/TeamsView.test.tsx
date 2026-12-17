@@ -18,6 +18,8 @@ import {
 } from "../../test/renderWithProviders";
 import type { MyAccessInfo } from "../../types/company";
 import type { CollaboratorStatus, TeamOverview } from "../../types/team";
+import { DEFAULT_TIME_ZONE, todayInZone } from "../../utils/dateTime";
+import { pendingWindow } from "../../utils/pendingWindow";
 
 const CENTRO: TeamOverview = {
   teamId: 3,
@@ -45,6 +47,7 @@ const status = (overrides: Partial<CollaboratorStatus> = {}): CollaboratorStatus
   recordsPunches: true,
   daySituation: "working",
   pendingPunches: 1,
+  pendingDays: 0,
   isManager: false,
   punchesToday: 2,
   ...overrides,
@@ -300,6 +303,65 @@ describe("TeamsView", () => {
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("radio", { name: "Com pendência (1)" })).toHaveFocus();
     await waitFor(() => expect(within(list).getByText("Bia Souza")).toBeInTheDocument());
+  });
+
+  it("dias com pendência: indicação na linha, filtro \"Com pendência\" e link filtrado para as marcações (feature 011), sem violações", async () => {
+    const range = pendingWindow(todayInZone(DEFAULT_TIME_ZONE));
+    const withDays = [
+      status(),
+      status({ memberId: 15, name: "Carla Mendes", isManager: true, pendingPunches: 0 }),
+      status({ memberId: 22, name: "Diego Ramos", position: "Padeiro", daySituation: "complete", pendingPunches: 0, pendingDays: 2 }),
+      status({ memberId: 23, name: "João Lima", position: "Caixa", daySituation: "complete", pendingPunches: 0, punchesToday: 4 }),
+    ];
+    const { api, view, user } = await setup(
+      SINGLE_MANAGER,
+      [
+        { method: "GET", url: "/api/companies/3/teams/3/collaborators", response: jsonResponse(withDays) },
+        {
+          method: "GET",
+          url: "/api/companies/3/members/22",
+          response: jsonResponse(memberInfo({ memberId: 22, name: "Diego Ramos", isOwner: false })),
+        },
+        { method: "GET", url: "/api/companies/3/members/22/punches", response: jsonResponse([]) },
+        { method: "GET", url: "/api/companies/3/members/22/summary", response: jsonResponse(hoursSummary()) },
+        { method: "GET", url: "/api/companies/3/approvals", response: jsonResponse([]) },
+      ],
+      paths.appTeams(),
+      [{ path: ROUTE_PATTERNS.collaboratorPunches, element: <CollaboratorPunchesPage /> }],
+    );
+    const list = await screen.findByRole("list", { name: "Loja Centro" });
+
+    const diego = within(list).getByRole("link", { name: /^Diego Ramos/ });
+    expect(diego).toHaveAccessibleName(expect.stringContaining("2 dias com pendência"));
+    expect(within(diego).getByText("2 dias com pendência")).toBeInTheDocument();
+    const href = paths.collaboratorPunches(3, 22, {
+      [QUERY.filter]: "issues",
+      [QUERY.start]: range.start,
+      [QUERY.end]: range.end,
+    });
+    expect(diego).toHaveAttribute("href", href);
+    // Sem dias com pendência, o link continua sem filtro
+    expect(within(list).getByRole("link", { name: /^João Lima/ })).toHaveAttribute("href", paths.collaboratorPunches(3, 23));
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+
+    // "Com pendência" = dias com pendência OU marcações aguardando aprovação (Bia + Diego)
+    const pending = screen.getByRole("radio", { name: "Com pendência (2)" });
+    await user.click(pending);
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(2));
+    expect(within(list).getByText("Diego Ramos")).toBeInTheDocument();
+    expect(within(list).getByText("Bia Souza")).toBeInTheDocument();
+
+    // A página do colaborador lê filtro e janela da URL
+    await user.click(within(list).getByRole("link", { name: /^Diego Ramos/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: /^Diego Ramos/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Com pendência" })).toBeChecked();
+    await waitFor(() => {
+      const request = api.requestsTo("/api/companies/3/members/22/punches", "GET")[0]?.path ?? "";
+      expect(request).toContain("filter=issues");
+      expect(request).toContain(`start=${range.start}`);
+      expect(request).toContain(`end=${range.end}`);
+    });
+    expect(await screen.findByText("Nenhum dia com pendência neste período.")).toBeInTheDocument();
   });
 
   it("responsável abre \"Sem equipe\" pela URL", async () => {

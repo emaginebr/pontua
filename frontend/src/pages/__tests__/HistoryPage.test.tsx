@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HistoryPage from "../HistoryPage";
-import { paths } from "../../routes/paths";
+import { QUERY, paths } from "../../routes/paths";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { TODAY, YESTERDAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
@@ -15,6 +15,7 @@ import {
 } from "../../test/renderWithProviders";
 import type { DayRecord, PunchInfo } from "../../types/punch";
 import { addDays, formatYmdShort } from "../../utils/dateTime";
+import { pendingWindow } from "../../utils/pendingWindow";
 import { shiftMonth } from "../../utils/period";
 
 const exit = punch({ punchId: 881, localTime: "17:04", periodName: "Saída" });
@@ -59,9 +60,14 @@ const missingDay = dayRecord({ date: addDays(TODAY, -2), workedMinutes: 0, balan
 interface SetupOptions {
   routes?: MockRoute[];
   days?: () => DayRecord[];
+  initialEntry?: string;
 }
 
-const setup = async ({ routes = [], days = () => [missingDay, yesterday()] }: SetupOptions = {}) => {
+const setup = async ({
+  routes = [],
+  days = () => [missingDay, yesterday()],
+  initialEntry = paths.history(),
+}: SetupOptions = {}) => {
   seedSession();
   const api = mockFetch([
     ...routes,
@@ -75,7 +81,7 @@ const setup = async ({ routes = [], days = () => [missingDay, yesterday()] }: Se
     { method: "GET", url: "/api/companies/3/punches/me", response: () => jsonResponse(days()) },
     { method: "GET", url: "/api/companies/3/summary/me", response: jsonResponse(hoursSummary()) },
   ]);
-  const view = await renderRouteReady(<HistoryPage />, { path: paths.history(), initialEntry: paths.history() });
+  const view = await renderRouteReady(<HistoryPage />, { path: paths.history(), initialEntry });
   await screen.findByRole("article", { name: formatYmdShort(YESTERDAY) });
   return { api, view, user: userEvent.setup() };
 };
@@ -224,5 +230,43 @@ describe("HistoryPage", () => {
       ).toBe(true),
     );
     expect(screen.getByRole("button", { name: "Limpar filtro avançado" })).toBeInTheDocument();
+  });
+
+  it("abre do aviso com ?filter=issues&start&end: pede só os dias com pendência e marca 'Com pendência' (feature 011)", async () => {
+    const range = pendingWindow(TODAY);
+    const incompleteDay = dayRecord({
+      date: YESTERDAY,
+      issue: "incomplete",
+      incomplete: true,
+      punches: [punch({ punchId: 870 })],
+    });
+    const { api, view, user } = await setup({
+      days: () => [incompleteDay],
+      initialEntry: paths.history({
+        [QUERY.filter]: "issues",
+        [QUERY.start]: range.start,
+        [QUERY.end]: range.end,
+      }),
+    });
+
+    const request = api.requestsTo("/api/companies/3/punches/me", "GET")[0]?.path ?? "";
+    expect(request).toContain("filter=issues");
+    expect(request).toContain(`start=${range.start}`);
+    expect(request).toContain(`end=${range.end}`);
+
+    const situation = screen.getByRole("radiogroup", { name: "Situação" });
+    expect(within(situation).getByRole("radio", { name: "Com pendência" })).toBeChecked();
+    expect(within(situation).getByRole("radio", { name: "Aguardando aprovação" })).not.toBeChecked();
+    const day = screen.getByRole("article", { name: formatYmdShort(YESTERDAY) });
+    expect(within(day).getByText("Incompleto")).toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+
+    // "Aguardando aprovação" = o antigo `pending`
+    await user.click(within(situation).getByRole("radio", { name: "Aguardando aprovação" }));
+    await waitFor(() =>
+      expect(api.requestsTo("/api/companies/3/punches/me", "GET").some((item) => item.path.includes("filter=pending"))).toBe(
+        true,
+      ),
+    );
   });
 });

@@ -92,6 +92,12 @@ export interface CollaboratorStatus {
   recordsPunches: boolean;
   daySituation: DaySituation;
   pendingPunches: number;
+  /**
+   * Dias com pendência (sem marcação, incompleto ou aguardando aprovação) nos 30 dias até ontem
+   * (feature 011, R-07). Dado antigo do cache offline pode não trazer o campo: as comparações
+   * `> 0` tratam a ausência como 0.
+   */
+  pendingDays: number;
   /** É gerente desta equipe */
   isManager: boolean;
   punchesToday: number;

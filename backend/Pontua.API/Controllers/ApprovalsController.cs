@@ -24,13 +24,14 @@ public class ApprovalsController : ControllerBase
     }
 
     /// <summary>
-    /// Painel de pendências por dia (FR-023): membros sem marcação em dia útil (<c>missing</c>) e com marcações
-    /// pendentes (<c>pending</c>), com todas as marcações do dia. Responsável: todos os membros; gerente: só os colaboradores das
+    /// Painel de pendências por dia (FR-023): membros com marcações pendentes (<c>pending</c>, inclusive hoje), com
+    /// número ímpar de marcações num dia passado (<c>incomplete</c>) ou sem marcação em dia útil passado
+    /// (<c>missing</c>) — um motivo por membro e dia, nessa prioridade — com todas as marcações do dia. Responsável: todos os membros; gerente: só os colaboradores das
     /// equipes que gerencia (cargo sem ponto nunca aparece como <c>missing</c>). Dias decrescentes; membros por nome.
     /// </summary>
     /// <param name="companyId">Empresa.</param>
     /// <param name="query"><c>month</c> ou <c>start</c>/<c>end</c> (padrão mês corrente), <c>type</c>
-    /// (<c>all</c>, <c>missing</c>, <c>pending</c>), <c>positionId</c> e <c>teamId</c> (colaboradores atuais da equipe).</param>
+    /// (<c>all</c>, <c>missing</c>, <c>pending</c>, <c>incomplete</c>), <c>positionId</c> e <c>teamId</c> (colaboradores atuais da equipe).</param>
     /// <response code="400">Filtro de datas ou tipo inválido.</response>
     /// <response code="403">Membro comum (nem responsável nem gerente de equipe), ou gerente filtrando por equipe que não gerencia.</response>
     [HttpGet("approvals")]

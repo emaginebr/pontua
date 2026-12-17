@@ -37,10 +37,13 @@ import { DEFAULT_TIME_ZONE, formatYmdNumeric, formatYmdShort, todayInZone } from
 import { groupDays } from "../utils/dayRows";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
 
-/** Filtro de situação na URL (`?filter=all|pending|manual`, contracts/ui-routes.md). */
+/**
+ * Filtro de situação na URL (`?filter=all|issues|pending|manual`, contracts/ui-routes.md; `issues`
+ * = "Com pendência", feature 011 — vem do link da visão de equipes com `start`/`end` da janela).
+ */
 export const FILTER_PARAM = QUERY.filter;
 type SituationFilter = PunchDayFilter;
-const FILTERS: SituationFilter[] = ["all", "pending", "manual"];
+const FILTERS: SituationFilter[] = ["all", "issues", "pending", "manual"];
 /** Grupo "Sem equipe" no segmento `:teamId` */
 const UNASSIGNED_KEY = QUERY_VALUES.noTeam;
 
@@ -84,7 +87,7 @@ const noPunchSince = (member: MemberInfo, today: string): string | null => {
 /**
  * Pontos do colaborador (`/teams/:teamId/members/:memberId`, components.md §12.12, mockup
  * collaborator-punches.html; US5, FR-024/FR-025): cabeçalho com nome, cargo, equipe e situação de
- * hoje; `PeriodFilter` (mês, um dia ou intervalo) e situação "Todas · Pendentes · Manuais"
+ * hoje; `PeriodFilter` (mês, um dia ou intervalo) e situação "Todas · Com pendência · Aguardando aprovação · Manuais"
  * (`?filter=`); totais do período; dias (`DayCard`) com aprovar/rejeitar nas marcações pendentes
  * (motivo opcional, 409 tratado, recarga do dia — N-02). O gerente que vê os próprios pontos não
  * aprova; quem hoje não registra ponto ganha o aviso "Não registra ponto".
@@ -350,7 +353,9 @@ const CollaboratorPunchesPage = () => {
   );
 
   const emptyState =
-    situation === "pending" ? (
+    situation === "issues" ? (
+      <EmptyState icon={ClipboardCheck} title={t("equipes:collaborator.emptyIssues")} action={showAll} />
+    ) : situation === "pending" ? (
       <EmptyState icon={ClipboardCheck} title={t("equipes:collaborator.emptyPending")} action={showAll} />
     ) : situation === "manual" ? (
       <EmptyState
@@ -434,6 +439,7 @@ const CollaboratorPunchesPage = () => {
             value={situation}
             onChange={setFilter}
             options={FILTERS.map((value) => ({ value, label: t(`equipes:collaborator.filters.${value}`) }))}
+            className="flex-wrap"
           />
           <StaleDataNotice stale={history.stale} fetchedAt={history.fetchedAt} timeZone={timeZone} />
           {companyBlocked && canReview && <BlockedReason id="colaborador-bloqueio" inline />}

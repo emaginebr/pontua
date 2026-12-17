@@ -33,7 +33,7 @@ public class PunchService : IPunchService
     public const string CANCEL_NOT_MANUAL_MESSAGE = "Só marcações manuais pendentes podem ser canceladas.";
     public const string STATUS_CHANGED_MESSAGE = "A marcação foi alterada por outra operação. Atualize e tente novamente.";
     public const string NO_PUNCH_MESSAGE = "Seu cargo não registra ponto nesta data.";
-    public const string INVALID_DAY_FILTER_MESSAGE = "Filtro inválido. Use all, pending ou manual.";
+    public const string INVALID_DAY_FILTER_MESSAGE = "Filtro inválido. Use all, pending, manual ou issues.";
 
     /// <summary>Nota gravada na correção pendente cancelada automaticamente por uma nova correção (R-11).</summary>
     public const string AUTO_CANCEL_NOTE = "auto: nova correção";
@@ -330,7 +330,7 @@ public class PunchService : IPunchService
         return await BuildDaysAsync(companyId, memberId, query, dayFilter);
     }
 
-    /// <summary><c>all</c> (padrão), <c>pending</c> ou <c>manual</c>; outro valor → 400.</summary>
+    /// <summary><c>all</c> (padrão), <c>pending</c>, <c>manual</c> ou <c>issues</c>; outro valor → 400.</summary>
     public static string ParseDayFilter(string? filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
@@ -450,10 +450,12 @@ public class PunchService : IPunchService
             _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, memberId, range,
             MemberActivity.ExpectedCounts(member, today, company.TimeZone, _companyClock));
 
-        // Filtro de situação (US5 da 003): pendentes = dia com marcação pendente; manuais = dia com marcação manual.
+        // Filtro de situação (US5 da 003): pendentes = dia com marcação pendente; manuais = dia com marcação manual;
+        // com pendência (011) = regra única do DayIssueClassifier.
         days = dayFilter switch
         {
             DayFilters.PENDING => days.Where(d => d.HasPending).ToList(),
+            DayFilters.ISSUES => days.Where(d => DayIssueClassifier.Classify(d, today) != null).ToList(),
             DayFilters.MANUAL => days.Where(d => d.Punches.Any(p => p.Punch.Kind == PunchKind.Manual)).ToList(),
             _ => days
         };
@@ -470,7 +472,7 @@ public class PunchService : IPunchService
             reviews = PunchMapper.Reviews(history, await UserNamesAsync(history.Select(c => c.ChangedByUserId)));
         }
 
-        return days.Select(day => PunchMapper.ToDayRecord(day, company.TimeZone, _companyClock, reviews)).ToList();
+        return days.Select(day => PunchMapper.ToDayRecord(day, company.TimeZone, _companyClock, reviews, today)).ToList();
     }
 
     /// <summary>Período calculado (R-07) de cada marcação informada, avaliando os dias delas.</summary>
