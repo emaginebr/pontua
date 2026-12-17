@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { ArrowRight } from "lucide-react";
 import { buttonClasses } from "../buttonStyles";
-import { SIGN_IN_ROUTE, SIGN_UP_ROUTE } from "./landingLinks";
+import { SIGN_UP_ROUTE, useLandingAccess } from "./landingLinks";
 
 const STEPS = [1, 2, 3] as const;
 
@@ -15,6 +16,7 @@ const CTA = "w-full min-[600px]:w-auto";
  */
 export const FinalCta = () => {
   const { t } = useTranslation();
+  const access = useLandingAccess("final");
   return (
     <section aria-labelledby="fim-t" className="px-4 py-10 lg:px-6 lg:py-[72px]">
       <div className="mx-auto w-full max-w-content">
@@ -47,8 +49,9 @@ export const FinalCta = () => {
             <Link to={SIGN_UP_ROUTE} className={buttonClasses({ variant: "light", size: "lg", className: CTA })}>
               {t("landing:final.signUp")}
             </Link>
-            <Link to={SIGN_IN_ROUTE} className={buttonClasses({ variant: "outline-dark", size: "lg", className: CTA })}>
-              {t("landing:final.signIn")}
+            <Link to={access.to} className={buttonClasses({ variant: "outline-dark", size: "lg", className: CTA })}>
+              {t(access.labelKey)}
+              {access.isAuthenticated && <ArrowRight aria-hidden="true" className="size-5" />}
             </Link>
           </div>
           <span

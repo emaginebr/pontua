@@ -1,11 +1,11 @@
 {
   "documentTitle": "Pontua — ponto eletrônico no celular",
-  "homeLink": "Pontua — página inicial",
   "nav": {
     "label": "Principal",
     "plans": "Planos",
     "signIn": "Entrar",
-    "signUp": "Criar conta"
+    "signUp": "Criar conta",
+    "openApp": "Abrir o app"
   },
   "hero": {
     "eyebrow": "Ponto eletrônico no celular",
@@ -14,6 +14,7 @@
     "lead": "Sua equipe marca entrada, saída e intervalos pelo celular. Você acompanha horas, saldos e ajustes num só lugar.",
     "signUp": "Criar conta grátis",
     "signIn": "Já tenho conta",
+    "openApp": "Abrir o app",
     "factFree": "Plano Grátis sem vencimento",
     "factInstall": "Instala na tela inicial",
     "seePlans": "Ver planos e preços"
@@ -74,10 +75,12 @@
     "step3Title": "Convide a equipe por link",
     "step3Text": "Cada pessoa entra com a própria conta e pode participar de mais de uma empresa.",
     "signUp": "Criar conta grátis",
-    "signIn": "Já tenho conta"
+    "signIn": "Já tenho conta",
+    "openApp": "Abrir o app"
   },
   "footer": {
     "label": "Rodapé",
+    "openApp": "Abrir o app",
     "copyright": "© {{year}} Pontua · Ponto eletrônico para celular"
   }
 }

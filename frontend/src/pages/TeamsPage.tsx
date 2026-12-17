@@ -188,7 +188,7 @@ const TeamsPage = () => {
               <li key={team.teamId} className="flex items-center gap-1 pr-1">
                 <Link
                   to={paths.team(team.teamId)}
-                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-text hover:bg-surface-2"
+                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-text hover:bg-surface-2 active:bg-pressed"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-title-sm break-words">{team.name}</span>

@@ -1,6 +1,10 @@
 {
   "comum": {
     "appName": "Pontua",
+    "brandHome": {
+      "app": "Pontua — início do app",
+      "site": "Pontua — página inicial"
+    },
     "pageTitle": "{{title}} · Pontua",
     "skipToContent": "Pular para o conteúdo",
     "loading": "Carregando…",

@@ -57,7 +57,7 @@ export const UpgradeLink = ({ canManage, variant = "inline", align = "start", cl
       id={id}
       to={PLAN_ROUTE}
       className={cn(
-        "inline-flex min-h-touch items-center gap-1.5 self-start text-body-sm font-[650] text-primary underline underline-offset-2",
+        "inline-flex min-h-touch items-center gap-1.5 self-start rounded-sm text-body-sm font-[650] text-primary underline underline-offset-2 active:bg-primary-soft",
         align === "end" && "lg:self-end",
         className,
       )}

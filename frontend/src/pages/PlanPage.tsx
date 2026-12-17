@@ -595,7 +595,7 @@ const PlanHistory = ({ overview, timeZone }: { overview: PlanOverview; timeZone:
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((value) => !value)}
-          className="flex min-h-14 w-full items-center gap-3 rounded-card px-4 text-left text-title-sm text-text hover:bg-surface-2"
+          className="flex min-h-14 w-full items-center gap-3 rounded-card px-4 text-left text-title-sm text-text hover:bg-surface-2 active:bg-pressed"
         >
           <History aria-hidden="true" className="size-5 shrink-0 text-muted" />
           <span className="flex-1">{t("plano:history.title")}</span>

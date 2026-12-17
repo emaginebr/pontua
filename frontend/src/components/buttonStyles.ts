@@ -38,16 +38,16 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "border-transparent bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-pressed",
   secondary: "border-border bg-surface text-primary hover:bg-surface-2 active:bg-surface-3",
   tertiary: "border-transparent bg-transparent text-primary hover:underline active:bg-surface-2",
-  danger: "border-transparent bg-danger text-white hover:bg-danger-hover",
+  danger: "border-transparent bg-danger text-white hover:bg-danger-hover active:brightness-90",
   "danger-ghost": "border-transparent bg-transparent text-danger hover:underline active:bg-danger-soft",
-  success: "border-transparent bg-success-solid text-white hover:brightness-95",
+  success: "border-transparent bg-success-solid text-white hover:brightness-95 active:brightness-90",
   /** Contorno vermelho (Rejeitar, Transferir — components.md §5.2) */
-  reject: "border-danger bg-surface text-danger hover:bg-danger-soft",
+  reject: "border-danger bg-surface text-danger hover:bg-danger-soft/60 active:bg-danger-soft",
   google: "border-border bg-surface text-text hover:bg-surface-2 active:bg-surface-3",
   /** Sobre `brand-navy` (chamada final da landing, components.md §14.7): fundo claro, texto `primary` */
-  light: "border-transparent bg-surface text-primary hover:bg-primary-soft",
+  light: "border-transparent bg-surface text-primary hover:bg-primary-soft active:bg-primary-soft",
   /** Sobre `brand-navy`: transparente, texto branco, borda branco 70 % (7,71:1) */
-  "outline-dark": "border-white/70 bg-transparent text-on-dark hover:bg-white/8",
+  "outline-dark": "border-white/70 bg-transparent text-on-dark hover:bg-white/8 active:bg-pressed-on-dark",
   /** Desabilitado sem fundo — um círculo cinza parece "selecionado" (components.md §0, A-09) */
   icon:
     // Sem cor de texto própria: herda do contexto (preflight `color: inherit`), para um
@@ -60,7 +60,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 const SIZES: Record<ButtonSize, string> = {
   sm: "min-h-control-sm px-3.5 text-[0.9375rem]",
   md: "min-h-control px-[18px]",
-  lg: "min-h-14 px-5 text-[1.0625rem]",
+  lg: "min-h-control-lg px-5 text-[1.0625rem]",
 };
 
 /** Opções de estilo de botão. */

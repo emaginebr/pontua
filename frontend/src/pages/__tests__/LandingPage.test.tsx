@@ -5,7 +5,9 @@ import i18n, { DEFAULT_LANGUAGE } from "../../i18n";
 // quando a landing registra o namespace (addResourceBundle muta os recursos)
 import ptBRRaw from "../../i18n/pt-BR.json?raw";
 import LandingPage from "../LandingPage";
-import { axeInAct, renderRouteReady } from "../../test/renderWithProviders";
+import { vi } from "vitest";
+import { jsonResponse, mockFetch } from "../../test/fetchMock";
+import { axeInAct, renderRouteReady, seedSession } from "../../test/renderWithProviders";
 import { PLANS_ANCHOR, ROUTE_PATTERNS, paths } from "../../routes/paths";
 
 const renderLanding = () =>
@@ -144,6 +146,44 @@ describe("LandingPage (components.md §14)", () => {
     expect(plansSection().getByRole("radio", { name: /^Anual/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("link", { name: "Contratar o plano Equipe, anual" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Comece grátis e cresça quando precisar" })).toHaveFocus();
+  });
+
+  it("com sessão: \"Abrir o app\" no lugar de \"Entrar\"/\"Já tenho conta\" e logomarca vai a /app (feature 010, §21.2)", async () => {
+    seedSession();
+    mockFetch([{ url: "/api/companies", response: jsonResponse([]) }]);
+    const view = await renderLanding();
+    const nav = within(screen.getByRole("navigation", { name: "Principal" }));
+
+    // Cabeçalho: um só botão "Abrir o app" (sai "Entrar" e "Criar conta"); "Planos" continua
+    expect(nav.getByRole("link", { name: "Abrir o app" })).toHaveAttribute("href", paths.app());
+    expect(nav.queryByRole("link", { name: "Entrar" })).not.toBeInTheDocument();
+    expect(nav.queryByRole("link", { name: "Criar conta" })).not.toBeInTheDocument();
+    expect(nav.getByRole("link", { name: "Planos" })).toBeInTheDocument();
+    // Hero, chamada final e rodapé usam a mesma regra
+    const openApp = screen.getAllByRole("link", { name: "Abrir o app" });
+    expect(openApp).toHaveLength(4);
+    openApp.forEach((link) => expect(link).toHaveAttribute("href", paths.app()));
+    expect(screen.queryByRole("link", { name: "Entrar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Já tenho conta" })).not.toBeInTheDocument();
+    // Criar conta continua no hero/planos (quem tem conta pode querer outra empresa)
+    expect(screen.getAllByRole("link", { name: "Criar conta grátis" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Pontua — início do app" })).toHaveAttribute("href", paths.app());
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("sem sessão a logomarca do cabeçalho é a página inicial (rola ao topo, sem navegar)", async () => {
+    await renderLanding();
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+
+    const logo = screen.getByRole("link", { name: "Pontua — página inicial" });
+    expect(logo).toHaveAttribute("href", paths.home());
+    expect(logo).toHaveAttribute("aria-current", "page");
+    await user.click(logo);
+
+    expect(scrollTo).toHaveBeenCalled();
+    expect(screen.getByTestId("location").textContent).toBe("/");
+    scrollTo.mockRestore();
   });
 
   it("o link Planos leva o foco para a seção de planos", async () => {

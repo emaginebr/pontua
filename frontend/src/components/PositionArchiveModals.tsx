@@ -26,7 +26,7 @@ export interface PositionActionTarget {
 }
 
 const MEMBERS_LINK =
-  "inline-flex min-h-touch items-center gap-1.5 self-start text-body-sm font-[650] text-primary underline underline-offset-2";
+  "inline-flex min-h-touch items-center gap-1.5 self-start rounded-sm text-body-sm font-[650] text-primary underline underline-offset-2 active:bg-primary-soft";
 
 /** Lista explicativa dos modais: ícone 20 px `text-muted` por item, 10 px entre itens. */
 const ConsequenceList = ({ items }: { items: Array<{ key: string; icon: LucideIcon; content: ReactNode }> }) => (

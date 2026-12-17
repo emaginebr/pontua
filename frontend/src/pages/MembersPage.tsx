@@ -204,7 +204,7 @@ const MembersPage = () => {
               <tbody className="divide-y divide-separator">
                 {shown.map((member) => (
                   // A linha toda é clicável pelo `after:` do link do nome (alvo acessível único)
-                  <tr key={member.memberId} className="relative hover:bg-surface-2">
+                  <tr key={member.memberId} className="relative hover:bg-surface-2 active:bg-pressed">
                     <td className="py-2.5 pr-3 pl-4 align-middle">
                       <span className="flex items-center gap-3">
                         <Avatar name={member.name} inactive={member.status === "inactive"} />
@@ -251,7 +251,7 @@ const MembersPage = () => {
               <li key={member.memberId}>
                 <Link
                   to={paths.member(member.memberId)}
-                  className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2"
+                  className="flex min-h-16 items-center gap-3 py-2.5 pr-3 pl-4 text-text hover:bg-surface-2 active:bg-pressed"
                 >
                   <Avatar name={member.name} inactive={member.status === "inactive"} />
                   {/* Nome quebra linha, nunca reticências (B-03); papel na linha do cargo; "desde" à parte */}

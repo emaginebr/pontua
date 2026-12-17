@@ -119,3 +119,12 @@ conteúdo nas duas molduras; no app isso é `@media`/variante `lg:` do Tailwind.
 | [`emails/`](./emails/README.md) | Links dos templates nas rotas novas (`/company/plan`, `/login`, `/forgot-password`), idênticos a `backend/Pontua.Infra/EmailTemplates/` | T048 (parte) | ux-designer |
 
 Nenhum token novo, nenhuma cor nova, nenhum ícone novo.
+
+## Feature 010 — raiz independente, logomarca-link e toque
+
+| Artefato | Conteúdo | Tarefa | Origem |
+|---|---|---|---|
+| [`DESIGN_DIRECTION.md` §10](./DESIGN_DIRECTION.md#10-feature-010--logomarca-link-e-app-feito-para-o-polegar) | Logomarca = início; princípios de toque (44/48, 8 px, pressionado, nada por hover, polegar) | — | ux-designer (`ui-ux-pro-max`) |
+| [`components.md` §21](./components.md#21-toque-e-logomarca-link--feature-010) | Tokens de toque, `BrandHomeLink`, landing com sessão ("Abrir o app"), pressionado por variante, medidas por componente, `FormActionBar` + teclado virtual, **inventário de implementação (§21.6)** | — | ux-designer (`ui-styling`) |
+| [`tokens.css`](./tokens.css), [`tailwind-theme.css`](./tailwind-theme.css) | `--pt-touch-gap`, `--pt-control-h-lg`, `--pt-action-bar-*`, `--pt-inline-link-pad`, `--pt-pressed*`; utilitários `touch-hit`/`inline-hit`; base de toque | — | ux-designer (`design-system`) |
+| [`screens/touch-010.html`](./screens/touch-010.html) | Barra do app com logomarca-link (repouso/foco/pressionado), cadastro, landing com sessão (320/360/1280), formulário com barra de ação fixa (com BottomNav, teclado aberto, fora do AppShell) | — | ux-designer |

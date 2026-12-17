@@ -11,6 +11,7 @@ import { BRAZIL_TIME_ZONES, DEFAULT_COMPANY_TIME_ZONE, timeZoneHelp } from "../u
 import { invalidFields } from "../utils/validation";
 import type { FieldErrors } from "../utils/validation";
 import { Button } from "./Button";
+import { FormActionBar } from "./FormActionBar";
 import { Notice } from "./Notice";
 import { Select } from "./Select";
 import { TextField } from "./TextField";
@@ -33,6 +34,11 @@ export interface CompanyFormProps {
   ownerNoteIcon?: LucideIcon;
   /** Envio em andamento (o cartão "Plano escolhido" desabilita as ações) */
   onBusyChange?: (busy: boolean) => void;
+  /**
+   * No celular, o botão de envio vai para a `FormActionBar` grudada no fim da tela (components.md
+   * §21.5); ≥ 1024 px continua em linha. Só para telas fora do `AppShell` (sem BottomNav).
+   */
+  stickyActions?: boolean;
 }
 
 /**
@@ -40,7 +46,14 @@ export interface CompanyFormProps {
  * assistente de cadastro, feature 007 T018): nome, documento opcional (só dígitos) e fuso do
  * Brasil (padrão `America/Sao_Paulo`). O criador vira responsável e a empresa é selecionada.
  */
-export const CompanyForm = ({ submitLabel, submittingLabel, onCreated, ownerNoteIcon, onBusyChange }: CompanyFormProps) => {
+export const CompanyForm = ({
+  submitLabel,
+  submittingLabel,
+  onCreated,
+  ownerNoteIcon,
+  onBusyChange,
+  stickyActions = false,
+}: CompanyFormProps) => {
   const { t } = useTranslation();
   const { createCompany } = useCompany();
   const { isOnline } = useConnectivity();
@@ -110,6 +123,21 @@ export const CompanyForm = ({ submitLabel, submittingLabel, onCreated, ownerNote
 
   const errorCount = invalidFields(errors, FIELD_ORDER).length;
 
+  const offlineNote = !isOnline ? t("comum:availableOnline") : undefined;
+  const submitButton = (
+    <Button
+      type="submit"
+      fullWidth
+      loading={saving}
+      loadingText={submittingLabel}
+      disabled={!isOnline}
+      aria-describedby={!isOnline ? offlineId : undefined}
+      icon={<Building2 aria-hidden="true" className="size-5" />}
+    >
+      {submitLabel}
+    </Button>
+  );
+
   return (
     <>
       {formError && (
@@ -133,6 +161,7 @@ export const CompanyForm = ({ submitLabel, submittingLabel, onCreated, ownerNote
           label={t("empresa:new.document")}
           optional
           inputMode="numeric"
+          enterKeyHint="done"
           autoComplete="off"
           placeholder={t("empresa:new.documentPlaceholder")}
           help={t("empresa:new.documentHelp")}
@@ -157,21 +186,19 @@ export const CompanyForm = ({ submitLabel, submittingLabel, onCreated, ownerNote
         <Notice variant="info" icon={ownerNoteIcon}>
           {t("empresa:new.ownerNote")}
         </Notice>
-        <Button
-          type="submit"
-          fullWidth
-          loading={saving}
-          loadingText={submittingLabel}
-          disabled={!isOnline}
-          aria-describedby={!isOnline ? offlineId : undefined}
-          icon={<Building2 aria-hidden="true" className="size-5" />}
-        >
-          {submitLabel}
-        </Button>
-        {!isOnline && (
-          <p id={offlineId} className="text-caption text-muted">
-            {t("comum:availableOnline")}
-          </p>
+        {stickyActions ? (
+          <FormActionBar note={offlineNote} noteId={offlineId} className="mt-2">
+            {submitButton}
+          </FormActionBar>
+        ) : (
+          <>
+            {submitButton}
+            {!isOnline && (
+              <p id={offlineId} className="text-caption text-muted">
+                {offlineNote}
+              </p>
+            )}
+          </>
         )}
       </form>
     </>

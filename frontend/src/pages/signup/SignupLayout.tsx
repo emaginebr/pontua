@@ -10,7 +10,7 @@ import { SkipLink } from "../../components/SkipLink";
 import { useAuth } from "../../hooks/useAuth";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { paths } from "../../routes/paths";
-import { LOGO_HEIGHT, LOGO_SRC, LOGO_SYMBOL_SRC, LOGO_WIDTH } from "../../utils/assets";
+import { BrandHomeLink } from "../../components/BrandHomeLink";
 import { cn } from "../../utils/cn";
 import { SignupStepper } from "./SignupStepper";
 import type { SignupStep } from "./SignupStepper";
@@ -36,7 +36,8 @@ export interface SignupLayoutProps {
   children: ReactNode;
 }
 
-const ON_DARK_LINK = "inline-flex min-h-touch items-center gap-1.5 font-bold text-white underline underline-offset-2";
+const ON_DARK_LINK =
+  "inline-flex min-h-touch items-center gap-1.5 rounded-sm font-bold text-white underline underline-offset-2 active:bg-pressed-on-dark";
 
 /**
  * Casca das rotas do assistente de cadastro (components.md §17.1). < 1024 px: barra superior
@@ -101,9 +102,7 @@ export const SignupLayout = ({
       <SkipLink />
       {desktop && (
         <aside className="on-dark flex w-[46%] flex-col gap-10 bg-[linear-gradient(160deg,var(--pt-brand-navy),var(--pt-brand-navy-2))] px-14 py-12 text-on-dark">
-          <div className="self-start rounded-lg bg-surface px-[18px] py-3.5">
-            <img src={LOGO_SRC} alt={t("comum:appName")} width={LOGO_WIDTH} height={LOGO_HEIGHT} className="block h-11 w-auto" />
-          </div>
+          <BrandHomeLink tone="onDark" logoClassName="block h-11 w-auto" className="self-start" />
           <div>
             <h2 className="text-[1.5rem] leading-8 font-[750] text-white">{t("cadastro:stepper.railTitle")}</h2>
             <p className="mt-1 text-body-sm text-on-dark-muted">{t("cadastro:stepper.railLead")}</p>
@@ -118,9 +117,11 @@ export const SignupLayout = ({
       <div className="flex min-w-0 flex-1 flex-col">
         {!desktop && (
           <>
-            <header className="flex h-14 items-center gap-2 border-b border-separator bg-surface pr-2 pl-4">
-              <img src={LOGO_SYMBOL_SRC} alt="" width={28} height={28} className="size-7" />
-              <span className="flex-1 text-body-sm font-bold text-text">{t("comum:appName")}</span>
+            <header className="flex h-14 items-center gap-2 border-b border-separator bg-surface pr-2 pl-2.5">
+              <BrandHomeLink variant="symbol" className="gap-2 pr-2">
+                <span className="text-body-sm font-bold text-text">{t("comum:appName")}</span>
+              </BrandHomeLink>
+              <span className="flex-1" />
               {account}
             </header>
             <SignupStepper variant="compact" current={step} skipPayment={skipPayment} />

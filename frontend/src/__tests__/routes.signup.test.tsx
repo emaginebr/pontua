@@ -41,7 +41,8 @@ describe("Guardas do assistente de cadastro (contracts/ui-routes.md, feature 007
     await waitFor(() => expectLocation(paths.signupVerify()));
   });
 
-  it.each([paths.welcome(), paths.companyNew(), paths.app(), "/"])(
+  // A raiz no navegador mostra a landing com sessão (feature 010, FR-001); o guarda age ao abrir o app
+  it.each([paths.welcome(), paths.companyNew(), paths.app()])(
     "assistente pendente no passo da empresa: %s leva a /signup/company",
     async (path) => {
       renderApp(path, COMPANY_STEP_USER);

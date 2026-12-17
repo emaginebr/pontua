@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import App from "./App";
 import { jsonResponse, mockFetch } from "./test/fetchMock";
@@ -76,14 +76,49 @@ describe("App (rotas e guards)", () => {
     }
   });
 
-  it("sem empresa, leva para /welcome", async () => {
+  it("com sessão no navegador, / mostra a landing com \"Abrir o app\" (feature 010, FR-001)", async () => {
+    seedSession();
+    mockFetch([{ url: "/api/companies", response: jsonResponse([]) }]);
+
+    const { container } = renderApp("/");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Registre o ponto em dois toques, até sem internet." }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    const openApp = screen.getAllByRole("link", { name: "Abrir o app" });
+    expect(openApp.length).toBeGreaterThan(0);
+    openApp.forEach((link) => expect(link).toHaveAttribute("href", paths.app()));
+    expect(screen.queryByRole("link", { name: "Entrar" })).not.toBeInTheDocument();
+    // "Criar conta" sai só do cabeçalho (§21.2)
+    expect(within(screen.getByRole("navigation", { name: "Principal" })).queryByRole("link", { name: "Criar conta" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Pontua — início do app" })[0]).toHaveAttribute("href", paths.app());
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("com sessão no PWA instalado (standalone), / leva para /app", async () => {
+    setMatchMedia((query) => query === "(display-mode: standalone)");
     seedSession();
     mockFetch([{ url: "/api/companies", response: jsonResponse([]) }]);
 
     renderApp("/");
 
+    // Sem empresa, `/app` segue para as boas-vindas
     expect(await screen.findByRole("heading", { level: 1, name: "Olá, Ana" })).toBeInTheDocument();
     expect(window.location.pathname).toBe(paths.welcome());
+  });
+
+  it("sem empresa, leva para /welcome", async () => {
+    seedSession();
+    mockFetch([{ url: "/api/companies", response: jsonResponse([]) }]);
+
+    const { container } = renderApp(paths.app());
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Olá, Ana" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe(paths.welcome());
+    // BareLayout: logomarca-link com sessão → `/app` (feature 010, FR-005)
+    expect(screen.getByRole("link", { name: "Pontua — início do app" })).toHaveAttribute("href", paths.app());
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it("com empresa, mostra a casca com o nome da empresa ativa sempre visível", async () => {
@@ -115,15 +150,21 @@ describe("App (rotas e guards)", () => {
       },
     ]);
 
-    const { container } = renderApp("/");
+    const { container } = renderApp(paths.app());
 
     // Responsável que registra ponto: tela principal com abas, `h1` "Início" e destino "Início" (§12.1)
     expect(await screen.findByRole("heading", { level: 1, name: "Início" })).toBeInTheDocument();
-    // Com sessão, `/` leva à tela inicial autenticada `/app` (nunca a landing)
     expect(window.location.pathname).toBe(paths.app());
     expect(screen.queryByRole("heading", { name: /Registre o ponto/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Meu ponto" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByRole("link", { name: "Início" }).length).toBeGreaterThan(0);
+    // Logomarca-link do AppShell/SideNav (feature 010, FR-005): com sessão vai ao início do app
+    const brandLinks = screen.getAllByRole("link", { name: "Pontua — início do app" });
+    expect(brandLinks.length).toBeGreaterThan(0);
+    brandLinks.forEach((link) => {
+      expect(link).toHaveAttribute("href", paths.app());
+      expect(link).toHaveAttribute("aria-current", "page");
+    });
     // Nome acessível = texto visível + complemento no fim, sem `aria-label` (WCAG 2.5.3, I-06)
     const switchers = screen.getAllByRole("button", { name: "Padaria Sol Responsável, trocar de empresa" });
     expect(switchers.length).toBeGreaterThan(0);
@@ -174,7 +215,7 @@ describe("App (rotas e guards)", () => {
       { url: "/api/companies/4/teams/overview", response: jsonResponse([]) },
     ]);
 
-    renderApp("/");
+    renderApp(paths.app());
 
     expect((await screen.findAllByRole("button", { name: /^Café Lua .*, trocar de empresa$/ })).length).toBeGreaterThan(0);
   });

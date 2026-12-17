@@ -71,7 +71,7 @@ export const PageHeader = ({
         {backTo && (
           <Link
             to={backTo}
-            className="-ml-1 inline-flex min-h-touch items-center gap-1 self-start rounded-control px-1 text-[0.9375rem] font-semibold text-primary"
+            className="-ml-1 inline-flex min-h-touch items-center gap-1 self-start rounded-control px-1 text-[0.9375rem] font-semibold text-primary active:bg-primary-soft"
           >
             <ChevronLeft aria-hidden="true" className="size-5" />
             {backLabel ?? t("comum:back")}

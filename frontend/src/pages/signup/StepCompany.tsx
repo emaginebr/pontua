@@ -96,6 +96,7 @@ const StepCompany = () => {
         submittingLabel={t("cadastro:company.submitting")}
         ownerNoteIcon={Crown}
         onCreated={handleCreated}
+        stickyActions
       />
 
       <div className="flex items-center gap-3 text-body-sm text-muted before:h-px before:flex-1 before:bg-separator after:h-px after:flex-1 after:bg-separator">

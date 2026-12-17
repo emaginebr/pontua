@@ -14,6 +14,8 @@
   --color-surface: var(--pt-surface);
   --color-surface-2: var(--pt-surface-2);
   --color-surface-3: var(--pt-surface-3);
+  --color-pressed: var(--pt-pressed);                 /* feature 010 — active:bg-pressed */
+  --color-pressed-on-dark: var(--pt-pressed-on-dark); /* feature 010 — active:bg-pressed-on-dark */
   --color-separator: var(--pt-separator);
   --color-border: var(--pt-border);
   --color-scrim: var(--pt-scrim);
@@ -124,6 +126,9 @@
   --spacing-punch: var(--pt-punch-size);
   --spacing-tabs: var(--pt-tabs-h);            /* feature 003 — h-tabs */
   --spacing-checkbox: var(--pt-checkbox);      /* feature 003 — size-checkbox */
+  --spacing-control-lg: var(--pt-control-h-lg);  /* feature 010 — min-h-control-lg (56) */
+  --spacing-touch-gap: var(--pt-touch-gap);      /* feature 010 — gap-touch-gap (8) */
+  --spacing-action-bar: var(--pt-action-bar-h);  /* feature 010 — pb-action-bar / h-action-bar (72) */
   --container-content: var(--pt-content-max);
   --container-form: var(--pt-form-max);
 
@@ -169,5 +174,50 @@
   [tabindex="-1"]:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   Feature 010 — toque (components.md §21). Utilitários Tailwind 4 (@utility) e base.
+   ----------------------------------------------------------------------------- */
+
+/* Área de toque estendida: o elemento continua com o tamanho visual dele (ex.: ícone de
+   20–32 px), mas o alvo vira no mínimo 44 × 44 centrado. Use só quando o tamanho visual
+   precisa ser menor que 44 e houver espaço livre de 8 px em volta (senão use size-touch). */
+@utility touch-hit {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--pt-touch-min));
+    height: max(100%, var(--pt-touch-min));
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Link dentro de frase (Trans/i18n): padding vertical em elemento inline NÃO altera a altura
+   da linha, mas aumenta a área de toque para ≈ 44 px. O pressionado pinta a mesma área. */
+@utility inline-hit {
+  padding-block: var(--pt-inline-link-pad);
+  border-radius: var(--pt-radius-sm);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  &:active { background-color: var(--pt-primary-soft); }
+}
+
+@layer base {
+  /* O app já desenha o pressionado (`active:`) em todo alvo: tira o flash cinza do Android/iOS */
+  html { -webkit-tap-highlight-color: transparent; }
+  /* Sem atraso de toque duplo/zoom em controles (o zoom por pinça continua liberado) */
+  :where(a, button, input, select, textarea, label, summary, [role="button"], [role="tab"], [role="radio"], [role="switch"]) {
+    touch-action: manipulation;
+  }
+  /* Campo focado nunca fica escondido atrás da barra de ação fixa (FormActionBar) */
+  @media (max-width: 1023.98px) {
+    html:has([data-action-bar]) {
+      scroll-padding-bottom: calc(var(--pt-action-bar-h) + env(safe-area-inset-bottom) + 8px);
+    }
   }
 }

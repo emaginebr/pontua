@@ -68,6 +68,7 @@ const NewCompanyPage = () => {
         submittingLabel={intent ? t("empresa:newWithPlan.submitting") : t("empresa:new.submitting")}
         onCreated={handleCreated}
         onBusyChange={setSaving}
+        stickyActions
       />
     </div>
   );

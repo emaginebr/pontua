@@ -279,7 +279,7 @@ const InvitePage = () => {
             </Link>
             <p className="text-center text-body-sm">
               {t("convites:public.haveAccount")}{" "}
-              <Link to={paths.login()} className="inline-flex min-h-touch items-center gap-1 font-bold text-primary underline-offset-2 hover:underline">
+              <Link to={paths.login()} className="inline-flex min-h-touch items-center gap-1 rounded-sm font-bold text-primary underline-offset-2 hover:underline active:bg-primary-soft">
                 <LogIn aria-hidden="true" className="size-4" />
                 {t("convites:public.login")}
               </Link>

@@ -56,6 +56,8 @@ Acessibilidade: link "Pular para o conteúdo" como primeiro foco (visível no fo
 
 `[símbolo 28 px] [CompanySwitcher (flex-1)] [botão Conta 44 px, ícone UserRound, aria-label "Minha conta"]`
 
+> **Feature 010:** o símbolo é o `BrandHomeLink` (§21.1) — alvo 44 × 44, nome "Pontua — início do app", `img alt=""`.
+
 #### BottomNav (< 1024 px)
 
 - Até 4 destinos, largura igual, 64 px de altura; ícone 24 px sobre rótulo `caption`.
@@ -68,7 +70,7 @@ Acessibilidade: link "Pular para o conteúdo" como primeiro foco (visível no fo
 
 #### SideNav (≥ 1024 px)
 
-Ordem: `logo.png` (altura 36 px, link para `/`) → `CompanySwitcher` (largura total) → destinos
+Ordem: `logo.png` (altura 36 px, `BrandHomeLink` §21.1 — feature 010) → `CompanySwitcher` (largura total) → destinos
 (itens de 48 px, ícone 20 + rótulo `body-sm` 600, ativo `bg-primary-soft text-primary` com barra
 de 3 px `primary` à esquerda) → espaço → `InstallAppButton` (variante discreta) → item "Minha conta"
 com nome e e-mail do usuário.
@@ -1319,7 +1321,7 @@ smooth` só sem `prefers-reduced-motion`.
 ### 14.2 LandingHeader
 
 `header` `sticky top-0 z-nav bg-surface border-b border-separator`, altura 64 px (< 1024) / 72 px.
-- Logo (`logo.png`, 28 px / 34 px) dentro de link para `/` com `alt="Pontua — página inicial"`.
+- Logo (`logo.png`, 28 px / 34 px) dentro do `BrandHomeLink` (§21.1, feature 010): `/` sem sessão, `/app` com sessão. Com sessão, "Entrar" vira "Abrir o app" (§21.2).
 - `nav aria-label="Principal"`: "Planos" (`#planos`, só ≥ 600 px) · "Entrar" (`/entrar`, link de
   texto 650, alvo 44 px) · "Criar conta" (`/cadastro`, `primary` `sm` 44 px).
 - < 600 px "Planos" sai do cabeçalho (não cabe com logo + 2 ações em 360 px) e reaparece como
@@ -3425,3 +3427,351 @@ Página da **cobrança existente**: recarregar mostra a mesma cobrança e nunca 
 - **Movimento**: troca de passo e de página sem animação; spinners só nos botões.
 - **Privacidade**: nada de cartão em URL, `state`, histórico ou armazenamento; os passos ficam fora
   da URL.
+
+---
+
+## 21. Toque e logomarca-link — feature 010
+
+Spec [`010-raiz-independente-mobile`](../../specs/010-raiz-independente-mobile/spec.md) (FR-005–FR-012,
+SC-002–SC-004) · direção em [DESIGN_DIRECTION §10](./DESIGN_DIRECTION.md#10-feature-010--logomarca-link-e-app-feito-para-o-polegar) ·
+mockup [`screens/touch-010.html`](./screens/touch-010.html). Sem dependência nova, sem cor de marca
+nova, sem fonte nova. Ícones novos (todos `lucide-react`, já no projeto): `ArrowRight`.
+
+**Faixas.** "Celular" = `< 1024 px` (sem prefixo no Tailwind). "Computador" = `≥ 1024 px` (`lg:`).
+O mínimo de **44 × 44 vale nas duas faixas** (constituição, Princípio IX); o computador só compacta
+na **horizontal** (largura automática, botões em linha, recuo menor). Nada aqui pode criar rolagem
+horizontal a partir de 320 px.
+
+### 21.0 Tokens de toque
+
+Novos em `tokens.css` (§6) e mapeados em `tailwind-theme.css`. Os que já existiam continuam valendo.
+
+| Token CSS | Valor | Classe Tailwind | Uso |
+|---|---|---|---|
+| `--pt-touch-min` *(existente)* | 44px | `min-h-touch` `min-w-touch` `size-touch` | alvo mínimo de **qualquer** elemento tocável |
+| `--pt-control-h` *(existente)* | 48px | `min-h-control` | ações principais (botão `md`) e **todos os campos** (input, select, textarea mínima) |
+| `--pt-control-h-sm` *(existente)* | 44px | `min-h-control-sm` | botão `sm` (ações secundárias em linhas/cartões) — nunca menor |
+| `--pt-control-h-lg` **novo** | 56px | `min-h-control-lg` | botão `lg` (CTAs da landing, ação única de tela); substitui o `min-h-14` literal |
+| `--pt-tabs-h` *(existente)* | 48px | `h-tabs` | abas |
+| `--pt-tabbar-h` *(existente)* | 64px | — | BottomNav (+ safe-area) |
+| `--pt-touch-gap` **novo** | 8px | `gap-touch-gap` (= `gap-2`) | espaço mínimo entre dois alvos vizinhos distintos |
+| `--pt-action-bar-pad` **novo** | 12px | — | padding vertical da `FormActionBar` |
+| `--pt-action-bar-h` **novo** | 72px | `h-action-bar` `pb-action-bar` | altura da `FormActionBar` sem safe-area (48 + 2 × 12) |
+| `--pt-inline-link-pad` **novo** | 12px | (dentro de `inline-hit`) | alvo vertical de link dentro de frase |
+| `--pt-pressed` **novo** | `var(--pt-surface-3)` | `active:bg-pressed` | fundo pressionado de linha, chip, ícone, link de bloco sobre `surface`/`bg` |
+| `--pt-pressed-on-dark` **novo** | `rgb(255 255 255 / .16)` | `active:bg-pressed-on-dark` | pressionado sobre `brand-navy` (texto branco continua ≥ 8:1) |
+| `--pt-pressed-scale` **novo** | 0.98 | `active:scale-[0.98]` (já no `Button`) | escala de botão ao pressionar; zera com `motion-reduce` |
+| `--pt-radius-md` *(existente)* | 12px | `rounded-control` | botões, campos, links de bloco, logomarca-link |
+| `--pt-radius-sm` *(existente)* | 8px | `rounded-sm` | chips de filtro de canto reto, fundo de `inline-hit` |
+
+Utilitários novos (`@utility`, em `tailwind-theme.css`):
+
+- **`touch-hit`** — área de toque estendida: o elemento mantém o tamanho visual (ex.: 32 px) e um
+  `::before` invisível centrado de `max(100%, 44px)` em cada eixo recebe o toque. Só usar quando o
+  desenho precisa ser menor que 44 **e** houver 8 px livres em volta; nos outros casos, `size-touch`.
+- **`inline-hit`** — link dentro de frase: `padding-block: 12px` em elemento inline (não muda a
+  altura da linha; a área de toque fica ≈ 44 px) + `active:bg-primary-soft` + `rounded-sm`.
+
+Base nova (`@layer base`, em `tailwind-theme.css`):
+
+- `html { -webkit-tap-highlight-color: transparent }` — o app desenha o próprio pressionado.
+- `touch-action: manipulation` em `a, button, input, select, textarea, label, summary` e papéis
+  interativos — tira o atraso de toque duplo; **não** bloqueia o zoom por pinça.
+- `< 1024`: `html:has([data-action-bar]) { scroll-padding-bottom: calc(72px + safe-area + 8px) }` —
+  foco por teclado e "foco no primeiro campo com erro" nunca param atrás da barra de ação.
+
+### 21.1 Logomarca-link (`BrandHomeLink`) — FR-005, FR-006
+
+Componente novo e **único** para toda logomarca que está num cabeçalho ou menu.
+
+| Prop | Tipo | Padrão | Uso |
+|---|---|---|---|
+| `variant` | `"symbol" \| "wordmark"` | `"wordmark"` | `symbol` = `LOGO_SYMBOL_SRC` 28 × 28; `wordmark` = `LOGO_SRC` (altura pela `logoClassName`) |
+| `logoClassName` | `string` | `"h-7 w-auto"` | altura da imagem (cada layout mantém a de hoje, tabela abaixo) |
+| `tone` | `"light" \| "onDark"` | `"light"` | `onDark` = logo dentro do selo branco sobre o painel navy |
+| `className` | `string` | — | posição (margens, `self-start`, `mr-auto`) |
+
+**Destino.** `isAuthenticated` do `useAuth()` (sessão **guardada** no navegador, lida de
+`localStorage` de forma síncrona — não há "carregando" nem troca de destino depois de montar):
+
+| Sessão | `to` | Nome acessível (`aria-label` do `<Link>`) | chave i18n nova |
+|---|---|---|---|
+| guardada (mesmo expirada) | `paths.app()` | "Pontua — início do app" | `comum:brandHome.app` |
+| nenhuma | `paths.home()` | "Pontua — página inicial" | `comum:brandHome.site` |
+
+- Sessão expirada: vai a `/app`, e o guarda de rota manda ao login (comportamento existente).
+- A `<img>` dentro do link tem **`alt=""`** — o nome vem do `aria-label` do link (não duplicar).
+  A chave `landing:homeLink` deixa de ser usada (remover).
+- `aria-current="page"` quando `pathname` já é exatamente o destino (`/app` ou `/`).
+- Toque na logomarca **já estando no destino**: na landing (`/`) rola ao topo
+  (`window.scrollTo({ top: 0, behavior: reduced-motion ? "auto" : "smooth" })`) e não navega; em
+  `/app` navega normalmente (o roteador ignora a mesma rota). Sem recarregar a página.
+
+**Medidas e estados (iguais nas duas faixas).**
+
+| Parte | `tone="light"` | `tone="onDark"` (painel navy) |
+|---|---|---|
+| Caixa do link | `inline-flex items-center justify-center min-h-touch min-w-touch rounded-control px-1.5` (`symbol`: `size-touch px-0`) | o próprio selo branco é o link: `inline-flex rounded-lg bg-surface px-[18px] py-3.5` (≥ 72 px de altura) |
+| Pressionado | `active:bg-pressed` (sem `scale`) | `active:bg-surface-2` |
+| Hover (mouse) | `hover:bg-surface-2` | `hover:bg-surface-2` |
+| Foco | anel global `focus` 3 px + recuo 2 px (base existente) | `focus-on-dark` (o pai já tem `.on-dark`) |
+| Transição | `transition-colors duration-(--pt-duration-fast)` | idem |
+
+Sem sublinhado, sem `title`, sem tooltip.
+
+**Onde é link e onde é decorativa.**
+
+| Layout / arquivo | Faixa | Hoje | Feature 010 |
+|---|---|---|---|
+| `AppShell.tsx` TopBar | celular | `<Link to=/app>` 44 × 44, `img alt="Pontua"` | `BrandHomeLink variant="symbol"` (vai a `/app`; nome "Pontua — início do app") |
+| `SideNav.tsx` | computador | `<Link to=/app>` sem alvo mínimo, `img h-9 alt="Pontua"` | `BrandHomeLink logoClassName="h-9 w-auto" className="mx-2 mb-3 self-start"` |
+| `BareLayout.tsx` (sem empresa) | ambas | `<Link to=/app>` sem alvo mínimo, `img h-7` | `BrandHomeLink logoClassName="h-7 w-auto"`; a barra passa de `pl-4` para `pl-2.5` para o texto da logo continuar alinhado a 16 px |
+| `PublicLayout.tsx` logo do topo | celular | `img h-12` solta, `alt="Pontua"` | `BrandHomeLink logoClassName="h-12 w-auto" className="mb-2 self-center lg:hidden"` |
+| `PublicLayout.tsx` painel navy | computador | `img alt=""` dentro do `aside aria-hidden` | `BrandHomeLink tone="onDark" logoClassName="block h-11 w-auto" className="self-start"`. **Tirar `aria-hidden` do `aside`** (não pode haver link focável dentro) e pôr `aria-hidden="true"` só no bloco de título/texto/lista (marketing repetido) e na folha decorativa |
+| `SignupLayout.tsx` barra branca | celular | símbolo `alt=""` + texto "Pontua" soltos | `BrandHomeLink variant="symbol"` + o texto "Pontua" **dentro** do mesmo link (`gap-2 pr-2`, o link ganha `px-1.5` e deixa de ser `size-touch`); `flex-1` passa para um espaçador |
+| `SignupLayout.tsx` painel navy | computador | selo com `img alt="Pontua"` | `BrandHomeLink tone="onDark"` (mesmo que o `PublicLayout`) |
+| `LandingHeader.tsx` | ambas | `<Link to=/>` `rounded-sm`, `alt=landing:homeLink` | `BrandHomeLink logoClassName="h-7 w-auto lg:h-[34px]" className="mr-auto -ml-1.5"` (com sessão vai a `/app`) |
+| `LandingFooter.tsx` | ambas | `img alt="Pontua"` | **decorativa**: `alt=""` (o cabeçalho já nomeia o site) — não é link |
+| `ProductPreview.tsx` (landing) | ambas | ilustração | decorativa (sem mudança) |
+| Mockups, e-mails, PWA | — | — | sem mudança |
+
+### 21.2 Cabeçalho e chamadas da landing com sessão — US1 cenário 2
+
+Com `isAuthenticated`, **toda** chamada "Entrar"/"Já tenho conta" da landing vira **"Abrir o app"**
+→ `paths.app()`. "Criar conta" sai **só do cabeçalho** (no hero/planos continua: quem tem conta pode
+querer outra empresa — FR-001 não muda o resto da página).
+
+| Lugar | Sem sessão (hoje) | Com sessão |
+|---|---|---|
+| `LandingHeader` | "Entrar" (link de texto 44) + "Criar conta" (`primary sm`) | **um** botão `primary sm`: texto "Abrir o app" + `ArrowRight` 20 px **depois** do texto (`aria-hidden`), `gap-1.5`, `ml-1`. Chave `landing:nav.openApp`. "Planos" (≥ 600 px) continua |
+| `LandingHero` CTA secundário | "Já tenho conta" (`secondary lg`) | "Abrir o app" (`secondary lg`, `ArrowRight` depois do texto). Chave `landing:hero.openApp` |
+| `FinalCta` | "Entrar" (`outline-dark lg`) | "Abrir o app" (`outline-dark lg`). Chave `landing:final.openApp` |
+| `LandingFooter` | link "Entrar" | link "Abrir o app". Chave `landing:footer.openApp` |
+
+- Ícone **depois** do texto porque é "seguir em frente" (o `Button` só tem ícone à esquerda: usar
+  `buttonClasses()` num `<Link>` e o `ArrowRight` como último filho).
+- Em 320 px o cabeçalho com sessão fica: logo (≈ 104 px) + "Abrir o app" (≈ 148 px) — cabe com
+  folga; sem sessão continua como hoje.
+- Implementação: `landingLinks.ts` ganha um seletor (`useLandingAccess()` → `{ to, labelKey }`)
+  para os quatro lugares usarem a mesma regra.
+
+Textos novos (pt-BR):
+
+```json
+"comum": { "brandHome": { "app": "Pontua — início do app", "site": "Pontua — página inicial" } }
+"landing": { "nav": { "openApp": "Abrir o app" }, "hero": { "openApp": "Abrir o app" },
+             "final": { "openApp": "Abrir o app" }, "footer": { "openApp": "Abrir o app" } }
+```
+
+### 21.3 Estado pressionado e hover — FR-011
+
+Regra: no Tailwind 4, `hover:` só gera CSS dentro de `@media (hover: hover)` — **no celular não
+existe hover**. Portanto **toda classe com `hover:` precisa de um `active:` correspondente** no
+mesmo elemento, e a resposta tem de aparecer em ≤ 100 ms (`duration-fast`).
+
+| Tipo de alvo | Pressionado (`active:`) |
+|---|---|
+| Botão `primary` | `bg-primary-pressed` + `scale-[0.98]` (já existe) |
+| `secondary`, `google` | `bg-surface-3` + escala (já existe) |
+| `tertiary` | `bg-surface-2` + escala (já existe) |
+| `danger` | **novo** `active:brightness-90` + escala (sem cor nova) |
+| `danger-ghost` | `bg-danger-soft` (já existe) |
+| `success` | **novo** `active:brightness-90` + escala |
+| `reject` | **novo** `active:bg-danger-soft` + escala (o hover passa a ser `hover:bg-danger-soft/60`) |
+| `light` (sobre navy) | **novo** `active:bg-primary-soft` + escala |
+| `outline-dark` (sobre navy) | **novo** `active:bg-pressed-on-dark` + escala |
+| `icon` | `bg-surface-3` (já existe) — sem escala visual perceptível, manter |
+| Linha de lista / link de bloco / cartão-opção | `active:bg-pressed` (sem escala: escalar uma linha inteira "pula") |
+| Chip de filtro, segmento, aba | `active:bg-pressed` no não selecionado; no selecionado `active:brightness-95` |
+| Link de texto | `active:bg-primary-soft` (com `inline-hit` ou `min-h-touch`, `rounded-sm`) |
+| Fechar do toast, olho da senha, limpar busca, fechar do modal | `active:bg-pressed` |
+
+**Hover não revela nada.** Levantamento no código em 16/12/2026: **nenhuma** ação aparece só com
+hover (`group-hover`, `opacity-0 … hover:`, `onMouseEnter`) e nenhuma informação essencial está em
+`title`. A regra fica registrada para o futuro: ações de linha (editar, remover) são sempre visíveis
+ou ficam num menu aberto por toque; tooltips são só complemento de algo já visível.
+
+### 21.4 Especificação por componente
+
+Medidas = **área de toque** (o desenho pode ser menor quando dito). Espaço entre alvos vizinhos
+distintos ≥ 8 px (`gap-2`) em ambas as faixas, **exceto** peças de um mesmo controle (segmentos,
+abas, itens da BottomNav) e linhas de lista empilhadas de largura total (cada linha é um alvo
+inteiro, separadas por divisor).
+
+| Componente | Celular (`< 1024`) | Computador (`≥ 1024`) |
+|---|---|---|
+| **Botão `primary`/`secondary`/`danger` `md`** (ações principais: salvar, confirmar, avançar, enviar, registrar) | altura **48**, largura total quando é a ação da tela/cartão (`fullWidth`) ou dentro da `FormActionBar`; padding 18 px; texto `button` 16/650 | altura 48, largura automática (mín. 120 px), em linha à direita |
+| **Botão `sm`** (ações secundárias em linha/cartão: Incluir, Copiar, Reenviar, Compartilhar) | altura **44**, padding 14 px; **gap 8 px** entre botões vizinhos | igual |
+| **Botão `lg`** | altura **56** (`min-h-control-lg`) | 56 |
+| **Botão `tertiary`/`ghost`** | altura 44 (`sm`) ou 48 (`md`); fundo só no pressionado | sublinhado no hover |
+| **Botão `icon`** | alvo **44 × 44** (`size-touch`), ícone **20 px** (24 na navegação/setas de período); vários lado a lado com **gap 8** | igual (não reduzir) |
+| **Ícone com desenho < 44** (selo, avatar tocável, ícone num campo) | `touch-hit` (alvo 44 centrado) ou `size-touch` com o desenho no centro | igual |
+| **Link de texto solto** (única ação de um bloco: "Ver cargos", "Ir para Membros") | link de bloco: `inline-flex min-h-touch items-center` + `active:bg-primary-soft rounded-sm px-1 -mx-1` | igual |
+| **Link dentro de frase** (Trans: "Não tem conta? **Criar conta**", "Cadastre um cargo") | `inline-hit` (alvo ≈ 44 vertical, linha inalterada); nunca dois links na mesma frase a < 8 px | igual |
+| **Item de lista clicável** (Membros, Cargos, Equipes, Empresa, Histórico) | linha inteira é o alvo: `min-h-16` (64), padding 16 px, `active:bg-pressed`; chevron 20 px à direita só indica | `min-h-14` (56) permitido; `hover:bg-surface-2` |
+| **Linha com ação própria** (ex.: linha + botão "Remover") | a ação fica num `icon`/`sm` 44 à direita, com 8 px de folga até a área da linha; a linha não pode "engolir" o toque perto do botão | igual |
+| **Abas (`HomeTabs`)** | altura **48** (`h-tabs`), largura igual por aba, sem gap (peça única) | 48, largura pelo texto |
+| **Controle segmentado / `BillingPeriodToggle`** | segmento ≥ 44 de altura (contêiner 52 com `p-1`), largura igual; sem gap extra (peça única) | igual, largura do contêiner limitada |
+| **Chips de filtro** (`SituationChips`, atalhos de período, dias da semana) | altura **44**, padding 14–16 px, **gap 8** (hoje 6 px nos dias da semana e no filtro de situação) | igual |
+| **Chip removível** (selecionados no `MemberPickerModal`) | chip 44 de altura, `X` como `icon` 44 colado à direita dentro do chip; gap 8 entre chips | igual |
+| **BottomNav** | 64 + safe-area; cada destino `flex-1` × 64; ícone 24, rótulo `caption`; `active:bg-pressed` **novo** (hoje sem resposta ao toque) | não existe |
+| **SideNav** | não existe | itens 48 empilhados (gap 4 permitido: linhas de largura total); `hover:bg-surface-2` + `active:bg-pressed` |
+| **TopBar** | 56 de altura; logomarca 44 · `CompanySwitcher` 44 (`flex-1`) · Conta 44; **gap 8** entre os três (hoje 4) | não existe |
+| **`CompanySwitcher`** gatilho | altura 44, `active:bg-pressed` **novo** | igual |
+| **`CompanySwitcher`** lista | cada empresa é uma linha `min-h-14` inteira (rádio 20 px dentro de `label`); ações do rodapé ("Criar empresa", "Entrar com convite") 48 | igual |
+| **Campo de texto / `Select` / `SearchField`** | altura **48**, texto 16 px (evita zoom do iOS); botão interno (olho, limpar) `size-touch` 44 com `active:bg-pressed` | igual |
+| **`TextArea`** | mínima 96 (2 linhas + padding), texto 16 | igual |
+| **Checkbox / radio nativos** | caixa visual 20–24 px **dentro de um `label` de linha inteira** `min-h-12` (48), `gap-3`, texto clicável; nunca o quadradinho sozinho como alvo | `min-h-touch` (44) permitido |
+| **Switch** (`RecordsPunchesSwitch`, dia de trabalho) | trilho 52 × 32 dentro de alvo `size-touch`; quando tiver rótulo, a linha inteira (`label`) é o alvo | igual |
+| **`NumberStepper`** | botões 48 × 48 (já), gap 8 até o número | igual |
+| **Modal (rodapé de ações)** | folha de baixo; botões **48**, empilhados em largura total com a primária **em cima** (`flex-col-reverse`, já é assim), gap 8; **novo:** o rodapé gruda no fim da folha quando o conteúdo rola (item 28 do inventário) | rodapé em linha à direita, gap 12, largura automática |
+| **Modal (fechar)** | `X` `icon` 44 no canto, 8 px das bordas | 12 px das bordas |
+| **Toast** | fechar 44 × 44 (já) + `active:bg-pressed` **novo**; **ação no toast** (quando existir): botão `sm` 44 `tertiary`, à direita do texto, gap 8 até o fechar; **toda ação de toast também tem outro caminho na tela** (o toast some sozinho) | igual |
+| **`UpdatePrompt`** | botões `sm` 44 com gap 8 (já) | igual |
+| **Paginação / "Carregar mais"** (não existe hoje; regra para quando existir) | "Carregar mais" = `secondary md` 48 de largura total no fim da lista; setas de página = `icon` 44 com gap 8 e rótulo "Página 2 de 5" entre elas | botão de largura automática centrado |
+| **`PeriodFilter`** | setas `icon` 44 (ícone 24) com **gap 8** (hoje 4); pílula "Período personalizado" + `X`: dois alvos 44 com **gap 8** dentro do mesmo fundo `primary-soft` | igual |
+| **Botão de ponto (`PunchButton`)** | 184 (sem mudança) | 216 |
+| **Cartão-opção** (`WelcomePage`, `ContractPlanPage`, `PaymentMethodPicker`, `SavedCardOption`) | cartão inteiro é o alvo, ≥ 72 px, `active:bg-pressed` **novo** | `hover:bg-surface-2` |
+
+### 21.5 Ação principal ao alcance do polegar — `FormActionBar`
+
+Peça compartilhada (a mesma barra que o `FormPageLayout` da §20.1 descreve; quando o
+`FormPageLayout` for implementado, ele usa esta peça).
+
+```
+<FormActionBar note?={ReactNode} noteId?={string}>
+  {botões — secundária ANTES da primária no DOM}
+</FormActionBar>
+```
+
+| Faixa | Comportamento |
+|---|---|
+| `< 1024` | `data-action-bar` · `sticky bottom-0 z-(--z-sticky) -mx-4 mt-6 bg-surface shadow-nav px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]` · botões `flex flex-wrap-reverse gap-2`; primária `flex-[1_1_12rem]` 48 de altura; secundária `flex-[1_1_auto]`; uma ação só = largura total. `note` em `caption text-muted` centrada acima dos botões, ligada à primária por `aria-describedby` |
+| `≥ 1024` | em linha, sem fundo/sombra/padding: `lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:justify-end lg:gap-3`, largura automática |
+
+- É o **último filho da coluna de conteúdo** (não `fixed`): nunca cobre o fim do formulário, e em
+  formulário curto fica logo depois do último campo (não é preciso colar no rodapé da tela).
+- **Com BottomNav** (rotas do `AppShell`): a barra fica **acima** da BottomNav, porque o `<main>` já
+  reserva o espaço dela; `sticky bottom` deve então usar
+  `bottom-[calc(var(--pt-tabbar-h)+env(safe-area-inset-bottom))]` e `pb-3` (sem safe-area,
+  que já está na BottomNav). Fora do `AppShell` (cadastro, sem empresa): `bottom-0` + safe-area.
+- **Teclado virtual.** Não mudar o `<meta viewport>` (sem `interactive-widget`). Enquanto o teclado
+  estiver aberto (`window.visualViewport.height < window.innerHeight - 150`, observado no evento
+  `resize` do `visualViewport`; hook novo `useVirtualKeyboardOpen()` sem dependência), a barra fica
+  **escondida** (`hidden` só `< 1024`) e o formulário continua enviável pela tecla do teclado: todo
+  formulário com a barra é um `<form onSubmit>` de verdade, e o último campo de texto tem
+  `enterKeyHint="done"` (ou `"send"`/`"next"` conforme o caso). Ao fechar o teclado a barra volta.
+  Sem `visualViewport` (navegador antigo): a barra fica sempre visível.
+- **Foco.** `scroll-padding-bottom` da base (§21.0) mantém o campo focado visível acima da barra.
+- **Carregando/desabilitado/sem conexão**: estados do `Button` (§0); "Disponível com conexão" vai
+  no `note`.
+
+**Onde usar (lista fechada para esta feature):**
+
+| Tela | Botões na barra (`< 1024`) | `≥ 1024` |
+|---|---|---|
+| `PositionEditorPage` (novo e editar cargo) | "Salvar cargo" (primária, `form="…"`) | continua **no `aside` fixo** como hoje — renderizar um só botão e escolher o lugar com `useIsDesktop()` (não duplicar no DOM) |
+| `NewCompanyPage` e `StepCompany` (via `CompanyForm`) | ação de envio do `CompanyForm` (prop nova `stickyActions`) e, no cadastro, "Voltar" à esquerda | em linha, como hoje |
+| Páginas do `FormPageLayout` (§20, quando implementadas) | as da §20.1 | §20.1 |
+
+**Quando NÃO usar:** telas públicas curtas e centradas (login, esqueci a senha, nova senha,
+convite, conta do cadastro) — o botão já fica ao alcance logo abaixo de 2–3 campos e o teclado
+cobriria a barra; páginas com **mais de um formulário/ação independente** (`AccountPage`,
+`CompanySettingsPage`: cada seção mantém seu botão); modais (têm rodapé próprio, §21.4);
+telas cuja ação principal já é o botão de ponto; listas (ação de criar fica no `PageHeader`).
+
+### 21.6 Inventário de implementação (para o `react-developer`)
+
+Arquivo/componente atual → o que muda. "Pressionado" = adicionar o `active:` da §21.3.
+
+**Tokens e base**
+
+1. `frontend/src/styles/tokens.css` — copiar de `docs/design/tokens.css` as 8 linhas novas do bloco
+   "Toque — feature 010" (§6, depois de `--pt-checkbox`): `--pt-touch-gap`, `--pt-control-h-lg`,
+   `--pt-action-bar-pad`, `--pt-action-bar-h`, `--pt-inline-link-pad`, `--pt-pressed`,
+   `--pt-pressed-on-dark`, `--pt-pressed-scale`. Nada existente muda de valor.
+2. `frontend/src/styles/theme.css` — copiar de `docs/design/tailwind-theme.css`: `--color-pressed`,
+   `--color-pressed-on-dark`, `--spacing-control-lg`, `--spacing-touch-gap`, `--spacing-action-bar`,
+   os `@utility touch-hit` e `inline-hit` e o `@layer base` da feature 010 (tap-highlight,
+   `touch-action: manipulation`, `scroll-padding-bottom` com `[data-action-bar]`).
+
+**Logomarca e landing**
+
+3. **Novo** `components/BrandHomeLink.tsx` (§21.1) + chaves `comum:brandHome.app|site`.
+4. `AppShell.tsx` — símbolo → `BrandHomeLink variant="symbol"`; `header` `gap-1` → `gap-2`.
+5. `SideNav.tsx` — `<Link>` da logo → `BrandHomeLink` (ganha `min-h-touch` e pressionado); itens
+   `NavLink` ganham `active:bg-pressed`.
+6. `BareLayout.tsx` — `<Link className="rounded-control">` → `BrandHomeLink` (alvo 44); `pl-4` → `pl-2.5`.
+7. `PublicLayout.tsx` — logo do celular vira `BrandHomeLink`; selo do painel navy vira
+   `BrandHomeLink tone="onDark"`; `aria-hidden` sai do `aside` e vai para os blocos decorativos.
+8. `pages/signup/SignupLayout.tsx` — barra do celular: símbolo + "Pontua" dentro de um
+   `BrandHomeLink`; selo do painel navy → `BrandHomeLink tone="onDark"`.
+9. `landing/LandingHeader.tsx` — logo → `BrandHomeLink` (com sessão vai a `/app`); com sessão
+   "Entrar" + "Criar conta" → um botão `primary sm` "Abrir o app" + `ArrowRight`; `gap-1` → `gap-2`
+   no contêiner e no `nav`.
+10. `landing/landingLinks.ts` — seletor `useLandingAccess()`; `LANDING_LINK` ganha
+    `active:bg-pressed`. `LandingHero`, `FinalCta`, `LandingFooter` usam o seletor ("Abrir o app"
+    com sessão); `LandingFooter` logo `alt=""` e `nav` `gap-x-1` → `gap-x-2`.
+11. i18n: `landing:nav.openApp`, `landing:hero.openApp`, `landing:final.openApp`,
+    `landing:footer.openApp`; remover `landing:homeLink`.
+
+**Botões**
+
+12. `buttonStyles.ts` `VARIANTS` — pressionado nas variantes sem `active:`: `danger`
+    (`active:brightness-90`), `success` (`active:brightness-90`), `reject` (`active:bg-danger-soft`,
+    hover `hover:bg-danger-soft/60`), `light` (`active:bg-primary-soft`), `outline-dark`
+    (`active:bg-pressed-on-dark`).
+13. `buttonStyles.ts` `SIZES` — `lg: min-h-14` → `min-h-control-lg` (mesmo valor, 56, via token).
+    `sm` continua `min-h-control-sm` (44) e `md` `min-h-control` (48): **já atendem**.
+14. Grupos de `Button size="sm"` lado a lado com `gap-1`/`gap-x-0.5` → `gap-2`:
+    `DayCard.tsx` (rodapé de ações, l. ~293), `InvitationRow.tsx` (l. ~154: `-mx-3 gap-x-0.5` → `-mx-3 gap-x-2`;
+    cartão `gap-1` → `gap-2`).
+15. Grupos de `Button variant="icon"` com `gap-1` → `gap-2`: `ScheduleEditor.tsx` (subir/descer/remover
+    período, l. ~157), `PeriodFilter.tsx` (contêiner l. ~130; pílula "Personalizado" + `X` ganha
+    `gap-2`).
+
+**Links, linhas e opções (pressionado novo; hoje só têm `hover:`)**
+
+16. `CompanySwitcher.tsx` — gatilho (l. ~56) e linhas da lista (l. ~88): `active:bg-pressed`.
+17. `InstallAppButton.tsx` (l. ~81), `MemberPickerModal.tsx` (linhas l. ~261 e chip l. ~343),
+    `PaymentsList.tsx` (l. ~271), `TeamsView.tsx` chips (l. ~118), `CompanyPage.tsx` (l. ~154),
+    `MembersPage.tsx` (l. ~207/254), `PositionsPage.tsx` (l. ~148/304), `TeamsPage.tsx` (l. ~191),
+    `PlanPage.tsx` (l. ~598), `WelcomePage.tsx` (`OPTION_CLASSES`), `ContractPlanPage.tsx` (l. ~175):
+    `active:bg-pressed`.
+18. `Modal.tsx` fechar (l. ~149), `TextField.tsx` olho (l. ~91), `SearchField.tsx` limpar (l. ~54):
+    `active:bg-pressed`. `index.css` toast: regra `[data-close-button]:active { background: var(--pt-pressed) }`.
+19. `PageHeader.tsx` link de volta (l. ~74): `active:bg-primary-soft`.
+20. `BottomNav.tsx` itens (l. ~42): `active:bg-pressed` (hoje sem resposta ao toque).
+21. Links em frase **sem alvo**: `LoginPage.tsx` "Criar conta" (l. ~229), `NoActivePositionsHelp.tsx`
+    (link do Trans, l. ~19) → `inline-hit` (+ `active:`). `InvitePage.tsx` (l. ~282) já tem
+    `min-h-touch`: só pressionado.
+22. Links de bloco com `min-h-touch` sem pressionado (`STEP_LINK` em `PlanChangeModal.tsx`,
+    `MEMBERS_LINK` em `PositionArchiveModals.tsx`, `UpgradeLink.tsx`, `PositionEditorPage.tsx` l. ~645,
+    `ON_DARK_LINK` em `SignupLayout.tsx`) → `active:bg-primary-soft rounded-sm` (sobre navy:
+    `active:bg-pressed-on-dark`).
+
+**Chips e espaçamento**
+
+23. `ScheduleEditor.tsx` dias da semana (l. ~474): `gap-1.5` → `gap-2`; lista de dias (l. ~546)
+    `gap-1.5` → `gap-2`. `TeamsView.tsx` chips de situação já têm `gap-2` (sem mudança de espaço).
+    `MemberPickerModal.tsx` chips selecionados (l. ~330): `gap-1.5` → `gap-2`.
+24. `MemberDetailPage.tsx` chips de equipe (l. ~376, `h-7`): **não tocáveis** (são `li` de leitura) —
+    sem mudança; não transformar em link sem dar 44 de altura.
+
+**Formulários**
+
+25. **Novo** `components/FormActionBar.tsx` (§21.5) + **novo** `hooks/useVirtualKeyboardOpen.ts`.
+26. `PositionEditorPage.tsx` — no celular "Salvar cargo" sai do `aside` e vai para a
+    `FormActionBar` (um só botão, lugar por `useIsDesktop()`); último campo de texto com `enterKeyHint`.
+27. `CompanyForm.tsx` — prop `stickyActions` (usada por `NewCompanyPage` e `StepCompany`): botão
+    de envio dentro da `FormActionBar` no celular.
+28. `Modal.tsx` `ModalFooter` — empilhamento já está certo (`flex-col-reverse gap-2`, largura total).
+    Acrescentar só no celular: `max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:px-4 max-lg:pt-3
+    max-lg:-mb-[max(1rem,env(safe-area-inset-bottom))] max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]
+    max-lg:bg-surface max-lg:border-t max-lg:border-separator` — a folha (`Content`) é o contêiner de
+    rolagem, então "Confirmar/Cancelar" ficam sempre visíveis no fim da folha.
+
+**Testes** (Vitest + vitest-axe): logomarca com/sem sessão (destino e nome), landing com sessão
+("Abrir o app", sem "Entrar"), `FormActionBar` escondida com teclado aberto (mock de
+`visualViewport`), axe sem violação nos layouts alterados (o `aside` do `PublicLayout` sem link em
+`aria-hidden`).

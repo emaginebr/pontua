@@ -151,7 +151,7 @@ const CompanyPage = () => {
             <ul className="divide-y divide-separator overflow-hidden rounded-card border border-separator bg-surface shadow-sm">
               {shortcuts.map(({ key, to, icon: Icon }) => (
                 <li key={key}>
-                  <Link to={to} className="flex min-h-16 items-center gap-3 px-4 py-2.5 text-text hover:bg-surface-2">
+                  <Link to={to} className="flex min-h-16 items-center gap-3 px-4 py-2.5 text-text hover:bg-surface-2 active:bg-pressed">
                     <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary-soft text-primary">
                       <Icon aria-hidden="true" className="size-5" />
                     </span>
