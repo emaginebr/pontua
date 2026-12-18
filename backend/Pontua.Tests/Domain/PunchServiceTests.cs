@@ -32,6 +32,7 @@ public class PunchServiceTests
     private const long OTHER_MEMBER = 16;
     private const long POSITION = 40;
 
+    private readonly Pontua.Tests.Domain.Support.JustificationStore _justifications = new();
     private readonly Mock<IPunchRepository<Punch, PunchStatusChange>> _punches = new();
     private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
@@ -139,7 +140,8 @@ public class PunchServiceTests
             new OfflinePunchBatchInfoValidator(),
             new ManualPunchInsertInfoValidator(),
             _subscriptions.Object,
-            NullLogger<PunchService>.Instance);
+            NullLogger<PunchService>.Instance,
+            _justifications);
     }
 
     private static void SetPunchId(Punch punch, long id) =>
@@ -628,7 +630,7 @@ public class PunchServiceTests
         AddPunch(WEDNESDAY, 17, 30);
         AddPunch(new DateOnly(2026, 11, 26), 8, 0, PunchKind.Offline, PunchStatus.Pending, Guid.NewGuid());
         var summaryService = new SummaryService(_punches.Object, _members.Object, _schedules.Object, _companies.Object,
-            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object));
+            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object), _justifications);
 
         var summary = await summaryService.GetMySummaryAsync(COMPANY, OWNER_USER,
             new DateRangeQuery { Start = "2026-11-23", End = "2026-11-29" });
@@ -648,7 +650,7 @@ public class PunchServiceTests
 
     private SummaryService CreateSummaryService() =>
         new(_punches.Object, _members.Object, _schedules.Object, _companies.Object,
-            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object));
+            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object), _justifications);
 
     [Fact]
     public async Task SummaryService_ShouldUseWeeklyLoad_WhenWholeWeekIsPastAndMemberWasActiveEveryDay()

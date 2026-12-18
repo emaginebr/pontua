@@ -24,7 +24,16 @@ public static class DayEvaluator
     /// <param name="countsExpected">
     /// <c>false</c> para dias posteriores a hoje ou em que o membro não estava ativo: previsto 0 e nunca <c>missing</c>.
     /// </param>
-    public static DayEvaluation Evaluate(DateOnly date, ResolvedSchedule? schedule, IEnumerable<Punch> punches, bool countsExpected = true)
+    /// <param name="justification">
+    /// Justificativa ativa do membro no dia (012, R-01), ou nula. Aprovada: previsto 0, sem <c>missing</c>/<c>incomplete</c>,
+    /// horas trabalhadas intactas. Aguardando: <c>hasPending</c>. Recusadas/canceladas são ignoradas.
+    /// </param>
+    public static DayEvaluation Evaluate(
+        DateOnly date,
+        ResolvedSchedule? schedule,
+        IEnumerable<Punch> punches,
+        bool countsExpected = true,
+        DayJustification? justification = null)
     {
         var ordered = punches
             .OrderBy(p => p.PunchedAt)
@@ -74,6 +83,11 @@ public static class DayEvaluator
         var recordsPunches = schedule?.RecordsPunches ?? true;
         var isWorkDay = recordsPunches && (schedule?.IsWorkDay ?? false);
 
+        // Justificativa (012, R-01): só a ativa do próprio dia; aprovada abona o dia inteiro.
+        var active = justification is { IsActive: true } && justification.WorkDate == date ? justification : null;
+        var justified = active is { Status: JustificationStatus.Approved };
+        var expected = countsExpected && recordsPunches ? WorkHoursCalculator.ExpectedMinutes(schedule) : 0;
+
         return new DayEvaluation
         {
             Date = date,
@@ -81,11 +95,13 @@ public static class DayEvaluator
             IsWorkDay = isWorkDay,
             RecordsPunches = recordsPunches,
             CountsExpected = countsExpected,
-            ExpectedMinutes = countsExpected && recordsPunches ? WorkHoursCalculator.ExpectedMinutes(schedule) : 0,
+            ExpectedMinutes = justified ? 0 : expected,
+            JustifiedMinutes = justified ? expected : 0,
             WorkedMinutes = worked,
-            Incomplete = incomplete,
-            Missing = isWorkDay && countsExpected && effective.Count == 0,
-            HasPending = ordered.Any(p => p.Status == PunchStatus.Pending),
+            Incomplete = incomplete && !justified,
+            Missing = isWorkDay && countsExpected && effective.Count == 0 && !justified,
+            HasPending = ordered.Any(p => p.Status == PunchStatus.Pending) || active is { Status: JustificationStatus.Pending },
+            Justification = active,
             Punches = evaluated,
             Periods = slots
         };

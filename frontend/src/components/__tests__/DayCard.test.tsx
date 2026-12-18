@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { DayCard, DaysOffCard } from "../DayCard";
-import { TIME_ZONE, TODAY, YESTERDAY, dayRecord, punch } from "../../test/fixtures";
+import { TIME_ZONE, TODAY, YESTERDAY, dayJustification, dayRecord, punch } from "../../test/fixtures";
 import type { DayRecord, PunchInfo } from "../../types/punch";
+import { addDays } from "../../utils/dateTime";
 import { buildDayRows, daysOffLabel, groupDays, isMissingDay } from "../../utils/dayRows";
 
 /** Dia da revisão T070 (B-02): Entrada 19:03 válida, correção pendente 08:01 e inclusão pendente 13:02. */
@@ -236,5 +237,209 @@ describe("DayCard — etiquetas a partir de day.issue (feature 011, R-06)", () =
   it("sem o campo (cache antigo) → cálculo local de antes", () => {
     renderCard(dayRecord());
     expect(screen.getByText("Sem marcação")).toBeInTheDocument();
+  });
+});
+
+describe("DayCard — justificativa do dia (feature 012, components.md §22.3)", () => {
+  const VIEWER = 12;
+
+  /** Textos das etiquetas do cabeçalho, na ordem */
+  const headerTags = (card: HTMLElement): string[] => {
+    const header = within(card).getAllByRole("button")[0] ?? card;
+    return Array.from(header.querySelectorAll("span.rounded-sm")).map((tag) => tag.textContent ?? "");
+  };
+
+  it("pedido aguardando: tipo + 'Aguardando aprovação' antes de 'Sem marcação', bloco e 'Cancelar pedido', sem violações", async () => {
+    const onCancel = vi.fn();
+    const pending = dayJustification({ note: "Consulta às 10h" });
+    const { container } = render(
+      <DayCard
+        day={dayRecord({ issue: "pending", justification: pending })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onInclude={vi.fn()}
+        onJustify={vi.fn()}
+        onCancelJustification={onCancel}
+        viewerMemberId={VIEWER}
+      />,
+    );
+
+    const card = screen.getByRole("article");
+    expect(headerTags(card)).toEqual(["Justificativa médica", "Aguardando aprovação", "Sem marcação"]);
+    const block = within(card).getByRole("region", { name: /^Justificativa · / });
+    expect(within(block).getByText(/Pedida por você em/)).toBeInTheDocument();
+    expect(within(block).getByText(/Consulta às 10h/)).toBeInTheDocument();
+    expect(within(block).getByText(/Aguardando a análise do responsável/)).toBeInTheDocument();
+
+    // Com justificativa ativa não há "Justificar"; o autor pode cancelar o pedido
+    expect(within(card).queryByRole("button", { name: /^Justificar o dia/ })).not.toBeInTheDocument();
+    const cancel = within(card).getByRole("button", { name: /Cancelar o pedido de justificativa de/ });
+    cancel.click();
+    expect(onCancel).toHaveBeenCalledWith(pending);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("aprovada: tipo + 'Aprovada', sem etiquetas de pendência, decisão de outra pessoa no bloco", async () => {
+    const approved = dayJustification({
+      type: "dayOff",
+      status: "approved",
+      reviewedBy: { memberId: 3, name: "Carlos Mendes" },
+      reviewedAt: "2026-12-16T11:15:00Z",
+    });
+    const { container } = render(
+      <DayCard
+        day={dayRecord({ issue: null, expectedMinutes: 0, balanceMinutes: 0, justification: approved })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        viewerMemberId={VIEWER}
+        defaultExpanded
+      />,
+    );
+
+    const card = screen.getByRole("article");
+    expect(headerTags(card)).toEqual(["Dispensa", "Aprovada"]);
+    expect(within(card).getByText(/Aprovada por Carlos Mendes em/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("recusada: tipo apagado + 'Recusado', 'Sem marcação' de volta e 'Justificar' disponível de novo", async () => {
+    const onJustify = vi.fn();
+    const rejected = dayJustification({
+      status: "rejected",
+      reviewedBy: { memberId: 3, name: "Carlos Mendes" },
+      reviewedAt: "2026-12-16T11:15:00Z",
+      reviewNote: "Sem atestado",
+    });
+    const { container } = render(
+      <DayCard
+        day={dayRecord({ issue: "missing", justification: rejected })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onJustify={onJustify}
+        viewerMemberId={VIEWER}
+      />,
+    );
+
+    const card = screen.getByRole("article");
+    expect(headerTags(card)).toEqual(["Justificativa médica", "Recusado", "Sem marcação"]);
+    expect(within(card).getByText(/Recusado por Carlos Mendes em .* · Motivo: “Sem atestado”/)).toBeInTheDocument();
+    within(card).getByRole("button", { name: /^Justificar o dia/ }).click();
+    expect(onJustify).toHaveBeenCalledWith(YESTERDAY);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("'Justificar' só em dia de trabalho até hoje (folga, cargo sem ponto e futuro ficam sem)", () => {
+    const onJustify = vi.fn();
+    const justifyButton = () => screen.queryByRole("button", { name: /^Justificar o dia/ });
+
+    const { rerender } = render(
+      <DayCard day={dayRecord({ issue: "missing" })} today={TODAY} timeZone={TIME_ZONE} onJustify={onJustify} />,
+    );
+    expect(justifyButton()).toBeInTheDocument();
+
+    rerender(
+      <DayCard
+        day={dayRecord({ isWorkDay: false, issue: null, punches: [punch({ workDate: YESTERDAY })] })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onJustify={onJustify}
+        defaultExpanded
+      />,
+    );
+    expect(justifyButton()).not.toBeInTheDocument();
+
+    rerender(
+      <DayCard
+        day={dayRecord({ recordsPunches: false, issue: null })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onJustify={onJustify}
+        defaultExpanded
+      />,
+    );
+    expect(justifyButton()).not.toBeInTheDocument();
+
+    const tomorrow = addDays(TODAY, 1);
+    rerender(
+      <DayCard
+        day={dayRecord({ date: tomorrow, issue: null })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onJustify={onJustify}
+        defaultExpanded
+      />,
+    );
+    expect(justifyButton()).not.toBeInTheDocument();
+
+    // O responsável pode registrar dia futuro (spec US1 cenário 4)
+    rerender(
+      <DayCard
+        day={dayRecord({ date: tomorrow, issue: null })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onJustify={onJustify}
+        justifyFuture
+        defaultExpanded
+      />,
+    );
+    expect(justifyButton()).toBeInTheDocument();
+  });
+
+  it("responsável: 'Remover justificativa' em aprovada; pedido de outra pessoa não mostra 'Cancelar pedido'", () => {
+    const onRemove = vi.fn();
+    const onCancel = vi.fn();
+    const approved = dayJustification({ status: "approved", createdBy: { memberId: 3, name: "Carlos Mendes" } });
+    render(
+      <DayCard
+        day={dayRecord({ issue: null, justification: approved })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onCancelJustification={onCancel}
+        onRemoveJustification={onRemove}
+        viewerMemberId={3}
+        defaultExpanded
+      />,
+    );
+
+    expect(screen.getByText(/Registrada por você em/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cancelar o pedido/ })).not.toBeInTheDocument();
+    screen.getByRole("button", { name: /Remover a justificativa de/ }).click();
+    expect(onRemove).toHaveBeenCalledWith(approved);
+  });
+
+  it("ações ficam desabilitadas sem rede (actionsDisabled)", () => {
+    render(
+      <DayCard
+        day={dayRecord({ issue: "pending", justification: dayJustification() })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onCancelJustification={vi.fn()}
+        viewerMemberId={VIEWER}
+        actionsDisabled
+      />,
+    );
+    expect(screen.getByRole("button", { name: /Cancelar o pedido de justificativa de/ })).toBeDisabled();
+
+    render(
+      <DayCard
+        day={dayRecord({ date: addDays(TODAY, -3), issue: "missing" })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        onJustify={vi.fn()}
+        actionsDisabled
+      />,
+    );
+    expect(screen.getByRole("button", { name: /^Justificar o dia/ })).toBeDisabled();
+  });
+
+  it("pedido aguardando abre o cartão no celular", () => {
+    render(
+      <DayCard
+        day={dayRecord({ issue: "pending", punches: [punch({ workDate: YESTERDAY })], justification: dayJustification() })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+      />,
+    );
+    expect(screen.getByRole("button", { expanded: true })).toBeInTheDocument();
   });
 });

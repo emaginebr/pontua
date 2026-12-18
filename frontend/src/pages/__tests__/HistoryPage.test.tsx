@@ -4,12 +4,13 @@ import HistoryPage from "../HistoryPage";
 import { QUERY, paths } from "../../routes/paths";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
-import { TODAY, YESTERDAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
+import { TODAY, YESTERDAY, dayJustification, dayRecord, hoursSummary, punch } from "../../test/fixtures";
 import {
   axeInAct,
   companyInfo,
   companySummary,
   memberInfo,
+  myAccessInfo,
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
@@ -268,5 +269,95 @@ describe("HistoryPage", () => {
         true,
       ),
     );
+  });
+});
+
+describe("HistoryPage — justificativa (feature 012)", () => {
+  /** Colaborador comum (não é o dono): pede justificativa, que aguarda aprovação */
+  const memberRoutes: MockRoute[] = [
+    { method: "GET", url: "/api/companies", response: jsonResponse([companySummary({ isOwner: false, memberId: 12 })]) },
+    {
+      method: "GET",
+      url: "/api/companies/3",
+      response: jsonResponse(
+        companyInfo({ manualRetroDays: 30, myAccess: myAccessInfo({ memberId: 12, isOwner: false, managedTeams: [] }) }),
+      ),
+    },
+  ];
+
+  it("colaborador pede justificativa: modo 'request', POST me, toast, recarga do período e do aviso de pendências", async () => {
+    let requested = false;
+    const created = dayJustification({ date: missingDay.date, type: "medical", status: "pending" });
+    const { api, view, user } = await setup({
+      routes: [
+        ...memberRoutes,
+        {
+          method: "POST",
+          url: "/api/companies/3/justifications/me",
+          response: () => {
+            requested = true;
+            return jsonResponse(created, { status: 201 });
+          },
+        },
+      ],
+      days: () => [requested ? { ...missingDay, issue: "pending", justification: created } : missingDay, yesterday()],
+    });
+
+    const justify = screen.getByRole("button", { name: `Justificar o dia ${formatYmdShort(missingDay.date)}` });
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+    const before = api.requestsTo("/api/companies/3/punches/me", "GET").length;
+
+    await user.click(justify);
+    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
+    expect(within(dialog).getByRole("button", { name: "Enviar pedido" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: /Justificativa médica/ }));
+    await user.type(within(dialog).getByLabelText(/Observação/), "Consulta às 10h");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar pedido" }));
+
+    expect(await screen.findByText("Pedido enviado")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/justifications/me", "POST")[0]?.body).toEqual({
+      date: missingDay.date,
+      type: "medical",
+      note: "Consulta às 10h",
+    });
+    // Período e aviso de pendências da 011 (`PunchContext.loadPendingDays`) recarregados
+    await waitFor(() => expect(api.requestsTo("/api/companies/3/punches/me", "GET").length).toBeGreaterThanOrEqual(before + 2));
+    const day = await screen.findByRole("article", { name: formatYmdShort(missingDay.date) });
+    // Cabeçalho + bloco da justificativa (a situação se repete no bloco, components.md §22.3b)
+    expect(await within(day).findAllByText("Aguardando aprovação")).toHaveLength(2);
+    expect(within(day).getByRole("button", { name: /Cancelar o pedido de justificativa de/ })).toBeInTheDocument();
+    expect(within(day).queryByRole("button", { name: /^Justificar o dia/ })).not.toBeInTheDocument();
+  });
+
+  it("cancelar o próprio pedido pede confirmação e chama DELETE", async () => {
+    const pending = dayJustification({ date: missingDay.date });
+    const { api, user } = await setup({
+      routes: [
+        ...memberRoutes,
+        {
+          method: "DELETE",
+          url: "/api/companies/3/justifications/42",
+          response: jsonResponse({ ...pending, status: "cancelled" }),
+        },
+      ],
+      days: () => [{ ...missingDay, issue: "pending", justification: pending }, yesterday()],
+    });
+
+    const day = screen.getByRole("article", { name: formatYmdShort(missingDay.date) });
+    expect(within(day).queryByRole("button", { name: /Remover a justificativa/ })).not.toBeInTheDocument();
+    await user.click(within(day).getByRole("button", { name: /Cancelar o pedido de justificativa de/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancelar o pedido?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar pedido" }));
+
+    expect(await screen.findByText("Pedido cancelado")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/justifications/42", "DELETE")).toHaveLength(1);
+  });
+
+  it("dono justifica o próprio dia direto (R-04)", async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole("button", { name: `Justificar o dia ${formatYmdShort(missingDay.date)}` }));
+    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
+    expect(within(dialog).getByText(/Como você é o responsável/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Justificar dia" })).toBeInTheDocument();
   });
 });

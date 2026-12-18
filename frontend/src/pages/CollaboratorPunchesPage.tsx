@@ -31,9 +31,11 @@ import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
 import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
+import { LazyJustifyDayModal, LazyRemoveJustificationModal } from "../components/lazyModals";
+import type { DayJustification } from "../types/justification";
 import type { MemberInfo } from "../types/member";
 import type { DayRecord, PunchDayFilter, PunchInfo } from "../types/punch";
-import { DEFAULT_TIME_ZONE, formatYmdNumeric, formatYmdShort, todayInZone } from "../utils/dateTime";
+import { DEFAULT_TIME_ZONE, formatYmdNumeric, formatYmdShort, toYmdInZone, todayInZone } from "../utils/dateTime";
 import { groupDays } from "../utils/dayRows";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
 
@@ -128,6 +130,12 @@ const CollaboratorPunchesPage = () => {
   const [memberError, setMemberError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  // Feature 012: justificar (registro direto) e remover a justificativa de um dia
+  const [justifyDate, setJustifyDate] = useState<string | null>(null);
+  const [justifyOpen, setJustifyOpen] = useState(false);
+  const [justifyKey, setJustifyKey] = useState(0);
+  const [removeTarget, setRemoveTarget] = useState<DayJustification | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   const member: MemberInfo | null = selected?.memberId === memberId ? selected : null;
 
@@ -283,6 +291,36 @@ const CollaboratorPunchesPage = () => {
     } finally {
       void refreshCount();
     }
+  };
+
+  // --- Justificativa (feature 012, components.md §22.1/§22.4) ----------------------------------
+
+  const joinedYmd = toYmdInZone(member.joinedAt, timeZone);
+  // Mesma permissão da análise: gerente não justifica o próprio dia; o responsável pode
+  const canJustify = canReview && !companyBlocked;
+
+  const openJustify = (date: string) => {
+    setJustifyDate(date);
+    setJustifyKey((key) => key + 1);
+    setJustifyOpen(true);
+  };
+
+  /** Período, selo de pendências do colaborador e contador de Aprovações refletem o servidor */
+  const refreshAfterJustification = () => {
+    void reloadDays();
+    void loadCollaborators(isUnassigned ? null : teamId);
+    void refreshCount();
+  };
+
+  const openRemove = (justification: DayJustification) => {
+    setRemoveTarget(justification);
+    setRemoveOpen(true);
+  };
+
+  /** Depois de remover (o período já recarrega no contexto): selo do colaborador e contador */
+  const refreshAfterRemove = () => {
+    void loadCollaborators(isUnassigned ? null : teamId);
+    void refreshCount();
   };
 
   const renderReview = (punch: PunchInfo, name: string) => {
@@ -464,7 +502,18 @@ const CollaboratorPunchesPage = () => {
                   </li>
                 ) : (
                   <li key={item.day.date}>
-                    <DayCard day={item.day} today={today} timeZone={timeZone} renderReview={renderReview} />
+                    <DayCard
+                      day={item.day}
+                      today={today}
+                      timeZone={timeZone}
+                      renderReview={renderReview}
+                      actionsDisabled={offline}
+                      onJustify={canJustify && item.day.date >= joinedYmd ? openJustify : undefined}
+                      justifyFuture
+                      onRemoveJustification={canJustify ? openRemove : undefined}
+                      viewerMemberId={activeCompany?.myAccess.memberId}
+                      approvalsHref={paths.approvals()}
+                    />
                   </li>
                 ),
               )}
@@ -509,6 +558,33 @@ const CollaboratorPunchesPage = () => {
           onChange={(event) => setRejectNote(event.target.value)}
         />
       </ConfirmModal>
+
+      {justifyDate && (
+        <LazyJustifyDayModal
+          key={justifyKey}
+          open={justifyOpen}
+          onOpenChange={setJustifyOpen}
+          date={justifyDate}
+          mode="direct"
+          memberName={member.name}
+          submit={(input) => history.justify(memberId, { date: justifyDate, ...input })}
+          onDone={refreshAfterJustification}
+          onConflict={refreshAfterJustification}
+        />
+      )}
+
+      {removeTarget && (
+        <LazyRemoveJustificationModal
+          open={removeOpen}
+          onOpenChange={setRemoveOpen}
+          justification={removeTarget}
+          action="remove"
+          memberName={member.name}
+          remove={history.removeJustification}
+          onSettled={refreshAfterRemove}
+          handleError={handleBlockedError}
+        />
+      )}
     </>
   );
 };

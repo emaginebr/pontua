@@ -60,6 +60,7 @@ public class ApprovalServiceTests
     private readonly CompanyClock _companyClock;
     private long _lastNsr;
 
+    private readonly JustificationStore _justifications = new();
     private readonly ApprovalService _sut;
 
     public ApprovalServiceTests()
@@ -149,7 +150,8 @@ public class ApprovalServiceTests
             _companyClock,
             _clock.Object,
             new ReviewInsertInfoValidator(),
-            NullLogger<ApprovalService>.Instance);
+            NullLogger<ApprovalService>.Instance,
+            _justifications);
     }
 
     private void AddMember(long memberId, long userId, string name, long positionId, Dictionary<long, Position> positions)
@@ -717,5 +719,54 @@ public class ApprovalServiceTests
         var act = () => _sut.ApproveAsync(COMPANY, ANA_USER, 999_999, null);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // ---------- Justificativa de dia (012) ----------
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldListPendingJustification_WhenDayHasNoPendingPunch()
+    {
+        Scenario();
+        var request = _justifications.Add(DayJustification.Create(
+            COMPANY, PEDRO, MON, JustificationType.Medical, "Consulta", PEDRO, approved: false, NOW));
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        var pedro = panel.Single(d => d.Date == MON).Members.Single(m => m.MemberId == PEDRO);
+        pedro.Situation.Should().Be("pending", "o pedido aguardando vira pendência mesmo sem marcações");
+        pedro.Punches.Should().BeEmpty();
+        pedro.Justification.Should().NotBeNull();
+        pedro.Justification!.JustificationId.Should().Be(request.DayJustificationId);
+        pedro.Justification.Status.Should().Be("pending");
+        pedro.Justification.Type.Should().Be("medical");
+        pedro.Justification.Note.Should().Be("Consulta");
+        pedro.Justification.CreatedBy.Name.Should().Be("Pedro Alves");
+        (await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, type: "pending")))
+            .SelectMany(d => d.Members).Should().Contain(m => m.MemberId == PEDRO);
+        (await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED, type: "missing")))
+            .Where(d => d.Date == MON).SelectMany(d => d.Members).Should().NotContain(m => m.MemberId == PEDRO);
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldDropDay_WhenJustificationIsApproved()
+    {
+        Scenario();
+        _justifications.Add(DayJustification.Create(COMPANY, PEDRO, MON, JustificationType.DayOff, null, ANA, approved: true, NOW));
+
+        var panel = await _sut.GetPanelAsync(COMPANY, ANA_USER, Range(MON, WED));
+
+        Flatten(panel).Should().NotContain((MON, "Pedro Alves", "missing"));
+        Flatten(panel).Should().Contain((TUE, "Pedro Alves", "missing"));
+        _justifications.ListActiveCalls.Should().Be(1, "carregadas em lote");
+    }
+
+    [Fact]
+    public async Task GetPanelAsync_ShouldNotShowPendingJustification_ToManagerOfAnotherTeam()
+    {
+        _justifications.Add(DayJustification.Create(COMPANY, PEDRO, MON, JustificationType.Medical, null, PEDRO, approved: false, NOW));
+
+        var panel = await _sut.GetPanelAsync(COMPANY, JOAO_USER, Range(MON, WED));
+
+        panel.SelectMany(d => d.Members).Should().NotContain(m => m.MemberId == PEDRO);
     }
 }

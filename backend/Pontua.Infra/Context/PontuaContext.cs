@@ -38,6 +38,11 @@ public class PontuaContext : DbContext
     public const string INVITATIONS_TOKEN_INDEX = "ix_invitations_token";
     public const string PUNCHES_COMPANY_NSR_INDEX = "ix_punches_company_nsr";
     public const string PUNCHES_MEMBER_CLIENT_INDEX = "ix_punches_member_client";
+    /// <summary>
+    /// Índice único parcial <c>(member_id, work_date) WHERE status IN (1, 2)</c>: no máximo uma justificativa aguardando
+    /// ou aprovada por membro e dia (012, FR-007).
+    /// </summary>
+    public const string DAY_JUSTIFICATIONS_MEMBER_ACTIVE_INDEX = "ix_day_justifications_member_active";
     public const string INVITATIONS_MAX_USES_CHECK = "invitations_max_uses_ck";
     public const string COMPANY_SUBSCRIPTIONS_COMPANY_INDEX = "ix_company_subscriptions_company_id";
 
@@ -81,6 +86,7 @@ public class PontuaContext : DbContext
     public DbSet<SchedulePeriod> SchedulePeriods => Set<SchedulePeriod>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Punch> Punches => Set<Punch>();
+    public DbSet<DayJustification> DayJustifications => Set<DayJustification>();
     public DbSet<PunchStatusChange> PunchStatusChanges => Set<PunchStatusChange>();
     public DbSet<CompanySubscription> CompanySubscriptions => Set<CompanySubscription>();
     public DbSet<PlanChange> PlanChanges => Set<PlanChange>();
@@ -116,6 +122,7 @@ public class PontuaContext : DbContext
         ConfigureTeams(modelBuilder);
         ConfigureInvitations(modelBuilder);
         ConfigurePunches(modelBuilder);
+        ConfigureDayJustifications(modelBuilder);
         ConfigurePunchStatusChanges(modelBuilder);
         ConfigureSubscriptions(modelBuilder);
         ConfigurePayments(modelBuilder);
@@ -468,6 +475,47 @@ public class PontuaContext : DbContext
             entity.HasIndex(e => e.PositionId).HasDatabaseName("ix_invitations_position_id");
             entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("ix_invitations_created_by_user_id");
             entity.HasIndex(e => e.TeamId).HasFilter("team_id IS NOT NULL").HasDatabaseName("ix_invitations_team_id");
+        });
+    }
+
+    /// <summary>
+    /// Justificativas de dia (012, data-model.md). Tipo e status como <c>integer</c> (como os demais enums); o status é
+    /// token de concorrência (transições condicionadas ao status lido).
+    /// </summary>
+    private static void ConfigureDayJustifications(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<DayJustification>(entity =>
+        {
+            entity.ToTable("day_justifications");
+            entity.HasKey(e => e.DayJustificationId).HasName("day_justifications_pkey");
+            entity.Property(e => e.DayJustificationId).HasColumnName("day_justification_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.WorkDate).HasColumnName("work_date").HasColumnType("date");
+            entity.Property(e => e.Type).HasColumnName("type").HasConversion<int>();
+            entity.Property(e => e.Note).HasColumnName("note").HasMaxLength(DayJustification.NOTE_MAX_LENGTH);
+            entity.Property(e => e.Status).HasColumnName("status").HasConversion<int>().IsConcurrencyToken();
+            entity.Property(e => e.CreatedByMemberId).HasColumnName("created_by_member_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.ReviewedByMemberId).HasColumnName("reviewed_by_member_id");
+            entity.Property(e => e.ReviewedAt).HasColumnName("reviewed_at");
+            entity.Property(e => e.ReviewNote).HasColumnName("review_note").HasMaxLength(DayJustification.NOTE_MAX_LENGTH);
+            entity.Ignore(e => e.IsActive);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_day_justification").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.MemberId)
+                .HasConstraintName("fk_member_day_justification").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.CreatedByMemberId)
+                .HasConstraintName("fk_member_day_justification_created").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.ReviewedByMemberId)
+                .HasConstraintName("fk_member_day_justification_reviewed").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.MemberId, e.WorkDate }).IsUnique()
+                .HasFilter("status IN (1, 2)").HasDatabaseName(DAY_JUSTIFICATIONS_MEMBER_ACTIVE_INDEX);
+            entity.HasIndex(e => new { e.CompanyId, e.WorkDate }).HasDatabaseName("ix_day_justifications_company_work_date");
+            entity.HasIndex(e => e.CreatedByMemberId).HasDatabaseName("ix_day_justifications_created_by_member_id");
+            entity.HasIndex(e => e.ReviewedByMemberId).HasDatabaseName("ix_day_justifications_reviewed_by_member_id");
         });
     }
 

@@ -8,6 +8,8 @@ import { approvalService } from "../Services/approvalService";
 import { punchService } from "../Services/punchService";
 import type { ApprovalFilter } from "../Services/approvalService";
 import type { PendingPanelDay } from "../types/approval";
+import type { DayJustification } from "../types/justification";
+import { loadJustificationService } from "../Services/loadJustificationService";
 import type { PunchInfo, PunchStatus } from "../types/punch";
 import { DEFAULT_TIME_ZONE, addDays, todayInZone } from "../utils/dateTime";
 
@@ -44,18 +46,31 @@ export interface ApprovalContextType {
   reject: (punchId: number, note?: string | null) => Promise<PunchInfo>;
   /** Atualiza o contador da navegação */
   refreshCount: () => Promise<void>;
+  /** Pedidos de justificativa com decisão em andamento (feature 012) */
+  reviewingJustifications: number[];
+  /**
+   * Aprova ou recusa um pedido de justificativa (feature 012). Sem atualização otimista: ao terminar
+   * (sucesso ou 409), recarrega o painel e o contador.
+   */
+  reviewJustification: (decision: ReviewDecision, justificationId: number, note?: string | null) => Promise<DayJustification>;
   clearError: () => void;
 }
 
 const ApprovalContext = createContext<ApprovalContextType | undefined>(undefined);
 
-/** Soma as marcações pendentes de um painel. */
+/**
+ * Soma as pendências de um painel: marcações pendentes e, desde a 012, 1 por pedido de justificativa
+ * aguardando aprovação (components.md §22.5).
+ */
 export const countPending = (days: PendingPanelDay[]): number =>
   days.reduce(
     (total, day) =>
       total +
       day.members.reduce(
-        (sum, member) => sum + member.punches.filter((punch) => punch.status === "pending").length,
+        (sum, member) =>
+          sum +
+          member.punches.filter((punch) => punch.status === "pending").length +
+          (member.justification?.status === "pending" ? 1 : 0),
         0,
       ),
     0,
@@ -124,6 +139,7 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<number[]>([]);
   const [reviewedCount, setReviewedCount] = useState(0);
+  const [reviewingJustifications, setReviewingJustifications] = useState<number[]>([]);
   const [trackedCompany, setTrackedCompany] = useState<number | null>(companyId);
   const requestId = useRef(0);
   const countRequestId = useRef(0);
@@ -144,6 +160,7 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
     setFetchedAt(null);
     setReviewing([]);
     setReviewedCount(0);
+    setReviewingJustifications([]);
   }
 
   const handleError = useCallback((err: unknown): never => {
@@ -286,6 +303,28 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
     [review],
   );
 
+  const reviewJustification = useCallback(
+    async (decision: ReviewDecision, justificationId: number, note?: string | null): Promise<DayJustification> => {
+      if (companyId === null) throw new Error(i18n.t("erros:semEmpresa"));
+      const body = { note: note?.trim() ? note.trim() : null };
+      setReviewingJustifications((previous) => [...previous, justificationId]);
+      try {
+        // Serviço e textos dos toasts (`justificativa.toast`) carregados sob demanda, fora do precache
+        const justificationService = await loadJustificationService();
+        // `reviewedCount` fica como está: ele desconta marcações (`pendingPunches`) da lista de equipes
+        return decision === "approve"
+          ? await justificationService.approve(companyId, justificationId, body)
+          : await justificationService.reject(companyId, justificationId, body);
+      } finally {
+        setReviewingJustifications((previous) => previous.filter((id) => id !== justificationId));
+        // Sucesso ou 409 (outra pessoa decidiu): painel e contador refletem o servidor
+        void reload();
+        void refreshCount();
+      }
+    },
+    [companyId, reload, refreshCount],
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<ApprovalContextType>(
@@ -303,6 +342,8 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
       approve,
       reject,
       refreshCount,
+      reviewingJustifications,
+      reviewJustification,
       clearError,
     }),
     [
@@ -320,6 +361,8 @@ export const ApprovalProvider = ({ children }: { children: ReactNode }) => {
       approve,
       reject,
       refreshCount,
+      reviewingJustifications,
+      reviewJustification,
       clearError,
     ],
   );

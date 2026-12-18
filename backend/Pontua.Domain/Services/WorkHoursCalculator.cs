@@ -42,7 +42,8 @@ public static class WorkHoursCalculator
     /// Semanas de segunda a domingo que cruzam o filtro [<paramref name="start"/>, <paramref name="end"/>].
     /// Semana inteira no filtro, toda no passado/hoje e com o membro ativo todos os dias (todos os dias com
     /// <see cref="DayEvaluation.CountsExpected"/>) → previsto = carga semanal da jornada vigente no primeiro dia útil
-    /// da semana; caso contrário → soma das cargas diárias dos dias que contam (R-09, atualização).
+    /// da semana, menos as cargas diárias abonadas por justificativa aprovada (012); caso contrário → soma das cargas
+    /// diárias dos dias que contam (R-09, atualização).
     /// </summary>
     /// <param name="days">Avaliações dos dias do filtro (dias fora do filtro são ignorados).</param>
     public static IReadOnlyList<WeekSummary> SummarizeWeeks(IEnumerable<DayEvaluation> days, DateOnly start, DateOnly end)
@@ -77,7 +78,8 @@ public static class WorkHoursCalculator
             else
             {
                 var firstWorkDay = weekDays.OrderBy(d => d.Date).FirstOrDefault(d => d.IsWorkDay);
-                expected = firstWorkDay?.Schedule?.WeeklyMinutes ?? 0;
+                // Dias abonados por justificativa aprovada (012) descontam a sua carga diária da semanal.
+                expected = Math.Max(0, (firstWorkDay?.Schedule?.WeeklyMinutes ?? 0) - weekDays.Sum(d => d.JustifiedMinutes));
             }
 
             weeks.Add(new WeekSummary

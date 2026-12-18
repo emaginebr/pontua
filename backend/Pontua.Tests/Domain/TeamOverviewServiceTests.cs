@@ -62,6 +62,7 @@ public class TeamOverviewServiceTests
     private readonly List<Schedule> _scheduleStore = new();
     private readonly List<Punch> _store = new();
     private readonly TeamStore _teams;
+    private readonly JustificationStore _justifications = new();
     private readonly CompanyClock _companyClock;
     private long _lastNsr;
 
@@ -148,7 +149,8 @@ public class TeamOverviewServiceTests
             _companies.Object,
             accessPolicy,
             new ScheduleResolver(),
-            _companyClock);
+            _companyClock,
+            _justifications);
     }
 
     private void AddMember(long memberId, long userId, string name, Position? position, MemberStatus status = MemberStatus.Active)
@@ -467,7 +469,8 @@ public class TeamOverviewServiceTests
         new OfflinePunchBatchInfoValidator(),
         new ManualPunchInsertInfoValidator(),
         new Mock<ISubscriptionService>().Object,
-        NullLogger<PunchService>.Instance);
+        NullLogger<PunchService>.Instance,
+        _justifications);
 
     private static DateRangeQuery WindowQuery()
     {
@@ -568,5 +571,55 @@ public class TeamOverviewServiceTests
         var beto = (await _sut.GetUnassignedAsync(COMPANY, ANA_USER)).Single(c => c.MemberId == BETO);
 
         beto.PendingDays.Should().Be(2);
+    }
+
+    // ---------- Justificativa de dia (012) ----------
+
+    private DayJustification Justify(long memberId, DateOnly date, bool approved) =>
+        _justifications.Add(DayJustification.Create(COMPANY, memberId, date, JustificationType.Medical, null, ANA, approved, NOW));
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldNotCountJustifiedDay_InPendingDays()
+    {
+        _memberStore.Single(m => m.MemberId == BIA).ActiveSince = TODAY.AddDays(-3);
+        Justify(BIA, TODAY.AddDays(-2), approved: true);
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        bia.PendingDays.Should().Be(1, "a segunda foi abonada; só a terça continua sem marcação");
+        var issues = await History().GetDaysAsync(COMPANY, ANA_USER, BIA, WindowQuery(), DayFilters.ISSUES);
+        issues.Select(d => d.Date).Should().Equal(TODAY.AddDays(-1));
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldCountPendingJustification_OncePerDay()
+    {
+        _memberStore.Single(m => m.MemberId == BIA).ActiveSince = TODAY.AddDays(-3);
+        Justify(BIA, TODAY.AddDays(-2), approved: false);
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        bia.PendingDays.Should().Be(2, "o pedido aguardando mantém o dia com pendência");
+        var issues = await History().GetDaysAsync(COMPANY, ANA_USER, BIA, WindowQuery(), DayFilters.ISSUES);
+        issues.Single(d => d.Date == TODAY.AddDays(-2)).Issue.Should().Be(DayIssues.PENDING);
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldShowDayOffToday_WhenTodayIsJustifiedWithoutPunches()
+    {
+        Justify(BIA, TODAY, approved: true);
+
+        var status = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        status.DaySituation.Should().Be(DaySituations.DAY_OFF);
+        (await _sut.GetOverviewAsync(COMPANY, ANA_USER)).Single(t => t.TeamId == SUPORTE).MissingToday.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldLoadJustificationsInOneQuery()
+    {
+        await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE);
+
+        _justifications.ListActiveCalls.Should().Be(1);
     }
 }

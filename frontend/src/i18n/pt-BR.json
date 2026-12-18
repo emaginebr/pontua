@@ -552,6 +552,46 @@
     "rejectConfirm": "Rejeitar marcação",
     "rejecting": "Rejeitando…"
   },
+  "justificativa": {
+    "types": {
+      "dayOff": "Dispensa",
+      "holiday": "Feriado",
+      "medical": "Justificativa médica"
+    },
+    "status": {
+      "pending": "Aguardando aprovação",
+      "approved": "Aprovada",
+      "rejected": "Recusado"
+    },
+    "blockLabel": "Justificativa",
+    "noteLabel": "Observação",
+    "requestedByYou": "Pedida por você em {{date}} às {{time}}",
+    "requestedBy": "Pedida por {{name}} em {{date}} às {{time}}",
+    "registeredByYou": "Registrada por você em {{date}} às {{time}}",
+    "registeredBy": "Registrada por {{name}} em {{date}} às {{time}}",
+    "approvedBy": "Aprovada por {{name}} em {{date}} às {{time}}",
+    "rejectedBy": "Recusado por {{name}} em {{date}} às {{time}}",
+    "reviewNote": "Motivo: “{{note}}”",
+    "pendingHintMember": "Aguardando a análise do responsável. Enquanto isso, as horas do dia não mudam.",
+    "pendingHintManager": "Para aprovar ou recusar, use o painel de Aprovações.",
+    "openApprovals": "Abrir Aprovações",
+    "actions": {
+      "justify": "Justificar",
+      "justifyOn": "Justificar o dia {{date}}",
+      "cancel": "Cancelar pedido",
+      "cancelOn": "Cancelar o pedido de justificativa de {{date}}",
+      "remove": "Remover justificativa",
+      "removeOn": "Remover a justificativa de {{date}}"
+    },
+    "panel": {
+      "wholeDay": "Dia inteiro · pedida em {{date}} às {{time}}",
+      "pending": "Pendente",
+      "approveLabel": "Aprovar {{type}} de {{name}} em {{date}}",
+      "rejectLabel": "Recusar {{type}} de {{name}} em {{date}}",
+      "approve": "Aprovar",
+      "reject": "Recusar"
+    }
+  },
   "empresa": {
     "title": "Empresa",
     "blocked": {

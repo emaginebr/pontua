@@ -1,5 +1,6 @@
 /** Dados de exemplo para os testes das telas de histórico, aprovações e membros. */
 import type { PendingPanelDay, PendingPanelMember } from "../types/approval";
+import type { DayJustification } from "../types/justification";
 import type { PaymentDetailInfo, PaymentInfo, PaymentsCapabilityInfo, SavedCardInfo } from "../types/payment";
 import type { PlanPreviewInfo } from "../types/plan";
 import type { DayRecord, PunchInfo } from "../types/punch";
@@ -66,6 +67,22 @@ export const panelMember = (overrides: Partial<PendingPanelMember> = {}): Pendin
 });
 
 export const panelDay = (members: PendingPanelMember[], date: string = YESTERDAY): PendingPanelDay => ({ date, members });
+
+/** Justificativa de falta (feature 012): pedido de Ana (membro 12) aguardando, por padrão. */
+export const dayJustification = (overrides: Partial<DayJustification> = {}): DayJustification => ({
+  justificationId: 42,
+  memberId: 12,
+  date: YESTERDAY,
+  type: "medical",
+  status: "pending",
+  note: null,
+  createdBy: { memberId: 12, name: "Ana Souza" },
+  createdAt: "2026-12-16T10:40:00Z",
+  reviewedBy: null,
+  reviewedAt: null,
+  reviewNote: null,
+  ...overrides,
+});
 
 /**
  * Cobrança de troca (feature 005/008): Empresa mensal por PIX, aguardando pagamento. Sem URL

@@ -29,6 +29,8 @@ import { useTeamOptions } from "../hooks/useTeamOptions";
 import { QUERY, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { PanelType, PendingPanelMember } from "../types/approval";
+import type { DayJustification } from "../types/justification";
+import { JUSTIFICATION_ICON } from "../utils/justification";
 import type { PunchInfo } from "../types/punch";
 import { cn } from "../utils/cn";
 import {
@@ -43,6 +45,7 @@ import { isStruckPunch } from "../utils/dayRows";
 import { shiftMonth } from "../utils/period";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
 import { JUSTIFICATION_MAX_LENGTH } from "../components/ManualPunchModal";
+import { LazyRejectJustificationModal } from "../components/lazyModals";
 
 const TYPE_PARAM = QUERY.type;
 const POSITION_PARAM = QUERY.position;
@@ -69,6 +72,18 @@ interface RejectTarget {
   correctionOf: string | null;
 }
 
+/** Recusa de pedido de justificativa (feature 012): modal lazy, remontado (`key`) a cada abertura. */
+interface JustificationReject {
+  justification: DayJustification;
+  memberName: string;
+  key: number;
+}
+
+/** Pendências do membro no dia: marcações pendentes + 1 se houver pedido de justificativa. */
+const memberPendingCount = (member: PendingPanelMember): number =>
+  member.punches.filter((punch) => punch.status === "pending").length +
+  (member.justification?.status === "pending" ? 1 : 0);
+
 /**
  * Painel de aprovações (`/approvals`, mockup approvals.html; US6, FR-022–FR-024): por dia (mais
  * recente primeiro), membro com cargo, situação e todas as marcações do dia; aprovar/rejeitar por
@@ -81,7 +96,19 @@ const ApprovalsPage = () => {
   const { activeCompany } = useCompany();
   const { isOwner } = useRole();
   const { isOnline } = useConnectivity();
-  const { days, loading, error, stale, fetchedAt, reviewing, load, approve, reject } = useApprovals();
+  const {
+    days,
+    loading,
+    error,
+    stale,
+    fetchedAt,
+    reviewing,
+    reviewingJustifications,
+    load,
+    approve,
+    reject,
+    reviewJustification,
+  } = useApprovals();
   // Filtro de histórico: inclui cargos arquivados (adendo de cargos da 004)
   const { allPositions: positions, load: loadPositions } = usePositions();
   const timeZone = activeCompany?.timeZone ?? DEFAULT_TIME_ZONE;
@@ -100,6 +127,8 @@ const ApprovalsPage = () => {
   const teamOptions = useTeamOptions();
 
   const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
+  const [justificationReject, setJustificationReject] = useState<JustificationReject | null>(null);
+  const [justificationRejectOpen, setJustificationRejectOpen] = useState(false);
   const [rejectNote, setRejectNote] = useState("");
 
   /** Legenda do cartão do membro: "Atendente · Suporte" (cargo · equipes, components.md §12.13). */
@@ -172,6 +201,35 @@ const ApprovalsPage = () => {
     }
   };
 
+  // --- Pedido de justificativa (feature 012, components.md §22.5) ------------------------------
+
+  const typeName = (justification: DayJustification): string => t(`justificativa:types.${justification.type}`);
+
+  const justificationFailed = (err: unknown) => {
+    if (handleBlockedError(err)) return;
+    if (isApiError(err) && err.status === ALREADY_REVIEWED_STATUS) {
+      notifyWarning(t("justificativa:toast.decidedConflict"), t("justificativa:toast.decidedConflictText"));
+      return;
+    }
+    notifyError(toErrorMessage(err));
+  };
+
+  const handleApproveJustification = async (justification: DayJustification, member: PendingPanelMember) => {
+    try {
+      await reviewJustification("approve", justification.justificationId);
+      notifySuccess(
+        t("justificativa:toast.approved"),
+        t("justificativa:toast.approvedText", {
+          type: typeName(justification),
+          name: member.name,
+          date: formatYmdShort(justification.date),
+        }),
+      );
+    } catch (err) {
+      justificationFailed(err);
+    }
+  };
+
   const handleReject = async () => {
     if (!rejectTarget) return;
     try {
@@ -182,6 +240,82 @@ const ApprovalsPage = () => {
       // 409: a lista já foi atualizada; o modal fecha. Outros erros mantêm o modal aberto.
       if (!(isApiError(err) && err.status === ALREADY_REVIEWED_STATUS)) throw err;
     }
+  };
+
+  const justificationItem = (
+    justification: DayJustification,
+    member: PendingPanelMember,
+    date: string,
+    canReview: boolean,
+  ) => {
+    const TypeIcon = JUSTIFICATION_ICON[justification.type];
+    const type = typeName(justification);
+    const busy = reviewingJustifications.includes(justification.justificationId);
+    const created = formatDateTimeShortInZone(justification.createdAt, timeZone);
+    const dateLabel = formatYmdShort(date);
+    return (
+      <li
+        key={`justificativa-${justification.justificationId}`}
+        className="flex flex-col gap-1.5 border-t border-separator bg-warning-soft px-4 py-3 first:border-t-0"
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <TypeIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          <strong className="font-[650]">{type}</strong>
+          <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-surface px-2 text-caption font-semibold text-warning">
+            <Hourglass aria-hidden="true" className="size-3.5 shrink-0" />
+            {t("justificativa:panel.pending")}
+          </span>
+        </div>
+        <p className="text-caption text-muted">
+          {t("justificativa:panel.wholeDay", { date: created.date, time: created.time })}
+        </p>
+        {justification.note && (
+          <p className="rounded-sm bg-surface px-2.5 py-2 text-body-sm">
+            <span className="sr-only">{t("justificativa:noteLabel")}: </span>“{justification.note}”
+          </p>
+        )}
+        {canReview ? (
+          <div className="mt-1 grid grid-cols-2 gap-2 lg:flex lg:justify-end">
+            <Button
+              variant="reject"
+              size="sm"
+              disabled={offline || busy}
+              aria-disabled={companyBlocked || undefined}
+              aria-describedby={companyBlocked ? "aprovacoes-bloqueio" : undefined}
+              aria-label={t("justificativa:panel.rejectLabel", { type, name: member.name, date: dateLabel })}
+              onClick={() => {
+                if (companyBlocked) return;
+                setJustificationReject((previous) => ({
+                  justification,
+                  memberName: member.name,
+                  key: (previous?.key ?? 0) + 1,
+                }));
+                setJustificationRejectOpen(true);
+              }}
+              icon={<X aria-hidden="true" className="size-5" />}
+            >
+              {t("justificativa:panel.reject")}
+            </Button>
+            <Button
+              variant="success"
+              size="sm"
+              disabled={offline || busy}
+              aria-disabled={companyBlocked || undefined}
+              aria-describedby={companyBlocked ? "aprovacoes-bloqueio" : undefined}
+              aria-label={t("justificativa:panel.approveLabel", { type, name: member.name, date: dateLabel })}
+              onClick={() => {
+                if (!companyBlocked) void handleApproveJustification(justification, member);
+              }}
+              icon={<Check aria-hidden="true" className="size-5" />}
+            >
+              {t("justificativa:panel.approve")}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-caption font-semibold text-muted">{t("aprovacoes:ownPunch")}</p>
+        )}
+      </li>
+    );
   };
 
   const meta = (punch: PunchInfo, member: PendingPanelMember): string | null => {
@@ -206,7 +340,7 @@ const ApprovalsPage = () => {
   };
 
   const situationBadge = (member: PendingPanelMember) => {
-    const pending = member.punches.filter((punch) => punch.status === "pending").length;
+    const pending = memberPendingCount(member);
     if (member.situation === "missing")
       return (
         <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-danger-soft px-2 text-caption font-semibold whitespace-nowrap text-danger">
@@ -370,10 +504,14 @@ const ApprovalsPage = () => {
                         {situationBadge(member)}
                       </div>
 
-                      {member.situation === "missing" && member.punches.length === 0 ? (
+                      {member.situation === "missing" &&
+                      member.punches.length === 0 &&
+                      member.justification?.status !== "pending" ? (
                         <p className="px-4 pb-3.5 text-body-sm text-muted">{t("aprovacoes:missingText")}</p>
                       ) : (
                         <ol className="border-t border-separator">
+                          {member.justification?.status === "pending" &&
+                            justificationItem(member.justification, member, day.date, canReview)}
                           {member.punches.map((punch) => {
                             const pending = punch.status === "pending";
                             const label = punchLabel(punch, member);
@@ -501,6 +639,18 @@ const ApprovalsPage = () => {
           onChange={(event) => setRejectNote(event.target.value)}
         />
       </ConfirmModal>
+
+      {justificationReject && (
+        <LazyRejectJustificationModal
+          key={justificationReject.key}
+          open={justificationRejectOpen}
+          onOpenChange={setJustificationRejectOpen}
+          justification={justificationReject.justification}
+          memberName={justificationReject.memberName}
+          reject={(justificationId, note) => reviewJustification("reject", justificationId, note)}
+          onFailed={justificationFailed}
+        />
+      )}
     </>
   );
 };

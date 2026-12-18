@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CollaboratorPunchesPage from "../CollaboratorPunchesPage";
 import { AppShell } from "../../components/AppShell";
 import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute, RecordedRequest } from "../../test/fetchMock";
-import { YESTERDAY, dayRecord, hoursSummary, punch } from "../../test/fixtures";
+import { YESTERDAY, dayJustification, dayRecord, hoursSummary, punch } from "../../test/fixtures";
 import {
   axeInAct,
   companyInfo,
@@ -16,9 +16,11 @@ import {
   seedSession,
 } from "../../test/renderWithProviders";
 import type { MyAccessInfo } from "../../types/company";
+import type { DayJustification } from "../../types/justification";
 import type { MemberInfo } from "../../types/member";
 import type { DayRecord, PunchInfo } from "../../types/punch";
 import type { CollaboratorStatus } from "../../types/team";
+import { formatYmdShort } from "../../utils/dateTime";
 
 const ROUTE = ROUTE_PATTERNS.collaboratorPunches;
 
@@ -360,5 +362,119 @@ describe("CollaboratorPunchesPage", () => {
     await renderRouteReady(<CollaboratorPunchesPage />, { path: ROUTE, initialEntry: paths.collaboratorPunches(QUERY_VALUES.noTeam, 21) });
 
     expect(await screen.findByText("Colaborador não encontrado")).toBeInTheDocument();
+  });
+});
+
+describe("CollaboratorPunchesPage — justificativa (feature 012)", () => {
+  const missingDay = (justification: DayJustification | null = null): DayRecord =>
+    dayRecord({ date: YESTERDAY, issue: justification?.status === "approved" ? null : "missing", justification });
+
+  it("gerente justifica direto um dia sem marcação: modal 'direct', POST do membro, toast e recarga", async () => {
+    let justified = false;
+    const created = dayJustification({
+      memberId: 21,
+      type: "dayOff",
+      status: "approved",
+      createdBy: { memberId: 30, name: "Carlos Mendes" },
+    });
+    const { api, view, user } = await setup({
+      daysFor: () => [missingDay(justified ? created : null)],
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/members/21/justifications",
+          response: () => {
+            justified = true;
+            return jsonResponse(created, { status: 201 });
+          },
+        },
+      ],
+    });
+
+    const justify = await screen.findByRole("button", { name: /^Justificar o dia/ });
+    expect(justify).toBeEnabled();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+    const requestsBefore = punchRequests(api).length;
+
+    await user.click(justify);
+    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
+    expect(within(dialog).getByText("Bia Souza")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: /Dispensa/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Justificar dia" }));
+
+    expect(await screen.findByText("Dia justificado")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/members/21/justifications", "POST")[0]?.body).toEqual({
+      date: YESTERDAY,
+      type: "dayOff",
+      note: null,
+    });
+    await waitFor(() => expect(punchRequests(api).length).toBeGreaterThan(requestsBefore));
+    expect(await screen.findAllByText("Aprovada")).not.toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /^Justificar o dia/ })).not.toBeInTheDocument();
+  });
+
+  it("409 ao justificar: fecha, avisa e recarrega", async () => {
+    const { api, user } = await setup({
+      daysFor: () => [missingDay()],
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/members/21/justifications",
+          response: errorResponse(409, "Já existe justificativa para o dia."),
+        },
+      ],
+    });
+    await user.click(await screen.findByRole("button", { name: /^Justificar o dia/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
+    const requestsBefore = punchRequests(api).length;
+    await user.click(within(dialog).getByRole("radio", { name: /Feriado/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Justificar dia" }));
+
+    expect(await screen.findByText("Este dia já tem uma justificativa")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Justificar / })).not.toBeInTheDocument());
+    await waitFor(() => expect(punchRequests(api).length).toBeGreaterThan(requestsBefore));
+  });
+
+  it("remover justificativa aprovada pede confirmação e chama DELETE", async () => {
+    const approved = dayJustification({ memberId: 21, type: "dayOff", status: "approved", createdBy: { memberId: 30, name: "Carlos" } });
+    const { api, user } = await setup({
+      daysFor: () => [missingDay(approved)],
+      routes: [
+        {
+          method: "DELETE",
+          url: "/api/companies/3/justifications/42",
+          response: jsonResponse({ ...approved, status: "cancelled" }),
+        },
+      ],
+    });
+
+    // Dia aprovado começa recolhido no celular: abre para ver as ações
+    await user.click(await screen.findByRole("button", { expanded: false, name: new RegExp(formatYmdShort(YESTERDAY)) }));
+    await user.click(await screen.findByRole("button", { name: /Remover a justificativa de/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Remover justificativa?" });
+    expect(within(dialog).getByText(/Dispensa de Bia Souza em/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Remover justificativa" }));
+
+    expect(await screen.findByText("Justificativa removida")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/justifications/42", "DELETE")).toHaveLength(1);
+  });
+
+  it("sem rede, 'Justificar' fica desabilitado", async () => {
+    await setup({ daysFor: () => [missingDay()] });
+    const justify = await screen.findByRole("button", { name: /^Justificar o dia/ });
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    await waitFor(() => expect(justify).toBeDisabled());
+  });
+
+  it("gerente vendo os próprios pontos não tem 'Justificar'", async () => {
+    await setup({
+      access: { ...MANAGER, memberId: 21 },
+      collaborators: [collaborator({ isManager: true })],
+      daysFor: () => [missingDay()],
+    });
+    expect(await screen.findByText("Sem marcação")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Justificar o dia/ })).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Justificativa de falta (feature 012) · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* ---- Só deste mockup (feature 012). Nenhum token novo: tudo vem de tokens.css (components.md §22.0) ---- */
+  /* Opção de tipo (rádio em cartão) — §22.2 */
+  .jopts { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .jopts legend { padding: 0; margin-bottom: 8px; font-size: var(--pt-text-label); font-weight: 650; line-height: 1.25rem; }
+  .jopt { display: flex; align-items: flex-start; gap: 12px; min-height: 64px; padding: 12px; border: 1px solid var(--pt-border); border-radius: var(--pt-radius-md); background: var(--pt-surface); cursor: pointer; }
+  .jopt:hover { background: var(--pt-surface-2); }
+  .jopt.on { border-color: var(--pt-primary); box-shadow: inset 0 0 0 1px var(--pt-primary); background: var(--pt-primary-soft); }
+  .jopt:has(input:focus-visible), .jopt.demo-focus { outline: var(--pt-focus-width) solid var(--pt-focus); outline-offset: var(--pt-focus-offset); }
+  /* No app é <input type="radio"> nativo (accent-color primary); aqui um desenho fixo, porque o
+     mockup clona o mesmo template em duas molduras e rádios com o mesmo name desmarcariam um ao outro. */
+  .jopt .rdo { width: 20px; height: 20px; margin-top: 2px; flex: none; border-radius: 999px; border: 2px solid var(--pt-text-muted); background: var(--pt-surface); }
+  .jopt.on .rdo { border-color: var(--pt-primary); box-shadow: inset 0 0 0 3px var(--pt-surface), inset 0 0 0 10px var(--pt-primary); }
+  .jopt .jic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 999px; background: var(--pt-surface-2); color: var(--pt-primary); }
+  .jopt.on .jic { background: var(--pt-surface); }
+  .jopt .t { display: block; font-weight: 650; line-height: 1.375rem; }
+  .jopt .d { display: block; font-size: .8125rem; line-height: 1.125rem; color: var(--pt-text-muted); }
+  .jopts.invalid .jopt { border-color: var(--pt-danger); }
+  /* Bloco da justificativa no corpo do DayCard — §22.3 */
+  .jblk { display: flex; gap: 12px; margin: 12px 16px 4px; padding: 10px 12px; border-radius: var(--pt-radius-md); background: var(--pt-surface-2); }
+  .jblk .jic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 999px; background: var(--pt-surface); color: var(--pt-primary); }
+  .jblk.rej .jic { color: var(--pt-neutral); }
+  .jblk .ttl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 650; }
+  .jblk .q { margin-top: 6px; padding: 8px 10px; border-radius: var(--pt-radius-sm); background: var(--pt-surface); font-size: .875rem; }
+  .jblk .meta { margin-top: 4px; font-size: .8125rem; line-height: 1.125rem; color: var(--pt-text-muted); }
+  .jblk .lk { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; color: var(--pt-primary); }
+  .jtags { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
+  .bg-jtype { background: var(--pt-primary-soft); color: var(--pt-primary); }
+  .bg-jtype-off { background: var(--pt-neutral-soft); color: var(--pt-neutral); }
+  .ap-item .jhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ap-item .jhead .ic { color: var(--pt-primary); }
+  .dwrap { max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Justificativa de falta (feature 012)</h1><p class="lead">Dispensa, Feriado e Justificativa médica: modal "Justificar dia", etiquetas e bloco no <code>DayCard</code>, ações cancelar/remover e pedido no painel de Aprovações. Especificação em <a href="../components.md#22-justificativa-de-falta--feature-012">components.md §22</a>. Nenhum token novo, nenhuma cor nova; 4 ícones lucide novos (DoorOpen, Flag, Stethoscope, CalendarCheck).</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="history.html">Histórico</a><a href="approvals.html">Aprovações</a><a href="collaborator-punches.html">Pontos do colaborador</a><a href="justify-012.html" aria-current="page">Justificativa (012)</a></nav>
+
+  <section class="variant" data-tpl="t-modal-request" data-sizes="360x900,1280x860">
+    <h2>1. Modal "Justificar dia" — colaborador (vai para aprovação)</h2>
+    <p>Aberto pelo botão "Justificar" do dia no Histórico. Tipo obrigatório em 3 cartões-rádio (rótulo + descrição + ícone; rádio nativo visível, então o selecionado não depende só da cor). Observação opcional até 500 com contador. Aviso informativo diz que o pedido aguarda aprovação. Botão principal "Enviar pedido".</p>
+  </section>
+  <section class="variant" data-tpl="t-modal-direct" data-sizes="360x900">
+    <h2>2. Modal — responsável (fica aprovada) com erro de rede</h2>
+    <p>Aberto em Pontos do colaborador. A descrição traz o nome do colaborador e diz que o dia fica justificado na hora. Botão principal "Justificar dia". Falha de rede: aviso <code>danger</code> no topo do corpo, dados preservados, mesmo botão tenta de novo. 400 e 403 usam o mesmo lugar com outro texto (§22.2.5).</p>
+  </section>
+  <section class="variant" data-tpl="t-modal-invalid" data-sizes="360x820">
+    <h2>3. Modal — tipo não escolhido</h2>
+    <p>Enviar sem tipo: erro abaixo da legenda, borda vermelha nos cartões, foco no primeiro rádio. Nenhuma opção vem marcada de início.</p>
+  </section>
+  <section class="variant" data-tpl="t-history" data-sizes="360x1500,1280x1240">
+    <h2>4. Histórico do colaborador — dias com justificativa</h2>
+    <p>Pedido aguardando (etiquetas tipo + "Aguardando aprovação", "Cancelar pedido"), aprovada por outra pessoa, recusada (volta a "Sem marcação", pode pedir de novo) e dia útil sem marcação com "Incluir marcação" + "Justificar". As etiquetas da justificativa entram logo abaixo da data, antes de "Sem marcação"/"Incompleto"/"N pendentes".</p>
+  </section>
+  <section class="variant" data-tpl="t-collab" data-sizes="360x1180,1280x1000">
+    <h2>5. Pontos do colaborador (responsável) — registrada na hora e pedido aguardando</h2>
+    <p>Justificativa registrada pelo responsável: uma linha só "Registrada por…". Pedido aguardando: dica com link para Aprovações. "Remover justificativa" em <code>danger-ghost</code>, sempre com confirmação.</p>
+  </section>
+  <section class="variant" data-tpl="t-remove" data-sizes="360x780">
+    <h2>6. Confirmação "Remover justificativa?"</h2>
+    <p><code>ConfirmModal variant="danger"</code>. Foco inicial em "Voltar".</p>
+  </section>
+  <section class="variant" data-tpl="t-approvals" data-sizes="360x1140,1280x960">
+    <h2>7. Painel de Aprovações — pedido de justificativa</h2>
+    <p>O pedido é o primeiro item do cartão do colaborador naquele dia, no mesmo formato de um item pendente de marcação (fundo <code>warning-soft</code>), com ícone do tipo, "Pendente", hora do pedido, observação e Recusar/Aprovar (44 px). O contador do cartão soma o pedido.</p>
+  </section>
+  <section class="variant" data-tpl="t-reject" data-sizes="360x820">
+    <h2>8. Recusar justificativa — motivo opcional</h2>
+    <p>Mesmo padrão da recusa de marcação (approvals.html §2).</p>
+  </section>
+  <section class="variant" data-tpl="t-conflict" data-sizes="360x700">
+    <h2>9. 409 ao justificar — o dia já tem justificativa</h2>
+    <p>O modal fecha, a lista recarrega e aparece um toast de aviso. O mesmo toast (outro texto) vale para 409 ao aprovar/recusar no painel.</p>
+  </section>
+</div>
+
+<!-- 1. Modal do colaborador -->
+<template id="t-modal-request" data-nav="historico" data-role="member" data-pending="0" data-overlay="o-request">
+  <div class="page-head"><div><h1>Histórico</h1><p class="sub">Suas marcações e horas</p></div></div>
+  <div class="dwrap"><article class="card day missing"><button class="day-h"><span class="dt">seg, 15 dez</span></button></article></div>
+</template>
+<template id="o-request">
+  <div class="sheet-h"><h2 id="{T}">Justificar segunda, 15 de dezembro</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm muted" style="margin-top:-8px">Escolha o motivo. O pedido vai para o responsável aprovar.</p>
+  <fieldset class="jopts" role="radiogroup" aria-required="true">
+    <legend>Tipo</legend>
+    <label class="jopt"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="door-open"></i></span><span><span class="t">Dispensa</span><span class="d">Folga combinada com o responsável.</span></span></label>
+    <label class="jopt"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="flag"></i></span><span><span class="t">Feriado</span><span class="d">Feriado local ou ponto facultativo.</span></span></label>
+    <label class="jopt on"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="stethoscope"></i></span><span><span class="t">Justificativa médica</span><span class="d">Consulta, exame ou atestado.</span></span></label>
+  </fieldset>
+  <div class="field"><label for="jn">Observação <span class="opt">(opcional)</span></label><textarea class="input" id="jn" aria-describedby="jn-h jn-c" placeholder="Ex.: atestado de 1 dia entregue ao RH.">Consulta às 10h, atestado entregue.</textarea><div class="row between"><p class="help" id="jn-h">O responsável verá a observação ao analisar o pedido.</p><span class="cap muted" id="jn-c">34/500</span></div></div>
+  <div class="notice n-info"><i data-i="info"></i><span>O pedido fica <strong>aguardando aprovação</strong>. Depois de aprovado, as horas previstas do dia são zeradas; as marcações feitas continuam contando.</span></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Enviar pedido</button></div>
+</template>
+
+<!-- 2. Modal do responsável com erro de rede -->
+<template id="t-modal-direct" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com" data-overlay="o-direct">
+  <div class="page-head"><div><h1>Ana Souza</h1><p class="sub">Atendente</p></div></div>
+</template>
+<template id="o-direct">
+  <div class="sheet-h"><h2 id="{T}">Justificar segunda, 15 de dezembro</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm muted" style="margin-top:-8px"><strong style="color:var(--pt-text)">Ana Souza</strong> · o dia fica justificado na hora, sem passar por aprovação.</p>
+  <div class="notice n-danger" role="alert"><i data-i="cloud-off"></i><span>Sem conexão. Seus dados continuam aqui; tente de novo quando a internet voltar.</span></div>
+  <fieldset class="jopts" role="radiogroup" aria-required="true">
+    <legend>Tipo</legend>
+    <label class="jopt on"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="door-open"></i></span><span><span class="t">Dispensa</span><span class="d">Folga combinada com o responsável.</span></span></label>
+    <label class="jopt"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="flag"></i></span><span><span class="t">Feriado</span><span class="d">Feriado local ou ponto facultativo.</span></span></label>
+    <label class="jopt"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="stethoscope"></i></span><span><span class="t">Justificativa médica</span><span class="d">Consulta, exame ou atestado.</span></span></label>
+  </fieldset>
+  <div class="field"><label for="jn2">Observação <span class="opt">(opcional)</span></label><textarea class="input" id="jn2" aria-describedby="jn2-h jn2-c" placeholder="Ex.: atestado de 1 dia entregue ao RH.">Dispensa combinada pela troca de turno.</textarea><div class="row between"><p class="help" id="jn2-h">Ana verá a observação no histórico.</p><span class="cap muted" id="jn2-c">39/500</span></div></div>
+  <div class="notice n-info"><i data-i="info"></i><span>As horas previstas do dia são zeradas; as marcações feitas continuam contando.</span></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Justificar dia</button></div>
+</template>
+
+<!-- 3. Tipo não escolhido -->
+<template id="t-modal-invalid" data-nav="historico" data-role="member" data-pending="0" data-overlay="o-invalid">
+  <div class="page-head"><div><h1>Histórico</h1></div></div>
+</template>
+<template id="o-invalid">
+  <div class="sheet-h"><h2 id="{T}">Justificar segunda, 15 de dezembro</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <fieldset class="jopts invalid" role="radiogroup" aria-required="true" aria-invalid="true" aria-describedby="jt-err">
+    <legend>Tipo</legend>
+    <p class="err" id="jt-err" style="margin:-4px 0 4px"><i data-i="circle-alert" class="s16"></i>Escolha o tipo da justificativa.</p>
+    <label class="jopt demo-focus"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="door-open"></i></span><span><span class="t">Dispensa</span><span class="d">Folga combinada com o responsável.</span></span></label>
+    <label class="jopt"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="flag"></i></span><span><span class="t">Feriado</span><span class="d">Feriado local ou ponto facultativo.</span></span></label>
+    <label class="jopt"><span class="rdo" aria-hidden="true"></span><span class="jic" aria-hidden="true"><i data-i="stethoscope"></i></span><span><span class="t">Justificativa médica</span><span class="d">Consulta, exame ou atestado.</span></span></label>
+  </fieldset>
+  <div class="field"><label for="jn3">Observação <span class="opt">(opcional)</span></label><textarea class="input" id="jn3" placeholder="Ex.: atestado de 1 dia entregue ao RH."></textarea><div class="row between"><p class="help">O responsável verá a observação ao analisar o pedido.</p><span class="cap muted">0/500</span></div></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Cancelar</button><button class="btn btn-primary btn-block">Enviar pedido</button></div>
+</template>
+
+<!-- 4. Histórico -->
+<template id="t-history" data-nav="historico" data-role="member" data-pending="0" data-company="Padaria Sol">
+  <div class="page-head"><div><h1>Histórico</h1><p class="sub">Suas marcações e horas</p></div></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">Dezembro de 2026</span><button class="iconbtn" aria-label="Próximo mês"><i data-i="chevron-right"></i></button></div>
+  <div class="dwrap">
+    <!-- Pedido aguardando -->
+    <article class="card day">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">seg, 15 dez</span><span class="jtags"><span class="badge bg-jtype"><i data-i="stethoscope"></i>Justificativa médica</span><span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando aprovação</span></span></span><span class="sum"><span class="tnum">00:00 / 08:48</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b">
+        <div class="jblk"><span class="jic" aria-hidden="true"><i data-i="stethoscope"></i></span><div class="grow">
+          <p class="ttl">Justificativa médica <span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Aguardando aprovação</span></p>
+          <p class="meta">Pedida por você em 16/12 às 07:40</p>
+          <p class="q"><span class="sr">Observação: </span>“Consulta às 10h, atestado entregue.”</p>
+          <p class="meta">Aguardando a análise do responsável. Enquanto isso, as horas do dia não mudam.</p>
+        </div></div>
+        <p class="sm muted" style="padding:8px 16px 4px">Nenhuma marcação neste dia útil.</p>
+      </div>
+      <div class="day-f"><button class="btn btn-danger-ghost btn-sm" aria-label="Cancelar o pedido de justificativa de seg, 15 dez"><i data-i="undo-2" class="s16"></i>Cancelar pedido</button></div>
+    </article>
+    <!-- Aprovada por outra pessoa -->
+    <article class="card day">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">sex, 12 dez</span><span class="jtags"><span class="badge bg-jtype"><i data-i="door-open"></i>Dispensa</span><span class="badge bg-approved"><i data-i="circle-check"></i>Aprovada</span></span></span><span class="sum"><span class="tnum">00:00 / 00:00</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b">
+        <div class="jblk"><span class="jic" aria-hidden="true"><i data-i="door-open"></i></span><div class="grow">
+          <p class="ttl">Dispensa <span class="badge bg-approved" style="background:var(--pt-surface)"><i data-i="circle-check"></i>Aprovada</span></p>
+          <p class="meta">Pedida por você em 10/12 às 18:02</p>
+          <p class="q"><span class="sr">Observação: </span>“Troca de folga com a Bia.”</p>
+          <p class="meta">Aprovada por Carlos Mendes em 11/12 às 08:15</p>
+        </div></div>
+        <p class="sm muted" style="padding:8px 16px 4px">Nenhuma marcação neste dia.</p>
+      </div>
+    </article>
+    <!-- Recusada -->
+    <article class="card day missing">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">qui, 11 dez</span><span class="jtags"><span class="badge bg-jtype-off"><i data-i="flag"></i>Feriado</span><span class="badge bg-rejected"><i data-i="circle-x"></i>Recusado</span></span><span class="badge bg-rejected" style="align-self:flex-start"><i data-i="calendar-x"></i>Sem marcação</span></span><span class="sum"><span class="tnum">00:00 / 08:48</span><span class="bal neg" aria-label="Saldo menos 8 horas e 48 minutos">−08:48</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b">
+        <div class="jblk rej"><span class="jic" aria-hidden="true"><i data-i="flag"></i></span><div class="grow">
+          <p class="ttl">Feriado <span class="badge bg-rejected" style="background:var(--pt-surface)"><i data-i="circle-x"></i>Recusado</span></p>
+          <p class="meta">Pedida por você em 11/12 às 19:20</p>
+          <p class="meta">Recusado por Carlos Mendes em 12/12 às 08:01 · Motivo: “Não é feriado na nossa cidade.”</p>
+        </div></div>
+        <p class="sm muted" style="padding:8px 16px 4px">Nenhuma marcação neste dia útil.</p>
+      </div>
+      <div class="day-f"><button class="btn btn-secondary btn-sm"><i data-i="plus" class="s16"></i>Incluir marcação</button><button class="btn btn-secondary btn-sm" aria-label="Justificar o dia qui, 11 dez"><i data-i="calendar-check" class="s16"></i>Justificar</button></div>
+    </article>
+    <!-- Sem marcação, sem justificativa -->
+    <article class="card day missing">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">qua, 10 dez</span><span class="badge bg-rejected" style="align-self:flex-start"><i data-i="calendar-x"></i>Sem marcação</span></span><span class="sum"><span class="tnum">00:00 / 08:48</span><span class="bal neg">−08:48</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b"><p class="sm muted" style="padding:12px 16px 4px">Nenhuma marcação neste dia útil.</p></div>
+      <div class="day-f"><button class="btn btn-secondary btn-sm"><i data-i="plus" class="s16"></i>Incluir marcação</button><button class="btn btn-secondary btn-sm" aria-label="Justificar o dia qua, 10 dez"><i data-i="calendar-check" class="s16"></i>Justificar</button></div>
+    </article>
+    <!-- Dia normal: Justificar terciário -->
+    <article class="card day">
+      <button class="day-h" aria-expanded="false"><span class="dt">ter, 9 dez</span><span class="sum"><span class="tnum">08:50 / 08:48</span></span><i data-i="chevron-down" class="s16 muted"></i></button>
+    </article>
+  </div>
+</template>
+
+<!-- 5. Pontos do colaborador (responsável) -->
+<template id="t-collab" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-me="João Lima|joao.lima@gmail.com">
+  <div class="page-head"><div><h1>Ana Souza</h1><p class="sub">Atendente · Equipe Loja Centro</p></div></div>
+  <div class="dwrap">
+    <article class="card day">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">qua, 17 dez</span><span class="jtags"><span class="badge bg-jtype"><i data-i="flag"></i>Feriado</span><span class="badge bg-approved"><i data-i="circle-check"></i>Aprovada</span></span></span><span class="sum"><span class="tnum">00:00 / 00:00</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b">
+        <div class="jblk"><span class="jic" aria-hidden="true"><i data-i="flag"></i></span><div class="grow">
+          <p class="ttl">Feriado <span class="badge bg-approved" style="background:var(--pt-surface)"><i data-i="circle-check"></i>Aprovada</span></p>
+          <p class="meta">Registrada por você em 16/12 às 14:30</p>
+          <p class="q"><span class="sr">Observação: </span>“Aniversário da cidade.”</p>
+        </div></div>
+        <p class="sm muted" style="padding:8px 16px 4px">Nenhuma marcação neste dia.</p>
+      </div>
+      <div class="day-f"><button class="btn btn-danger-ghost btn-sm" aria-label="Remover a justificativa de qua, 17 dez"><i data-i="trash-2" class="s16"></i>Remover justificativa</button></div>
+    </article>
+    <article class="card day">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">seg, 15 dez</span><span class="jtags"><span class="badge bg-jtype"><i data-i="stethoscope"></i>Justificativa médica</span><span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando aprovação</span></span></span><span class="sum"><span class="tnum">00:00 / 08:48</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b">
+        <div class="jblk"><span class="jic" aria-hidden="true"><i data-i="stethoscope"></i></span><div class="grow">
+          <p class="ttl">Justificativa médica <span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Aguardando aprovação</span></p>
+          <p class="meta">Pedida por Ana Souza em 16/12 às 07:40</p>
+          <p class="q"><span class="sr">Observação: </span>“Consulta às 10h, atestado entregue.”</p>
+          <p class="meta">Para aprovar ou recusar, use o painel de Aprovações. <a class="lk" href="#">Abrir Aprovações</a></p>
+        </div></div>
+      </div>
+      <div class="day-f"><button class="btn btn-danger-ghost btn-sm" aria-label="Remover a justificativa de seg, 15 dez"><i data-i="trash-2" class="s16"></i>Remover justificativa</button></div>
+    </article>
+    <article class="card day missing">
+      <button class="day-h" aria-expanded="true"><span class="stack" style="gap:4px"><span class="dt">sex, 12 dez</span><span class="badge bg-rejected" style="align-self:flex-start"><i data-i="calendar-x"></i>Sem marcação</span></span><span class="sum"><span class="tnum">00:00 / 08:48</span><span class="bal neg">−08:48</span></span><i data-i="chevron-up" class="s16 muted"></i></button>
+      <div class="day-b"><p class="sm muted" style="padding:12px 16px 4px">Nenhuma marcação neste dia útil.</p></div>
+      <div class="day-f"><button class="btn btn-secondary btn-sm" aria-label="Justificar o dia sex, 12 dez"><i data-i="calendar-check" class="s16"></i>Justificar</button></div>
+    </article>
+  </div>
+</template>
+
+<!-- 6. Remover -->
+<template id="t-remove" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-overlay="o-remove">
+  <div class="page-head"><div><h1>Ana Souza</h1></div></div>
+</template>
+<template id="o-remove">
+  <div class="sheet-h"><h2 id="{T}">Remover justificativa?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm">Feriado de Ana Souza em qua, 17 dez deixa de valer. O dia volta à situação calculada e as horas previstas voltam a contar.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Voltar</button><button class="btn btn-danger btn-block"><i data-i="trash-2"></i>Remover justificativa</button></div>
+</template>
+
+<!-- 7. Aprovações -->
+<template id="t-approvals" data-nav="aprovacoes" data-role="owner" data-pending="3">
+  <div class="page-head"><div><h1>Aprovações</h1><p class="sub">3 pendências</p></div></div>
+  <section class="stack" aria-labelledby="d15">
+    <div class="dgroup-h"><h2 id="d15">Segunda, 15 de dezembro</h2><span class="cap muted">2 pessoas</span></div>
+    <article class="card">
+      <div class="mhead"><span class="avatar" aria-hidden="true">AS</span><div class="grow"><p class="nm">Ana Souza</p><p class="cap muted">Atendente</p></div><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendência</span></div>
+      <div class="ap-item" style="background:var(--pt-warning-soft);border-top:1px solid var(--pt-separator)">
+        <div><div class="jhead"><i data-i="stethoscope" class="s16"></i><strong>Justificativa médica</strong><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></div>
+          <p class="cap muted" style="margin-top:2px">Dia inteiro · pedida em 16/12 às 07:40</p></div>
+        <p class="just" style="background:var(--pt-surface)"><span class="sr">Observação: </span>“Consulta às 10h, atestado entregue.”</p>
+        <div class="ap-acts"><button class="btn btn-reject btn-sm" aria-label="Recusar Justificativa médica de Ana Souza em 15/12"><i data-i="x"></i>Recusar</button><button class="btn btn-success btn-sm" aria-label="Aprovar Justificativa médica de Ana Souza em 15/12"><i data-i="check"></i>Aprovar</button></div>
+      </div>
+    </article>
+    <article class="card">
+      <div class="mhead"><span class="avatar" aria-hidden="true">RP</span><div class="grow"><p class="nm">Rafael Pereira</p><p class="cap muted">Padeiro</p></div><span class="badge bg-pending"><i data-i="hourglass"></i>2 pendências</span></div>
+      <div class="ap-item" style="background:var(--pt-warning-soft);border-top:1px solid var(--pt-separator)">
+        <div><div class="jhead"><i data-i="door-open" class="s16"></i><strong>Dispensa</strong><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></div>
+          <p class="cap muted" style="margin-top:2px">Dia inteiro · pedida em 14/12 às 20:05</p></div>
+        <div class="ap-acts"><button class="btn btn-reject btn-sm" aria-label="Recusar Dispensa de Rafael Pereira em 15/12"><i data-i="x"></i>Recusar</button><button class="btn btn-success btn-sm" aria-label="Aprovar Dispensa de Rafael Pereira em 15/12"><i data-i="check"></i>Aprovar</button></div>
+      </div>
+      <div class="ap-item" style="background:var(--pt-warning-soft);border-top:1px solid var(--pt-separator)">
+        <div><div class="row wrap" style="gap:6px"><strong>Entrada</strong><span class="tnum b">05:10</span><span class="badges"><span class="badge bg-manual" style="background:var(--pt-surface)"><i data-i="pen-line"></i>Manual</span><span class="badge bg-pending" style="background:var(--pt-surface)"><i data-i="hourglass"></i>Pendente</span></span></div>
+          <p class="cap muted" style="margin-top:2px">Pedida em 15/12 às 21:00</p></div>
+        <div class="ap-acts"><button class="btn btn-reject btn-sm"><i data-i="x"></i>Rejeitar</button><button class="btn btn-success btn-sm"><i data-i="check"></i>Aprovar</button></div>
+      </div>
+    </article>
+  </section>
+</template>
+
+<!-- 8. Recusar -->
+<template id="t-reject" data-nav="aprovacoes" data-role="owner" data-pending="3" data-overlay="o-reject">
+  <div class="page-head"><h1>Aprovações</h1></div>
+</template>
+<template id="o-reject">
+  <div class="sheet-h"><h2 id="{T}">Recusar justificativa?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm">Ana Souza · <strong>Justificativa médica</strong> · seg, 15 dez. O dia volta à situação calculada.</p>
+  <div class="field"><label for="rj">Motivo <span class="opt">(opcional)</span></label><textarea class="input" id="rj" placeholder="Ex.: o atestado não foi entregue."></textarea><div class="row between"><p class="help">Ana verá o motivo no histórico.</p><span class="cap muted">0/500</span></div></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Voltar</button><button class="btn btn-danger btn-block"><i data-i="x"></i>Recusar justificativa</button></div>
+</template>
+
+<!-- 9. Conflito -->
+<template id="t-conflict" data-nav="ponto" data-role="manager" data-home="inicio" data-teamsnav="1" data-pending="3" data-toast="warning|Este dia já tem uma justificativa|Outra pessoa registrou antes. A lista foi atualizada.">
+  <div class="page-head"><div><h1>Ana Souza</h1></div></div>
+  <div class="dwrap">
+    <article class="card day">
+      <button class="day-h" aria-expanded="false"><span class="stack" style="gap:4px"><span class="dt">seg, 15 dez</span><span class="jtags"><span class="badge bg-jtype"><i data-i="stethoscope"></i>Justificativa médica</span><span class="badge bg-pending"><i data-i="hourglass"></i>Aguardando aprovação</span></span></span><span class="sum"><span class="tnum">00:00 / 08:48</span></span><i data-i="chevron-down" class="s16 muted"></i></button>
+    </article>
+  </div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

@@ -4,9 +4,11 @@ import i18n from "../i18n";
 import { useCompany } from "../hooks/useCompany";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import { approvalService } from "../Services/approvalService";
+import { loadJustificationService } from "../Services/loadJustificationService";
 import { punchService } from "../Services/punchService";
 import { summaryService } from "../Services/summaryService";
 import type { DateRangeQuery } from "../types/common";
+import type { DayJustification, DayJustificationInput } from "../types/justification";
 import type { DayRecord, ManualPunchInput, PunchDayFilter, PunchInfo, PunchStatus } from "../types/punch";
 import type { HoursSummary } from "../types/summary";
 
@@ -55,6 +57,14 @@ export interface HistoryContextType {
   review: (decision: HistoryReviewDecision, punchId: number, note?: string | null) => Promise<PunchInfo>;
   /** Detalhe da marcação com o histórico de status */
   getPunch: (punchId: number) => Promise<PunchInfo>;
+  /**
+   * Justifica um dia (feature 012): `memberId` nulo → o próprio usuário (`POST justifications/me`,
+   * nasce `pending`, ou `approved` se for o dono); senão o responsável registra para o membro
+   * (`approved`). Não recarrega: a tela recarrega o período ao fechar o modal (inclusive no 409).
+   */
+  justify: (memberId: number | null, data: DayJustificationInput) => Promise<DayJustification>;
+  /** Cancela o próprio pedido `pending` ou remove (responsável) uma justificativa; recarrega o período */
+  removeJustification: (justificationId: number) => Promise<DayJustification>;
   clearError: () => void;
 }
 
@@ -210,6 +220,32 @@ export const HistoryProvider = ({ children }: { children: ReactNode }) => {
     [companyId, reload, handleError],
   );
 
+  const justify = useCallback(
+    async (target: number | null, data: DayJustificationInput): Promise<DayJustification> => {
+      if (companyId === null) throw new Error(i18n.t("erros:semEmpresa"));
+      // Erro fica no modal (Notice); não vai para o `error` da lista
+      const justificationService = await loadJustificationService();
+      return target === null
+        ? justificationService.createForSelf(companyId, data)
+        : justificationService.createForMember(companyId, target, data);
+    },
+    [companyId],
+  );
+
+  const removeJustification = useCallback(
+    async (justificationId: number): Promise<DayJustification> => {
+      if (companyId === null) throw new Error(i18n.t("erros:semEmpresa"));
+      try {
+        const justificationService = await loadJustificationService();
+        return await justificationService.remove(companyId, justificationId);
+      } finally {
+        // Sucesso ou 409 ("já mudou"): a lista volta a refletir o servidor
+        void reload();
+      }
+    },
+    [companyId, reload],
+  );
+
   /**
    * N-02: decidir uma marcação muda os períodos calculados pelo servidor para as OUTRAS marcações
    * do dia e os totais do período. Recarrega só o dia (filtro `all`, para o dia continuar na lista
@@ -321,6 +357,8 @@ export const HistoryProvider = ({ children }: { children: ReactNode }) => {
       cancel,
       review,
       getPunch,
+      justify,
+      removeJustification,
       clearError,
     }),
     [
@@ -340,6 +378,8 @@ export const HistoryProvider = ({ children }: { children: ReactNode }) => {
       cancel,
       review,
       getPunch,
+      justify,
+      removeJustification,
       clearError,
     ],
   );

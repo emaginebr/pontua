@@ -71,6 +71,7 @@ public static class Startup
         services.AddScoped<IScheduleRepository<Schedule>, ScheduleRepository>();
         services.AddScoped<IInvitationRepository<Invitation>, InvitationRepository>();
         services.AddScoped<IPunchRepository<Punch, PunchStatusChange>, PunchRepository>();
+        services.AddScoped<IDayJustificationRepository<DayJustification>, DayJustificationRepository>();
         services.AddScoped<ISubscriptionRepository<CompanySubscription, PlanChange>, SubscriptionRepository>();
         services.AddScoped<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun>, BillingRepository>(); // 005
         services.AddScoped<IEmailVerificationRepository<EmailVerification>, EmailVerificationRepository>(); // 007
@@ -109,6 +110,7 @@ public static class Startup
         services.AddScoped<IPunchService, PunchService>();          // US4 e US5 (manual, cancelamento)
         services.AddScoped<ISummaryService, SummaryService>();      // US4
         services.AddScoped<IApprovalService, ApprovalService>();    // US6
+        services.AddScoped<IDayJustificationService, DayJustificationService>(); // 012
         services.AddScoped<ITeamService, TeamService>();            // 003: US2 e US3 (equipes, colaboradores, gerentes)
         services.AddScoped<ITeamOverviewService, TeamOverviewService>(); // 003: US4 (visão de equipes)
         services.AddScoped<ISubscriptionService, SubscriptionService>(); // 004: planos de assinatura

@@ -42,6 +42,7 @@ public class ApprovalService : IApprovalService
     private readonly IClock _clock;
     private readonly IValidator<ReviewInsertInfo> _reviewValidator;
     private readonly ILogger<ApprovalService> _logger;
+    private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
     public ApprovalService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
@@ -56,7 +57,8 @@ public class ApprovalService : IApprovalService
         ICompanyClock companyClock,
         IClock clock,
         IValidator<ReviewInsertInfo> reviewValidator,
-        ILogger<ApprovalService> logger)
+        ILogger<ApprovalService> logger,
+        IDayJustificationRepository<DayJustification> justificationRepository)
     {
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
@@ -71,6 +73,7 @@ public class ApprovalService : IApprovalService
         _clock = clock;
         _reviewValidator = reviewValidator;
         _logger = logger;
+        _justificationRepository = justificationRepository;
     }
 
     public async Task<List<PendingPanelDay>> GetPanelAsync(long companyId, long userId, PanelQuery? query)
@@ -100,7 +103,8 @@ public class ApprovalService : IApprovalService
                 .ToHashSet();
         }
 
-        var members = (await _memberRepository.ListByCompanyAsync(companyId))
+        var companyMembers = await _memberRepository.ListByCompanyAsync(companyId);
+        var members = companyMembers
             .Where(m => m.ActiveSince <= range.End
                         && (m.DeactivatedAt == null || _companyClock.LocalDate(m.DeactivatedAt.Value, timeZone) > range.Start))
             .Where(m => supervised == null || supervised.Contains(m.MemberId))
@@ -125,6 +129,10 @@ public class ApprovalService : IApprovalService
             .GroupBy(p => (p.MemberId, p.WorkDate))
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        // 4) Justificativas ativas do intervalo (012, R-02): pedido aguardando vira situação pending.
+        var justifications = (await _justificationRepository.ListActiveAsync(companyId, range.Start, range.End, memberIds))
+            .ToDictionary(j => (j.MemberId, j.WorkDate));
+
         var entries = new List<(DateOnly Date, Member Member, string? Position, string Situation, DayEvaluation Day)>();
         for (var day = range.End; day >= range.Start; day = day.AddDays(-1))
         {
@@ -144,7 +152,8 @@ public class ApprovalService : IApprovalService
                     day,
                     schedules[member.MemberId].GetValueOrDefault(day),
                     punchesByMemberDay.TryGetValue((member.MemberId, day), out var dayPunches) ? dayPunches : new List<Punch>(),
-                    countsExpected: day <= today);
+                    countsExpected: day <= today,
+                    justification: justifications.GetValueOrDefault((member.MemberId, day)));
 
                 // Regra única (011, R-02/R-03): pending > incomplete > missing; hoje só como pending.
                 var situation = DayIssueClassifier.Classify(evaluation, today);
@@ -157,6 +166,7 @@ public class ApprovalService : IApprovalService
 
         var reviews = await ReviewsAsync(entries.SelectMany(e => e.Day.Punches.Select(p => p.Punch)));
         var teams = await CurrentTeamsAsync(entries.Select(e => e.Member.MemberId));
+        var memberNames = companyMembers.ToDictionary(m => m.MemberId, m => m.User?.Name ?? string.Empty);
         return entries
             .GroupBy(e => e.Date)
             .Select(g => new PendingPanelDay
@@ -173,7 +183,10 @@ public class ApprovalService : IApprovalService
                     Punches = e.Day.Punches
                         .Select(p => PunchMapper.ToInfo(p.Punch, p.Period?.Name, timeZone, _companyClock,
                             reviews.TryGetValue(p.Punch.PunchId, out var review) ? review : null))
-                        .ToList()
+                        .ToList(),
+                    Justification = e.Day.Justification is { Status: JustificationStatus.Pending } pending
+                        ? JustificationMapper.ToInfo(pending, memberNames)
+                        : null
                 }).ToList()
             })
             .ToList();
@@ -196,9 +209,7 @@ public class ApprovalService : IApprovalService
             ?? throw new NotFoundException(PunchService.PUNCH_NOT_FOUND_MESSAGE);
 
         // Gerente não analisa a própria marcação; o responsável analisa qualquer uma, inclusive as suas.
-        if (!access.IsOwner && punch.MemberId == access.MemberId)
-            throw new ForbiddenException(OWN_PUNCH_MESSAGE);
-        await _accessPolicy.RequireCanSuperviseAsync(access, punch.MemberId);
+        await _accessPolicy.RequireCanReviewAsync(access, punch.MemberId, OWN_PUNCH_MESSAGE);
         if (punch.Status != PunchStatus.Pending)
             throw new ConflictException(NOT_PENDING_MESSAGE);
 

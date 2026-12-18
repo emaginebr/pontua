@@ -25,6 +25,7 @@ public class TeamOverviewService : ITeamOverviewService
     private readonly ICompanyAccessPolicy _accessPolicy;
     private readonly IScheduleResolver _scheduleResolver;
     private readonly ICompanyClock _companyClock;
+    private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
     public TeamOverviewService(
         ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
@@ -34,7 +35,8 @@ public class TeamOverviewService : ITeamOverviewService
         ICompanyRepository<Company> companyRepository,
         ICompanyAccessPolicy accessPolicy,
         IScheduleResolver scheduleResolver,
-        ICompanyClock companyClock)
+        ICompanyClock companyClock,
+        IDayJustificationRepository<DayJustification> justificationRepository)
     {
         _teamRepository = teamRepository;
         _memberRepository = memberRepository;
@@ -44,6 +46,7 @@ public class TeamOverviewService : ITeamOverviewService
         _accessPolicy = accessPolicy;
         _scheduleResolver = scheduleResolver;
         _companyClock = companyClock;
+        _justificationRepository = justificationRepository;
     }
 
     public async Task<List<TeamOverview>> GetOverviewAsync(long companyId, long userId)
@@ -136,7 +139,7 @@ public class TeamOverviewService : ITeamOverviewService
     /// não é dia útil; <c>missing</c> se dia útil sem marcações efetivas; <c>complete</c> se todos os períodos
     /// previstos do dia estão cobertos por marcações efetivas (válidas, aprovadas ou pendentes); senão
     /// <c>working</c>. Diferente de <see cref="DayEvaluation.Incomplete"/> (só válidas e aprovadas), as pendentes
-    /// contam aqui.
+    /// contam aqui. Dia útil sem marcações mas com justificativa aprovada (012) é <c>dayOff</c>.
     /// </summary>
     public static string SituationOf(DayEvaluation day)
     {
@@ -145,7 +148,8 @@ public class TeamOverviewService : ITeamOverviewService
         if (!day.IsWorkDay)
             return DaySituations.DAY_OFF;
         if (EffectivePunches(day) == 0)
-            return DaySituations.MISSING;
+            // Falta abonada por justificativa aprovada (012): não é "sem marcação"; conta como folga do dia.
+            return day.IsJustified ? DaySituations.DAY_OFF : DaySituations.MISSING;
         return AllPeriodsCovered(day) ? DaySituations.COMPLETE : DaySituations.WORKING;
     }
 
@@ -218,6 +222,9 @@ public class TeamOverviewService : ITeamOverviewService
             .GroupBy(p => (p.MemberId, p.WorkDate))
             .ToDictionary(g => g.Key, g => g.ToList());
         var pending = await _punchRepository.CountPendingByMembersAsync(companyId, ids);
+        // Justificativas ativas do intervalo, em lote (012, R-02).
+        var justifications = (await _justificationRepository.ListActiveAsync(companyId, start, today, ids))
+            .ToDictionary(j => (j.MemberId, j.WorkDate));
 
         var positions = versions.MemberPositions
             .Where(mp => mp.EffectiveFrom <= today)
@@ -230,7 +237,8 @@ public class TeamOverviewService : ITeamOverviewService
                 today,
                 schedules[id].GetValueOrDefault(today),
                 punches.TryGetValue((id, today), out var memberPunches) ? memberPunches : new List<Punch>(),
-                countsExpected: MemberActivity.IsActiveOn(members[id], today, company.TimeZone, _companyClock)));
+                countsExpected: MemberActivity.IsActiveOn(members[id], today, company.TimeZone, _companyClock),
+                justification: justifications.GetValueOrDefault((id, today))));
 
         // Janela de pendências (011, R-04/R-07): só dias em que o membro estava ativo; todos são passados.
         var pendingDays = new Dictionary<long, int>();
@@ -245,7 +253,8 @@ public class TeamOverviewService : ITeamOverviewService
                             day,
                             schedules[id].GetValueOrDefault(day),
                             punches.TryGetValue((id, day), out var dayPunches) ? dayPunches : new List<Punch>(),
-                            countsExpected: true),
+                            countsExpected: true,
+                            justification: justifications.GetValueOrDefault((id, day))),
                         today) != null);
             }
         }

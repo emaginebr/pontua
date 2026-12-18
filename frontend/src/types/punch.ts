@@ -1,4 +1,5 @@
 /** Tipos de marcação de ponto (API › Punches). */
+import type { DayJustification } from "./justification";
 
 export type PunchKind = "normal" | "manual" | "offline";
 
@@ -83,6 +84,11 @@ export interface DayRecord {
    * `undefined` só em dados guardados antes da feature (cache offline antigo).
    */
   issue?: DayIssue | null;
+  /**
+   * Justificativa do dia (feature 012): a ativa (`pending`/`approved`) ou, sem ativa, a última
+   * `rejected`; `null` sem justificativa. Ausente em dado antigo do cache.
+   */
+  justification?: DayJustification | null;
 }
 
 /** Motivo de um dia com pendência (feature 011). */

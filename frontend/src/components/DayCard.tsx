@@ -1,13 +1,27 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { CalendarX, ChevronDown, Hourglass, Plus, TriangleAlert } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarX,
+  ChevronDown,
+  CircleCheck,
+  CircleX,
+  Hourglass,
+  Plus,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { useIsDesktop } from "../hooks/useMediaQuery";
+import type { DayJustification } from "../types/justification";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import { cn } from "../utils/cn";
 import { formatDateTimeShortInZone, formatYmdShort } from "../utils/dateTime";
 import { actionPunchOf, buildDayRows, dayIssueFlags, daysOffLabel, isNoPunchDay, isStruckPunch } from "../utils/dayRows";
 import type { DayRow } from "../utils/dayRows";
+import { JUSTIFICATION_ICON, canJustifyDay } from "../utils/justification";
 import { Button } from "./Button";
 import { CorrectionPair } from "./CorrectionPair";
 import { DaySituationBadge } from "./DaySituationBadge";
@@ -32,6 +46,21 @@ export interface DayCardProps {
   renderReview?: (punch: PunchInfo, name: string) => ReactNode;
   /** Abre (ou não) o cartão no celular; padrão: hoje, com pendência ou dia útil sem marcação */
   defaultExpanded?: boolean;
+  /**
+   * "Justificar" (feature 012, components.md §22.3c) em dia de trabalho sem justificativa ativa; a
+   * tela só passa quando o dia está na janela dela (ex.: data de entrada, empresa não bloqueada).
+   */
+  onJustify?: (date: string) => void;
+  /** "Justificar" também em dia futuro (responsável, spec US1 cenário 4); padrão: só até hoje */
+  justifyFuture?: boolean;
+  /** "Cancelar pedido" no pedido `pending` feito por quem está vendo (`viewerMemberId`) */
+  onCancelJustification?: (justification: DayJustification) => void;
+  /** "Remover justificativa" (`pending`/`approved`) — responsável que supervisiona o membro */
+  onRemoveJustification?: (justification: DayJustification) => void;
+  /** `memberId` de quem está vendo: "você" nas linhas e quem pode cancelar o pedido */
+  viewerMemberId?: number;
+  /** Link "Abrir Aprovações" no bloco do pedido pendente (vista do responsável) */
+  approvalsHref?: string;
 }
 
 const dotClass = (punch: PunchInfo | null): string => {
@@ -51,13 +80,17 @@ const dotClass = (punch: PunchInfo | null): string => {
   }
 };
 
-const Tag = ({ icon, tone, children }: { icon?: ReactNode; tone: "danger" | "warning" | "primary"; children: ReactNode }) => (
+type TagTone = "danger" | "warning" | "primary" | "success" | "neutral";
+
+const Tag = ({ icon, tone, children }: { icon?: ReactNode; tone: TagTone; children: ReactNode }) => (
   <span
     className={cn(
       "inline-flex h-6 items-center gap-1 self-start rounded-sm px-2 text-caption font-semibold whitespace-nowrap",
       tone === "danger" && "bg-danger-soft text-danger",
       tone === "warning" && "bg-warning-soft text-warning",
       tone === "primary" && "bg-primary-soft text-primary",
+      tone === "success" && "bg-success-soft text-success",
+      tone === "neutral" && "bg-neutral-soft text-neutral",
     )}
   >
     {icon}
@@ -79,6 +112,12 @@ export const DayCard = ({
   renderPunchAction,
   renderReview,
   defaultExpanded,
+  onJustify,
+  justifyFuture = false,
+  onCancelJustification,
+  onRemoveJustification,
+  viewerMemberId,
+  approvalsHref,
 }: DayCardProps) => {
   const { t } = useTranslation();
   const isDesktop = useIsDesktop();
@@ -90,8 +129,14 @@ export const DayCard = ({
   // o cálculo local só vale para dado antigo do cache, sem o campo (`issue` ausente).
   const { missing, incomplete } = dayIssueFlags(day, today);
   const pendingCount = day.punches.filter((punch) => punch.status === "pending").length;
+  // Feature 012: a ativa (`pending`/`approved`) ou a última recusada; `cancelled` não aparece
+  const dayJustification =
+    day.justification && day.justification.status !== "cancelled" ? day.justification : null;
+  const requestPending = dayJustification?.status === "pending";
   // < 1024 px: abertos por padrão só hoje, dias com pendência e dias úteis sem marcação (I-09)
-  const [expanded, setExpanded] = useState(() => defaultExpanded ?? (isToday || pendingCount > 0 || missing));
+  const [expanded, setExpanded] = useState(
+    () => defaultExpanded ?? (isToday || pendingCount > 0 || missing || requestPending),
+  );
   const open = isDesktop || expanded;
   const rows = buildDayRows(day);
   const dateLabel = formatYmdShort(day.date);
@@ -117,6 +162,134 @@ export const DayCard = ({
     return text ? <span className="mt-1 block text-caption text-muted">{text}</span> : null;
   };
 
+  // --- Feature 012: justificativa do dia (components.md §22.3) ---
+  const typeLabel = dayJustification ? t(`justificativa:types.${dayJustification.type}`) : "";
+
+  const statusTag = (item: DayJustification) => {
+    if (item.status === "pending")
+      return (
+        <Tag tone="warning" icon={<Hourglass aria-hidden="true" className="size-3.5" />}>
+          {t("justificativa:status.pending")}
+        </Tag>
+      );
+    if (item.status === "approved")
+      return (
+        <Tag tone="success" icon={<CircleCheck aria-hidden="true" className="size-3.5" />}>
+          {t("justificativa:status.approved")}
+        </Tag>
+      );
+    return (
+      <Tag tone="danger" icon={<CircleX aria-hidden="true" className="size-3.5" />}>
+        {t("justificativa:status.rejected")}
+      </Tag>
+    );
+  };
+
+  const justificationTags = dayJustification
+    ? (() => {
+        const TypeIcon = JUSTIFICATION_ICON[dayJustification.type];
+        return (
+          <span className="flex flex-wrap gap-1.5">
+            <Tag
+              tone={dayJustification.status === "rejected" ? "neutral" : "primary"}
+              icon={<TypeIcon aria-hidden="true" className="size-3.5" />}
+            >
+              {typeLabel}
+            </Tag>
+            {statusTag(dayJustification)}
+          </span>
+        );
+      })()
+    : null;
+
+  const createdLine = (item: DayJustification): string => {
+    const { date, time } = formatDateTimeShortInZone(item.createdAt, timeZone);
+    const mine = viewerMemberId !== undefined && item.createdBy.memberId === viewerMemberId;
+    // Registro direto: aprovada sem decisão de outra pessoa (`reviewedBy` nulo ou o próprio autor)
+    const direct =
+      item.status === "approved" && (item.reviewedBy === null || item.reviewedBy.memberId === item.createdBy.memberId);
+    if (!direct)
+      return mine
+        ? t("justificativa:requestedByYou", { date, time })
+        : t("justificativa:requestedBy", { name: item.createdBy.name, date, time });
+    return mine
+      ? t("justificativa:registeredByYou", { date, time })
+      : t("justificativa:registeredBy", { name: item.createdBy.name, date, time });
+  };
+
+  const decisionLine = (item: DayJustification): string | null => {
+    if (!item.reviewedBy || !item.reviewedAt || item.reviewedBy.memberId === item.createdBy.memberId) return null;
+    if (item.status !== "approved" && item.status !== "rejected") return null;
+    const { date, time } = formatDateTimeShortInZone(item.reviewedAt, timeZone);
+    const key = item.status === "approved" ? "justificativa:approvedBy" : "justificativa:rejectedBy";
+    const base = t(key, { name: item.reviewedBy.name, date, time });
+    return item.reviewNote ? `${base} · ${t("justificativa:reviewNote", { note: item.reviewNote })}` : base;
+  };
+
+  // Nome da região com a data: único por dia (axe `landmark-unique` com vários dias justificados)
+  const justificationBlock = dayJustification
+    ? (() => {
+        const TypeIcon = JUSTIFICATION_ICON[dayJustification.type];
+        const decision = decisionLine(dayJustification);
+        return (
+          <section
+            aria-label={`${t("justificativa:blockLabel")} · ${dateLabel}`}
+            className="mx-4 mt-3 flex gap-3 rounded-control bg-surface-2 p-3"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-9 shrink-0 items-center justify-center rounded-full bg-surface",
+                dayJustification.status === "rejected" ? "text-neutral" : "text-primary",
+              )}
+            >
+              <TypeIcon className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1 text-body-sm">
+              <p className="flex flex-wrap items-center gap-1.5">
+                <span className="font-[650] text-text">{typeLabel}</span>
+                {statusTag(dayJustification)}
+              </p>
+              <p className="mt-1 text-caption text-muted">{createdLine(dayJustification)}</p>
+              {dayJustification.note && (
+                <p className="mt-1.5 rounded-sm bg-surface px-2.5 py-2 text-body-sm text-text">
+                  <span className="sr-only">{t("justificativa:noteLabel")}: </span>“{dayJustification.note}”
+                </p>
+              )}
+              {decision && <p className="mt-1 text-caption text-muted">{decision}</p>}
+              {requestPending &&
+                (approvalsHref ? (
+                  <p className="mt-1 text-caption text-muted">
+                    {t("justificativa:pendingHintManager")}{" "}
+                    <Link
+                      to={approvalsHref}
+                      className="inline-flex min-h-touch items-center font-semibold text-primary"
+                    >
+                      {t("justificativa:openApprovals")}
+                    </Link>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-caption text-muted">{t("justificativa:pendingHintMember")}</p>
+                ))}
+            </div>
+          </section>
+        );
+      })()
+    : null;
+
+  // Rodapé: "Incluir marcação" · "Justificar" · ação destrutiva por último (§22.3c)
+  const showInclude = onInclude !== undefined && !noPunchDay;
+  const showJustify = onJustify !== undefined && canJustifyDay(day, today, justifyFuture);
+  const showCancel =
+    onCancelJustification !== undefined &&
+    requestPending &&
+    viewerMemberId !== undefined &&
+    dayJustification?.createdBy.memberId === viewerMemberId;
+  const showRemove =
+    !showCancel &&
+    onRemoveJustification !== undefined &&
+    (dayJustification?.status === "pending" || dayJustification?.status === "approved");
+
   const header = (
     <>
       <span className="flex min-w-0 flex-col gap-1">
@@ -131,6 +304,7 @@ export const DayCard = ({
           </span>
           {isToday && <Tag tone="primary">{t("historico:day.today")}</Tag>}
         </span>
+        {justificationTags}
         {noPunchDay && <DaySituationBadge situation="noPunch" />}
         {missing && (
           <Tag tone="danger" icon={<CalendarX aria-hidden="true" className="size-3.5" />}>
@@ -196,6 +370,7 @@ export const DayCard = ({
       {open && (
         <div id={bodyId}>
           <div className="border-t border-separator">
+            {justificationBlock}
             {rows.length === 0 ? (
               <p className="px-4 pt-3 pb-2 text-body-sm text-muted">
                 {missing ? t("historico:day.missingText") : t("historico:day.noPunches")}
@@ -290,18 +465,56 @@ export const DayCard = ({
               </ol>
             )}
           </div>
-          {onInclude && !noPunchDay && (
+          {(showInclude || showJustify || showCancel || showRemove) && (
             <div className="flex flex-wrap gap-2 border-t border-separator px-2 py-1.5">
-              <Button
-                variant={missing ? "secondary" : "tertiary"}
-                size="sm"
-                disabled={actionsDisabled}
-                onClick={() => onInclude(day.date)}
-                aria-label={t("historico:includeOn", { date: dateLabel })}
-                icon={<Plus aria-hidden="true" className="size-4" />}
-              >
-                {t("historico:include")}
-              </Button>
+              {showInclude && onInclude && (
+                <Button
+                  variant={missing ? "secondary" : "tertiary"}
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={() => onInclude(day.date)}
+                  aria-label={t("historico:includeOn", { date: dateLabel })}
+                  icon={<Plus aria-hidden="true" className="size-4" />}
+                >
+                  {t("historico:include")}
+                </Button>
+              )}
+              {showJustify && onJustify && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={() => onJustify(day.date)}
+                  aria-label={t("justificativa:actions.justifyOn", { date: dateLabel })}
+                  icon={<CalendarCheck aria-hidden="true" className="size-4" />}
+                >
+                  {t("justificativa:actions.justify")}
+                </Button>
+              )}
+              {showCancel && dayJustification && onCancelJustification && (
+                <Button
+                  variant="danger-ghost"
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={() => onCancelJustification(dayJustification)}
+                  aria-label={t("justificativa:actions.cancelOn", { date: dateLabel })}
+                  icon={<Undo2 aria-hidden="true" className="size-4" />}
+                >
+                  {t("justificativa:actions.cancel")}
+                </Button>
+              )}
+              {showRemove && dayJustification && onRemoveJustification && (
+                <Button
+                  variant="danger-ghost"
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={() => onRemoveJustification(dayJustification)}
+                  aria-label={t("justificativa:actions.removeOn", { date: dateLabel })}
+                  icon={<Trash2 aria-hidden="true" className="size-4" />}
+                >
+                  {t("justificativa:actions.remove")}
+                </Button>
+              )}
             </div>
           )}
         </div>
