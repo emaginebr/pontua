@@ -89,6 +89,25 @@ html [data-sonner-toaster] [data-sonner-toast].pt-toast-offline {
 html [data-sonner-toaster] [data-sonner-toast].pt-toast-offline [data-icon] {
   color: var(--pt-offline);
 }
+/* Tom "exempt" (toast padrão com a classe `pt-toast-exempt`, §13.3.2 — "não registra ponto") */
+html [data-sonner-toaster] [data-sonner-toast].pt-toast-exempt {
+  border-left-color: var(--pt-exempt);
+}
+html [data-sonner-toaster] [data-sonner-toast].pt-toast-exempt [data-icon] {
+  color: var(--pt-exempt);
+}
+
+/*
+ * Toast empilhado (components.md §13.3.1, `usePlanNoTeamsToast`): a coluna de texto ocupa toda
+ * a largura ao lado do ícone (só o X no canto) e o botão de ação vem embaixo, dentro da descrição.
+ */
+html [data-sonner-toaster] [data-sonner-toast].pt-toast-stacked [data-content] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html [data-sonner-toaster] [data-sonner-toast].pt-toast-stacked [data-description] {
+  margin-top: 2px;
+}
 
 html [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-icon] {
   width: 20px;

@@ -160,7 +160,8 @@ public class DayJustificationService : IDayJustificationService
             throw new ConflictException(DUPLICATE_MESSAGE);
 
         var justification = DayJustification.Create(
-            companyId, memberId, date, ParseType(info.Type), info.Note, createdByMemberId, approved, _clock.UtcNow);
+            companyId, memberId, date, ParseType(info.Type), info.Note, createdByMemberId, approved, _clock.UtcNow,
+            info.StartTime, info.EndTime);
         try
         {
             justification = await _justificationRepository.InsertAsync(justification);

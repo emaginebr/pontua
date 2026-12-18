@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { DayCard, DaysOffCard } from "../DayCard";
+import type { PunchChip } from "../DayCard";
 import { TIME_ZONE, TODAY, YESTERDAY, dayJustification, dayRecord, punch } from "../../test/fixtures";
 import type { DayRecord, PunchInfo } from "../../types/punch";
 import { addDays } from "../../utils/dateTime";
@@ -114,6 +115,116 @@ describe("DayCard — par original/correção (B-02)", () => {
     expect(within(card).getAllByText("Correção pedida")).toHaveLength(1);
     expect(within(card).getByText("Substituída")).toBeInTheDocument();
     expect(within(card).getByText("19:03")).toHaveClass("line-through");
+  });
+});
+
+describe("DayCard — variante compacta, até 4 horários numa linha (components.md §3.3a)", () => {
+  /** Entrada 08:02 e Pausa 12:01 feitas, Retorno 13:05 manual pendente, Saída prevista 17:00 sem marcação. */
+  const fourPunches = (extra: PunchInfo[] = []): DayRecord =>
+    dayRecord({
+      date: TODAY,
+      periods: periods([61, 62, 63, null]),
+      punches: [
+        punch({ punchId: 61, localTime: "08:02", periodName: "Entrada", workDate: TODAY }),
+        punch({ punchId: 62, localTime: "12:01", periodName: "Pausa", workDate: TODAY }),
+        punch({
+          punchId: 63,
+          localTime: "13:05",
+          periodName: "Retorno",
+          kind: "manual",
+          status: "pending",
+          pendingReason: "manual",
+          countsAsWorked: false,
+          workDate: TODAY,
+        }),
+        ...extra,
+      ],
+    });
+
+  const compactList = () => screen.queryByRole("list", { name: "Marcações do dia" });
+
+  it("4 previstas → um 'ol' 'Marcações do dia' com 4 fichas, só horários, sem violações", async () => {
+    const { container } = render(<DayCard day={fourPunches()} today={TODAY} timeZone={TIME_ZONE} />);
+
+    const list = compactList();
+    expect(list).toBeInTheDocument();
+    expect(within(list as HTMLElement).getAllByRole("listitem")).toHaveLength(4);
+    // Sem rótulos visíveis: o nome completo fica só para o leitor de tela
+    expect(screen.queryByText("Entrada")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saída")).not.toBeInTheDocument();
+    expect(within(list as HTMLElement).getByText("08:02")).toHaveAttribute("aria-hidden", "true");
+    // Não marcada: o previsto esmaecido, nome "Saída, previsto 17:00, sem marcação"
+    expect(within(list as HTMLElement).getByText("17:00")).toHaveClass("text-subtle");
+    expect(screen.getByText("Saída, previsto 17:00, sem marcação")).toHaveClass("sr-only");
+    expect(screen.getByText("Retorno, previsto 13:00, marcado às 13:05, Manual, Pendente")).toHaveClass("sr-only");
+    // Pontos do colaborador sem ação: todas estáticas
+    expect(within(list as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("5 linhas → lista completa", () => {
+    const extra = punch({ punchId: 64, localTime: "19:10", periodName: null, workDate: TODAY });
+    render(<DayCard day={fourPunches([extra])} today={TODAY} timeZone={TIME_ZONE} />);
+    expect(compactList()).not.toBeInTheDocument();
+    expect(screen.getByText("Entrada")).toBeInTheDocument();
+  });
+
+  it("correção (par original/correção) → lista completa", () => {
+    renderCard(today([5, null, null, null], [original, correction]));
+    expect(compactList()).not.toBeInTheDocument();
+    expect(screen.getByText("Correção pedida")).toBeInTheDocument();
+  });
+
+  it("pendente com renderReview → lista completa, com a análise embaixo da linha", () => {
+    render(
+      <DayCard
+        day={fourPunches()}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        renderReview={(item, name) => <button type="button">{`Aprovar ${name} ${item.localTime}`}</button>}
+      />,
+    );
+    expect(compactList()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aprovar Retorno 13:05" })).toBeInTheDocument();
+  });
+
+  it("sem ação, marcação com justificativa → lista completa (o texto não se perde)", () => {
+    const justified = punch({ punchId: 65, localTime: "08:00", justification: "Esqueci.", workDate: TODAY });
+    render(
+      <DayCard
+        day={dayRecord({ date: TODAY, periods: periods([65, null, null, null]), punches: [justified] })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+      />,
+    );
+    expect(compactList()).not.toBeInTheDocument();
+    expect(screen.getByText(/Esqueci\./)).toBeInTheDocument();
+  });
+
+  it("ficha clicável: renderPunchAction recebe 'chip' e a ficha inteira é o gatilho; não marcada fica estática", async () => {
+    const renderPunchAction = vi.fn((_item: PunchInfo, _name: string, chip?: PunchChip) =>
+      chip ? (
+        <button type="button" className={chip.className} aria-label={`Ações da marcação ${chip.label}`}>
+          {chip.children}
+        </button>
+      ) : null,
+    );
+    const { container } = render(
+      <DayCard day={fourPunches()} today={TODAY} timeZone={TIME_ZONE} renderPunchAction={renderPunchAction} />,
+    );
+
+    expect(renderPunchAction).toHaveBeenCalledWith(
+      expect.objectContaining({ punchId: 61 }),
+      "Entrada",
+      expect.objectContaining({ label: "Entrada, previsto 08:00, marcado às 08:02" }),
+    );
+    const list = compactList() as HTMLElement;
+    expect(within(list).getAllByRole("button")).toHaveLength(3);
+    expect(
+      within(list).getByRole("button", { name: "Ações da marcação Entrada, previsto 08:00, marcado às 08:02" }),
+    ).toHaveTextContent("08:02");
+    expect(screen.getByText("Saída, previsto 17:00, sem marcação")).toHaveClass("sr-only");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
 
@@ -277,6 +388,52 @@ describe("DayCard — justificativa do dia (feature 012, components.md §22.3)",
     cancel.click();
     expect(onCancel).toHaveBeenCalledWith(pending);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("parte do dia (feature 013, T010): horário e duração na etiqueta e no bloco, sem violações", async () => {
+    const partial = dayJustification({
+      status: "approved",
+      startTime: "08:00",
+      endTime: "12:00",
+      partialMinutes: 240,
+      reviewedBy: { memberId: 3, name: "Carlos Mendes" },
+      reviewedAt: "2026-12-16T11:15:00Z",
+    });
+    const { container } = render(
+      <DayCard
+        day={dayRecord({ issue: "incomplete", justification: partial })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        viewerMemberId={VIEWER}
+        defaultExpanded
+      />,
+    );
+
+    const card = screen.getByRole("article");
+    expect(headerTags(card).slice(0, 3)).toEqual(["Justificativa médica", "08:00–12:00 (4 h)", "Aprovada"]);
+    const block = within(card).getByRole("region", { name: /^Justificativa · / });
+    expect(within(block).getByText("08:00–12:00 (4 h)")).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("parte do dia com minutos: '1 h 30 min'; dia inteiro não mostra horário", () => {
+    const { unmount } = render(
+      <DayCard
+        day={dayRecord({
+          justification: dayJustification({ startTime: "13:00", endTime: "14:30", partialMinutes: 90 }),
+        })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+        viewerMemberId={VIEWER}
+      />,
+    );
+    expect(screen.getAllByText("13:00–14:30 (1 h 30 min)").length).toBeGreaterThan(0);
+    unmount();
+
+    render(
+      <DayCard day={dayRecord({ justification: dayJustification() })} today={TODAY} timeZone={TIME_ZONE} viewerMemberId={VIEWER} />,
+    );
+    expect(screen.queryByText(/–.*\(\d+ h/)).not.toBeInTheDocument();
   });
 
   it("aprovada: tipo + 'Aprovada', sem etiquetas de pendência, decisão de outra pessoa no bloco", async () => {

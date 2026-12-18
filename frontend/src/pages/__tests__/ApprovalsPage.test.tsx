@@ -411,6 +411,34 @@ describe("ApprovalsPage — pedido de justificativa (feature 012)", () => {
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 
+  it("pedido de parte do dia mostra tipo, horário e duração (feature 013, T014), sem violações", async () => {
+    const partialRequest = { ...request, startTime: "08:00", endTime: "12:00", partialMinutes: 240 };
+    const { view } = await setup({
+      list: () => [
+        panelDay([
+          // `setup` espera o membro padrão (Ana Souza) no painel
+          panelMember({ punches: [punch({ punchId: 880, memberId: 15 })] }),
+          panelMember({
+            memberId: 16,
+            name: "João Lima",
+            position: "Padeiro",
+            situation: "pending",
+            punches: [],
+            justification: partialRequest,
+          }),
+        ]),
+      ],
+    });
+
+    const item = await screen.findByText((_, element) =>
+      element?.tagName === "STRONG" && element.textContent === "Justificativa médica · 08:00–12:00 (4 h)",
+    );
+    expect(item).toBeInTheDocument();
+    expect(screen.getByText(/^Parte do dia · pedida em/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Dia inteiro · pedida em/)).not.toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
   it("aprovar chama a API, avisa e recarrega o painel e o contador", async () => {
     let pending = true;
     const { api, user } = await setup({

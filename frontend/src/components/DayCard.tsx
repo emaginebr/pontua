@@ -3,30 +3,55 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  Ban,
   CalendarCheck,
   CalendarX,
   ChevronDown,
   CircleCheck,
   CircleX,
+  Clock,
+  CloudOff,
   Hourglass,
+  PenLine,
   Plus,
   Trash2,
   TriangleAlert,
   Undo2,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import type { DayJustification } from "../types/justification";
 import type { DayRecord, PunchInfo } from "../types/punch";
 import { cn } from "../utils/cn";
 import { formatDateTimeShortInZone, formatYmdShort } from "../utils/dateTime";
-import { actionPunchOf, buildDayRows, dayIssueFlags, daysOffLabel, isNoPunchDay, isStruckPunch } from "../utils/dayRows";
+import {
+  actionPunchOf,
+  buildDayRows,
+  dayIssueFlags,
+  daysOffLabel,
+  effectivePunchOf,
+  isNoPunchDay,
+  isStruckPunch,
+} from "../utils/dayRows";
 import type { DayRow } from "../utils/dayRows";
-import { JUSTIFICATION_ICON, canJustifyDay } from "../utils/justification";
+import { JUSTIFICATION_ICON, canJustifyDay, formatJustificationRange } from "../utils/justification";
+import { punchBadgeSpecs } from "../utils/punchBadges";
 import { Button } from "./Button";
 import { CorrectionPair } from "./CorrectionPair";
 import { DaySituationBadge } from "./DaySituationBadge";
 import { HoursBalance, WorkedOfExpected } from "./HoursBalance";
 import { PunchBadge } from "./PunchBadge";
+
+/**
+ * Ficha de horário da variante compacta (components.md §3.3a): com ela, a tela renderiza o mesmo
+ * gatilho de sempre com `className`, conteúdo `children` (horário + selo) e o nome acessível a
+ * partir de `label` ("Entrada, previsto 08:00, marcado às 08:02").
+ */
+export interface PunchChip {
+  label: string;
+  className: string;
+  children: ReactNode;
+}
 
 export interface DayCardProps {
   day: DayRecord;
@@ -37,8 +62,11 @@ export interface DayCardProps {
   onInclude?: (date: string) => void;
   /** Ações indisponíveis (sem conexão) */
   actionsDisabled?: boolean;
-  /** Ação de uma marcação (menu "Mais ações" ou link de detalhe); `name` = nome da linha ("Saída", "Extra") */
-  renderPunchAction?: (punch: PunchInfo, name: string) => ReactNode;
+  /**
+   * Ação de uma marcação (menu "Mais ações" ou link de detalhe); `name` = nome da linha ("Saída",
+   * "Extra"). Na variante compacta (§3.3a) vem `chip`: a ficha inteira vira o gatilho.
+   */
+  renderPunchAction?: (punch: PunchInfo, name: string, chip?: PunchChip) => ReactNode;
   /**
    * Análise de uma marcação **pendente** (feature 003, components.md §12.12): renderizado abaixo
    * da marcação (ou do pedido de correção), em largura total; a linha ganha fundo `warning-soft`.
@@ -97,6 +125,30 @@ const Tag = ({ icon, tone, children }: { icon?: ReactNode; tone: TagTone; childr
     {children}
   </span>
 );
+
+/** Até quantas linhas o corpo vira uma faixa de fichas (components.md §3.3a). */
+const COMPACT_MAX_ROWS = 4;
+
+/** Selo de canto da ficha: um por ficha, na prioridade pendente > recusada > cancelada/substituída > manual > offline > extra. */
+const chipCorner = (punch: PunchInfo, extra: boolean): { icon: LucideIcon; tone: string } | null => {
+  if (punch.status === "pending") return { icon: Hourglass, tone: "text-warning" };
+  if (punch.status === "rejected") return { icon: CircleX, tone: "text-danger" };
+  if (punch.status === "cancelled") return { icon: Ban, tone: "text-neutral" };
+  if (punch.status === "superseded") return { icon: Undo2, tone: "text-neutral" };
+  if (punch.kind === "manual") return { icon: PenLine, tone: "text-primary" };
+  if (punch.kind === "offline") return { icon: CloudOff, tone: "text-offline" };
+  if (extra) return { icon: Plus, tone: "text-neutral" };
+  return null;
+};
+
+const CHIP_BASE =
+  "relative flex w-full min-h-touch items-center justify-center rounded-control border text-[1.0625rem] " +
+  "tabular-nums whitespace-nowrap";
+
+/** Ficha que é o gatilho da ação (≥ 44 px; foco com anel; pressionada). */
+const CHIP_INTERACTIVE =
+  "cursor-pointer no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus " +
+  "focus-visible:ring-offset-2 active:bg-pressed";
 
 /**
  * Dia do histórico (components.md §3.3, mockup history.html): cabeçalho com data, horas e saldo
@@ -162,8 +214,90 @@ export const DayCard = ({
     return text ? <span className="mt-1 block text-caption text-muted">{text}</span> : null;
   };
 
+  // --- Variante compacta (components.md §3.3a): até 4 horários numa linha, só os horários ---
+  const compact =
+    rows.length >= 1 &&
+    rows.length <= COMPACT_MAX_ROWS &&
+    rows.every(
+      (row) =>
+        row.corrections.length === 0 &&
+        !(renderReview !== undefined && row.punch?.status === "pending") &&
+        (renderPunchAction !== undefined || !row.punch || (!row.punch.justification && !reviewLine(row.punch))),
+    );
+
+  const chipLabel = (row: DayRow, punch: PunchInfo | null): string => {
+    const parts = [rowName(row)];
+    if (row.expectedTime) parts.push(t("ponto:today.expected", { time: row.expectedTime }));
+    if (!punch) {
+      parts.push(t("historico:day.chip.notPunched"));
+      return parts.join(", ");
+    }
+    parts.push(t("historico:day.chip.punchedAt", { time: punch.localTime }));
+    punchBadgeSpecs(punch, null, !row.isPeriod).forEach((spec) => parts.push(t(`ponto:badges.${spec.key}`)));
+    if (punch.pendingReason === "outsideWorkday") parts.push(t("ponto:today.outsideWorkday"));
+    return parts.join(", ");
+  };
+
+  const renderChip = (row: DayRow) => {
+    const punch = effectivePunchOf(row);
+    const label = chipLabel(row, punch);
+    const extra = punch !== null && punchBadgeSpecs(punch, null, !row.isPeriod).some((spec) => spec.key === "extra");
+    const corner = punch ? chipCorner(punch, extra) : null;
+    const pending = punch?.status === "pending";
+    const struck = punch !== null && isStruckPunch(punch);
+    const className = cn(
+      CHIP_BASE,
+      !punch
+        ? "border-dashed border-border bg-transparent"
+        : pending
+          ? "border-warning bg-warning-soft"
+          : "border-separator bg-surface",
+    );
+    const CornerIcon = corner?.icon;
+    const children = (
+      <>
+        <span
+          aria-hidden="true"
+          className={cn(
+            !punch ? "font-medium text-subtle" : "font-bold",
+            punch && (struck ? "text-muted line-through" : "text-text"),
+          )}
+        >
+          {punch ? punch.localTime : (row.expectedTime ?? "—")}
+        </span>
+        {corner && CornerIcon && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-surface ring-1 ring-current",
+              corner.tone,
+            )}
+          >
+            <CornerIcon className="size-3" />
+          </span>
+        )}
+      </>
+    );
+    const actionPunch = actionPunchOf(row);
+    if (renderPunchAction && actionPunch) {
+      return renderPunchAction(actionPunch, rowName(row), {
+        label,
+        className: cn(className, CHIP_INTERACTIVE, !pending && "hover:bg-surface-2"),
+        children,
+      });
+    }
+    return (
+      <span className={className}>
+        {children}
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  };
+
   // --- Feature 012: justificativa do dia (components.md §22.3) ---
   const typeLabel = dayJustification ? t(`justificativa:types.${dayJustification.type}`) : "";
+  // Feature 013: parte do dia, "08:00–12:00 (4 h)"; nulo = dia inteiro
+  const partialRange = dayJustification ? formatJustificationRange(dayJustification) : null;
 
   const statusTag = (item: DayJustification) => {
     if (item.status === "pending")
@@ -196,6 +330,11 @@ export const DayCard = ({
             >
               {typeLabel}
             </Tag>
+            {partialRange && (
+              <Tag tone="neutral" icon={<Clock aria-hidden="true" className="size-3.5" />}>
+                <span className="tabular-nums">{partialRange}</span>
+              </Tag>
+            )}
             {statusTag(dayJustification)}
           </span>
         );
@@ -250,6 +389,12 @@ export const DayCard = ({
                 <span className="font-[650] text-text">{typeLabel}</span>
                 {statusTag(dayJustification)}
               </p>
+              {partialRange && (
+                <p className="mt-1 flex items-center gap-1.5 text-body-sm font-[550] text-text">
+                  <Clock aria-hidden="true" className="size-4 shrink-0 text-muted" />
+                  <span className="tabular-nums">{partialRange}</span>
+                </p>
+              )}
               <p className="mt-1 text-caption text-muted">{createdLine(dayJustification)}</p>
               {dayJustification.note && (
                 <p className="mt-1.5 rounded-sm bg-surface px-2.5 py-2 text-body-sm text-text">
@@ -375,6 +520,17 @@ export const DayCard = ({
               <p className="px-4 pt-3 pb-2 text-body-sm text-muted">
                 {missing ? t("historico:day.missingText") : t("historico:day.noPunches")}
               </p>
+            ) : compact ? (
+              <ol
+                aria-label={t("historico:day.punchesLabel")}
+                className="grid grid-flow-col auto-cols-fr gap-2 px-4 py-3 lg:auto-cols-[6rem] lg:justify-start lg:gap-3"
+              >
+                {rows.map((row) => (
+                  <li key={row.key} className="flex min-w-0">
+                    {renderChip(row)}
+                  </li>
+                ))}
+              </ol>
             ) : (
               <ol className="divide-y divide-separator">
                 {rows.map((row) => {

@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import type { ComponentType, LazyExoticComponent } from "react";
 import type { RouteObject } from "react-router-dom";
+import { JustifyDayUnavailable } from "./components/JustifyDayUnavailable";
 import { LoadingState } from "./components/LoadingState";
 import { PlanPageUnavailable } from "./components/PlanPageUnavailable";
 import {
@@ -128,6 +129,26 @@ const ContractPlanPage = lazy(async () => {
     return { default: PlanPageUnavailable };
   }
 });
+/**
+ * "Justificar dia" (feature 012, components.md §23): chunk **fora do precache** (`vite.config.ts`),
+ * com os textos `justificativa` — justificar só funciona com conexão (o botão que abre a rota fica
+ * desabilitado offline). Falhou o download: com conexão, recarrega uma vez (deploy novo); sem
+ * conexão (ou na segunda falha), aviso offline com "Tentar de novo".
+ */
+const JustifyDayPage = lazy(async () => {
+  try {
+    const module = await import("./pages/JustifyDayPage");
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    return module;
+  } catch {
+    if (navigator.onLine && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+      window.location.reload();
+      return new Promise<never>(() => undefined);
+    }
+    return { default: JustifyDayUnavailable };
+  }
+});
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
 const WelcomePage = lazyPage(() => import("./pages/WelcomePage"));
@@ -240,6 +261,8 @@ export const routes: RouteObject[] = [
           { path: R.history, element: page(HistoryPage) },
           // Autor, gerente de uma equipe do autor ou responsável (a API devolve 404/403 para os demais)
           { path: R.punchDetail, element: page(PunchDetailPage) },
+          // Feature 012 (components.md §23): justificar o próprio dia, com a guarda do Histórico
+          { path: R.justifyDay, element: page(JustifyDayPage) },
           { path: R.company, element: page(CompanyPage) },
           // Feature 004: todos os membros veem o plano; só o responsável troca (`canManage`).
           // Feature 009 (ponte até T044): troca de plano e "pagar" abrem o modal da `PlanPage`
@@ -257,6 +280,8 @@ export const routes: RouteObject[] = [
               { path: R.team, element: page(TeamDetailPage) },
               // Pontos do colaborador; `:teamId` = `no-team` só para o responsável
               { path: R.collaboratorPunches, element: page(CollaboratorPunchesPage) },
+              // Feature 012 (components.md §23): justificar um dia do colaborador (registro direto)
+              { path: R.collaboratorJustifyDay, element: page(JustifyDayPage) },
             ],
           },
           {

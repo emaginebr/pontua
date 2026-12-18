@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { Plus, Save } from "lucide-react";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useRole } from "../hooks/useRole";

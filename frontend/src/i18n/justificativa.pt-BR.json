@@ -12,6 +12,18 @@
       "descriptionDirectSelf": "Escolha o motivo. Como você é o responsável, o dia fica justificado na hora.",
       "typeLegend": "Tipo",
       "typeRequired": "Escolha o tipo da justificativa.",
+      "scopeLegend": "Abrangência",
+      "scopeWhole": "Dia inteiro",
+      "scopePartial": "Parte do dia",
+      "startTime": "Início",
+      "endTime": "Fim",
+      "startRequired": "Informe o horário de início.",
+      "endRequired": "Informe o horário de fim.",
+      "endAfterStart": "O fim precisa ser depois do início.",
+      "partialDuration": "Duração justificada: {{duration}}",
+      "partialHelp": "Só esse intervalo é abonado. O restante do dia continua sendo marcado normalmente.",
+      "infoPartialDirect": "As horas previstas do dia diminuem pela duração do intervalo; as marcações do restante do dia continuam valendo.",
+      "infoPartialRequest": "O pedido fica <strong>aguardando aprovação</strong>. Depois de aprovado, as horas previstas do dia diminuem pela duração do intervalo; as marcações do restante do dia continuam valendo.",
       "note": "Observação",
       "notePlaceholder": "Ex.: atestado de 1 dia entregue ao RH.",
       "noteHelpRequest": "O responsável verá a observação ao analisar o pedido.",
@@ -25,6 +37,12 @@
       "errorNetwork": "Sem conexão. Seus dados continuam aqui; tente de novo quando a internet voltar.",
       "errorInvalid": "Não foi possível justificar este dia. Ele pode não ser um dia de trabalho ou estar fora do período do vínculo.",
       "errorForbidden": "Você não tem permissão para justificar este dia."
+    },
+    "page": {
+      "invalidDay": "Não encontramos este dia.",
+      "outOfWindow": "Este dia está fora do período em que dá para justificar.",
+      "beforeJoined": "{{name}} ainda não fazia parte da empresa neste dia.",
+      "backTo": "Voltar para {{origin}}"
     },
     "toast": {
       "requested": "Pedido enviado",

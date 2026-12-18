@@ -43,6 +43,7 @@ public class PontuaContext : DbContext
     /// ou aprovada por membro e dia (012, FR-007).
     /// </summary>
     public const string DAY_JUSTIFICATIONS_MEMBER_ACTIVE_INDEX = "ix_day_justifications_member_active";
+    public const string DAY_JUSTIFICATIONS_PARTIAL_RANGE_CHECK = "ck_day_justifications_partial_range";
     public const string INVITATIONS_MAX_USES_CHECK = "invitations_max_uses_ck";
     public const string COMPANY_SUBSCRIPTIONS_COMPANY_INDEX = "ix_company_subscriptions_company_id";
 
@@ -486,7 +487,10 @@ public class PontuaContext : DbContext
     {
         modelBuilder.Entity<DayJustification>(entity =>
         {
-            entity.ToTable("day_justifications");
+            entity.ToTable("day_justifications", table =>
+                // 013: intervalo parcial — ambos ou nenhum; fim depois do início.
+                table.HasCheckConstraint(DAY_JUSTIFICATIONS_PARTIAL_RANGE_CHECK,
+                    "(start_time IS NULL) = (end_time IS NULL) AND (start_time IS NULL OR end_time > start_time)"));
             entity.HasKey(e => e.DayJustificationId).HasName("day_justifications_pkey");
             entity.Property(e => e.DayJustificationId).HasColumnName("day_justification_id").UseIdentityByDefaultColumn();
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
@@ -494,6 +498,9 @@ public class PontuaContext : DbContext
             entity.Property(e => e.WorkDate).HasColumnName("work_date").HasColumnType("date");
             entity.Property(e => e.Type).HasColumnName("type").HasConversion<int>();
             entity.Property(e => e.Note).HasColumnName("note").HasMaxLength(DayJustification.NOTE_MAX_LENGTH);
+            // 013: parte do dia (horário local); ambas nulas = dia inteiro.
+            entity.Property(e => e.StartTime).HasColumnName("start_time").HasColumnType("time");
+            entity.Property(e => e.EndTime).HasColumnName("end_time").HasColumnType("time");
             entity.Property(e => e.Status).HasColumnName("status").HasConversion<int>().IsConcurrencyToken();
             entity.Property(e => e.CreatedByMemberId).HasColumnName("created_by_member_id");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
@@ -501,6 +508,8 @@ public class PontuaContext : DbContext
             entity.Property(e => e.ReviewedAt).HasColumnName("reviewed_at");
             entity.Property(e => e.ReviewNote).HasColumnName("review_note").HasMaxLength(DayJustification.NOTE_MAX_LENGTH);
             entity.Ignore(e => e.IsActive);
+            entity.Ignore(e => e.IsPartial);
+            entity.Ignore(e => e.PartialMinutes);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
                 .HasConstraintName("fk_company_day_justification").OnDelete(DeleteBehavior.ClientSetNull);

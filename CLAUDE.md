@@ -71,6 +71,8 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
 - Sem pacote novo; PostgreSQL ganha `day_justifications` (dispensa/feriado/justificativa médica por
   dia do colaborador; `pending|approved|rejected|cancelled`, único parcial por membro e dia); justificativa
   aprovada zera o previsto no `DayEvaluator`; `DayRecord.justification` (012-justificativa-falta)
+- Sem pacote novo; `day_justifications` ganha `start_time`/`end_time` (nulos = dia inteiro); parcial
+  aprovada reduz o previsto pela duração sem tirar falta/incompleto (013-justificativa-parcial)
 
 ## Commits e versionamento
 

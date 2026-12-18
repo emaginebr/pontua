@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { Check, CircleCheck, Copy, Link as LinkIcon, Mail, Share2 } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
 import { useInvitations } from "../hooks/useInvitations";

@@ -1,0 +1,193 @@
+{
+  "convites": {
+    "public": {
+      "invited": "Você foi convidado para {{company}} como {{position}}",
+      "validUntil": "Convite válido até {{date}}",
+      "createToAccept": "Crie sua conta para aceitar",
+      "register": "Criar conta e aceitar",
+      "haveAccount": "Já tem conta?",
+      "login": "Entrar e aceitar",
+      "signedInAs": "Você está entrando como {{email}}.",
+      "accept": "Aceitar convite",
+      "accepting": "Aceitando convite…",
+      "welcome": "Bem-vindo à {{name}}. Você já pode registrar o ponto.",
+      "alreadyMember": "Você já faz parte de {{name}}.",
+      "notFound": "Convite não encontrado",
+      "notFoundText": "O link pode estar incompleto. Peça um novo link a quem convidou você.",
+      "expired": "Este convite expirou",
+      "expiredText": "O convite para {{company}} venceu em {{date}}. Peça um novo link a quem convidou você.",
+      "revoked": "Este convite foi revogado",
+      "revokedText": "O convite para {{company}} não vale mais. Peça um novo link a quem convidou você.",
+      "used": "Este convite já foi usado",
+      "usedText": "Este convite já foi usado por todas as pessoas previstas. Peça um novo link a quem convidou você.",
+      "limitTitle": "Não foi possível entrar na {{company}}",
+      "limitStillValid": "O convite continua valendo até {{date}}.",
+      "goToApp": "Ir para o Pontua",
+      "brandHeadline": "Sua equipe registra o ponto pelo celular.",
+      "brandText": "Depois de aceitar, você já pode registrar sua primeira marcação.",
+      "brandHistory": "Seu histórico sempre à mão"
+    },
+    "fields": {
+      "position": "Cargo",
+      "positionPlaceholder": "Escolha o cargo",
+      "positionNoPunch": "{{position}} — não registra ponto",
+      "team": "Equipe",
+      "teamHelp": "Quem aceitar entra direto nesta equipe.",
+      "noTeam": "Sem equipe",
+      "days": "Validade (dias)",
+      "daysHelp": "De {{min}} a {{max}} dias.",
+      "maxUses": "Quantas pessoas podem usar este convite",
+      "maxUsesHelp": "De 1 a {{max}}. Cada pessoa ocupa uma vaga do plano até aceitar ou o convite vencer.",
+      "maxUsesHelpUnlimited": "De 1 a {{max}}.",
+      "decrease": "Diminuir",
+      "increase": "Aumentar"
+    },
+    "errors": {
+      "position": "Escolha o cargo do convite.",
+      "days": "A validade deve ser de {{min}} a {{max}} dias.",
+      "maxUses_zero": "Não há vagas para este convite.",
+      "maxUses_one": "Escolha {{count}} pessoa.",
+      "maxUses_other": "Escolha de 1 a {{count}} pessoas."
+    },
+    "publicTitle": "Convite",
+    "newTitle": "Novo convite",
+    "newDescription": "Quem abrir o link entra na empresa com o cargo escolhido.",
+    "newDescriptionTeam": "Quem abrir o link entra na empresa com o cargo escolhido, já nesta equipe.",
+    "teamPreview": "Quem aceitar entra na {{company}} como {{position}}, já na equipe {{team}}.",
+    "createdTextTeam": "Quem abrir este link entra na {{company}} como {{position}}, na equipe {{team}}. Vale até {{date}}.",
+    "createLink": "Gerar link",
+    "createAndSend": "Gerar e enviar convite",
+    "creating": "Gerando convite…",
+    "inviteeEmail": "Email do convidado",
+    "inviteeEmailHelp": "Com email, o Pontua envia o convite para a pessoa. Sem email, você compartilha o link.",
+    "inviteeEmailError": "Informe um email válido.",
+    "emailSentNotice": "Convite enviado por email para <strong>{{email}}</strong>.",
+    "createdTitle": "Convite criado",
+    "createdText": "Quem abrir este link entra na {{company}} como {{position}}. Vale até {{date}}.",
+    "link": "Link do convite",
+    "copiedButton": "Copiado",
+    "copiedStatus": "Link copiado para a área de transferência."
+  },
+  "historico": {
+    "manual": {
+      "includeTitle": "Incluir marcação",
+      "correctTitle": "Corrigir horário",
+      "includeDescription": "Para um horário que você esqueceu de marcar.",
+      "correctDescription": "Informe o horário certo. A marcação original continua valendo até a aprovação.",
+      "date": "Data",
+      "dateHelp": "Datas de {{min}} até hoje.",
+      "dateHelpToday": "Só a data de hoje está disponível.",
+      "time": "Horário",
+      "newTime": "Horário certo",
+      "justification": "Justificativa",
+      "justificationPlaceholder": "Ex.: fiquei até as 18h fechando o caixa e esqueci de marcar.",
+      "originalValue": "{{name}} · {{time}}",
+      "pendingNote": "O pedido fica <strong>pendente</strong> até o responsável aprovar e não conta nas horas antes disso.",
+      "submit": "Enviar pedido",
+      "submitting": "Enviando…",
+      "errors": {
+        "dateRequired": "Informe a data da marcação.",
+        "dateRange": "Escolha uma data entre {{min}} e hoje.",
+        "timeRequired": "Informe o horário da marcação.",
+        "timeInvalid": "Informe o horário no formato hh:mm.",
+        "timeFuture": "O horário não pode estar no futuro.",
+        "justificationRequired": "Explique o motivo da marcação.",
+        "justificationShort": "A justificativa precisa ter pelo menos {{min}} caracteres.",
+        "justificationLong": "A justificativa pode ter no máximo {{max}} caracteres."
+      }
+    },
+    "day": {
+      "original": "Original"
+    }
+  },
+  "equipes": {
+    "picker": {
+      "includeTitle": "Incluir colaboradores",
+      "managerTitle": "Designar gerente",
+      "team": "Equipe {{name}}",
+      "search": "Buscar por nome",
+      "loading": "Carregando membros…",
+      "legend": "Membros encontrados",
+      "selected": "Selecionados:",
+      "unselect": "Tirar {{name}} da seleção",
+      "selectedCount_zero": "{{count}} selecionadas",
+      "selectedCount_one": "{{count}} selecionada",
+      "selectedCount_other": "{{count}} selecionadas",
+      "include_zero": "Incluir {{count}} pessoas",
+      "include_one": "Incluir {{count}} pessoa",
+      "include_other": "Incluir {{count}} pessoas",
+      "includeNone": "Incluir",
+      "designate": "Designar gerente",
+      "including": "Incluindo…",
+      "designating": "Designando…",
+      "selectHint_multiple": "Selecione ao menos uma pessoa.",
+      "selectHint_single": "Escolha quem vai gerenciar a equipe.",
+      "noTeam": "sem equipe",
+      "limit": "Mostrando os {{max}} primeiros. Refine a busca.",
+      "emptySearch": "Ninguém encontrado com “{{term}}”",
+      "emptySearchText": "Só aparecem membros ativos da empresa que ainda não estão nesta equipe. Para trazer alguém de fora, gere um convite.",
+      "emptyAll": "Todos os membros ativos já estão nesta equipe.",
+      "emptyManagers": "Não há outros membros ativos para designar."
+    },
+    "form": {
+      "createTitle": "Nova equipe",
+      "renameTitle": "Renomear equipe",
+      "createDescription": "Depois de criar, inclua colaboradores e escolha os gerentes.",
+      "renameDescription": "O novo nome aparece para todos os colaboradores e gerentes.",
+      "name": "Nome da equipe",
+      "save": "Salvar nome",
+      "errors": {
+        "required": "Dê um nome à equipe.",
+        "length": "O nome pode ter no máximo {{max}} caracteres.",
+        "duplicate": "Já existe uma equipe com este nome."
+      }
+    }
+  },
+  "cargos": {
+    "archive": {
+      "title": "Arquivar o cargo {{name}}?",
+      "confirm": "Arquivar cargo",
+      "archiving": "Arquivando…",
+      "limit": "Deixa de contar no limite do plano: de <strong>{{before}} de {{limit}}</strong> para <strong>{{after}} de {{limit}} cargos</strong>.",
+      "limitShort": "Deixa de contar no limite: de <strong>{{before}} de {{limit}}</strong> para <strong>{{after}} de {{limit}} cargos</strong>.",
+      "hidden": "Sai da lista de cargos ativos e da escolha de cargo em convites e trocas de cargo.",
+      "invites": "Os convites ativos deste cargo serão revogados.",
+      "history": "O histórico fica: jornadas, marcações e ex-membros continuam com o nome “{{name}}”.",
+      "restore": "Você pode desarquivar depois, se houver vaga no plano.",
+      "done": "Cargo {{name}} arquivado."
+    },
+    "delete": {
+      "title": "Excluir o cargo {{name}}?",
+      "confirm": "Excluir cargo",
+      "deleting": "Excluindo…",
+      "removed": "O cargo e a jornada dele são apagados.",
+      "invites": "Os convites deste cargo serão revogados e removidos.",
+      "undo": "Não dá para desfazer. Se quiser só tirar o cargo do limite, arquive.",
+      "undoArchived": "Não dá para desfazer.",
+      "blockedTitle": "Não dá para excluir o cargo {{name}}",
+      "blockedArchived": "Este cargo já teve colaboradores e não pode ser excluído. Ele continua arquivado e fora do limite.",
+      "whenArchiving": "Ao arquivar:",
+      "archiveInvites": "Os convites ativos deste cargo são revogados.",
+      "archiveHistory": "O histórico dos ex-membros continua com o nome “{{name}}”."
+    },
+    "noActive": {
+      "text": "Nenhum cargo ativo. Desarquive ou crie um cargo em Cargos.",
+      "withLink": "Nenhum cargo ativo. Desarquive ou crie um cargo em <link>Cargos</link>."
+    },
+    "deleted": "Cargo {{name}} excluído."
+  },
+  "membros": {
+    "position": {
+      "title": "Trocar o cargo de {{name}}",
+      "description": "O novo cargo (e a jornada dele) vale a partir da data escolhida.",
+      "new": "Novo cargo",
+      "fromHelp": "Marcações antes desta data seguem o cargo anterior.",
+      "save": "Trocar cargo",
+      "saved": "Cargo de {{name}} atualizado",
+      "errors": {
+        "position": "Escolha o novo cargo.",
+        "date": "Informe a data de início."
+      }
+    }
+  }
+}

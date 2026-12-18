@@ -166,6 +166,17 @@ public class DayJustificationServiceTests
     private static DayJustificationInsertInfo Info(DateOnly date, string type = "medical", string? note = null) =>
         new() { Date = date, Type = type, Note = note };
 
+    private static DayJustificationInsertInfo Partial(DateOnly date, string? start, string? end) => new()
+    {
+        Date = date, Type = "medical",
+        StartTime = start is null ? null : TimeOnly.Parse(start),
+        EndTime = end is null ? null : TimeOnly.Parse(end)
+    };
+
+    private async Task<DayRecord> DayAsync(long memberId, DateOnly date) =>
+        (await _history.GetDaysAsync(COMPANY, ANA_USER, memberId,
+            new DateRangeQuery { Start = date.ToString("yyyy-MM-dd"), End = date.ToString("yyyy-MM-dd") }, DayFilters.ALL)).Single();
+
     private static PanelQuery Range(DateOnly start, DateOnly end) => new()
     {
         Start = start.ToString("yyyy-MM-dd"), End = end.ToString("yyyy-MM-dd")
@@ -590,5 +601,98 @@ public class DayJustificationServiceTests
         var act = () => _sut.RejectAsync(COMPANY, ANA_USER, created.JustificationId, new ReviewInsertInfo { Note = new string('x', 501) });
 
         await act.Should().ThrowAsync<ValidationException>();
+    }
+
+    // ---------- 013: justificativa parcial ----------
+
+    [Fact]
+    public async Task CreateForMemberAsync_ShouldReturnRangeAndReduceExpected_WhenOwnerJustifiesPartOfDay()
+    {
+        var result = await _sut.CreateForMemberAsync(COMPANY, ANA_USER, PEDRO, Partial(MON, "13:00", "17:00"));
+
+        result.Status.Should().Be("approved");
+        result.StartTime.Should().Be(new TimeOnly(13, 0));
+        result.EndTime.Should().Be(new TimeOnly(17, 0));
+        result.PartialMinutes.Should().Be(240);
+        _justifications.Items.Single().IsPartial.Should().BeTrue();
+
+        var monday = await DayAsync(PEDRO, MON);
+        monday.ExpectedMinutes.Should().Be(240);
+        monday.Issue.Should().Be(DayIssues.MISSING, "a parcial não tira o dia de sem marcação");
+        monday.Justification!.PartialMinutes.Should().Be(240);
+    }
+
+    [Fact]
+    public async Task CreateForMemberAsync_ShouldBeWholeDay_WhenRangeIsOmitted()
+    {
+        var result = await _sut.CreateForMemberAsync(COMPANY, ANA_USER, PEDRO, Info(MON));
+
+        result.StartTime.Should().BeNull();
+        result.EndTime.Should().BeNull();
+        result.PartialMinutes.Should().BeNull();
+        (await DayAsync(PEDRO, MON)).ExpectedMinutes.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("08:00", null, "endTime")]
+    [InlineData(null, "12:00", "startTime")]
+    [InlineData("12:00", "12:00", "endTime")]
+    [InlineData("12:00", "08:00", "endTime")]
+    public async Task CreateForMemberAsync_ShouldThrowValidation_WhenRangeIsInvalid(string? start, string? end, string field)
+    {
+        var act = () => _sut.CreateForMemberAsync(COMPANY, ANA_USER, PEDRO, Partial(MON, start, end));
+
+        (await act.Should().ThrowAsync<ValidationException>()).Which.Errors.Should().Contain(e => e.Field == field);
+        _justifications.Items.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("08:00", null, "endTime")]
+    [InlineData(null, "12:00", "startTime")]
+    [InlineData("12:00", "11:59", "endTime")]
+    public void Create_ShouldThrowValidation_WhenEntityRangeIsInvalid(string? start, string? end, string field)
+    {
+        var act = () => DayJustification.Create(COMPANY, PEDRO, MON, JustificationType.Medical, null, ANA, true, NOW,
+            start is null ? null : TimeOnly.Parse(start), end is null ? null : TimeOnly.Parse(end));
+
+        act.Should().Throw<ValidationException>().Which.Errors.Should().ContainSingle(e => e.Field == field);
+    }
+
+    [Fact]
+    public async Task CreateForSelfAsync_ShouldBePendingAndNotReduceExpected_WhenCollaboratorRequestsPartOfDay()
+    {
+        var result = await _sut.CreateForSelfAsync(COMPANY, MARIA_USER, Partial(MON, "08:00", "10:00"));
+
+        result.Status.Should().Be("pending");
+        result.PartialMinutes.Should().Be(120);
+        var monday = await DayAsync(MARIA, MON);
+        monday.ExpectedMinutes.Should().Be(480, "aguardando ainda não abona");
+        monday.HasPending.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ApproveAsync_ShouldReduceExpectedByRange_WhenPartialRequestIsApproved()
+    {
+        var created = await _sut.CreateForSelfAsync(COMPANY, MARIA_USER, Partial(MON, "08:00", "10:00"));
+
+        var approved = await _sut.ApproveAsync(COMPANY, JOAO_USER, created.JustificationId, null);
+
+        approved.Status.Should().Be("approved");
+        approved.StartTime.Should().Be(new TimeOnly(8, 0));
+        (await DayAsync(MARIA, MON)).ExpectedMinutes.Should().Be(360);
+    }
+
+    [Fact]
+    public async Task RejectAsync_ShouldNotReduceExpected_WhenPartialRequestIsRejected()
+    {
+        var created = await _sut.CreateForSelfAsync(COMPANY, MARIA_USER, Partial(MON, "08:00", "10:00"));
+
+        await _sut.RejectAsync(COMPANY, JOAO_USER, created.JustificationId, new ReviewInsertInfo { Note = "Sem comprovante" });
+
+        var monday = await DayAsync(MARIA, MON);
+        monday.ExpectedMinutes.Should().Be(480);
+        monday.Issue.Should().Be(DayIssues.MISSING);
+        monday.Justification!.Status.Should().Be("rejected");
+        monday.Justification.PartialMinutes.Should().Be(120);
     }
 }

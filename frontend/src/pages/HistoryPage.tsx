@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Ban, CircleCheck, ClipboardCheck, Ellipsis, Eye, History, PenLine, Plus } from "lucide-react";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { DayCard, DaysOffCard } from "../components/DayCard";
+import type { PunchChip } from "../components/DayCard";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
-import { ManualPunchModal } from "../components/ManualPunchModal";
 import type { ManualOriginal } from "../components/ManualPunchModal";
+import { LazyManualPunchModal } from "../components/lazyModals";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
@@ -26,7 +27,7 @@ import { usePunch } from "../hooks/usePunch";
 import { useRole } from "../hooks/useRole";
 import { QUERY, paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
-import { LazyJustifyDayModal, LazyRemoveJustificationModal } from "../components/lazyModals";
+import { LazyRemoveJustificationModal } from "../components/lazyModals";
 import type { DayJustification } from "../types/justification";
 import type { DayRecord, ManualPunchInput, PunchDayFilter, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, applyServerOffset, formatTimeInZone, formatYmdShort, todayInZone } from "../utils/dateTime";
@@ -74,6 +75,8 @@ const HistoryPage = () => {
   const isDesktop = useIsDesktop();
   const { activeCompany, me } = useCompany();
   const { hasClock, isOwner } = useRole();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { isOnline, serverOffset } = useConnectivity();
   const {
     days,
@@ -85,10 +88,8 @@ const HistoryPage = () => {
     stale,
     fetchedAt,
     load,
-    reload,
     createManual,
     cancel,
-    justify,
     removeJustification,
   } = useHistory();
   const { loadPendingDays } = usePunch();
@@ -107,10 +108,7 @@ const HistoryPage = () => {
   const [manualOpen, setManualOpen] = useState(false);
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ActionTarget | null>(null);
-  // Feature 012: "Justificar" (modal lazy) e cancelar/remover a justificativa do dia
-  const [justifyDate, setJustifyDate] = useState<string | null>(null);
-  const [justifyOpen, setJustifyOpen] = useState(false);
-  const [justifyKey, setJustifyKey] = useState(0);
+  // Feature 012: cancelar/remover a justificativa do dia ("Justificar" é uma rota, §23)
   const [removeTarget, setRemoveTarget] = useState<DayJustification | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
 
@@ -181,21 +179,14 @@ const HistoryPage = () => {
 
   const punchLabel = (target: ActionTarget) => `${target.name} ${target.punch.localTime}`;
 
-  // --- Justificativa (feature 012, components.md §22.1/§22.4) ---
-  // Dono justifica o próprio dia direto (R-04); os demais pedem aprovação
-  const justifyMode = isOwner ? "direct" : "request";
-
+  // --- Justificativa (feature 012, components.md §22.1/§22.4/§23) ---
+  /**
+   * "Justificar" abre a página própria; `state.from` leva período e situação (`search`) para a
+   * volta com os mesmos filtros. O modo (pedido ou direto, R-04) sai da rota na página.
+   */
   const openJustify = (date: string) => {
     setActionTarget(null);
-    setJustifyDate(date);
-    setJustifyKey((key) => key + 1);
-    setJustifyOpen(true);
-  };
-
-  /** Período e aviso de pendências da tela de ponto (011) refletem o servidor */
-  const refreshAfterJustification = () => {
-    void reload();
-    void loadPendingDays();
+    navigate(paths.justifyDay(date), { state: { from: `${location.pathname}${location.search}` } });
   };
 
   const openRemove = (justification: DayJustification) => {
@@ -203,14 +194,25 @@ const HistoryPage = () => {
     setRemoveOpen(true);
   };
 
-  const renderPunchAction = (punch: PunchInfo, name: string) => (
-    <Button
-      variant="icon"
-      aria-label={t("historico:actions.label", { punch: `${name} ${punch.localTime}` })}
-      onClick={() => setActionTarget({ punch, name })}
-      icon={<Ellipsis aria-hidden="true" className="size-5" />}
-    />
-  );
+  // Variante compacta do dia (components.md §3.3a): a ficha inteira abre o menu "Mais ações"
+  const renderPunchAction = (punch: PunchInfo, name: string, chip?: PunchChip) =>
+    chip ? (
+      <button
+        type="button"
+        className={chip.className}
+        aria-label={t("historico:actions.label", { punch: chip.label })}
+        onClick={() => setActionTarget({ punch, name })}
+      >
+        {chip.children}
+      </button>
+    ) : (
+      <Button
+        variant="icon"
+        aria-label={t("historico:actions.label", { punch: `${name} ${punch.localTime}` })}
+        onClick={() => setActionTarget({ punch, name })}
+        icon={<Ellipsis aria-hidden="true" className="size-5" />}
+      />
+    );
 
   // Feature 003: sem ponto hoje, "Incluir marcação" fica só nos dias (anteriores) que registravam ponto.
   // Feature 005: empresa bloqueada — visível, indisponível e com o motivo; some dos dias (§15.9)
@@ -337,7 +339,7 @@ const HistoryPage = () => {
       )}
 
       {manual && (
-        <ManualPunchModal
+        <LazyManualPunchModal
           key={manual.key}
           open={manualOpen}
           onOpenChange={setManualOpen}
@@ -421,19 +423,6 @@ const HistoryPage = () => {
         cancelLabel={t("historico:cancel.keep")}
         variant="danger"
       />
-
-      {justifyDate && (
-        <LazyJustifyDayModal
-          key={justifyKey}
-          open={justifyOpen}
-          onOpenChange={setJustifyOpen}
-          date={justifyDate}
-          mode={justifyMode}
-          submit={(input) => justify(null, { date: justifyDate, ...input })}
-          onDone={refreshAfterJustification}
-          onConflict={refreshAfterJustification}
-        />
-      )}
 
       {removeTarget && (
         <LazyRemoveJustificationModal

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { ChevronRight } from "lucide-react";
 import { fieldErrorsOf, toErrorMessage } from "../Services/apiClient";
 import type { ManualPunchInput, PunchInfo } from "../types/punch";
@@ -9,11 +10,8 @@ import { Button } from "./Button";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "./Modal";
 import { Notice } from "./Notice";
 import { TextArea } from "./TextArea";
+import { JUSTIFICATION_MAX_LENGTH, JUSTIFICATION_MIN_LENGTH } from "../utils/manualWindow";
 import { TextField } from "./TextField";
-
-/** Limites da justificativa (`ManualPunchInsertInfo` do backend). */
-export const JUSTIFICATION_MIN_LENGTH = 5;
-export const JUSTIFICATION_MAX_LENGTH = 500;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 

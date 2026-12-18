@@ -18,10 +18,11 @@ import {
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
-import { ChangePositionModal } from "../components/ChangePositionModal";
 import type { ChangePositionTarget } from "../components/ChangePositionModal";
+import { LazyChangePositionModal } from "../components/lazyModals";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { DayCard, DaysOffCard } from "../components/DayCard";
+import type { PunchChip } from "../components/DayCard";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
@@ -31,7 +32,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
 import { PlanLimitError } from "../components/PlanLimitError";
 import { RoleBadges } from "../components/RoleBadge";
-import { ScheduleEditor } from "../components/ScheduleEditor";
+import { LazyScheduleEditor } from "../components/LazyScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { SummaryHeader } from "../components/SummaryHeader";
@@ -312,14 +313,15 @@ const MemberDetailPage = () => {
     }
   };
 
-  const renderPunchAction = (punch: PunchInfo, name: string) => (
+  // Variante compacta do dia (components.md §3.3a): a ficha inteira é o link para o detalhe
+  const renderPunchAction = (punch: PunchInfo, name: string, chip?: PunchChip) => (
     <Link
       to={paths.punchDetail(punch.punchId)}
       state={{ from: `${paths.member(member.memberId)}${location.search}` }}
-      aria-label={t("membros:punchDetails", { punch: `${name} ${punch.localTime}` })}
-      className={buttonClasses({ variant: "icon" })}
+      aria-label={t("membros:punchDetails", { punch: chip ? chip.label : `${name} ${punch.localTime}` })}
+      className={chip ? chip.className : buttonClasses({ variant: "icon" })}
     >
-      <Eye aria-hidden="true" className="size-5" />
+      {chip ? chip.children : <Eye aria-hidden="true" className="size-5" />}
     </Link>
   );
 
@@ -568,7 +570,7 @@ const MemberDetailPage = () => {
       </div>
 
       {/* Trocar cargo (responsável, ou gerente quando permitido) */}
-      <ChangePositionModal target={positionTarget} onClose={() => setPositionTarget(null)} />
+      <LazyChangePositionModal target={positionTarget} onClose={() => setPositionTarget(null)} />
 
       {/* Jornada própria */}
       <Modal open={dialog === "schedule"} onOpenChange={(open) => (open ? undefined : closeDialog())}>
@@ -580,7 +582,7 @@ const MemberDetailPage = () => {
           <form noValidate onSubmit={(event) => void submitSchedule(event)}>
             <ModalBody>
               {dialogError && <Notice variant="danger" role="alert">{dialogError}</Notice>}
-              <ScheduleEditor
+              <LazyScheduleEditor
                 value={draft}
                 onChange={(next) => {
                   setDraft(next);

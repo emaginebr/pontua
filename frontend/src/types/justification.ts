@@ -30,6 +30,14 @@ export interface DayJustification {
   reviewedBy: JustificationActor | null;
   reviewedAt: string | null;
   reviewNote: string | null;
+  /**
+   * Parte do dia (feature 013, `"HH:mm"`, horário local da empresa). Ambos nulos (ou ausentes, nas
+   * justificativas da 012) = dia inteiro.
+   */
+  startTime?: string | null;
+  endTime?: string | null;
+  /** Duração do intervalo em minutos; nulo = dia inteiro */
+  partialMinutes?: number | null;
 }
 
 /** Corpo de `POST justifications/me` e `POST members/{memberId}/justifications`. */
@@ -37,4 +45,7 @@ export interface DayJustificationInput {
   date: string;
   type: JustificationType;
   note: string | null;
+  /** `"HH:mm"`; ambos nulos/ausentes = dia inteiro (feature 013) */
+  startTime?: string | null;
+  endTime?: string | null;
 }

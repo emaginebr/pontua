@@ -7,12 +7,15 @@ namespace Pontua.Domain.Models;
 /// Justificativa de um dia de trabalho de um membro (012, data-model.md): dispensa, feriado ou justificativa médica.
 /// Criada por <see cref="Create"/> e alterada só pelas transições <see cref="Approve"/>, <see cref="Reject"/> e
 /// <see cref="Cancel"/> (pending → approved | rejected | cancelled; approved → cancelled).
+/// Sem intervalo vale para o dia inteiro; com <see cref="StartTime"/>/<see cref="EndTime"/> vale para parte do dia (013).
 /// </summary>
 public class DayJustification
 {
     public const int NOTE_MAX_LENGTH = 500;
     public const string NOT_PENDING_MESSAGE = "Esta justificativa já foi decidida.";
     public const string NOT_ACTIVE_MESSAGE = "Esta justificativa já foi recusada ou removida.";
+    public const string PARTIAL_BOTH_REQUIRED_MESSAGE = "Informe o início e o fim do horário justificado.";
+    public const string PARTIAL_RANGE_MESSAGE = "O fim do horário justificado deve ser depois do início.";
 
     public long DayJustificationId { get; set; }
     public long CompanyId { get; private set; }
@@ -23,6 +26,13 @@ public class DayJustification
 
     public JustificationType Type { get; private set; }
     public string? Note { get; private set; }
+
+    /// <summary>Início do intervalo justificado (013, horário local da empresa); nulo = dia inteiro.</summary>
+    public TimeOnly? StartTime { get; private set; }
+
+    /// <summary>Fim do intervalo justificado (013), sempre depois de <see cref="StartTime"/>; nulo = dia inteiro.</summary>
+    public TimeOnly? EndTime { get; private set; }
+
     public JustificationStatus Status { get; private set; }
     public long CreatedByMemberId { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -34,6 +44,12 @@ public class DayJustification
 
     public bool IsActive => Status.IsActive();
 
+    /// <summary>Justificativa de parte do dia (013): intervalo preenchido.</summary>
+    public bool IsPartial => StartTime.HasValue && EndTime.HasValue;
+
+    /// <summary>Duração do intervalo em minutos (013); nulo para dia inteiro.</summary>
+    public int? PartialMinutes => IsPartial ? (int)(EndTime!.Value - StartTime!.Value).TotalMinutes : null;
+
     public static DayJustification Create(
         long companyId,
         long memberId,
@@ -42,10 +58,13 @@ public class DayJustification
         string? note,
         long createdByMemberId,
         bool approved,
-        DateTime utcNow)
+        DateTime utcNow,
+        TimeOnly? startTime = null,
+        TimeOnly? endTime = null)
     {
         if (!Enum.IsDefined(type))
             throw new ValidationException("type", "Tipo de justificativa inválido.");
+        ValidateRange(startTime, endTime);
 
         return new DayJustification
         {
@@ -54,6 +73,8 @@ public class DayJustification
             WorkDate = workDate,
             Type = type,
             Note = Normalize(note, "note"),
+            StartTime = startTime,
+            EndTime = endTime,
             CreatedByMemberId = createdByMemberId,
             CreatedAt = utcNow,
             Status = approved ? JustificationStatus.Approved : JustificationStatus.Pending,
@@ -90,6 +111,15 @@ public class DayJustification
         ReviewedByMemberId = reviewerMemberId;
         ReviewedAt = utcNow;
         ReviewNote = Normalize(note, "note");
+    }
+
+    /// <summary>Intervalo parcial (013): ambos ou nenhum; fim depois do início (sem cruzar a meia-noite).</summary>
+    private static void ValidateRange(TimeOnly? startTime, TimeOnly? endTime)
+    {
+        if (startTime.HasValue != endTime.HasValue)
+            throw new ValidationException(startTime.HasValue ? "endTime" : "startTime", PARTIAL_BOTH_REQUIRED_MESSAGE);
+        if (startTime.HasValue && endTime!.Value <= startTime.Value)
+            throw new ValidationException("endTime", PARTIAL_RANGE_MESSAGE);
     }
 
     private static string? Normalize(string? text, string field)

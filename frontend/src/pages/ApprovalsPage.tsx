@@ -30,7 +30,7 @@ import { QUERY, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
 import type { PanelType, PendingPanelMember } from "../types/approval";
 import type { DayJustification } from "../types/justification";
-import { JUSTIFICATION_ICON } from "../utils/justification";
+import { JUSTIFICATION_ICON, formatJustificationRange } from "../utils/justification";
 import type { PunchInfo } from "../types/punch";
 import { cn } from "../utils/cn";
 import {
@@ -44,7 +44,7 @@ import {
 import { isStruckPunch } from "../utils/dayRows";
 import { shiftMonth } from "../utils/period";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
-import { JUSTIFICATION_MAX_LENGTH } from "../components/ManualPunchModal";
+import { JUSTIFICATION_MAX_LENGTH } from "../utils/manualWindow";
 import { LazyRejectJustificationModal } from "../components/lazyModals";
 
 const TYPE_PARAM = QUERY.type;
@@ -253,6 +253,7 @@ const ApprovalsPage = () => {
     const busy = reviewingJustifications.includes(justification.justificationId);
     const created = formatDateTimeShortInZone(justification.createdAt, timeZone);
     const dateLabel = formatYmdShort(date);
+    const partialRange = formatJustificationRange(justification);
     return (
       <li
         key={`justificativa-${justification.justificationId}`}
@@ -260,14 +261,20 @@ const ApprovalsPage = () => {
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <TypeIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-          <strong className="font-[650]">{type}</strong>
+          <strong className="font-[650]">
+            {type}
+            {/* Feature 013: "Justificativa médica · 08:00–12:00 (4 h)" */}
+            {partialRange && <span className="font-[550] tabular-nums"> · {partialRange}</span>}
+          </strong>
           <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-surface px-2 text-caption font-semibold text-warning">
             <Hourglass aria-hidden="true" className="size-3.5 shrink-0" />
             {t("justificativa:panel.pending")}
           </span>
         </div>
         <p className="text-caption text-muted">
-          {t("justificativa:panel.wholeDay", { date: created.date, time: created.time })}
+          {partialRange
+            ? t("justificativa:panel.partial", { date: created.date, time: created.time })
+            : t("justificativa:panel.wholeDay", { date: created.date, time: created.time })}
         </p>
         {justification.note && (
           <p className="rounded-sm bg-surface px-2.5 py-2 text-body-sm">

@@ -35,6 +35,18 @@ public class DayJustificationInfo
     [JsonPropertyName("note")]
     public string? Note { get; set; }
 
+    /// <summary>Início da parte do dia justificada (<c>HH:mm</c>, 013); nulo = dia inteiro.</summary>
+    [JsonPropertyName("startTime")]
+    public TimeOnly? StartTime { get; set; }
+
+    /// <summary>Fim da parte do dia justificada (<c>HH:mm</c>, 013); nulo = dia inteiro.</summary>
+    [JsonPropertyName("endTime")]
+    public TimeOnly? EndTime { get; set; }
+
+    /// <summary>Duração do intervalo em minutos (013); nulo = dia inteiro.</summary>
+    [JsonPropertyName("partialMinutes")]
+    public int? PartialMinutes { get; set; }
+
     [JsonPropertyName("createdBy")]
     public MemberRef CreatedBy { get; set; } = new();
 

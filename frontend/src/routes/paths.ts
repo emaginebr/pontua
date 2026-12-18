@@ -80,6 +80,7 @@ export const ROUTE_PATTERNS = {
   manualPunch: "/history/manual-punch",
   punchDetail: "/history/punches/:punchId",
   correctPunch: "/history/punches/:punchId/correct",
+  justifyDay: "/history/days/:date/justify",
   approvals: "/approvals",
   company: "/company",
   plan: "/company/plan",
@@ -98,6 +99,7 @@ export const ROUTE_PATTERNS = {
   teamMembersAdd: "/company/teams/:teamId/members/add",
   teamManager: "/company/teams/:teamId/manager",
   collaboratorPunches: "/teams/:teamId/members/:memberId",
+  collaboratorJustifyDay: "/teams/:teamId/members/:memberId/days/:date/justify",
   positions: "/company/positions",
   positionNew: "/company/positions/new",
   position: "/company/positions/:positionId",
@@ -159,6 +161,8 @@ export const paths = {
   manualPunch: (query?: QueryParams): string => withQuery(P.manualPunch, query),
   punchDetail: (punchId: string | number): string => `/history/punches/${seg(punchId)}`,
   correctPunch: (punchId: string | number): string => `/history/punches/${seg(punchId)}/correct`,
+  /** Justificar o próprio dia (`date` = `yyyy-MM-dd`; feature 012, components.md §23) */
+  justifyDay: (date: string): string => `${P.history}/days/${seg(date)}/justify`,
   approvals: (query?: QueryParams): string => withQuery(P.approvals, query),
   company: (): string => COMPANY,
   plan: (query?: QueryParams): string => withQuery(PLAN, query),
@@ -179,6 +183,9 @@ export const paths = {
   /** Pontos do colaborador; `teamId` = id ou `QUERY_VALUES.noTeam` */
   collaboratorPunches: (teamId: string | number, memberId: string | number, query?: QueryParams): string =>
     withQuery(`${COLLABORATOR_PUNCHES_PREFIX}/${seg(teamId)}/members/${seg(memberId)}`, query),
+  /** Justificar um dia do colaborador (registro direto do gestor; components.md §23) */
+  collaboratorJustifyDay: (teamId: string | number, memberId: string | number, date: string): string =>
+    `${COLLABORATOR_PUNCHES_PREFIX}/${seg(teamId)}/members/${seg(memberId)}/days/${seg(date)}/justify`,
   positions: (query?: QueryParams): string => withQuery(POSITIONS, query),
   positionNew: (): string => P.positionNew,
   position: (positionId: string | number): string => `${POSITIONS}/${seg(positionId)}`,
