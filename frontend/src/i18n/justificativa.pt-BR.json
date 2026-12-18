@@ -1,0 +1,67 @@
+{
+  "justificativa": {
+    "typeHints": {
+      "dayOff": "Folga combinada com o responsável.",
+      "holiday": "Feriado local ou ponto facultativo.",
+      "medical": "Consulta, exame ou atestado."
+    },
+    "modal": {
+      "title": "Justificar {{date}}",
+      "descriptionRequest": "Escolha o motivo. O pedido vai para o responsável aprovar.",
+      "descriptionDirectMember": "<strong>{{name}}</strong> · o dia fica justificado na hora, sem passar por aprovação.",
+      "descriptionDirectSelf": "Escolha o motivo. Como você é o responsável, o dia fica justificado na hora.",
+      "typeLegend": "Tipo",
+      "typeRequired": "Escolha o tipo da justificativa.",
+      "note": "Observação",
+      "notePlaceholder": "Ex.: atestado de 1 dia entregue ao RH.",
+      "noteHelpRequest": "O responsável verá a observação ao analisar o pedido.",
+      "noteHelpDirect": "{{name}} verá a observação no histórico.",
+      "infoRequest": "O pedido fica <strong>aguardando aprovação</strong>. Depois de aprovado, as horas previstas do dia são zeradas; as marcações feitas continuam contando.",
+      "infoDirect": "As horas previstas do dia são zeradas; as marcações feitas continuam contando.",
+      "submitRequest": "Enviar pedido",
+      "submittingRequest": "Enviando…",
+      "submitDirect": "Justificar dia",
+      "submittingDirect": "Salvando…",
+      "errorNetwork": "Sem conexão. Seus dados continuam aqui; tente de novo quando a internet voltar.",
+      "errorInvalid": "Não foi possível justificar este dia. Ele pode não ser um dia de trabalho ou estar fora do período do vínculo.",
+      "errorForbidden": "Você não tem permissão para justificar este dia."
+    },
+    "toast": {
+      "requested": "Pedido enviado",
+      "requestedText": "{{type}} · {{date}} — aguardando aprovação.",
+      "justified": "Dia justificado",
+      "justifiedText": "{{type}} · {{date}}",
+      "conflict": "Este dia já tem uma justificativa",
+      "conflictText": "Outra pessoa registrou antes. A lista foi atualizada.",
+      "changed": "Esta justificativa já mudou",
+      "changedText": "A lista foi atualizada.",
+      "cancelled": "Pedido cancelado",
+      "removed": "Justificativa removida",
+      "approved": "Justificativa aprovada",
+      "approvedText": "{{type}} de {{name}} · {{date}}",
+      "rejected": "Justificativa recusada",
+      "decidedConflict": "Este pedido já foi decidido",
+      "decidedConflictText": "Outra pessoa analisou antes. A lista foi atualizada."
+    },
+    "cancelConfirm": {
+      "title": "Cancelar o pedido?",
+      "description": "O pedido de {{type}} para {{date}} deixa de ser analisado. Você pode fazer outro depois.",
+      "confirm": "Cancelar pedido",
+      "cancelling": "Cancelando…",
+      "keep": "Voltar"
+    },
+    "panel": {
+      "rejectTitle": "Recusar justificativa?",
+      "rejectDescription": "{{name}} · {{type}} · {{date}}. O dia volta à situação calculada.",
+      "rejectConfirm": "Recusar justificativa",
+      "rejecting": "Recusando…"
+    },
+    "removeConfirm": {
+      "title": "Remover justificativa?",
+      "description": "{{type}} de {{name}} em {{date}} deixa de valer. O dia volta à situação calculada e as horas previstas voltam a contar.",
+      "confirm": "Remover justificativa",
+      "removing": "Removendo…",
+      "keep": "Voltar"
+    }
+  }
+}

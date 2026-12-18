@@ -43,4 +43,11 @@ public class PendingPanelMember
     /// <summary>Marcações do dia por horário, com tipo, status, justificativa e motivo da pendência.</summary>
     [JsonPropertyName("punches")]
     public List<PunchInfo> Punches { get; set; } = new();
+
+    /// <summary>
+    /// Pedido de justificativa do dia aguardando aprovação (012), ou nulo. Com pedido, o dia aparece como
+    /// <c>pending</c> mesmo sem marcações pendentes.
+    /// </summary>
+    [JsonPropertyName("justification")]
+    public Pontua.DTO.Justifications.DayJustificationInfo? Justification { get; set; }
 }

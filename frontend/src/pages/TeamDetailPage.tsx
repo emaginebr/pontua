@@ -31,7 +31,7 @@ import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { SearchField } from "../components/SearchField";
 import { StaleDataNotice } from "../components/StaleDataNotice";
-import { TeamFormModal } from "../components/TeamFormModal";
+import { LazyTeamFormModal } from "../components/lazyModals";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useInvitations } from "../hooks/useInvitations";
@@ -701,7 +701,7 @@ const TeamDetailPage = () => {
               </ModalBody>
             </ModalContent>
           </Modal>
-          <TeamFormModal
+          <LazyTeamFormModal
             open={renameOpen}
             onOpenChange={setRenameOpen}
             mode="rename"

@@ -29,7 +29,19 @@ public sealed class DayEvaluation
     /// <summary>Dia útil, com previsto que conta, sem nenhuma marcação efetiva.</summary>
     public bool Missing { get; init; }
 
+    /// <summary>Alguma marcação aguardando aprovação ou pedido de justificativa aguardando (012).</summary>
     public bool HasPending { get; init; }
+
+    /// <summary>
+    /// Justificativa ativa do dia (aguardando ou aprovada, 012) ou nula. Aprovada abona o dia: previsto 0, nunca
+    /// <see cref="Missing"/> nem <see cref="Incomplete"/>; as horas registradas continuam em <see cref="WorkedMinutes"/>.
+    /// </summary>
+    public DayJustification? Justification { get; init; }
+
+    /// <summary>Previsto abonado pela justificativa aprovada (carga diária que deixou de contar; 0 sem abono).</summary>
+    public int JustifiedMinutes { get; init; }
+
+    public bool IsJustified => Justification is { Status: Enums.JustificationStatus.Approved };
 
     /// <summary>Todas as marcações do dia (todos os status), por horário, com o período associado.</summary>
     public IReadOnlyList<EvaluatedPunch> Punches { get; init; } = Array.Empty<EvaluatedPunch>();

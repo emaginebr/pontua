@@ -22,6 +22,7 @@ public class SummaryService : ISummaryService
     private readonly ICompanyAccessPolicy _accessPolicy;
     private readonly IScheduleResolver _scheduleResolver;
     private readonly ICompanyClock _companyClock;
+    private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
     public SummaryService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
@@ -30,7 +31,8 @@ public class SummaryService : ISummaryService
         ICompanyRepository<Company> companyRepository,
         ICompanyAccessPolicy accessPolicy,
         IScheduleResolver scheduleResolver,
-        ICompanyClock companyClock)
+        ICompanyClock companyClock,
+        IDayJustificationRepository<DayJustification> justificationRepository)
     {
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
@@ -39,6 +41,7 @@ public class SummaryService : ISummaryService
         _accessPolicy = accessPolicy;
         _scheduleResolver = scheduleResolver;
         _companyClock = companyClock;
+        _justificationRepository = justificationRepository;
     }
 
     public async Task<HoursSummary> GetMySummaryAsync(long companyId, long userId, DateRangeQuery? query)
@@ -65,7 +68,8 @@ public class SummaryService : ISummaryService
 
         // Previsto só nos dias até hoje em que o membro estava ativo (R-09, atualização).
         var (days, punches) = await MemberDays.EvaluateAsync(
-            _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, memberId, range,
+            _memberRepository, _scheduleRepository, _punchRepository, _justificationRepository, _scheduleResolver,
+            company.CompanyId, memberId, range,
             MemberActivity.ExpectedCounts(member, today, company.TimeZone, _companyClock));
         return Summarize(range, days, punches);
     }

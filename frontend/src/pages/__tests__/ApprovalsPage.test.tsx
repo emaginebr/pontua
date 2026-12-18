@@ -8,7 +8,7 @@ import { Toaster } from "../../components/Toaster";
 import { ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute, RecordedRequest } from "../../test/fetchMock";
-import { TODAY, YESTERDAY, dayRecord, panelDay, panelMember, punch } from "../../test/fixtures";
+import { TODAY, YESTERDAY, dayJustification, dayRecord, panelDay, panelMember, punch } from "../../test/fixtures";
 import {
   AppProviders,
   axeInAct,
@@ -381,5 +381,106 @@ describe("ApprovalsPage", () => {
     expect(await screen.findByText("Tela de ponto")).toBeInTheDocument();
     expect(await screen.findByText("Você não tem acesso a esta área.")).toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/approvals")).toHaveLength(0);
+  });
+});
+
+describe("ApprovalsPage — pedido de justificativa (feature 012)", () => {
+  const request = dayJustification({ memberId: 16, note: "Consulta às 10h", createdBy: { memberId: 16, name: "João Lima" } });
+  const withRequest = (pending = true): PendingPanelDay[] => [
+    panelDay([
+      panelMember({ punches: [punch({ punchId: 880, memberId: 15 }), original, correction] }),
+      panelMember({
+        memberId: 16,
+        name: "João Lima",
+        position: "Padeiro",
+        situation: pending ? "pending" : "missing",
+        punches: [],
+        justification: pending ? request : null,
+      }),
+    ]),
+  ];
+
+  it("mostra o pedido como item pendente e o contador soma pedidos, sem violações", async () => {
+    const { view } = await setup({ list: () => withRequest() });
+
+    expect(screen.getByText(/Consulta às 10h/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Aprovar Justificativa médica de João Lima/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Recusar Justificativa médica de João Lima/ })).toBeInTheDocument();
+    // 1 correção de marcação + 1 pedido de justificativa
+    await waitFor(() => expect(approvalsLink()).toHaveAccessibleName("Aprovações, 2 pendências"));
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
+  it("aprovar chama a API, avisa e recarrega o painel e o contador", async () => {
+    let pending = true;
+    const { api, user } = await setup({
+      list: () => withRequest(pending),
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/justifications/42/approve",
+          response: () => {
+            pending = false;
+            return jsonResponse({ ...request, status: "approved" });
+          },
+        },
+      ],
+    });
+    await waitFor(() => expect(approvalsLink()).toHaveAccessibleName("Aprovações, 2 pendências"));
+
+    await user.click(screen.getByRole("button", { name: /^Aprovar Justificativa médica de João Lima/ }));
+
+    expect(await screen.findByText("Justificativa aprovada")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/justifications/42/approve", "POST")).toHaveLength(1);
+    await waitFor(() => expect(approvalsLink()).toHaveAccessibleName("Aprovações, 1 pendência"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /^Aprovar Justificativa médica de João Lima/ })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("recusar abre a confirmação com motivo e envia a nota", async () => {
+    let pending = true;
+    const { api, user } = await setup({
+      list: () => withRequest(pending),
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/justifications/42/reject",
+          response: () => {
+            pending = false;
+            return jsonResponse({ ...request, status: "rejected" });
+          },
+        },
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: /^Recusar Justificativa médica de João Lima/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Recusar justificativa?" });
+    await user.type(within(dialog).getByRole("textbox"), "Atestado não entregue");
+    await user.click(within(dialog).getByRole("button", { name: "Recusar justificativa" }));
+
+    expect(await screen.findByText("Justificativa recusada")).toBeInTheDocument();
+    expect(api.requestsTo("/api/companies/3/justifications/42/reject", "POST")[0]?.body).toEqual({
+      note: "Atestado não entregue",
+    });
+  });
+
+  it("409 ao aprovar: avisa que já foi decidido e recarrega", async () => {
+    const { api, user } = await setup({
+      list: () => withRequest(),
+      routes: [
+        {
+          method: "POST",
+          url: "/api/companies/3/justifications/42/approve",
+          response: errorResponse(409, "Pedido já decidido."),
+        },
+      ],
+    });
+    const before = api.requestsTo("/api/companies/3/approvals", "GET").length;
+
+    await user.click(screen.getByRole("button", { name: /^Aprovar Justificativa médica de João Lima/ }));
+
+    expect(await screen.findByText("Este pedido já foi decidido")).toBeInTheDocument();
+    await waitFor(() => expect(api.requestsTo("/api/companies/3/approvals", "GET").length).toBeGreaterThan(before));
   });
 });

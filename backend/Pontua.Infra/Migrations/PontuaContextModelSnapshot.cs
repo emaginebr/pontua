@@ -350,6 +350,82 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("company_subscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.DayJustification", b =>
+                {
+                    b.Property<long>("DayJustificationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("day_justification_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("DayJustificationId"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedByMemberId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_member_id");
+
+                    b.Property<long>("MemberId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("member_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<long?>("ReviewedByMemberId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reviewed_by_member_id");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .HasColumnType("date")
+                        .HasColumnName("work_date");
+
+                    b.HasKey("DayJustificationId")
+                        .HasName("day_justifications_pkey");
+
+                    b.HasIndex("CreatedByMemberId")
+                        .HasDatabaseName("ix_day_justifications_created_by_member_id");
+
+                    b.HasIndex("ReviewedByMemberId")
+                        .HasDatabaseName("ix_day_justifications_reviewed_by_member_id");
+
+                    b.HasIndex("CompanyId", "WorkDate")
+                        .HasDatabaseName("ix_day_justifications_company_work_date");
+
+                    b.HasIndex("MemberId", "WorkDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_day_justifications_member_active")
+                        .HasFilter("status IN (1, 2)");
+
+                    b.ToTable("day_justifications", (string)null);
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.EmailMessage", b =>
                 {
                     b.Property<long>("EmailMessageId")
@@ -1789,6 +1865,32 @@ namespace Pontua.Infra.Migrations
                         .WithMany()
                         .HasForeignKey("ScheduledByUserId")
                         .HasConstraintName("fk_user_company_subscription_scheduled");
+                });
+
+            modelBuilder.Entity("Pontua.Domain.Models.DayJustification", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .IsRequired()
+                        .HasConstraintName("fk_company_day_justification");
+
+                    b.HasOne("Pontua.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByMemberId")
+                        .IsRequired()
+                        .HasConstraintName("fk_member_day_justification_created");
+
+                    b.HasOne("Pontua.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .IsRequired()
+                        .HasConstraintName("fk_member_day_justification");
+
+                    b.HasOne("Pontua.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByMemberId")
+                        .HasConstraintName("fk_member_day_justification_reviewed");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.EmailMessage", b =>

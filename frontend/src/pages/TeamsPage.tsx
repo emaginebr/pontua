@@ -11,7 +11,7 @@ import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTit
 import { PageHeader } from "../components/PageHeader";
 import { PlanUsage } from "../components/PlanUsage";
 import { StaleDataNotice } from "../components/StaleDataNotice";
-import { TeamFormModal } from "../components/TeamFormModal";
+import { LazyTeamFormModal } from "../components/lazyModals";
 import { UpgradeLink } from "../components/UpgradeLink";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
@@ -259,7 +259,7 @@ const TeamsPage = () => {
       </Modal>
 
       {form && (
-        <TeamFormModal
+        <LazyTeamFormModal
           open={formOpen}
           onOpenChange={setFormOpen}
           mode={form.mode}

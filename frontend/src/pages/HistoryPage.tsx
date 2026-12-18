@@ -22,9 +22,12 @@ import { useConnectivity } from "../hooks/useConnectivity";
 import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
+import { usePunch } from "../hooks/usePunch";
 import { useRole } from "../hooks/useRole";
 import { QUERY, paths } from "../routes/paths";
 import { toErrorMessage } from "../Services/apiClient";
+import { LazyJustifyDayModal, LazyRemoveJustificationModal } from "../components/lazyModals";
+import type { DayJustification } from "../types/justification";
 import type { DayRecord, ManualPunchInput, PunchDayFilter, PunchInfo } from "../types/punch";
 import { DEFAULT_TIME_ZONE, applyServerOffset, formatTimeInZone, formatYmdShort, todayInZone } from "../utils/dateTime";
 import { groupDays } from "../utils/dayRows";
@@ -70,7 +73,7 @@ const HistoryPage = () => {
   const filter = usePeriodFilter();
   const isDesktop = useIsDesktop();
   const { activeCompany, me } = useCompany();
-  const { hasClock } = useRole();
+  const { hasClock, isOwner } = useRole();
   const { isOnline, serverOffset } = useConnectivity();
   const {
     days,
@@ -82,9 +85,13 @@ const HistoryPage = () => {
     stale,
     fetchedAt,
     load,
+    reload,
     createManual,
     cancel,
+    justify,
+    removeJustification,
   } = useHistory();
+  const { loadPendingDays } = usePunch();
   const [searchParams, setSearchParams] = useSearchParams();
   // Feature 011: `?filter=issues|pending` (o aviso da tela de ponto abre `issues` com a janela)
   const rawSituation = searchParams.get(QUERY.filter);
@@ -100,6 +107,12 @@ const HistoryPage = () => {
   const [manualOpen, setManualOpen] = useState(false);
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ActionTarget | null>(null);
+  // Feature 012: "Justificar" (modal lazy) e cancelar/remover a justificativa do dia
+  const [justifyDate, setJustifyDate] = useState<string | null>(null);
+  const [justifyOpen, setJustifyOpen] = useState(false);
+  const [justifyKey, setJustifyKey] = useState(0);
+  const [removeTarget, setRemoveTarget] = useState<DayJustification | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   useEffect(() => {
     void load({ month, start, end }, null, situation);
@@ -167,6 +180,28 @@ const HistoryPage = () => {
   };
 
   const punchLabel = (target: ActionTarget) => `${target.name} ${target.punch.localTime}`;
+
+  // --- Justificativa (feature 012, components.md §22.1/§22.4) ---
+  // Dono justifica o próprio dia direto (R-04); os demais pedem aprovação
+  const justifyMode = isOwner ? "direct" : "request";
+
+  const openJustify = (date: string) => {
+    setActionTarget(null);
+    setJustifyDate(date);
+    setJustifyKey((key) => key + 1);
+    setJustifyOpen(true);
+  };
+
+  /** Período e aviso de pendências da tela de ponto (011) refletem o servidor */
+  const refreshAfterJustification = () => {
+    void reload();
+    void loadPendingDays();
+  };
+
+  const openRemove = (justification: DayJustification) => {
+    setRemoveTarget(justification);
+    setRemoveOpen(true);
+  };
 
   const renderPunchAction = (punch: PunchInfo, name: string) => (
     <Button
@@ -284,6 +319,12 @@ const HistoryPage = () => {
                             : undefined
                         }
                         renderPunchAction={renderPunchAction}
+                        onJustify={
+                          !companyBlocked && isInManualWindow(item.day.date, manualRange) ? openJustify : undefined
+                        }
+                        onCancelJustification={companyBlocked ? undefined : openRemove}
+                        onRemoveJustification={isOwner && !companyBlocked ? openRemove : undefined}
+                        viewerMemberId={me?.memberId}
                       />
                     </li>
                   ),
@@ -380,6 +421,32 @@ const HistoryPage = () => {
         cancelLabel={t("historico:cancel.keep")}
         variant="danger"
       />
+
+      {justifyDate && (
+        <LazyJustifyDayModal
+          key={justifyKey}
+          open={justifyOpen}
+          onOpenChange={setJustifyOpen}
+          date={justifyDate}
+          mode={justifyMode}
+          submit={(input) => justify(null, { date: justifyDate, ...input })}
+          onDone={refreshAfterJustification}
+          onConflict={refreshAfterJustification}
+        />
+      )}
+
+      {removeTarget && (
+        <LazyRemoveJustificationModal
+          open={removeOpen}
+          onOpenChange={setRemoveOpen}
+          justification={removeTarget}
+          // Cancelar o próprio pedido ou (dono) remover a justificativa do próprio dia
+          action={removeTarget.status === "pending" ? "cancel" : "remove"}
+          memberName={me?.name ?? ""}
+          remove={removeJustification}
+          onSettled={() => void loadPendingDays()}
+        />
+      )}
     </>
   );
 };

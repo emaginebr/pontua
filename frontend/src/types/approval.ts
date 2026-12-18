@@ -1,4 +1,5 @@
 /** Tipos do painel de aprovações (API › Approvals). */
+import type { DayJustification } from "./justification";
 import type { PunchInfo } from "./punch";
 import type { TeamRef } from "./team";
 
@@ -27,6 +28,11 @@ export interface PendingPanelMember {
   isWorkDay: boolean;
   /** Todas as marcações do dia */
   punches: PunchInfo[];
+  /**
+   * Pedido de justificativa aguardando aprovação no dia (feature 012); `null` sem pedido. Ausente em
+   * servidores anteriores à 012.
+   */
+  justification?: DayJustification | null;
 }
 
 /** Dia do painel (dias decrescentes; membros por nome). */

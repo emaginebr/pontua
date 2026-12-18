@@ -53,6 +53,7 @@ public class PunchService : IPunchService
     private readonly IValidator<ManualPunchInsertInfo> _manualValidator;
     private readonly ISubscriptionService _subscriptionService;
     private readonly ILogger<PunchService> _logger;
+    private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
     public PunchService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
@@ -69,7 +70,8 @@ public class PunchService : IPunchService
         IValidator<OfflinePunchBatchInfo> offlineValidator,
         IValidator<ManualPunchInsertInfo> manualValidator,
         ISubscriptionService subscriptionService,
-        ILogger<PunchService> logger)
+        ILogger<PunchService> logger,
+        IDayJustificationRepository<DayJustification> justificationRepository)
     {
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
@@ -86,6 +88,7 @@ public class PunchService : IPunchService
         _manualValidator = manualValidator;
         _subscriptionService = subscriptionService;
         _logger = logger;
+        _justificationRepository = justificationRepository;
     }
 
     public async Task<PunchInfo> PunchAsync(long companyId, long userId)
@@ -447,7 +450,8 @@ public class PunchService : IPunchService
 
         // Previsto só nos dias até hoje em que o membro estava ativo (R-09, atualização).
         var (days, punches) = await MemberDays.EvaluateAsync(
-            _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, memberId, range,
+            _memberRepository, _scheduleRepository, _punchRepository, _justificationRepository, _scheduleResolver,
+            companyId, memberId, range,
             MemberActivity.ExpectedCounts(member, today, company.TimeZone, _companyClock));
 
         // Filtro de situação (US5 da 003): pendentes = dia com marcação pendente; manuais = dia com marcação manual;
@@ -472,7 +476,20 @@ public class PunchService : IPunchService
             reviews = PunchMapper.Reviews(history, await UserNamesAsync(history.Select(c => c.ChangedByUserId)));
         }
 
-        return days.Select(day => PunchMapper.ToDayRecord(day, company.TimeZone, _companyClock, reviews, today)).ToList();
+        // Justificativa exibida no dia (012): a ativa (já na avaliação) ou, sem ativa, a última recusada.
+        var rejected = days.Count == 0
+            ? new List<DayJustification>()
+            : await _justificationRepository.ListLatestRejectedAsync(
+                companyId, days.Min(d => d.Date), days.Max(d => d.Date), new[] { memberId });
+        var shown = JustificationMapper.ForDays(
+            days.Where(d => d.Justification != null).Select(d => d.Justification!), rejected);
+        var names = await JustificationMapper.MemberNamesAsync(_memberRepository, companyId, shown.Values);
+
+        return days.Select(day => PunchMapper.ToDayRecord(day, company.TimeZone, _companyClock, reviews, today,
+                shown.TryGetValue((memberId, day.Date), out var justification)
+                    ? JustificationMapper.ToInfo(justification, names)
+                    : null))
+            .ToList();
     }
 
     /// <summary>Período calculado (R-07) de cada marcação informada, avaliando os dias delas.</summary>

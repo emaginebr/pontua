@@ -13,7 +13,7 @@ import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { PlanLimitError } from "../components/PlanLimitError";
 import { PlanUsage } from "../components/PlanUsage";
-import { DeletePositionModal } from "../components/PositionArchiveModals";
+import { LazyDeletePositionModal } from "../components/lazyModals";
 import type { PositionActionTarget } from "../components/PositionArchiveModals";
 import { ScheduleSummary } from "../components/ScheduleSummary";
 import { SegmentedControl } from "../components/SegmentedControl";
@@ -234,7 +234,7 @@ const PositionsPage = () => {
         renderArchived()
       )}
 
-      <DeletePositionModal
+      <LazyDeletePositionModal
         open={deleteTarget !== null}
         onOpenChange={(open) => (open ? undefined : setDeleteTarget(null))}
         target={deleteTarget}

@@ -6,7 +6,7 @@ namespace Pontua.Domain.Services;
 
 /// <summary>
 /// Avaliação dia a dia de um membro num intervalo (R-07, R-09): carrega em lote as versões de jornada e as
-/// marcações e devolve uma <see cref="DayEvaluation"/> para <b>cada</b> dia do intervalo, inclusive sem marcações.
+/// marcações (e as justificativas ativas, 012) e devolve uma <see cref="DayEvaluation"/> para <b>cada</b> dia do intervalo, inclusive sem marcações.
 /// O predicado <c>countsExpected</c> (ver <see cref="MemberActivity.ExpectedCounts"/>) zera o previsto dos dias
 /// futuros e dos dias em que o membro não estava ativo.
 /// </summary>
@@ -16,14 +16,18 @@ public static class MemberDays
         IMemberRepository<Member, MemberPosition> memberRepository,
         IScheduleRepository<Schedule> scheduleRepository,
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
+        IDayJustificationRepository<DayJustification> justificationRepository,
         IScheduleResolver scheduleResolver,
+        long companyId,
         long memberId,
         DateRange range,
         Func<DateOnly, bool>? countsExpected = null)
     {
         var versions = await ScheduleVersions.LoadAsync(memberRepository, scheduleRepository, new[] { memberId });
         var punches = await punchRepository.ListByMemberAsync(memberId, range.Start, range.End);
-        return (Evaluate(memberId, range, versions, punches, scheduleResolver, countsExpected), punches);
+        // Justificativas ativas do intervalo em uma consulta (012, R-02).
+        var justifications = await justificationRepository.ListActiveAsync(companyId, range.Start, range.End, new[] { memberId });
+        return (Evaluate(memberId, range, versions, punches, scheduleResolver, countsExpected, justifications), punches);
     }
 
     public static IReadOnlyList<DayEvaluation> Evaluate(
@@ -32,7 +36,8 @@ public static class MemberDays
         ScheduleVersions versions,
         IEnumerable<Punch> punches,
         IScheduleResolver scheduleResolver,
-        Func<DateOnly, bool>? countsExpected = null)
+        Func<DateOnly, bool>? countsExpected = null,
+        IEnumerable<DayJustification>? justifications = null)
     {
         var schedules = scheduleResolver.ResolveRange(
             new[] { memberId }, range.Start, range.End, versions.MemberPositions, versions.Schedules)[memberId];
@@ -40,13 +45,18 @@ public static class MemberDays
             .Where(p => p.MemberId == memberId && range.Contains(p.WorkDate))
             .GroupBy(p => p.WorkDate)
             .ToDictionary(g => g.Key, g => g.ToList());
+        var justificationByDate = (justifications ?? Enumerable.Empty<DayJustification>())
+            .Where(j => j.MemberId == memberId && j.IsActive && range.Contains(j.WorkDate))
+            .GroupBy(j => j.WorkDate)
+            .ToDictionary(g => g.Key, g => g.First());
 
         return range.Days()
             .Select(day => DayEvaluator.Evaluate(
                 day,
                 schedules.GetValueOrDefault(day),
                 byDate.TryGetValue(day, out var dayPunches) ? dayPunches : new List<Punch>(),
-                countsExpected?.Invoke(day) ?? true))
+                countsExpected?.Invoke(day) ?? true,
+                justificationByDate.GetValueOrDefault(day)))
             .ToList();
     }
 

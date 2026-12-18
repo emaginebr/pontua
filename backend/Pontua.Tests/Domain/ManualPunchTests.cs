@@ -129,7 +129,8 @@ public class ManualPunchTests
             new OfflinePunchBatchInfoValidator(),
             new ManualPunchInsertInfoValidator(),
             new Mock<ISubscriptionService>().Object,
-            NullLogger<PunchService>.Instance);
+            NullLogger<PunchService>.Instance,
+            new Pontua.Tests.Domain.Support.JustificationStore());
     }
 
     private static void SetPunchId(Punch punch, long id) =>

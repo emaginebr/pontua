@@ -44,6 +44,13 @@ public class DayRecord
     /// <summary>Todas as marcações do dia, de todos os status, ordenadas por horário.</summary>
     [JsonPropertyName("punches")]
     public List<PunchInfo> Punches { get; set; } = new();
+
+    /// <summary>
+    /// Justificativa do dia (012): a ativa (<c>pending</c>/<c>approved</c>) ou, sem ativa, a última <c>rejected</c>;
+    /// nula se não houver.
+    /// </summary>
+    [JsonPropertyName("justification")]
+    public Pontua.DTO.Justifications.DayJustificationInfo? Justification { get; set; }
 }
 
 /// <summary>Período previsto do dia com a marcação efetiva associada (nula se ainda não marcado).</summary>

@@ -68,6 +68,9 @@ aparência diretamente. Toda alteração é delegada pelo tool `Agent` ao agente
 - Sem pacote nem migration novos; regra única de dia com pendência (`DayIssues.Classify`:
   aguardando aprovação > incompleto > sem marcação), `DayRecord.issue`, filtro `issues`, painel com
   `incomplete` e `CollaboratorStatus.pendingDays` (janela de 30 dias) (011-pendencias-colaborador)
+- Sem pacote novo; PostgreSQL ganha `day_justifications` (dispensa/feriado/justificativa médica por
+  dia do colaborador; `pending|approved|rejected|cancelled`, único parcial por membro e dia); justificativa
+  aprovada zera o previsto no `DayEvaluator`; `DayRecord.justification` (012-justificativa-falta)
 
 ## Commits e versionamento
 

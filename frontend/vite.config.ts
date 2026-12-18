@@ -34,8 +34,13 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/routes\/(LegacyRedirect\.tsx|legacy\.ts)$/,
   // Modais de gestão que só funcionam com conexão (gerar convite, incluir colaboradores/gerente na
   // equipe): o botão que os abre fica desabilitado offline. Carregados sob demanda por
-  // `components/lazyModals.ts` (fix precache: 011 passou o teto de 900 KiB)
-  /\/src\/components\/(NewInvitationModal|MemberPickerModal)\.tsx$/,
+  // `components/lazyModals.ts` (fix precache: 011 passou o teto de 900 KiB). 012: "Justificar dia",
+  // com os textos só dele (`i18n/justificativa.ts`) no mesmo chunk. Fix precache da 012 (901 KiB):
+  // "Nova equipe"/"Renomear equipe" (`TeamFormModal`) e arquivar/excluir cargo
+  // (`PositionArchiveModals`), também com os botões desabilitados offline
+  /\/src\/components\/(NewInvitationModal|MemberPickerModal|JustifyDayModal|RemoveJustificationModal|RejectJustificationModal|TeamFormModal|PositionArchiveModals)\.tsx$/,
+  // 012: serviço de justificativa (só com conexão), por `Services/loadJustificationService.ts`
+  /\/src\/Services\/justificationService\.ts$/,
 ];
 
 /**

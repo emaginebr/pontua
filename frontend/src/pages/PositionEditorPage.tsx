@@ -13,7 +13,7 @@ import { LoadingState } from "../components/LoadingState";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { PlanLimitError } from "../components/PlanLimitError";
-import { ArchivePositionModal, DeletePositionModal } from "../components/PositionArchiveModals";
+import { LazyArchivePositionModal, LazyDeletePositionModal } from "../components/lazyModals";
 import { RecordsPunchesSwitch } from "../components/RecordsPunchesSwitch";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
@@ -348,14 +348,14 @@ const PositionEditorPage = () => {
 
   const modals = (
     <>
-      <ArchivePositionModal
+      <LazyArchivePositionModal
         open={archiveOpen}
         onOpenChange={setArchiveOpen}
         target={actionTarget}
         usage={limitUsage}
         onArchived={() => leaveToList()}
       />
-      <DeletePositionModal
+      <LazyDeletePositionModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         target={actionTarget}

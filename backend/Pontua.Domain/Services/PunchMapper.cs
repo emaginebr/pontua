@@ -48,7 +48,8 @@ public static class PunchMapper
         string timeZoneId,
         ICompanyClock companyClock,
         IReadOnlyDictionary<long, ReviewInfo>? reviews = null,
-        DateOnly? today = null) => new()
+        DateOnly? today = null,
+        Pontua.DTO.Justifications.DayJustificationInfo? justification = null) => new()
     {
         Date = evaluation.Date,
         IsWorkDay = evaluation.IsWorkDay,
@@ -71,7 +72,8 @@ public static class PunchMapper
         Punches = evaluation.Punches
             .Select(e => ToInfo(e.Punch, e.Period?.Name, timeZoneId, companyClock,
                 reviews != null && reviews.TryGetValue(e.Punch.PunchId, out var review) ? review : null))
-            .ToList()
+            .ToList(),
+        Justification = justification
     };
 
     /// <summary>

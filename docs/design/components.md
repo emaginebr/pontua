@@ -3775,3 +3775,403 @@ Arquivo/componente atual → o que muda. "Pressionado" = adicionar o `active:` d
 ("Abrir o app", sem "Entrar"), `FormActionBar` escondida com teclado aberto (mock de
 `visualViewport`), axe sem violação nos layouts alterados (o `aside` do `PublicLayout` sem link em
 `aria-hidden`).
+
+---
+
+## 22. Justificativa de falta — feature 012
+
+Spec [`012-justificativa-falta`](../../specs/012-justificativa-falta/spec.md) (FR-001–FR-013),
+contrato [`contracts/api.md`](../../specs/012-justificativa-falta/contracts/api.md). Mockup
+[`screens/justify-012.html`](screens/justify-012.html) (360 e 1280 px, 9 variantes).
+
+**Direção visual**: a mesma do app (utilitário calmo, cartões claros, navy/primary). Nada de cor
+nova: a justificativa usa **azul primary** para o *tipo* (é informação, não alerta) e as cores de
+situação que já existem (`success` Aprovada, `warning` Aguardando, `danger` Recusado). Todo estado
+tem **texto + ícone + cor** (nunca só cor).
+
+### 22.0 Tokens, ícones e dependências
+
+- **Nenhum token novo**, nenhuma dependência nova. Usa `primary`, `primary-soft`, `surface`,
+  `surface-2`, `border`, `success(-soft)`, `warning(-soft)`, `danger(-soft)`, `neutral(-soft)`,
+  `focus`, `touch` (44), `control-h-sm` (44).
+- **Ícones lucide-react novos no app** (todos `aria-hidden`):
+
+| Uso | Ícone |
+|---|---|
+| Tipo `dayOff` — Dispensa | `DoorOpen` |
+| Tipo `holiday` — Feriado | `Flag` |
+| Tipo `medical` — Justificativa médica | `Stethoscope` |
+| Ação "Justificar" | `CalendarCheck` |
+| Aprovada / Aguardando / Recusado | `CircleCheck` / `Hourglass` / `CircleX` (já usados) |
+| Cancelar pedido / Remover | `Undo2` / `Trash2` (já usados) |
+
+- Mapa único (sugestão `frontend/src/utils/justification.ts`, sem JSX):
+  `JUSTIFICATION_TYPES = ["dayOff", "holiday", "medical"] as const` (ordem fixa da tela) e
+  `JUSTIFICATION_ICON: Record<JustificationType, LucideIcon>`.
+
+### 22.1 Quem vê o quê (modo do modal)
+
+| Onde | Quem | Endpoint | Nasce | Modo do modal |
+|---|---|---|---|---|
+| Histórico (`HistoryPage`) | membro/gerente comum | `POST justifications/me` | `pending` | `request` |
+| Histórico (`HistoryPage`) | **dono** da empresa (dia dele) | `POST justifications/me` | `approved` (R-04) | `direct` |
+| Pontos do colaborador (`CollaboratorPunchesPage`) | responsável que supervisiona | `POST members/{id}/justifications` | `approved` | `direct` |
+
+O modo só muda **textos** (descrição, aviso, botão principal, toast); o layout é o mesmo.
+
+### 22.2 `JustifyDayModal` (novo, `components/JustifyDayModal.tsx`, carregado por `lazyModals`)
+
+Composição: `Modal` + `ModalContent size="lg"` (folha no celular, centrado ≥ 640 px — o mesmo do
+`ManualPunchModal`) + `ModalHeader`/`ModalTitle`/`ModalDescription` + `ModalBody` + `ModalFooter`
+com `Button`. Formulário `<form noValidate>` com `onSubmit`.
+
+**Props**
+
+```ts
+interface JustifyDayModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  date: string;                       // "YYYY-MM-DD"
+  mode: "request" | "direct";         // §22.1
+  memberName?: string;                // obrigatório em "direct" vindo de Pontos do colaborador
+  submit: (input: { type: JustificationType; note: string | null }) => Promise<DayJustification>;
+  onDone: (result: DayJustification) => void;   // a página recarrega o período e mostra o toast
+  onConflict: () => void;             // 409: a página fecha, recarrega e mostra o toast de aviso
+}
+```
+
+**Estrutura (de cima para baixo)**
+
+1. `ModalTitle`: `historico:justify.title` → "Justificar {{date}}" com `formatYmdLong` sem o ano
+   (ex.: "Justificar segunda, 15 de dezembro"). Botão fechar (X) padrão do `ModalHeader`.
+2. `ModalDescription`:
+   - `request`: "Escolha o motivo. O pedido vai para o responsável aprovar."
+   - `direct` com `memberName`: "**{{name}}** · o dia fica justificado na hora, sem passar por
+     aprovação." (nome em `font-semibold text-text`).
+   - `direct` sem `memberName` (dono no próprio histórico): "Escolha o motivo. Como você é o
+     responsável, o dia fica justificado na hora."
+3. `Notice variant="danger" role="alert"` de erro do envio (§22.2.5), **só quando houver erro**,
+   primeiro item do corpo.
+4. **Grupo de tipo** (obrigatório, nenhum marcado ao abrir):
+   - `<fieldset>` com `<legend>` visível "Tipo" (`text-label font-[650]`), `aria-describedby` do erro
+     quando houver; `aria-invalid` no fieldset não existe — o erro vai em `<p id>` ligado por
+     `aria-describedby` em cada `<input>` (§7.1).
+   - 3 opções empilhadas (`flex flex-col gap-2`), ordem `dayOff`, `holiday`, `medical`. Cada uma é
+     um `<label>` que envolve `<input type="radio" name="justification-type">` **nativo e visível**
+     (`size-5 accent-primary mt-0.5 shrink-0`) — mesmo padrão do `CompanySwitcher`. Setas trocam a
+     opção (comportamento nativo do radiogroup), `Tab` entra/sai do grupo.
+   - Cartão da opção: `flex items-start gap-3 min-h-16 p-3 rounded-control border border-border
+     bg-surface cursor-pointer`; marcado (`has-[:checked]:`) `border-primary bg-primary-soft
+     shadow-[inset_0_0_0_1px_var(--pt-primary)]` (borda de 2 px sem pular o layout); foco
+     `has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus` no cartão inteiro (padrão do `ScheduleEditor`). Pressionado
+     `active:bg-pressed` (§21). **Sem estado só em hover**.
+   - Dentro: rádio · ícone do tipo em círculo `size-9 rounded-full bg-surface-2 text-primary`
+     (marcado: `bg-surface`) · texto: rótulo `font-[650] text-body` + descrição
+     `text-caption text-muted` (2 linhas no máx. em 360 px).
+   - Erro (enviar sem tipo): `<p id="justify-type-error" class="err">` com `CircleAlert` abaixo da
+     legenda, borda `border-danger` nas 3 opções, foco vai para o **primeiro rádio**.
+5. `TextArea` "Observação" `optional`, `maxLength={500}`, `showCounter`, 3 linhas, `help`:
+   - `request`: "O responsável verá a observação ao analisar o pedido."
+   - `direct` com nome: "{{firstName}} verá a observação no histórico."
+   - `direct` sem nome: sem `help`.
+   Envia `note: trimmed || null`.
+6. `Notice variant="info"` (ícone `Info`):
+   - `request`: "O pedido fica **aguardando aprovação**. Depois de aprovado, as horas previstas do
+     dia são zeradas; as marcações feitas continuam contando."
+   - `direct`: "As horas previstas do dia são zeradas; as marcações feitas continuam contando."
+7. `ModalFooter`: `Button variant="secondary"` "Cancelar" (fecha) + `Button variant="primary"`
+   `type="submit"`:
+   - `request`: "Enviar pedido" / enviando "Enviando…"
+   - `direct`: "Justificar dia" / enviando "Salvando…"
+   No celular os botões ocupam a largura (padrão do `ModalFooter`: principal acima; ≥ 640 px lado a
+   lado à direita). `loading` desabilita os dois, mantém o rótulo de carregamento e `aria-busy`.
+   Durante o envio o modal não fecha (mesmo guard do `ManualPunchModal`).
+
+**22.2.5 Erros do envio**
+
+| Situação | O que acontece |
+|---|---|
+| Sem tipo | Erro no grupo (§22.2 item 4). Não chama a API. |
+| Offline antes de enviar (`useOnlineStatus` false) | Botão principal fica habilitado; ao tocar, mostra o `Notice danger` "Sem conexão…" sem chamar a API. O botão "Justificar" que abre o modal já fica desabilitado offline (§22.3), então isso só ocorre se a rede cair com o modal aberto. |
+| Falha de rede / 5xx | `Notice danger` (ícone `CloudOff`): "Sem conexão. Seus dados continuam aqui; tente de novo quando a internet voltar." Tipo e observação preservados; mesmo botão tenta de novo. Foco vai para o aviso (`tabIndex={-1}`). |
+| 400 | `Notice danger` (ícone `CircleAlert`): "Não foi possível justificar este dia. Ele pode não ser um dia de trabalho ou estar fora do período do vínculo." Se a mensagem do servidor vier, usar a do servidor. |
+| 403 | `Notice danger`: "Você não tem permissão para justificar este dia." |
+| 409 | Fecha o modal, chama `onConflict` → a página recarrega o período e mostra `toast.warning` "Este dia já tem uma justificativa" / "Outra pessoa registrou antes. A lista foi atualizada." |
+| 201 | Fecha, `onDone` → recarrega o período, `toast.success`: `request` "Pedido enviado" / "Justificativa médica · seg, 15 dez — aguardando aprovação."; `direct` "Dia justificado" / "Dispensa · seg, 15 dez". |
+
+**Acessibilidade**: título obrigatório (`ModalTitle`), descrição ligada (`ModalDescription`), foco
+inicial no **primeiro rádio** (`onOpenAutoFocus` → ref), devolução do foco ao botão "Justificar"
+(já garantida pelo `ModalContent`, N-03), `Esc` fecha (exceto enviando), alvos ≥ 44 px (opções 64,
+botões 48/44), contraste: `text-muted` sobre `primary-soft` ≥ 4,5:1 (mesmo par já usado no selo
+"Manual"), axe sem violação.
+
+### 22.3 `DayCard` — ação, etiquetas e bloco da justificativa
+
+`day.justification` (contrato §4) é `null`, a **ativa** (`pending`/`approved`) ou, sem ativa, a
+última `rejected`. `cancelled` nunca chega.
+
+**a) Etiquetas no cabeçalho** (a linha `flex flex-wrap gap-1.5` logo abaixo da data, **antes** das
+existentes):
+
+| `justification` | Etiquetas (nesta ordem) |
+|---|---|
+| `pending` | Tipo (`primary-soft`/`primary` + ícone do tipo) · "Aguardando aprovação" (`warning-soft`/`warning` + `Hourglass`) |
+| `approved` | Tipo · "Aprovada" (`success-soft`/`success` + `CircleCheck`) |
+| `rejected` | Tipo **apagado** (`neutral-soft`/`neutral`) · "Recusado" (`danger-soft`/`danger` + `CircleX`) |
+| `null` | nada |
+
+- Estender o `Tag` interno do `DayCard` com os tons `success` e `neutral` (hoje `danger | warning |
+  primary`). Altura 24 px (`--pt-badge-h`), `text-caption font-semibold`, ícone `size-3.5`.
+- **Convivência com as etiquetas da 011**: com justificativa `approved` o servidor já não manda
+  `issue` (sem "Sem marcação"/"Incompleto"), e as horas previstas vêm zeradas — só ficam as
+  etiquetas da justificativa. Com `pending` o dia mantém a situação calculada (as horas não mudam até
+  aprovar) e as etiquetas existentes aparecem **depois** das da justificativa ("Justificativa
+  médica · Aguardando aprovação · Sem marcação"). Com `rejected` idem ("Feriado · Recusado · Sem
+  marcação"). "N pendentes" (marcações) e "Hoje" continuam como estão. A faixa lateral
+  vermelha/amarela segue `missing`/`incomplete` como hoje.
+- `defaultExpanded`: incluir `justification?.status === "pending"` (abre no celular como dia com
+  pendência).
+
+**b) Bloco no corpo** (primeiro item do corpo expandido, antes de "Nenhuma marcação…"/períodos):
+
+```
+┌ ○ ícone ─ Tipo  [situação]                         ┐  bg-surface-2, rounded-control,
+│          Pedida por você em 16/12 às 07:40          │  mx-4 mt-3 p-3, gap-3
+│          “Observação…”         (bg-surface, só se houver)
+│          Aprovada por Carlos Mendes em 11/12 às 08:15 · Motivo: “…”
+└─────────────────────────────────────────────────────┘
+```
+
+- `<section aria-label="Justificativa">` com ícone do tipo em círculo `size-9 bg-surface
+  text-primary` (rejeitada: `text-neutral`), título `font-[650]` + etiqueta de situação repetida
+  (para leitores de tela o cabeçalho pode ser recolhido).
+- Linha de autoria (`text-caption text-muted`):
+  - `createdBy.memberId` = eu → "Pedida por você em {{date}} às {{time}}" (status `pending`/
+    `rejected`/`approved` por outro) ou "Registrada por você em …" quando `approved` sem
+    `reviewedBy` diferente (registro direto).
+  - outro → "Pedida por {{name}} em …" (pedido) / "Registrada por {{name}} em …" (registro direto:
+    `status approved` e `reviewedBy` null ou igual a `createdBy`).
+- Observação: `<p class="mt-1.5 rounded-sm bg-surface px-2.5 py-2 text-body-sm">` com
+  `<span class="sr-only">Observação: </span>“{{note}}”` (mesmo padrão da justificativa da marcação).
+- Linha de decisão (`text-caption text-muted`), só quando `reviewedBy` ≠ `createdBy`:
+  "Aprovada por {{name}} em {{date}} às {{time}}" / "Recusado por {{name}} em …" e, com
+  `reviewNote`, " · Motivo: “{{note}}”".
+- `pending`: linha extra — colaborador: "Aguardando a análise do responsável. Enquanto isso, as
+  horas do dia não mudam."; responsável (Pontos do colaborador): "Para aprovar ou recusar, use o
+  painel de Aprovações." + link `text-primary font-semibold min-h-touch inline-flex` "Abrir
+  Aprovações" para `paths.approvals` com `?date=` do dia se o painel aceitar (senão sem query).
+- Datas com `formatDateTimeShortInZone(..., timeZone)`.
+
+**c) Ações no rodapé** (a mesma faixa `flex flex-wrap gap-2 border-t border-separator px-2 py-1.5`
+do "Incluir marcação"; botões `Button size="sm"` = 44 px):
+
+| Condição | Botão | Variante |
+|---|---|---|
+| `onJustify` presente, `!noPunchDay`, `day.isWorkDay`, sem justificativa ativa (`null` ou `rejected`), e dentro da janela da página | "Justificar" + `CalendarCheck`; `aria-label` "Justificar o dia {{date}}" | `secondary` (ao lado de "Incluir marcação", depois dele) |
+| `onCancelJustification` presente, `pending` e `createdBy` = eu | "Cancelar pedido" + `Undo2`; `aria-label` "Cancelar o pedido de justificativa de {{date}}" | `danger-ghost` |
+| `onRemoveJustification` presente, `pending` ou `approved` (responsável) | "Remover justificativa" + `Trash2`; `aria-label` "Remover a justificativa de {{date}}" | `danger-ghost` |
+
+- Dia de folga (`!isWorkDay`), cargo sem ponto e dia futuro: **sem** "Justificar" (FR-010). O
+  `DaysOffCard` não muda.
+- Offline ou empresa bloqueada: os botões ficam `disabled` (mesmo `actionsDisabled` existente) — a
+  explicação já aparece no topo da página (`OfflineBanner`/`BlockedReason`).
+- Ordem no rodapé: "Incluir marcação" · "Justificar" · ação destrutiva por último. Em 360 px quebram
+  em linhas (`flex-wrap`), nunca encolhem abaixo de 44 px.
+
+**Novas props do `DayCard`** (todas opcionais; sem elas o cartão fica como hoje):
+
+```ts
+onJustify?: (date: string) => void;
+onCancelJustification?: (justification: DayJustification) => void;
+onRemoveJustification?: (justification: DayJustification) => void;
+/** memberId de quem está vendo — para "você" e para saber se pode cancelar */
+viewerMemberId?: number;
+```
+
+### 22.4 Confirmações (cancelar e remover)
+
+`ConfirmModal variant="danger"` (foco inicial em "Voltar", padrão do `danger`):
+
+| Ação | Título | Descrição | Confirmar / carregando | Voltar | Toast de sucesso |
+|---|---|---|---|---|---|
+| Cancelar (colaborador) | "Cancelar o pedido?" | "O pedido de {{type}} para {{date}} deixa de ser analisado. Você pode fazer outro depois." | "Cancelar pedido" / "Cancelando…" | "Voltar" | "Pedido cancelado" |
+| Remover (responsável) | "Remover justificativa?" | "{{type}} de {{name}} em {{date}} deixa de valer. O dia volta à situação calculada e as horas previstas voltam a contar." | "Remover justificativa" / "Removendo…" | "Voltar" | "Justificativa removida" |
+
+`confirmIcon`: `Undo2` / `Trash2`. Erros: 409/404 → fecha, recarrega, `toast.warning` "Esta
+justificativa já mudou" / "A lista foi atualizada."; rede → `toast.error` padrão de rede (o
+`ConfirmModal` já trata `loading`).
+
+### 22.5 Painel de Aprovações (`ApprovalsPage`)
+
+`PendingPanelMember.justification: DayJustification | null` (só `pending`).
+
+- O pedido entra como **primeiro `<li>`** da lista `<ol>` do cartão do colaborador naquele dia,
+  com o mesmo container de item pendente das marcações (`bg-warning-soft`, `px-4 py-3`,
+  `flex flex-col gap-1.5`, `border-t border-separator first:border-t-0`). Um membro só com pedido
+  (sem marcações pendentes) também aparece.
+- Linha 1: ícone do tipo `size-4 text-primary` + `<strong class="font-[650]">{{type}}</strong>` +
+  `PunchBadge`-like "Pendente" (o mesmo selo `bg-surface` + `Hourglass` dos itens de marcação).
+- Linha 2 (`text-caption text-muted`): "Dia inteiro · pedida em {{date}} às {{time}}".
+- Observação (se houver): mesmo `<p class="rounded-sm bg-surface px-2.5 py-2 text-body-sm">` com
+  `sr-only` "Observação:".
+- Ações: o mesmo grid `mt-1 grid grid-cols-2 gap-2 lg:flex lg:justify-end` com
+  `Button variant="reject" size="sm"` "Recusar" (`X`) e `Button variant="success" size="sm"`
+  "Aprovar" (`Check`). `aria-label`: "Recusar {{type}} de {{name}} em {{date}}" / "Aprovar …".
+- Pedido do próprio usuário que não pode se aprovar: no lugar dos botões, o mesmo
+  `aprovacoes:ownPunch` em texto (reaproveitar a regra das marcações).
+- **Contador**: o selo "N pendências" do cartão, o total do cabeçalho da página e o
+  `PendingCounter` do menu somam 1 por pedido de justificativa. Filtro "Pendências" inclui o membro
+  com pedido.
+- **Aprovar**: chama `approve`, `toast.success` "Justificativa aprovada" / "{{type}} de {{name}} ·
+  {{date}}", recarrega.
+- **Recusar**: abre o `ConfirmModal variant="danger"` existente da recusa com `TextArea` "Motivo"
+  opcional (até 500, contador), título "Recusar justificativa?", descrição "{{name}} · {{type}} ·
+  {{date}}. O dia volta à situação calculada.", help "{{firstName}} verá o motivo no histórico.",
+  confirmar "Recusar justificativa" / "Recusando…"; sucesso `toast.success` "Justificativa
+  recusada". Generalizar o `RejectTarget` para `{ kind: "punch" | "justification", ... }` em vez de
+  duplicar o modal.
+- 409 ao decidir: `toast.warning` "Este pedido já foi decidido" / "Outra pessoa analisou antes. A
+  lista foi atualizada." e recarrega (mesmo fluxo de `ALREADY_REVIEWED_STATUS`).
+
+### 22.6 Textos pt-BR (chaves sugeridas em `frontend/src/i18n/pt-BR.json`)
+
+Namespace novo `justificativa` (compartilhado entre Histórico, Pontos do colaborador e Aprovações):
+
+```json
+"justificativa": {
+  "types": {
+    "dayOff": "Dispensa",
+    "holiday": "Feriado",
+    "medical": "Justificativa médica"
+  },
+  "typeHints": {
+    "dayOff": "Folga combinada com o responsável.",
+    "holiday": "Feriado local ou ponto facultativo.",
+    "medical": "Consulta, exame ou atestado."
+  },
+  "status": {
+    "pending": "Aguardando aprovação",
+    "approved": "Aprovada",
+    "rejected": "Recusado"
+  },
+  "blockLabel": "Justificativa",
+  "noteLabel": "Observação",
+  "requestedByYou": "Pedida por você em {{date}} às {{time}}",
+  "requestedBy": "Pedida por {{name}} em {{date}} às {{time}}",
+  "registeredByYou": "Registrada por você em {{date}} às {{time}}",
+  "registeredBy": "Registrada por {{name}} em {{date}} às {{time}}",
+  "approvedBy": "Aprovada por {{name}} em {{date}} às {{time}}",
+  "rejectedBy": "Recusado por {{name}} em {{date}} às {{time}}",
+  "reviewNote": "Motivo: “{{note}}”",
+  "pendingHintMember": "Aguardando a análise do responsável. Enquanto isso, as horas do dia não mudam.",
+  "pendingHintManager": "Para aprovar ou recusar, use o painel de Aprovações.",
+  "openApprovals": "Abrir Aprovações",
+  "actions": {
+    "justify": "Justificar",
+    "justifyOn": "Justificar o dia {{date}}",
+    "cancel": "Cancelar pedido",
+    "cancelOn": "Cancelar o pedido de justificativa de {{date}}",
+    "remove": "Remover justificativa",
+    "removeOn": "Remover a justificativa de {{date}}"
+  },
+  "modal": {
+    "title": "Justificar {{date}}",
+    "descriptionRequest": "Escolha o motivo. O pedido vai para o responsável aprovar.",
+    "descriptionDirectMember": "<strong>{{name}}</strong> · o dia fica justificado na hora, sem passar por aprovação.",
+    "descriptionDirectSelf": "Escolha o motivo. Como você é o responsável, o dia fica justificado na hora.",
+    "typeLegend": "Tipo",
+    "typeRequired": "Escolha o tipo da justificativa.",
+    "note": "Observação",
+    "noteHelpRequest": "O responsável verá a observação ao analisar o pedido.",
+    "noteHelpDirect": "{{name}} verá a observação no histórico.",
+    "infoRequest": "O pedido fica <strong>aguardando aprovação</strong>. Depois de aprovado, as horas previstas do dia são zeradas; as marcações feitas continuam contando.",
+    "infoDirect": "As horas previstas do dia são zeradas; as marcações feitas continuam contando.",
+    "submitRequest": "Enviar pedido",
+    "submittingRequest": "Enviando…",
+    "submitDirect": "Justificar dia",
+    "submittingDirect": "Salvando…",
+    "errorNetwork": "Sem conexão. Seus dados continuam aqui; tente de novo quando a internet voltar.",
+    "errorInvalid": "Não foi possível justificar este dia. Ele pode não ser um dia de trabalho ou estar fora do período do vínculo.",
+    "errorForbidden": "Você não tem permissão para justificar este dia."
+  },
+  "toast": {
+    "requested": "Pedido enviado",
+    "requestedText": "{{type}} · {{date}} — aguardando aprovação.",
+    "justified": "Dia justificado",
+    "justifiedText": "{{type}} · {{date}}",
+    "conflict": "Este dia já tem uma justificativa",
+    "conflictText": "Outra pessoa registrou antes. A lista foi atualizada.",
+    "changed": "Esta justificativa já mudou",
+    "changedText": "A lista foi atualizada.",
+    "cancelled": "Pedido cancelado",
+    "removed": "Justificativa removida",
+    "approved": "Justificativa aprovada",
+    "approvedText": "{{type}} de {{name}} · {{date}}",
+    "rejected": "Justificativa recusada",
+    "decidedConflict": "Este pedido já foi decidido",
+    "decidedConflictText": "Outra pessoa analisou antes. A lista foi atualizada."
+  },
+  "cancelConfirm": {
+    "title": "Cancelar o pedido?",
+    "description": "O pedido de {{type}} para {{date}} deixa de ser analisado. Você pode fazer outro depois.",
+    "confirm": "Cancelar pedido",
+    "cancelling": "Cancelando…",
+    "keep": "Voltar"
+  },
+  "removeConfirm": {
+    "title": "Remover justificativa?",
+    "description": "{{type}} de {{name}} em {{date}} deixa de valer. O dia volta à situação calculada e as horas previstas voltam a contar.",
+    "confirm": "Remover justificativa",
+    "removing": "Removendo…",
+    "keep": "Voltar"
+  },
+  "panel": {
+    "wholeDay": "Dia inteiro · pedida em {{date}} às {{time}}",
+    "pending": "Pendente",
+    "approveLabel": "Aprovar {{type}} de {{name}} em {{date}}",
+    "rejectLabel": "Recusar {{type}} de {{name}} em {{date}}",
+    "approve": "Aprovar",
+    "reject": "Recusar",
+    "rejectTitle": "Recusar justificativa?",
+    "rejectDescription": "{{name}} · {{type}} · {{date}}. O dia volta à situação calculada.",
+    "rejectConfirm": "Recusar justificativa",
+    "rejecting": "Recusando…"
+  }
+}
+```
+
+- Textos com `<strong>` usam `Trans` do react-i18next (já disponível com i18next) ou dividir em duas
+  chaves — não usar `dangerouslySetInnerHTML`.
+- "Recusado" (masculino, concorda com "pedido") e "Aprovada" (feminino, concorda com
+  "justificativa") são os textos pedidos pela spec; manter.
+- `{{date}}` em ações e títulos: `formatYmdShort` ("seg, 15 dez"); no título do modal
+  `formatYmdLong` sem ano.
+- Motivo e help da recusa reaproveitam `aprovacoes:rejectReason`, `rejectReasonPlaceholder` e
+  `rejectReasonHelp`.
+
+### 22.7 Inventário de implementação (para o `react-developer`)
+
+1. **Novo** `utils/justification.ts` — `JUSTIFICATION_TYPES`, `JUSTIFICATION_ICON`
+   (`DoorOpen`/`Flag`/`Stethoscope`), `isActiveJustification(j)` (`pending|approved`),
+   `canJustifyDay(day, today)` (`isWorkDay && !isNoPunchDay && date <= today && !active`).
+2. **Novo** `components/JustifyDayModal.tsx` (§22.2) + `LazyJustifyDayModal` em
+   `components/lazyModals.ts` (fora do precache, como os outros modais lazy).
+3. `components/DayCard.tsx` — `Tag` ganha tons `success` e `neutral`; etiquetas de tipo/situação
+   antes das existentes (§22.3a); `JustificationBlock` interno no corpo (§22.3b); rodapé com
+   "Justificar"/"Cancelar pedido"/"Remover justificativa" (§22.3c); props novas; `defaultExpanded`
+   inclui pedido pendente; o rodapé aparece se houver qualquer ação.
+4. `pages/HistoryPage.tsx` — passa `onJustify` (mesma janela/guarda do `onInclude`:
+   `!companyBlocked`, online), `onCancelJustification`, `viewerMemberId`; abre o modal em `request`
+   (ou `direct` se dono); `ConfirmModal` de cancelar (§22.4); recarrega o período e o aviso de
+   pendências (`PunchContext`).
+5. `pages/CollaboratorPunchesPage.tsx` — `onJustify` (modo `direct`, `memberName`),
+   `onRemoveJustification`, `viewerMemberId`; `ConfirmModal` de remover (§22.4); link "Abrir
+   Aprovações" no bloco pendente.
+6. `pages/ApprovalsPage.tsx` — item do pedido como primeiro `<li>` (§22.5); `RejectTarget`
+   generalizado; aprovar/recusar; soma nos contadores. `Contexts/ApprovalContext.tsx` — contador do
+   menu soma pedidos.
+7. `i18n/pt-BR.json` — namespace `justificativa` (§22.6).
+8. **Testes** (Vitest + vitest-axe): modal nos dois modos (textos, erro sem tipo com foco no 1º
+   rádio, contador 500, 400/403/rede no `Notice`, 409 chama `onConflict`), `DayCard` (etiquetas por
+   status e ordem com "Sem marcação", botões por condição e desabilitados offline), painel (item do
+   pedido, aprovar/recusar, contador) e axe sem violação em cada um.
