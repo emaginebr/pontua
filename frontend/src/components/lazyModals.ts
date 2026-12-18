@@ -1,4 +1,7 @@
-import type { JustifyDayModalProps } from "./JustifyDayModal";
+import { createElement } from "react";
+import type { ChangePositionModalProps } from "./ChangePositionModal";
+import type { DeleteTeamModalProps } from "./DeleteTeamModal";
+import type { ManualPunchModalProps } from "./ManualPunchModal";
 import type { MemberPickerModalProps } from "./MemberPickerModal";
 import type { NewInvitationModalProps } from "./NewInvitationModal";
 import type { ArchivePositionModalProps, DeletePositionModalProps } from "./PositionArchiveModals";
@@ -14,17 +17,36 @@ import { lazyModal } from "./lazyModal";
  * `PositionArchiveModals` numa tela da casca os traria de volta para o precache (`import type`
  * pode, é apagado no build).
  */
+type ChangePositionLazyProps = ChangePositionModalProps & { open: boolean; onOpenChange: (open: boolean) => void };
+
+const LazyChangePositionInner = lazyModal<ChangePositionLazyProps>(() =>
+  import("./ChangePositionModal").then((module) => module.ChangePositionModal),
+);
+
+/**
+ * Trocar cargo (detalhe do membro e da equipe; fix precache da 013). O modal é controlado por
+ * `target` (`null` = fechado); aqui vira o `open`/`onOpenChange` que o `lazyModal` espera.
+ */
+export const LazyChangePositionModal = (props: ChangePositionModalProps) =>
+  createElement(LazyChangePositionInner, {
+    ...props,
+    open: props.target !== null,
+    onOpenChange: (open: boolean) => {
+      if (!open) props.onClose();
+    },
+  });
+
+/** Incluir/corrigir marcação no Histórico (fix precache da 013): o botão fica desabilitado offline. */
+export const LazyManualPunchModal = lazyModal<ManualPunchModalProps>(() =>
+  import("./ManualPunchModal").then((module) => module.ManualPunchModal),
+);
+
 export const LazyNewInvitationModal = lazyModal<NewInvitationModalProps>(() =>
   import("./NewInvitationModal").then((module) => module.NewInvitationModal),
 );
 
 export const LazyMemberPickerModal = lazyModal<MemberPickerModalProps>(() =>
   import("./MemberPickerModal").then((module) => module.MemberPickerModal),
-);
-
-/** Justificar dia (feature 012): Histórico e Pontos do colaborador; o botão fica desabilitado offline. */
-export const LazyJustifyDayModal = lazyModal<JustifyDayModalProps>(() =>
-  import("./JustifyDayModal").then((module) => module.JustifyDayModal),
 );
 
 /** Recusar pedido de justificativa no painel de Aprovações (feature 012). */
@@ -52,4 +74,9 @@ export const LazyArchivePositionModal = lazyModal<ArchivePositionModalProps>(() 
 
 export const LazyDeletePositionModal = lazyModal<DeletePositionModalProps>(() =>
   import("./PositionArchiveModals").then((module) => module.DeletePositionModal),
+);
+
+/** "Excluir equipe" (Equipes e detalhe da equipe); o botão fica desabilitado offline. */
+export const LazyDeleteTeamModal = lazyModal<DeleteTeamModalProps>(() =>
+  import("./DeleteTeamModal").then((module) => module.DeleteTeamModal),
 );

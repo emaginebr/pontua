@@ -41,7 +41,8 @@ const lastMondayBefore = (ymd: string): string => addDays(ymd, -(((dayOfWeek(ymd
 /**
  * Filtro de período (components.md §4.1–4.2, §12.12): mês com ‹ ›, rótulo anunciado
  * (`aria-live`) e "Filtro avançado" em modal com "Um dia · Intervalo" — um dia vira
- * `start = end`; intervalo tem início/fim (máx. 366 dias).
+ * `start = end`; intervalo tem início/fim (máx. 366 dias). Sempre em uma linha: no período
+ * personalizado a data vira uma pílula (abre o modal) com ✕ para voltar ao mês.
  */
 export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
   const { t } = useTranslation();
@@ -126,64 +127,70 @@ export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
           { key: "last30", from: addDays(filter.today, -29), to: filter.today },
         ];
 
+  // Setas somem abaixo de 360 px só no personalizado, para a pílula da data caber (§4.1)
+  const arrowClass = filter.isRange ? "max-[359px]:hidden" : undefined;
+
   return (
-    // Quebra de linha: o grupo "‹ rótulo ›" tem base mínima para o intervalo caber; sem
-    // espaço, a pílula/"Avançado" desce para a linha de baixo (bug do celular de 360 px).
+    // Uma linha só, sempre (§4.1): no personalizado a própria data vira a pílula entre as setas.
     <div
       data-testid="period-filter"
-      className={cn("flex min-h-control flex-wrap items-center gap-2", className)}
+      className={cn("flex min-h-control flex-nowrap items-center gap-2", className)}
     >
-      <div
-        className={cn(
-          "flex min-h-control min-w-0 flex-1 items-center gap-2",
-          filter.isRange ? "basis-[17rem]" : "basis-[12rem]",
-        )}
-      >
-        <Button
-          variant="icon"
-          aria-label={t("comum:period.previous")}
-          onClick={filter.previousMonth}
-          icon={<ChevronLeft aria-hidden="true" className="size-6" />}
-        />
-        {/* `wrap-normal` anula o `overflow-wrap: anywhere` global: só quebra nos espaços */}
-        <p
-          aria-live="polite"
-          className="min-w-0 flex-1 text-center text-title-sm text-balance wrap-normal text-text tabular"
-        >
-          {filter.label}
-        </p>
-        <Button
-          variant="icon"
-          aria-label={t("comum:period.next")}
-          onClick={filter.nextMonth}
-          disabled={!filter.canGoNext}
-          icon={<ChevronRight aria-hidden="true" className="size-6" />}
-        />
-      </div>
+      <Button
+        variant="icon"
+        aria-label={t("comum:period.previous")}
+        onClick={filter.previousMonth}
+        icon={<ChevronLeft aria-hidden="true" className="size-6" />}
+        className={arrowClass}
+      />
       {filter.isRange ? (
-        <span className="mx-auto flex flex-none items-center gap-2 rounded-control bg-primary-soft text-primary">
+        <span
+          data-testid="period-filter-pill"
+          className="flex min-w-0 flex-1 items-center justify-between rounded-control border border-primary bg-primary-soft text-primary"
+        >
           <button
             type="button"
+            aria-haspopup="dialog"
             onClick={openModal}
-            className="min-h-touch rounded-control px-3 text-body-sm font-semibold active:bg-pressed"
+            className="min-h-touch flex-1 rounded-control pl-3 pr-1 text-left active:bg-pressed"
           >
-            {t("comum:period.custom")}
+            {/* O espaço fica fora do `sr-only`: dentro dele seria descartado no nome acessível */}
+            <span className="sr-only">{`${t("comum:period.custom")},`}</span>{" "}
+            <span aria-live="polite" className="text-body font-semibold tabular whitespace-nowrap">
+              {filter.label}
+            </span>
           </button>
           <button
             type="button"
             onClick={filter.clearRange}
             aria-label={t("comum:period.clear")}
-            className="inline-grid size-touch place-items-center rounded-control active:bg-pressed"
+            className="inline-grid size-touch flex-none place-items-center rounded-control active:bg-pressed"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
         </span>
       ) : (
+        <p
+          aria-live="polite"
+          className="min-w-0 flex-1 text-center text-title-sm whitespace-nowrap text-text tabular"
+        >
+          {filter.label}
+        </p>
+      )}
+      <Button
+        variant="icon"
+        aria-label={t("comum:period.next")}
+        onClick={filter.nextMonth}
+        disabled={!filter.canGoNext}
+        icon={<ChevronRight aria-hidden="true" className="size-6" />}
+        className={arrowClass}
+      />
+      {!filter.isRange && (
         <Button
           variant="tertiary"
           onClick={openModal}
           icon={<SlidersHorizontal aria-hidden="true" className="size-5" />}
-          className="mx-auto min-w-touch flex-none px-2"
+          className="min-w-touch flex-none px-2"
         >
           <span className="sr-only min-[400px]:not-sr-only">{t("comum:period.advanced")}</span>
         </Button>

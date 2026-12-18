@@ -17,21 +17,19 @@ import {
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { buttonClasses } from "../components/buttonStyles";
-import { ChangePositionModal } from "../components/ChangePositionModal";
 import type { ChangePositionTarget } from "../components/ChangePositionModal";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { DeleteTeamModal } from "../components/DeleteTeamModal";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { InvitationRow } from "../components/InvitationRow";
 import { LoadingState } from "../components/LoadingState";
-import { LazyMemberPickerModal, LazyNewInvitationModal } from "../components/lazyModals";
+import { LazyChangePositionModal, LazyMemberPickerModal, LazyNewInvitationModal } from "../components/lazyModals";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "../components/Modal";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageHeader";
 import { SearchField } from "../components/SearchField";
 import { StaleDataNotice } from "../components/StaleDataNotice";
-import { LazyTeamFormModal } from "../components/lazyModals";
+import { LazyDeleteTeamModal, LazyTeamFormModal } from "../components/lazyModals";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useInvitations } from "../hooks/useInvitations";
@@ -645,7 +643,7 @@ const TeamDetailPage = () => {
         </ModalContent>
       </Modal>
 
-      <ChangePositionModal target={positionTarget} onClose={() => setPositionTarget(null)} onChanged={handlePositionChanged} />
+      <LazyChangePositionModal target={positionTarget} onClose={() => setPositionTarget(null)} onChanged={handlePositionChanged} />
 
       {managesThis && (
         <LazyNewInvitationModal
@@ -711,7 +709,7 @@ const TeamDetailPage = () => {
               notifySuccess(t("equipes:renamed", { name }));
             }}
           />
-          <DeleteTeamModal
+          <LazyDeleteTeamModal
             open={deleteOpen}
             onOpenChange={setDeleteOpen}
             team={{ name: team.name, collaborators: team.collaborators.length, managers: team.managers.length }}

@@ -15,7 +15,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PlanLimitError } from "../components/PlanLimitError";
 import { LazyArchivePositionModal, LazyDeletePositionModal } from "../components/lazyModals";
 import { RecordsPunchesSwitch } from "../components/RecordsPunchesSwitch";
-import { ScheduleEditor } from "../components/ScheduleEditor";
+import { LazyScheduleEditor } from "../components/LazyScheduleEditor";
 import { ScheduleSummary } from "../components/ScheduleSummary";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { TextField } from "../components/TextField";
@@ -539,7 +539,7 @@ const PositionEditorPage = () => {
                 <p className="text-body-sm text-muted">{t("cargos:noPunch.noSchedule")}</p>
               </section>
             ) : (
-              <ScheduleEditor
+              <LazyScheduleEditor
                 value={draft}
                 onChange={handleDraftChange}
                 errors={errors}

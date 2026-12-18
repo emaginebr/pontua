@@ -51,6 +51,11 @@ describe("paths (contracts/ui-routes.md §1)", () => {
     expect(paths.collaboratorPunches(3, 9)).toBe("/teams/3/members/9");
     expect(paths.collaboratorPunches(QUERY_VALUES.noTeam, 9)).toBe("/teams/no-team/members/9");
     expect(paths.position(5)).toBe("/company/positions/5");
+    expect(paths.justifyDay("2026-12-17")).toBe("/history/days/2026-12-17/justify");
+    expect(paths.collaboratorJustifyDay(3, 9, "2026-12-17")).toBe("/teams/3/members/9/days/2026-12-17/justify");
+    expect(paths.collaboratorJustifyDay(QUERY_VALUES.noTeam, 9, "2026-12-17")).toBe(
+      "/teams/no-team/members/9/days/2026-12-17/justify",
+    );
   });
 
   it("escapa ids com caracteres especiais", () => {
@@ -112,6 +117,7 @@ describe("paths (contracts/ui-routes.md §1)", () => {
       manualPunch: paths.manualPunch(),
       punchDetail: paths.punchDetail(1),
       correctPunch: paths.correctPunch(1),
+      justifyDay: paths.justifyDay("2026-12-17"),
       approvals: paths.approvals(),
       company: paths.company(),
       plan: paths.plan(),
@@ -130,6 +136,7 @@ describe("paths (contracts/ui-routes.md §1)", () => {
       teamMembersAdd: paths.teamMembersAdd(1),
       teamManager: paths.teamManager(1),
       collaboratorPunches: paths.collaboratorPunches(QUERY_VALUES.noTeam, 1),
+      collaboratorJustifyDay: paths.collaboratorJustifyDay(QUERY_VALUES.noTeam, 1, "2026-12-17"),
       positions: paths.positions(),
       positionNew: paths.positionNew(),
       position: paths.position(1),

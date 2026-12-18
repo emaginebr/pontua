@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { Check, Search, ShieldPlus, UserPlus, X } from "lucide-react";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useMembers } from "../hooks/useMembers";

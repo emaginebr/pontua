@@ -18,6 +18,13 @@ export interface PageHeaderProps {
   backTo?: string;
   /** Texto do link de voltar quando diferente de "Voltar" (ex.: nome da equipe de origem) */
   backLabel?: string;
+  /**
+   * Clique simples no link de voltar faz isto no lugar de seguir `backTo` (ex.: `navigate(-1)`
+   * para a origem com os filtros); Ctrl/⌘/Shift/botão do meio continuam abrindo `backTo`.
+   */
+  onBack?: () => void;
+  /** Link de voltar indisponível (`aria-disabled`, ex.: envio em andamento) */
+  backDisabled?: boolean;
   /** Elemento decorativo à esquerda do título (ex.: avatar do colaborador) */
   leading?: ReactNode;
   /** Título visualmente oculto (telas cuja identidade já está no layout) */
@@ -36,6 +43,8 @@ export const PageHeader = ({
   actions,
   backTo,
   backLabel,
+  onBack,
+  backDisabled = false,
   leading,
   hideTitle = false,
   documentTitle,
@@ -71,6 +80,16 @@ export const PageHeader = ({
         {backTo && (
           <Link
             to={backTo}
+            aria-disabled={backDisabled || undefined}
+            onClick={(event) => {
+              if (backDisabled) {
+                event.preventDefault();
+                return;
+              }
+              if (!onBack || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onBack();
+            }}
             className="-ml-1 inline-flex min-h-touch items-center gap-1 self-start rounded-control px-1 text-[0.9375rem] font-semibold text-primary active:bg-primary-soft"
           >
             <ChevronLeft aria-hidden="true" className="size-5" />

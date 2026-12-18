@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
+import { useIsDesktop } from "../hooks/useMediaQuery";
 import { usePendingCount } from "../hooks/usePendingCount";
 import { paths } from "../routes/paths";
 import { BottomNav } from "./BottomNav";
@@ -11,6 +12,7 @@ import { CompanySwitcher } from "./CompanySwitcher";
 import { OfflineBanner } from "./OfflineBanner";
 import { SideNav } from "./SideNav";
 import { SkipLink } from "./SkipLink";
+import { FooterToaster } from "./Toaster";
 
 export interface AppShellProps {
   /**
@@ -36,10 +38,14 @@ export const AppShell = ({ pendingCount: pendingOverride, banners, children, top
   // Contador de pendências (US6, FR-023): só para quem pode aprovar
   const livePending = usePendingCount();
   const pendingCount = pendingOverride ?? livePending;
+  const isDesktop = useIsDesktop();
 
   return (
     <div className="min-h-dvh bg-bg lg:flex">
       <SkipLink />
+      {/* Toasts persistentes do rodapé, acima da BottomNav (§13.3.1); antes do conteúdo para
+          assinar o sonner antes dos efeitos das telas */}
+      {!isDesktop && <FooterToaster />}
       <SideNav pendingCount={pendingCount} className="hidden lg:flex" />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-(--z-nav) flex h-topbar items-center gap-2 border-b border-separator bg-surface pr-2 pl-1.5 lg:hidden">

@@ -371,6 +371,10 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by_member_id");
 
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time")
+                        .HasColumnName("end_time");
+
                     b.Property<long>("MemberId")
                         .HasColumnType("bigint")
                         .HasColumnName("member_id");
@@ -392,6 +396,10 @@ namespace Pontua.Infra.Migrations
                     b.Property<long?>("ReviewedByMemberId")
                         .HasColumnType("bigint")
                         .HasColumnName("reviewed_by_member_id");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time")
+                        .HasColumnName("start_time");
 
                     b.Property<int>("Status")
                         .IsConcurrencyToken()
@@ -423,7 +431,10 @@ namespace Pontua.Infra.Migrations
                         .HasDatabaseName("ix_day_justifications_member_active")
                         .HasFilter("status IN (1, 2)");
 
-                    b.ToTable("day_justifications", (string)null);
+                    b.ToTable("day_justifications", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_day_justifications_partial_range", "(start_time IS NULL) = (end_time IS NULL) AND (start_time IS NULL OR end_time > start_time)");
+                        });
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.EmailMessage", b =>

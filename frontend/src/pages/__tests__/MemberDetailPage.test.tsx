@@ -82,7 +82,10 @@ describe("MemberDetailPage", () => {
     // No celular, dia passado sem pendência começa recolhido (revisão T070, I-09)
     const dayHeader = screen.getByRole("button", { expanded: false, name: /^ter|^qua|^qui|^sex|^sáb|^dom|^seg/ });
     await user.click(dayHeader);
-    expect(screen.getByRole("link", { name: /Ver detalhes da marcação Entrada 08:00/ })).toBeInTheDocument();
+    // Uma marcação só: a ficha compacta inteira é o link do detalhe (components.md §3.3a)
+    const chip = screen.getByRole("link", { name: "Ver detalhes da marcação Entrada, marcado às 08:00" });
+    expect(chip).toHaveTextContent("08:00");
+    expect(chip.closest("ol")).toHaveAccessibleName("Marcações do dia");
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 

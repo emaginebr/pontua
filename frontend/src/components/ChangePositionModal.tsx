@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { useCompany } from "../hooks/useCompany";
 import { useMembers } from "../hooks/useMembers";
 import { usePositions } from "../hooks/usePositions";

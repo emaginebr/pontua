@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { Archive, ArchiveRestore, Ban, CircleArrowDown, EyeOff, History, Trash2, TriangleAlert, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { usePositions } from "../hooks/usePositions";

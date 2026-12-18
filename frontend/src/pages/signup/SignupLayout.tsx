@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import "../../i18n/gestao";
 import { LogIn, LogOut } from "lucide-react";
 import "../../i18n/cadastro";
 import { Button } from "../../components/Button";

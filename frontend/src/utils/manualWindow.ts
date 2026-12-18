@@ -4,6 +4,13 @@
  */
 import { addDays, toYmdInZone } from "./dateTime";
 
+/**
+ * Limites da justificativa da marcação manual (`ManualPunchInsertInfo` do backend). Aqui, e não no
+ * `ManualPunchModal`, para as telas da casca usarem o limite sem trazer o modal (lazy) ao precache.
+ */
+export const JUSTIFICATION_MIN_LENGTH = 5;
+export const JUSTIFICATION_MAX_LENGTH = 500;
+
 export interface ManualWindow {
   /** Primeira data permitida (`yyyy-MM-dd`) */
   min: string;

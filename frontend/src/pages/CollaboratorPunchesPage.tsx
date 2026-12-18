@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
-import { Trans, useTranslation } from "react-i18next";
-import { Check, ClipboardCheck, History, Hourglass, Info, PenLine, ShieldCheck, TimerOff, X } from "lucide-react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Check, ClipboardCheck, History, Hourglass, Info, PenLine, ShieldCheck, X } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -10,7 +10,7 @@ import { DaySituationBadge } from "../components/DaySituationBadge";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
-import { JUSTIFICATION_MAX_LENGTH } from "../components/ManualPunchModal";
+import { JUSTIFICATION_MAX_LENGTH } from "../utils/manualWindow";
 import { PageHeader } from "../components/PageHeader";
 import { PeriodFilter } from "../components/PeriodFilter";
 import { SegmentedControl } from "../components/SegmentedControl";
@@ -25,17 +25,18 @@ import { Notice } from "../components/Notice";
 import { useConnectivity } from "../hooks/useConnectivity";
 import { useHistory } from "../hooks/useHistory";
 import { useIsDesktop } from "../hooks/useMediaQuery";
+import { useMemberNoPunchToast } from "../hooks/useMemberNoPunchToast";
 import { useMembers } from "../hooks/useMembers";
 import { usePeriodFilter } from "../hooks/usePeriodFilter";
 import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
 import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
 import { isApiError, toErrorMessage } from "../Services/apiClient";
-import { LazyJustifyDayModal, LazyRemoveJustificationModal } from "../components/lazyModals";
+import { LazyRemoveJustificationModal } from "../components/lazyModals";
 import type { DayJustification } from "../types/justification";
 import type { MemberInfo } from "../types/member";
 import type { DayRecord, PunchDayFilter, PunchInfo } from "../types/punch";
-import { DEFAULT_TIME_ZONE, formatYmdNumeric, formatYmdShort, toYmdInZone, todayInZone } from "../utils/dateTime";
+import { DEFAULT_TIME_ZONE, formatYmdShort, toYmdInZone, todayInZone } from "../utils/dateTime";
 import { groupDays } from "../utils/dayRows";
 import { notifyError, notifySuccess, notifyWarning } from "../utils/notify";
 
@@ -92,12 +93,14 @@ const noPunchSince = (member: MemberInfo, today: string): string | null => {
  * hoje; `PeriodFilter` (mês, um dia ou intervalo) e situação "Todas · Com pendência · Aguardando aprovação · Manuais"
  * (`?filter=`); totais do período; dias (`DayCard`) com aprovar/rejeitar nas marcações pendentes
  * (motivo opcional, 409 tratado, recarga do dia — N-02). O gerente que vê os próprios pontos não
- * aprova; quem hoje não registra ponto ganha o aviso "Não registra ponto".
+ * aprova; quem hoje não registra ponto ganha o aviso "Não registra ponto" em toast no rodapé (§13.3.2).
  */
 const CollaboratorPunchesPage = () => {
   const { t } = useTranslation();
   const { teamId: rawTeam, memberId: rawMember } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const period = usePeriodFilter();
   const isDesktop = useIsDesktop();
   const { activeCompany } = useCompany();
@@ -130,10 +133,7 @@ const CollaboratorPunchesPage = () => {
   const [memberError, setMemberError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<RejectTarget | null>(null);
   const [rejectNote, setRejectNote] = useState("");
-  // Feature 012: justificar (registro direto) e remover a justificativa de um dia
-  const [justifyDate, setJustifyDate] = useState<string | null>(null);
-  const [justifyOpen, setJustifyOpen] = useState(false);
-  const [justifyKey, setJustifyKey] = useState(0);
+  // Feature 012: remover a justificativa de um dia ("Justificar" é uma rota, components.md §23)
   const [removeTarget, setRemoveTarget] = useState<DayJustification | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
 
@@ -194,6 +194,13 @@ const CollaboratorPunchesPage = () => {
       managedTeams.find((item) => item.teamId === teamId)?.name ??
       overview.find((item) => item.teamId === teamId)?.name ??
       t("equipes:detail.title"));
+
+  // Quem hoje não registra ponto: aviso em toast no rodapé (components.md §13.3.2)
+  const recordsToday =
+    member === null || (collaborator ? collaborator.recordsPunches : member.currentSchedule?.recordsPunches !== false);
+  const since = member === null || recordsToday ? null : noPunchSince(member, today);
+  const noPunchToast = useMemberNoPunchToast(member, since, activeCompany?.companyId ?? null, !recordsToday);
+
   // Volta para a aba "Equipes" com a equipe aberta (US3 ajusta `/app` para quem só tem Equipes)
   const backTo = paths.appTeams({ [QUERY.team]: isUnassigned ? UNASSIGNED_KEY : String(teamId) });
 
@@ -237,8 +244,6 @@ const CollaboratorPunchesPage = () => {
   const firstName = member.name.split(" ")[0] ?? member.name;
   const isTeamManager =
     collaborator?.isManager ?? (teamId !== null && member.managedTeams.some((item) => item.teamId === teamId));
-  const recordsToday = collaborator ? collaborator.recordsPunches : member.currentSchedule?.recordsPunches !== false;
-  const since = recordsToday ? null : noPunchSince(member, today);
   const positionName = member.position?.name ?? t("equipes:picker.noPosition");
   // Pendências do selo (A-3): as análises feitas aqui depois da carga da equipe já descontam
   const pendingToReview = collaborator ? Math.max(0, collaborator.pendingPunches - reviewedSinceCollaborators) : 0;
@@ -299,17 +304,14 @@ const CollaboratorPunchesPage = () => {
   // Mesma permissão da análise: gerente não justifica o próprio dia; o responsável pode
   const canJustify = canReview && !companyBlocked;
 
+  /**
+   * "Justificar" abre a página própria (registro direto); `state.from` leva período e situação
+   * (`search`) para a volta com os mesmos filtros. A página refresca selo e contador ao voltar.
+   */
   const openJustify = (date: string) => {
-    setJustifyDate(date);
-    setJustifyKey((key) => key + 1);
-    setJustifyOpen(true);
-  };
-
-  /** Período, selo de pendências do colaborador e contador de Aprovações refletem o servidor */
-  const refreshAfterJustification = () => {
-    void reloadDays();
-    void loadCollaborators(isUnassigned ? null : teamId);
-    void refreshCount();
+    navigate(paths.collaboratorJustifyDay(teamKey ?? UNASSIGNED_KEY, memberId, date), {
+      state: { from: `${location.pathname}${location.search}` },
+    });
   };
 
   const openRemove = (justification: DayJustification) => {
@@ -437,7 +439,8 @@ const CollaboratorPunchesPage = () => {
   );
 
   return (
-    <>
+    // Folga no fim da página para a lista não ficar atrás do toast do rodapé no celular (§13.3.2)
+    <div className={noPunchToast ? "pb-24 lg:pb-0" : undefined}>
       <PageHeader
         title={isSelf ? t("equipes:collaborator.selfName", { name: member.name }) : member.name}
         documentTitle={member.name}
@@ -447,24 +450,6 @@ const CollaboratorPunchesPage = () => {
         leading={<Avatar name={member.name} size="lg" />}
         className="mb-4"
       />
-
-      {!recordsToday && (
-        <div role="note" className="mb-4 flex items-start gap-2.5 rounded-control bg-exempt-soft px-3.5 py-3 text-body-sm text-text">
-          <TimerOff aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-exempt" />
-          <p className="min-w-0 flex-1">
-            {since ? (
-              <Trans
-                t={t}
-                i18nKey="equipes:collaborator.noPunchSince"
-                values={{ name: firstName, date: formatYmdNumeric(since), position: positionName }}
-                components={{ strong: <strong className="font-bold" /> }}
-              />
-            ) : (
-              t("equipes:collaborator.noPunch", { name: firstName, position: positionName })
-            )}
-          </p>
-        </div>
-      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
         <section aria-labelledby="colaborador-periodo" className="flex min-w-0 flex-col gap-3">
@@ -559,20 +544,6 @@ const CollaboratorPunchesPage = () => {
         />
       </ConfirmModal>
 
-      {justifyDate && (
-        <LazyJustifyDayModal
-          key={justifyKey}
-          open={justifyOpen}
-          onOpenChange={setJustifyOpen}
-          date={justifyDate}
-          mode="direct"
-          memberName={member.name}
-          submit={(input) => history.justify(memberId, { date: justifyDate, ...input })}
-          onDone={refreshAfterJustification}
-          onConflict={refreshAfterJustification}
-        />
-      )}
-
       {removeTarget && (
         <LazyRemoveJustificationModal
           open={removeOpen}
@@ -585,7 +556,7 @@ const CollaboratorPunchesPage = () => {
           handleError={handleBlockedError}
         />
       )}
-    </>
+    </div>
   );
 };
 

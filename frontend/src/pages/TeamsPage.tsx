@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Ellipsis, LayoutGrid, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { Button } from "../components/Button";
-import { DeleteTeamModal } from "../components/DeleteTeamModal";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
@@ -11,7 +10,7 @@ import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTit
 import { PageHeader } from "../components/PageHeader";
 import { PlanUsage } from "../components/PlanUsage";
 import { StaleDataNotice } from "../components/StaleDataNotice";
-import { LazyTeamFormModal } from "../components/lazyModals";
+import { LazyDeleteTeamModal, LazyTeamFormModal } from "../components/lazyModals";
 import { UpgradeLink } from "../components/UpgradeLink";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
@@ -268,7 +267,7 @@ const TeamsPage = () => {
         />
       )}
 
-      <DeleteTeamModal
+      <LazyDeleteTeamModal
         open={deleteTarget !== null}
         onOpenChange={(open) => (open ? undefined : setDeleteTarget(null))}
         team={

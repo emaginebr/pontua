@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import "../../i18n/gestao";
 import { Building2, LogIn, UserPlus } from "lucide-react";
 import "../../i18n/cadastro";
 import { Button } from "../../components/Button";

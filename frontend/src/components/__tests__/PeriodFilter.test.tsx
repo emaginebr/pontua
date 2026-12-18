@@ -1,4 +1,6 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { PeriodFilter } from "../PeriodFilter";
 import type { PeriodFilterState } from "../../hooks/usePeriodFilter";
 import { axeInAct as runAxe } from "../../test/renderWithProviders";
@@ -21,58 +23,96 @@ const rangeFilter = (overrides: Partial<PeriodFilterState> = {}): PeriodFilterSt
   ...overrides,
 });
 
-describe("PeriodFilter — layout com intervalo ativo (celular de 320–360 px)", () => {
-  it("renderiza setas, rótulo e pílula; o contêiner quebra linha e o rótulo não quebra por caractere", async () => {
+const monthFilter = (overrides: Partial<PeriodFilterState> = {}): PeriodFilterState =>
+  rangeFilter({
+    period: { kind: "month", month: "2026-12" },
+    query: { start: "2026-12-01", end: "2026-12-31" },
+    label: "Dezembro de 2026",
+    isRange: false,
+    ...overrides,
+  });
+
+describe("PeriodFilter — uma linha só (§4.1)", () => {
+  it("no personalizado a data vira a pílula entre as setas, sem quebra de linha", async () => {
     const { container } = render(<PeriodFilter filter={rangeFilter()} />);
 
-    const label = screen.getByText("17/11 – 16/12/2026");
-    expect(label).toHaveAttribute("aria-live", "polite");
-    // Anula o `overflow-wrap: anywhere` global: quebra só nos espaços
-    expect(label.className).toMatch(/\bwrap-normal\b/);
+    const root = screen.getByTestId("period-filter");
+    expect(root.className).toMatch(/\bflex-nowrap\b/);
+    expect(root.className).not.toMatch(/\bflex-wrap\b/);
 
     const previous = screen.getByRole("button", { name: "Mês anterior" });
     const next = screen.getByRole("button", { name: "Próximo mês" });
-    const custom = screen.getByRole("button", { name: "Período personalizado" });
-    const clear = screen.getByRole("button", { name: "Limpar filtro avançado" });
+    const open = screen.getByRole("button", { name: "Período personalizado, 17/11 – 16/12/2026" });
+    const clear = screen.getByRole("button", { name: "Limpar período personalizado" });
     expect(next).toBeDisabled();
+    expect(open).toHaveAttribute("aria-haspopup", "dialog");
 
-    // A raiz permite quebra; a navegação "‹ rótulo ›" fica junta num grupo com base mínima
-    const root = screen.getByTestId("period-filter");
-    expect(root.className).toMatch(/\bflex-wrap\b/);
-    const nav = label.parentElement as HTMLElement;
-    expect(nav).toContainElement(previous);
-    expect(nav).toContainElement(next);
-    expect(nav.className).toMatch(/\bflex-1\b/);
-    expect(nav.className).toMatch(/\bbasis-\[/);
-
-    // A pílula é irmã do grupo (desce de linha quando não cabe) e não encolhe
-    const pill = custom.parentElement as HTMLElement;
-    expect(pill.parentElement).toBe(root);
+    // Ordem na linha: ‹ · pílula · ›; sem "Filtro avançado" no personalizado
+    const pill = screen.getByTestId("period-filter-pill");
+    expect(Array.from(root.children).slice(0, 3)).toEqual([previous, pill, next]);
+    expect(pill).toContainElement(open);
     expect(pill).toContainElement(clear);
-    expect(pill.className).toMatch(/\bflex-none\b/);
-    // Alvos de 44 px
-    expect(custom.className).toMatch(/\bmin-h-touch\b/);
+    expect(pill.className).toMatch(/\bflex-1\b/);
+    expect(pill.className).toMatch(/\bborder-primary\b/);
+    expect(pill.className).toMatch(/\bbg-primary-soft\b/);
+    expect(screen.queryByRole("button", { name: "Filtro avançado" })).not.toBeInTheDocument();
+
+    // aria-live só no span da data; data sem quebra e sem truncar
+    const label = screen.getByText("17/11 – 16/12/2026");
+    expect(label).toHaveAttribute("aria-live", "polite");
+    expect(label.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(label.className).toMatch(/\btext-body\b/);
+    expect(label.className).not.toMatch(/\btruncate\b/);
+    expect(container.querySelectorAll("[aria-live]")).toHaveLength(1);
+
+    // Setas somem abaixo de 360 px só no personalizado; alvos de 44 px
+    expect(previous.className).toMatch(/max-\[359px\]:hidden/);
+    expect(next.className).toMatch(/max-\[359px\]:hidden/);
+    expect(open.className).toMatch(/\bmin-h-touch\b/);
     expect(clear.className).toMatch(/\bsize-touch\b/);
 
     expect(await runAxe(container)).toHaveNoViolations();
   });
 
-  it("sem intervalo mostra o botão do filtro avançado fora do grupo de navegação", async () => {
-    const { container } = render(
-      <PeriodFilter
-        filter={rangeFilter({
-          period: { kind: "month", month: "2026-12" },
-          query: { start: "2026-12-01", end: "2026-12-31" },
-          label: "Dezembro de 2026",
-          isRange: false,
-        })}
-      />,
-    );
+  it("tocar na data abre o modal e o ✕ limpa o período", async () => {
+    const user = userEvent.setup();
+    const clearRange = vi.fn();
+    render(<PeriodFilter filter={rangeFilter({ clearRange })} />);
+
+    await user.click(screen.getByRole("button", { name: "Limpar período personalizado" }));
+    expect(clearRange).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: /^Período personalizado, / }));
+    expect(await screen.findByRole("dialog", { name: "Filtro avançado" })).toBeInTheDocument();
+  });
+
+  it("as setas continuam ativas no personalizado", async () => {
+    const user = userEvent.setup();
+    const previousMonth = vi.fn();
+    const nextMonth = vi.fn();
+    render(<PeriodFilter filter={rangeFilter({ previousMonth, nextMonth, canGoNext: true })} />);
+
+    await user.click(screen.getByRole("button", { name: "Mês anterior" }));
+    await user.click(screen.getByRole("button", { name: "Próximo mês" }));
+    expect(previousMonth).toHaveBeenCalledTimes(1);
+    expect(nextMonth).toHaveBeenCalledTimes(1);
+  });
+
+  it("no modo mês mostra rótulo title-sm sem quebra e o botão do filtro avançado na mesma linha", async () => {
+    const { container } = render(<PeriodFilter filter={monthFilter()} />);
 
     const root = screen.getByTestId("period-filter");
+    const label = screen.getByText("Dezembro de 2026");
+    expect(label).toHaveAttribute("aria-live", "polite");
+    expect(label.className).toMatch(/\btext-title-sm\b/);
+    expect(label.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(label.parentElement).toBe(root);
+
     const advanced = screen.getByRole("button", { name: "Filtro avançado" });
     expect(advanced.parentElement).toBe(root);
-    expect(screen.queryByRole("button", { name: "Período personalizado" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mês anterior" }).className).not.toMatch(/max-\[359px\]:hidden/);
+    expect(screen.queryByTestId("period-filter-pill")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Limpar período personalizado" })).not.toBeInTheDocument();
     expect(await runAxe(container)).toHaveNoViolations();
   });
 });

@@ -25,8 +25,8 @@ public static class DayEvaluator
     /// <c>false</c> para dias posteriores a hoje ou em que o membro não estava ativo: previsto 0 e nunca <c>missing</c>.
     /// </param>
     /// <param name="justification">
-    /// Justificativa ativa do membro no dia (012, R-01), ou nula. Aprovada: previsto 0, sem <c>missing</c>/<c>incomplete</c>,
-    /// horas trabalhadas intactas. Aguardando: <c>hasPending</c>. Recusadas/canceladas são ignoradas.
+    /// Justificativa ativa do membro no dia (012, R-01), ou nula. Aprovada de dia inteiro: previsto 0, sem <c>missing</c>/<c>incomplete</c>,
+    /// horas trabalhadas intactas. Aprovada parcial (013): previsto reduzido pela duração (mín. 0), <c>missing</c>/<c>incomplete</c> mantidos. Aguardando: <c>hasPending</c>. Recusadas/canceladas são ignoradas.
     /// </param>
     public static DayEvaluation Evaluate(
         DateOnly date,
@@ -83,10 +83,13 @@ public static class DayEvaluator
         var recordsPunches = schedule?.RecordsPunches ?? true;
         var isWorkDay = recordsPunches && (schedule?.IsWorkDay ?? false);
 
-        // Justificativa (012, R-01): só a ativa do próprio dia; aprovada abona o dia inteiro.
+        // Justificativa (012, R-01): só a ativa do próprio dia. Aprovada de dia inteiro abona o previsto e tira
+        // missing/incomplete; aprovada parcial (013, R-02) abona min(duração, previsto) e mantém missing/incomplete.
         var active = justification is { IsActive: true } && justification.WorkDate == date ? justification : null;
-        var justified = active is { Status: JustificationStatus.Approved };
+        var approved = active is { Status: JustificationStatus.Approved };
+        var justified = approved && !active!.IsPartial;
         var expected = countsExpected && recordsPunches ? WorkHoursCalculator.ExpectedMinutes(schedule) : 0;
+        var abated = !approved ? 0 : active!.IsPartial ? Math.Min(active.PartialMinutes!.Value, expected) : expected;
 
         return new DayEvaluation
         {
@@ -95,8 +98,8 @@ public static class DayEvaluator
             IsWorkDay = isWorkDay,
             RecordsPunches = recordsPunches,
             CountsExpected = countsExpected,
-            ExpectedMinutes = justified ? 0 : expected,
-            JustifiedMinutes = justified ? expected : 0,
+            ExpectedMinutes = expected - abated,
+            JustifiedMinutes = abated,
             WorkedMinutes = worked,
             Incomplete = incomplete && !justified,
             Missing = isWorkDay && countsExpected && effective.Count == 0 && !justified,

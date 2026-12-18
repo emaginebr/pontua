@@ -1,7 +1,9 @@
+import type { ReactElement } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import HistoryPage from "../HistoryPage";
-import { QUERY, paths } from "../../routes/paths";
+import { QUERY, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute } from "../../test/fetchMock";
 import { TODAY, YESTERDAY, dayJustification, dayRecord, hoursSummary, punch } from "../../test/fixtures";
@@ -62,12 +64,22 @@ interface SetupOptions {
   routes?: MockRoute[];
   days?: () => DayRecord[];
   initialEntry?: string;
+  /** Rotas de destino (ex.: a página de justificativa) */
+  extraRoutes?: Array<{ path: string; element: ReactElement }>;
 }
+
+/** Destino de navegação: mostra a origem recebida em `state.from`. */
+const StateProbe = () => {
+  const { state } = useLocation();
+  const from = typeof state === "object" && state !== null && "from" in state ? String(state.from) : "";
+  return <span data-testid="state-from">{from}</span>;
+};
 
 const setup = async ({
   routes = [],
   days = () => [missingDay, yesterday()],
   initialEntry = paths.history(),
+  extraRoutes,
 }: SetupOptions = {}) => {
   seedSession();
   const api = mockFetch([
@@ -82,7 +94,7 @@ const setup = async ({
     { method: "GET", url: "/api/companies/3/punches/me", response: () => jsonResponse(days()) },
     { method: "GET", url: "/api/companies/3/summary/me", response: jsonResponse(hoursSummary()) },
   ]);
-  const view = await renderRouteReady(<HistoryPage />, { path: paths.history(), initialEntry });
+  const view = await renderRouteReady(<HistoryPage />, { path: paths.history(), initialEntry, extraRoutes });
   await screen.findByRole("article", { name: formatYmdShort(YESTERDAY) });
   return { api, view, user: userEvent.setup() };
 };
@@ -157,8 +169,12 @@ describe("HistoryPage", () => {
       replacesPunchId: null,
     });
     const day = screen.getByRole("article", { name: formatYmdShort(missingDay.date) });
-    await waitFor(() => expect(within(day).getByText("Pendente")).toBeInTheDocument());
-    expect(within(day).getByText("Manual")).toBeInTheDocument();
+    // Uma marcação só: ficha compacta (§3.3a), selos no nome acessível da ficha
+    await waitFor(() =>
+      expect(
+        within(day).getByRole("button", { name: "Ações da marcação Extra, marcado às 17:30, Manual, Pendente" }),
+      ).toBeInTheDocument(),
+    );
     // O pedido pendente não entra no total
     const totals = screen.getByRole("region", { name: "Totais do período" });
     expect(within(totals).getByText("−08:48")).toBeInTheDocument();
@@ -208,6 +224,24 @@ describe("HistoryPage", () => {
     expect(within(dialog).getByText("Entrada · 08:00")).toBeInTheDocument();
   });
 
+  it("dia com até 4 horários: fichas numa linha; a ficha inteira abre 'Mais ações' (§3.3a), sem violações", async () => {
+    const { view, user } = await setup({ days: () => [yesterday([punch({ punchId: 880 }), exit])] });
+
+    const day = screen.getByRole("article", { name: formatYmdShort(YESTERDAY) });
+    // Dia passado sem pendência começa recolhido no celular
+    const header = within(day).queryByRole("button", { expanded: false });
+    if (header) await user.click(header);
+    const list = within(day).getByRole("list", { name: "Marcações do dia" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(day).queryByText("Entrada")).not.toBeInTheDocument();
+
+    await user.click(
+      within(list).getByRole("button", { name: "Ações da marcação Entrada, previsto 08:00, marcado às 08:00" }),
+    );
+    expect(await screen.findByRole("dialog", { name: "Entrada 08:00" })).toBeInTheDocument();
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
   it("troca de mês e aplica um intervalo no filtro avançado", async () => {
     const { api, user } = await setup();
     const previous = shiftMonth(TODAY.slice(0, 7), -1);
@@ -230,7 +264,9 @@ describe("HistoryPage", () => {
           .some((request) => request.path.includes(`start=${start}`) && request.path.includes(`end=${TODAY}`)),
       ).toBe(true),
     );
-    expect(screen.getByRole("button", { name: "Limpar filtro avançado" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Limpar período personalizado" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Período personalizado, / })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.queryByRole("button", { name: "Filtro avançado" })).not.toBeInTheDocument();
   });
 
   it("abre do aviso com ?filter=issues&start&end: pede só os dias com pendência e marca 'Com pendência' (feature 011)", async () => {
@@ -285,44 +321,34 @@ describe("HistoryPage — justificativa (feature 012)", () => {
     },
   ];
 
-  it("colaborador pede justificativa: modo 'request', POST me, toast, recarga do período e do aviso de pendências", async () => {
-    let requested = false;
-    const created = dayJustification({ date: missingDay.date, type: "medical", status: "pending" });
-    const { api, view, user } = await setup({
-      routes: [
-        ...memberRoutes,
-        {
-          method: "POST",
-          url: "/api/companies/3/justifications/me",
-          response: () => {
-            requested = true;
-            return jsonResponse(created, { status: 201 });
-          },
-        },
-      ],
-      days: () => [requested ? { ...missingDay, issue: "pending", justification: created } : missingDay, yesterday()],
+  it("'Justificar' navega para a página própria levando período e situação em state.from (§23.2)", async () => {
+    const origin = paths.history({ [QUERY.filter]: "issues" });
+    const { view, user } = await setup({
+      routes: memberRoutes,
+      initialEntry: origin,
+      extraRoutes: [{ path: ROUTE_PATTERNS.justifyDay, element: <StateProbe /> }],
     });
 
     const justify = screen.getByRole("button", { name: `Justificar o dia ${formatYmdShort(missingDay.date)}` });
     expect(await axeInAct(view.container)).toHaveNoViolations();
-    const before = api.requestsTo("/api/companies/3/punches/me", "GET").length;
 
     await user.click(justify);
-    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
-    expect(within(dialog).getByRole("button", { name: "Enviar pedido" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: /Justificativa médica/ }));
-    await user.type(within(dialog).getByLabelText(/Observação/), "Consulta às 10h");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar pedido" }));
 
-    expect(await screen.findByText("Pedido enviado")).toBeInTheDocument();
-    expect(api.requestsTo("/api/companies/3/justifications/me", "POST")[0]?.body).toEqual({
-      date: missingDay.date,
-      type: "medical",
-      note: "Consulta às 10h",
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent(paths.justifyDay(missingDay.date)),
+    );
+    expect(screen.getByTestId("state-from")).toHaveTextContent(origin);
+    // Sem modal: o formulário é uma rota
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("dia com justificativa pedida: bloco 'Aguardando aprovação' e 'Cancelar pedido' no lugar de 'Justificar'", async () => {
+    const pending = dayJustification({ date: missingDay.date, type: "medical", status: "pending" });
+    await setup({
+      routes: memberRoutes,
+      days: () => [{ ...missingDay, issue: "pending", justification: pending }, yesterday()],
     });
-    // Período e aviso de pendências da 011 (`PunchContext.loadPendingDays`) recarregados
-    await waitFor(() => expect(api.requestsTo("/api/companies/3/punches/me", "GET").length).toBeGreaterThanOrEqual(before + 2));
-    const day = await screen.findByRole("article", { name: formatYmdShort(missingDay.date) });
+    const day = screen.getByRole("article", { name: formatYmdShort(missingDay.date) });
     // Cabeçalho + bloco da justificativa (a situação se repete no bloco, components.md §22.3b)
     expect(await within(day).findAllByText("Aguardando aprovação")).toHaveLength(2);
     expect(within(day).getByRole("button", { name: /Cancelar o pedido de justificativa de/ })).toBeInTheDocument();
@@ -353,11 +379,4 @@ describe("HistoryPage — justificativa (feature 012)", () => {
     expect(api.requestsTo("/api/companies/3/justifications/42", "DELETE")).toHaveLength(1);
   });
 
-  it("dono justifica o próprio dia direto (R-04)", async () => {
-    const { user } = await setup();
-    await user.click(screen.getByRole("button", { name: `Justificar o dia ${formatYmdShort(missingDay.date)}` }));
-    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
-    expect(within(dialog).getByText(/Como você é o responsável/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Justificar dia" })).toBeInTheDocument();
-  });
 });

@@ -32,15 +32,25 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   // pelo login para traduzir `pontua:returnTo`); a raiz `/?aba=`/`?acao=` fica na casca
   // (`routes/legacyEntry.ts`)
   /\/src\/routes\/(LegacyRedirect\.tsx|legacy\.ts)$/,
+  // 012 (components.md §23): "Justificar dia" em página própria, com o `JustifyDayForm` e os textos
+  // só dele (`i18n/justificativa.ts`); o botão que abre a rota fica desabilitado offline e, sem o
+  // chunk, a rota mostra `JustifyDayUnavailable` (routes.tsx)
+  /\/src\/pages\/JustifyDayPage\.tsx$/,
   // Modais de gestão que só funcionam com conexão (gerar convite, incluir colaboradores/gerente na
   // equipe): o botão que os abre fica desabilitado offline. Carregados sob demanda por
-  // `components/lazyModals.ts` (fix precache: 011 passou o teto de 900 KiB). 012: "Justificar dia",
-  // com os textos só dele (`i18n/justificativa.ts`) no mesmo chunk. Fix precache da 012 (901 KiB):
-  // "Nova equipe"/"Renomear equipe" (`TeamFormModal`) e arquivar/excluir cargo
-  // (`PositionArchiveModals`), também com os botões desabilitados offline
-  /\/src\/components\/(NewInvitationModal|MemberPickerModal|JustifyDayModal|RemoveJustificationModal|RejectJustificationModal|TeamFormModal|PositionArchiveModals)\.tsx$/,
+  // `components/lazyModals.ts` (fix precache: 011 passou o teto de 900 KiB). Fix precache da 012
+  // (901 KiB): "Nova equipe"/"Renomear equipe" (`TeamFormModal`) e arquivar/excluir cargo
+  // (`PositionArchiveModals`), também com os botões desabilitados offline. Fix precache da 013
+  // (906 KiB): "Trocar cargo" (`ChangePositionModal`) e incluir/corrigir marcação no Histórico
+  // (`ManualPunchModal`), botões também desabilitados offline. Fix precache com folga (900,2 KiB
+  // no Docker): "Excluir equipe" (`DeleteTeamModal`, botão desabilitado offline, por
+  // `lazyModals.ts`) e o editor de jornada (`ScheduleEditor`, por `LazyScheduleEditor.tsx` —
+  // salvar a jornada fica desabilitado offline; o resumo e o histórico seguem do cache)
+  /\/src\/components\/(NewInvitationModal|MemberPickerModal|RemoveJustificationModal|RejectJustificationModal|TeamFormModal|PositionArchiveModals|ChangePositionModal|ManualPunchModal|DeleteTeamModal|ScheduleEditor)\.tsx$/,
   // 012: serviço de justificativa (só com conexão), por `Services/loadJustificationService.ts`
   /\/src\/Services\/justificationService\.ts$/,
+  // Textos só das ações de gestão/convite com conexão (`i18n/gestao.ts`, importado só pelos modais
+  // acima, pelo aceite de convite e pelo cadastro) saem sozinhos pelo `onlineOnlyChunksPlugin`
 ];
 
 /**

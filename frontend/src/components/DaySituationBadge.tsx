@@ -20,6 +20,12 @@ const SPECS: Record<DaySituation, SituationSpec> = {
 
 export interface DaySituationBadgeProps {
   situation: DaySituation;
+  /**
+   * Linha de selos do `CollaboratorRow` (components.md §12.5): < 1024 usa o rótulo curto
+   * (`equipes:situationShort.*`, cortado com reticências se faltar espaço) e `px-1.5`; ≥ 1024
+   * volta ao rótulo longo com `px-2`.
+   */
+  compact?: boolean;
   className?: string;
 }
 
@@ -28,19 +34,28 @@ export interface DaySituationBadgeProps {
  * Com `noPunch` é o selo "Não registra ponto" usado na lista de cargos, no Histórico e no
  * resumo da equipe.
  */
-export const DaySituationBadge = ({ situation, className }: DaySituationBadgeProps) => {
+export const DaySituationBadge = ({ situation, compact = false, className }: DaySituationBadgeProps) => {
   const { t } = useTranslation();
   const { icon: Icon, tone } = SPECS[situation];
+  const long = t(`equipes:situation.${situation}`);
   return (
     <span
       className={cn(
-        "inline-flex h-6 w-fit shrink-0 items-center gap-1 rounded-sm px-2 text-caption font-semibold",
+        "inline-flex h-6 w-fit items-center gap-1 rounded-sm text-caption font-semibold",
+        compact ? "max-w-full min-w-0 px-1.5 whitespace-nowrap lg:max-w-none lg:shrink-0 lg:px-2" : "shrink-0 px-2",
         tone,
         className,
       )}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.25} />
-      {t(`equipes:situation.${situation}`)}
+      {compact ? (
+        <>
+          <span className="min-w-0 truncate lg:hidden">{t(`equipes:situationShort.${situation}`)}</span>
+          <span className="hidden lg:inline">{long}</span>
+        </>
+      ) : (
+        long
+      )}
     </span>
   );
 };

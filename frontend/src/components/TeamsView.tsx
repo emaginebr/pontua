@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronLeft, LayoutGrid, Plus, Settings2, UserPlus, Users } from "lucide-react";
+import { ChevronLeft, LayoutGrid, Plus, Settings2, UserPlus, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
+import { usePlanNoTeamsToast } from "../hooks/usePlanNoTeamsToast";
 import { useRole } from "../hooks/useRole";
 import { useTeam } from "../hooks/useTeam";
 import { QUERY, QUERY_VALUES, paths } from "../routes/paths";
@@ -25,6 +25,7 @@ import { ErrorState } from "./ErrorState";
 import { LoadingState } from "./LoadingState";
 import { Notice } from "./Notice";
 import { SearchField } from "./SearchField";
+import { SegmentedControl } from "./SegmentedControl";
 import { StaleDataNotice } from "./StaleDataNotice";
 import { TeamCard } from "./TeamCard";
 import { UpgradeLink } from "./UpgradeLink";
@@ -58,74 +59,35 @@ const matchesSituation = (item: CollaboratorStatus, situation: Situation): boole
         item.pendingDays > 0 || item.pendingPunches > 0
       : true;
 
-interface SituationChipsProps {
+interface SituationFilterProps {
   value: Situation;
   counts: Record<Situation, number>;
   onChange: (value: Situation) => void;
 }
 
-/** Filtro rápido "Todos · Sem marcação · Com pendência" (chips `radio`, setas do teclado). */
-const SituationChips = ({ value, counts, onChange }: SituationChipsProps) => {
+/**
+ * Filtro rápido "Todos · Sem marcação · Com pendência" (components.md §12.3): `SegmentedControl`
+ * variante `count` — uma linha, 3 partes iguais, contagem sobre o rótulo; rádios nativos.
+ */
+const SituationFilter = ({ value, counts, onChange }: SituationFilterProps) => {
   const { t } = useTranslation();
   const labelId = useId();
-  const refs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = SITUATIONS.length - 1;
-    const next =
-      event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? index === last
-          ? 0
-          : index + 1
-        : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? index === 0
-            ? last
-            : index - 1
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? last
-              : null;
-    const target = next === null ? undefined : SITUATIONS[next];
-    if (next === null || !target) return;
-    event.preventDefault();
-    onChange(target);
-    refs.current[next]?.focus();
-  };
-
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <span id={labelId} className="text-label text-text">
         {t("equipes:view.situation")}
       </span>
-      <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-2">
-        {SITUATIONS.map((item, index) => {
-          const checked = item === value;
-          return (
-            <button
-              key={item}
-              ref={(element) => {
-                refs.current[index] = element;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              tabIndex={checked ? 0 : -1}
-              onClick={() => onChange(item)}
-              onKeyDown={(event) => move(event, index)}
-              className={cn(
-                "inline-flex min-h-touch items-center gap-1.5 rounded-full border px-3.5 text-body-sm font-semibold",
-                checked
-                  ? "border-primary bg-primary-soft text-primary"
-                  : "border-border bg-surface text-text hover:bg-surface-2 active:bg-pressed",
-              )}
-            >
-              {checked && <Check aria-hidden="true" className="size-4" />}
-              {t(`equipes:view.chips.${item}`, { count: counts[item] })}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        labelledBy={labelId}
+        value={value}
+        onChange={onChange}
+        options={SITUATIONS.map((item) => ({
+          value: item,
+          label: t(`equipes:view.situations.${item}`),
+          count: counts[item],
+          ariaLabel: t(`equipes:view.chips.${item}`, { count: counts[item] }),
+        }))}
+      />
     </div>
   );
 };
@@ -339,6 +301,14 @@ export const TeamsView = () => {
     pending: searched.filter((item) => matchesSituation(item, "pending")).length,
   };
 
+  // Feature 004 (components.md §13.3.1): no plano sem equipes, o responsável vê na visão "Todos os
+  // colaboradores" um toast fechável no rodapé (não mais o aviso no cabeçalho). O aviso de
+  // migração, quando visível, já leva a criar equipes.
+  const planToastVisible = usePlanNoTeamsToast(
+    allCollaborators && teamsNotAllowed && ready && !activeCompany?.myAccess.teamsMigrationNotice,
+    companyId,
+  );
+
   const migrationNotice = isOwner && activeCompany?.myAccess.teamsMigrationNotice && (
     <Notice variant="warning" role="region" aria-labelledby={migrationTitleId}>
       <p id={migrationTitleId} className="font-bold">
@@ -480,15 +450,21 @@ export const TeamsView = () => {
         managedTeams.find((item) => item.teamId === openTeam)?.name ??
         t("equipes:detail.title"));
   const missingCount = teamCollaborators.filter((item) => item.daySituation === "missing").length;
-  const pendingCount = teamCollaborators.reduce((total, item) => total + item.pendingPunches, 0);
+  // Soma dos dias com pendência (janela de 30 dias, feature 011) dos colaboradores listados — o
+  // mesmo número do selo de cada linha. O contador de aprovações do menu segue com pendingPunches.
+  const pendingCount = teamCollaborators.reduce((total, item) => total + item.pendingDays, 0);
+  // Subtítulo de uma linha (§12.3): visualmente só pessoas · pendências; o texto completo (com
+  // "sem marcação hoje", que já aparece no filtro Situação) fica para o leitor de tela
+  const peopleLabel =
+    isUnassigned && !allCollaborators
+      ? t("equipes:card.members", { count: teamCollaborators.length })
+      : t("equipes:collaborators", { count: teamCollaborators.length });
+  const pendingLabel = t("equipes:card.pending", { count: pendingCount });
   const subtitle = ready
-    ? [
-        isUnassigned && !allCollaborators
-          ? t("equipes:card.members", { count: teamCollaborators.length })
-          : t("equipes:collaborators", { count: teamCollaborators.length }),
-        t("equipes:card.missingToday", { count: missingCount }),
-        t("equipes:card.pending", { count: pendingCount }),
-      ].join(" · ")
+    ? {
+        short: [peopleLabel, pendingLabel].join(" · "),
+        full: [peopleLabel, t("equipes:card.missingToday", { count: missingCount }), pendingLabel].join(" · "),
+      }
     : null;
   // Feature 011: com dias com pendência, a linha (e a indicação dentro dela) abre as marcações do
   // colaborador já filtradas por `issues` na mesma janela de 30 dias do contador (R-04/R-07)
@@ -504,7 +480,8 @@ export const TeamsView = () => {
   const filtered = search.trim() !== "" || situation !== "all";
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-4">
+    // Com o toast do rodapé no celular, folga no fim para a última linha não ficar atrás dele
+    <div ref={rootRef} className={cn("flex flex-col gap-4", planToastVisible && "pb-24 lg:pb-0")}>
       {migrationNotice}
       {direct ? (
         ownerDirect &&
@@ -530,24 +507,23 @@ export const TeamsView = () => {
         </div>
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 ref={headingRef} id={headingId} tabIndex={-1} className="text-title break-words text-text">
             {teamName}
           </h2>
-          {subtitle && <p className="text-body-sm text-muted">{subtitle}</p>}
+          {subtitle && (
+            <p className="text-body-sm text-muted truncate tabular-nums">
+              <span aria-hidden="true">{subtitle.short}</span>
+              <span className="sr-only">{subtitle.full}</span>
+            </p>
+          )}
         </div>
         {allCollaborators
           ? // Atalho discreto para criar a primeira equipe (o aviso de migração já traz o mesmo link);
-            // no Grátis vira o caminho de upgrade (feature 004)
+            // no Grátis não há ação aqui: o caminho de upgrade vem no toast do rodapé (§13.3.1)
             !migrationNotice &&
-            (teamsNotAllowed ? (
-              <span className="flex flex-col items-start gap-0.5">
-                <span className="text-caption text-muted">{t("plano:limit.noTeams")}</span>
-                <UpgradeLink canManage />
-              </span>
-            ) : (
-              manageLink(paths.teams(), t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
-            ))
+            !teamsNotAllowed &&
+            manageLink(paths.teams(), t("equipes:view.createTeams"), "equipes-criar-offline", Plus)
           : !isUnassigned &&
             manageLink(paths.team(String(openTeam)), t("equipes:view.manage"), "equipe-gerenciar-offline")}
       </div>
@@ -590,7 +566,7 @@ export const TeamsView = () => {
               value={search}
               onChange={(value) => updateParams({ [SEARCH_PARAM]: value || null })}
             />
-            <SituationChips
+            <SituationFilter
               value={situation}
               counts={counts}
               onChange={(value) => updateParams({ [SITUATION_PARAM]: value === "all" ? null : value })}

@@ -226,6 +226,88 @@ Cartão do dia no histórico e no detalhe de membro.
   - *Fora do limite manual*: ação "Incluir marcação" não aparece (as datas também ficam bloqueadas
     no seletor).
 
+#### 3.3a Variante compacta — horários em uma linha (revisão "até 4 horários numa linha")
+
+Pedido: "caso tenha até 4 horários para marcar, fique tudo em uma linha. Apenas os horários".
+Direção: **faixa de fichas de horário** (flat, tabular), sem rótulos visíveis; a ordem da jornada
+(Entrada → Pausa → Retorno → Saída) já diz qual é qual.
+
+**Quando entra** (`compact`): `rows = buildDayRows(day)` com `1 ≤ rows.length ≤ 4` (previstos +
+extras, já juntos e ordenados) **e** nenhuma linha que só a lista completa sabe mostrar:
+- nenhuma linha com `corrections.length > 0` (par original/correção lado a lado);
+- com `renderReview` (Pontos do colaborador): nenhuma marcação `pending` (os botões
+  Aprovar/Rejeitar ficam embaixo da linha);
+- sem `renderPunchAction`: nenhuma marcação com `justification` ou `reviewLine` (sem a ficha
+  clicável, o texto se perderia). Com `renderPunchAction` o detalhe fica atrás do toque.
+
+Fora disso (> 4 linhas, correção, pendente para analisar…) o corpo fica **exatamente como hoje**.
+`rows.length === 0`, bloco da justificativa do dia, rodapé ("Incluir marcação", "Justificar",
+cancelar/remover) e cabeçalho não mudam. Vale em **todas as larguras** (≥ 1024 o cartão fica
+sempre aberto e também ganha altura).
+
+**Layout** (`ol`, `aria-label={t("historico:day.punchesLabel")}`): `grid grid-flow-col
+auto-cols-fr gap-2 px-4 py-3`; ≥ 1024 `lg:auto-cols-[6rem] lg:justify-start lg:gap-3`.
+
+```
+343 px de cartão → 311 úteis; 4 fichas: (311 − 3×8) / 4 = 71 px cada
+[ 08:02 ] [ 12:01 ] [ ⌛13:05 ] [ ┆17:00┆ ]
+  feita     feita    pendente    prevista, não marcada (tracejada, esmaecida)
+```
+
+**Ficha** (`li` → `span` estático ou o gatilho da ação): `relative flex min-h-touch items-center
+justify-center rounded-control border text-[1.0625rem] tabular-nums whitespace-nowrap`; o horário
+nunca quebra. Indicador de estado = **forma + ícone**, a cor só reforça. Ícone num selo de canto
+(`absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-surface ring-1
+ring-current`, ícone lucide `size-3`, `aria-hidden`) — não consome largura. Um ícone por ficha,
+nesta prioridade:
+
+| Estado (marcação que vale: `effectivePunchOf(row)`) | Ficha | Horário | Selo de canto |
+|---|---|---|---|
+| Feita (`valid`/`approved`, `normal`) | borda sólida `border-separator`, `bg-surface` | `localTime`, `font-bold text-text` | — |
+| Pendente | borda sólida `border-warning`, `bg-warning-soft` | `localTime`, `font-bold text-text` | `Hourglass` `text-warning` |
+| Recusada (`rejected`) | borda sólida `border-separator` | `localTime` `text-muted line-through` | `CircleX` `text-danger` |
+| Cancelada / substituída | idem recusada | idem | `Ban` / `Undo2` `text-neutral` |
+| Manual (feita) | como feita | idem | `PenLine` `text-primary` |
+| Offline (feita) | como feita | idem | `CloudOff` `text-offline` |
+| Extra (sem período) | como feita | idem | `Plus` `text-neutral` |
+| **Prevista, não marcada** (`punch === null`) | borda **tracejada** `border-dashed border-border`, `bg-transparent` | `expectedTime` `font-medium text-subtle` (o previsto esmaecido, não "—") | — |
+
+Prioridade do selo: pendente > recusada > cancelada/substituída > manual > offline > extra.
+Período sem `expectedTime` e sem marcação (raro): "—" `text-subtle` na ficha tracejada.
+
+**Ações por ficha** — `renderPunchAction` ganha um 3º argumento opcional, só no modo compacto:
+`renderPunchAction(punch, name, chip?: { label: string; className: string; children: ReactNode })`.
+Com `chip`, a tela renderiza **o mesmo gatilho de hoje** (Histórico: `button` que abre o menu
+"Mais ações"; Detalhe do membro: `Link` para `punchDetail`) com `className={chip.className}`,
+conteúdo `chip.children` (horário + selo) e `aria-label` = `t("historico:actions.label", { punch:
+chip.label })` / `t("membros:punchDetails", { punch: chip.label })`. A ficha inteira é o alvo
+(≥ 44 × 71 px; foco `focus-visible:ring-2 ring-focus ring-offset-2`; `active:bg-pressed`).
+Ficha sem `actionPunchOf(row)` (não marcada) fica estática. Sem `renderPunchAction` (Pontos do
+colaborador) todas são estáticas.
+
+**Acessibilidade** — cada ficha tem nome completo (`sr-only` na estática, `chip.label` na
+clicável), montado como `[nome, previsto?, marcação|não marcada, selos…].join(", ")`:
+"Entrada, previsto 08:00, marcado às 08:02" · "Saída, previsto 17:00, sem marcação" ·
+"Retorno, previsto 13:00, marcado às 13:05, Manual, Pendente" · "Extra, marcado às 19:10, Extra".
+Selos via `ponto:badges.*` (mesma regra do `PunchBadge`); `pendingReason === "outsideWorkday"`
+acrescenta `ponto:today.outsideWorkday`. O texto visível fica `aria-hidden` para não ser lido duas vezes.
+
+**i18n novas** (`historico:day`):
+
+| Chave | pt-BR |
+|---|---|
+| `historico:day.punchesLabel` | `Marcações do dia` |
+| `historico:day.chip.punchedAt` | `marcado às {{time}}` |
+| `historico:day.chip.notPunched` | `sem marcação` |
+
+Reutilizadas: `ponto:today.expected` ("previsto {{time}}"), `ponto:extra`, `ponto:badges.*`,
+`ponto:today.outsideWorkday`, `historico:actions.label`, `membros:punchDetails`.
+
+**Testes** (`DayCard.test.tsx`): 4 previstas → um `ol` "Marcações do dia" com 4 itens e nenhum
+rótulo visível "Entrada"; 5 linhas → lista completa; correção ou pendente com `renderReview` →
+lista completa; nome acessível da ficha não marcada = "Saída, previsto 17:00, sem marcação";
+ficha clicável chama `renderPunchAction` com `chip`; axe sem violações.
+
 ### 3.4 HoursSummary (totais)
 
 Grade de 3 métricas: Trabalhado · Previsto · Saldo (`display` tabular, rótulo `caption
@@ -254,9 +336,43 @@ Barra de 48 px: botão `ChevronLeft` (44 px, `aria-label="Mês anterior"`) · r�
 período (`title-sm`, "Novembro de 2026"; com intervalo: "01/11 – 15/11/2026") · `ChevronRight`
 (`aria-label="Próximo mês"`; desabilitado no mês corrente quando o futuro não faz sentido) · botão
 "Filtro avançado" (`SlidersHorizontal` + texto a partir de 400 px; abaixo disso só o ícone, com
-`aria-label="Filtro avançado"`, para o rótulo do mês caber em uma linha). Com intervalo ativo, o botão vira chip `primary-soft` "Período personalizado" com `X`
-(`aria-label="Limpar filtro avançado"`) que volta ao mês corrente. O rótulo central é
+`aria-label="Filtro avançado"`, para o rótulo do mês caber em uma linha). O rótulo central é
 `aria-live="polite"` para anunciar a troca.
+
+**Uma linha só, sempre** (revisão "não quebrar linha", 375 px → 343 px úteis). O contêiner deixa
+de ser `flex-wrap`: `flex min-h-control flex-nowrap items-center gap-2`, altura fixa 48 px. A
+pílula "Período personalizado" visível na segunda linha some; no modo personalizado a **própria
+data vira a pílula**:
+
+```
+mês:           [‹ 44] 8 [   Novembro de 2026   (flex-1) ] 8 [› 44] 8 [⚙ 44]
+personalizado: [‹ 44] 8 [ 18/12 – 17/01/2026 | ✕ 44 ] (flex-1) 8 [› 44]
+               44 + 8 + 231 + 8 + 44 = 335 ≤ 343 (pior caso, intervalo cruzando anos)
+```
+
+- **Pílula (só com `isRange`)**: `span` `flex min-w-0 flex-1 items-center justify-between
+  rounded-control border border-primary bg-primary-soft text-primary` contendo dois alvos:
+  1. `button` (abre o modal, `aria-haspopup="dialog"`) `min-h-touch flex-1 pl-3 pr-1 text-left
+     active:bg-pressed`, conteúdo = `<span class="sr-only">{t("comum:period.custom")}, </span>` +
+     `<span aria-live="polite" class="text-body font-semibold tabular whitespace-nowrap">{label}</span>`.
+     Nome acessível: "Período personalizado, 18/12 – 17/01/2026"; o `aria-live` continua só na data.
+  2. `button` só-ícone `X` (`size-5`), `inline-grid size-touch place-items-center rounded-control
+     active:bg-pressed`, `aria-label={t("comum:period.clear")}` = "Limpar período personalizado".
+- **Significado sem depender de cor**: forma de pílula com **borda** `border-primary` (o rótulo do
+  mês é texto solto), o `✕` presente e o prefixo `sr-only`. Sem ícone extra: não cabe no pior caso.
+- **Data**: `text-body` (16 px, `font-semibold`, `tabular`), **nunca** abaixo disso e nunca
+  `truncate`; `whitespace-nowrap` (substitui `text-balance wrap-normal`). Largura medida do pior
+  caso "18/12 – 17/01/2026" ≈ 175 px. No modo mês o rótulo segue `title-sm` + `whitespace-nowrap`.
+- **Setas no personalizado**: continuam visíveis e ativas — hoje `previousMonth/nextMonth` saem do
+  intervalo e vão ao mês anterior/seguinte ao início dele (comportamento mantido). Em telas
+  `< 360 px` (`max-[359px]:hidden` nas duas setas, só com `isRange`) elas somem para a pílula caber;
+  o `✕` devolve ao mês com setas.
+- **"Filtro avançado"** só aparece no modo mês (ícone 44; texto a partir de 400 px, como antes).
+  No personalizado o modal abre tocando a data.
+- **Desktop**: mesma estrutura e mesmas classes (cabe com folga); nada específico.
+- **i18n**: só `comum:period.clear` muda → "Limpar período personalizado" (era "Limpar filtro
+  avançado"). `comum:period.custom` ("Período personalizado") passa a ser usado como prefixo `sr-only`.
+  Nenhuma chave nova.
 
 ### 4.2 AdvancedFilterModal
 
@@ -274,6 +390,12 @@ corrigido na revisão T070). Datas lado a lado a partir de 360 px só se cada ca
 Grupo de `radio` estilizado: trilho `surface-2` `rounded-md`, opção 44 px, selecionada `surface`
 com `shadow-sm` e texto `text` 650; não selecionada `text-muted`. Usado em: modo semanal/diário,
 ativos/inativos, situação no painel. `role="radiogroup"` + `aria-label`.
+
+**Variante `count`** (filtro "Situação" do painel, §12.3): opção ganha `count?: number` e
+`ariaLabel?: string`; o trilho passa a `grid grid-cols-{n}` (partes iguais) e cada parte empilha
+contagem (`text-body font-bold leading-5 tabular-nums`) sobre rótulo (`text-caption font-semibold
+leading-4 truncate`), mantendo 44 px de altura mínima. Selecionada também ganha `ring-1 ring-border`
+(a borda reforça a pastilha sobre o trilho claro). Detalhes e medidas em §12.3.
 
 ---
 
@@ -596,10 +718,36 @@ Decide entre lista de equipes e resumo direto. Props: nenhuma (lê `useRole` e a
 
 | Situação | Conteúdo |
 |---|---|
-| Gerente de 1 equipe (não responsável) | direto o **resumo** da equipe: cabeçalho com nome da equipe (`h2 title`), subtítulo "12 colaboradores · 2 sem marcação hoje · 5 pendências", link secundário "Gerenciar equipe" (`Settings2`) → `/empresa/equipes/:id`; depois `SearchField` e lista de `CollaboratorRow` |
+| Gerente de 1 equipe (não responsável) | direto o **resumo** da equipe: cabeçalho com nome da equipe (`h2 title`), subtítulo de uma linha "12 colaboradores · 5 pendências" (ver **Subtítulo do resumo** abaixo), link secundário "Gerenciar equipe" (`Settings2`) → `/empresa/equipes/:id`; depois `SearchField` e lista de `CollaboratorRow` |
 | Gerente de ≥ 2 equipes, ou responsável | `h2` "Equipes" + subtítulo "Hoje, ter 25 nov"; grade de `TeamCard` (1 coluna < 1024; `auto-fill minmax(300px,1fr)` ≥ 1024); responsável vê o cartão "Sem equipe" por último (só se a API o devolver) |
 | Equipe aberta a partir da lista | botão "Voltar" (`ChevronLeft` + "Equipes") acima do cabeçalho do resumo; o foco vai para o `h2` da equipe; voltar devolve o foco ao cartão de origem |
 | Aviso de migração (responsável, `teamsMigrationNotice`) | `TeamsMigrationNotice` (§12.9) no topo, acima de tudo |
+
+**Subtítulo do resumo** (abaixo do `h2` da equipe, de "Colaboradores" e de "Sem equipe") —
+**uma linha só, nunca quebra**, mesmo com 3 dígitos em 320 px:
+
+- Conteúdo visual: só **pessoas · pendências** — "12 colaboradores · 5 pendências" (no grupo
+  "Sem equipe": "12 membros · 5 pendências"). Chaves: `equipes:collaborators` (ou
+  `equipes:card.members` em "Sem equipe") + `equipes:card.pending` (`pendências` = soma de
+  `pendingDays` dos colaboradores listados, mesmo número dos selos das linhas). Nenhum texto i18n
+  novo nem alterado.
+- **"Sem marcação hoje" sai do subtítulo visual**: o número já aparece logo abaixo no filtro
+  "Situação" (parte "Sem marcação N"), e era ele que fazia a linha quebrar. Pendências ficam porque
+  o filtro conta **pessoas** com pendência, não a soma de dias.
+- Medidas (Plus Jakarta Sans 14 px/500 ≈ 7,5 px por caractere): pior caso "120 colaboradores ·
+  999 pendências" (34 caracteres) ≈ 255 px — cabe em 343 px (375) e em 288 px (320). Com "sem
+  marcação" seriam ~400 px (quebrava). Tamanho mantido em `text-body-sm` (não reduzir).
+- Classes: coluna do título `flex min-w-0 flex-1 flex-col gap-0.5`; `p` `text-body-sm text-muted
+  truncate` (= `overflow-hidden whitespace-nowrap text-ellipsis`) + `tabular-nums` — o `truncate` é
+  só a rede de segurança (zoom de texto 200 %, idioma mais longo); nunca quebra em 2 linhas. O link
+  "Gerenciar equipe"/"Criar equipes" continua ao lado e desce para a linha de baixo pelo
+  `flex-wrap` do cabeçalho quando não couber (não aperta o subtítulo).
+- Leitor de tela: o `p` tem dois filhos — `span aria-hidden="true"` com o texto curto e
+  `span.sr-only` com o texto **completo** "12 colaboradores · 2 sem marcação hoje · 5 pendências"
+  (chaves existentes `equipes:collaborators`/`card.members` + `equipes:card.missingToday` +
+  `equipes:card.pending`, unidas por " · "). Assim nada se perde mesmo se o `truncate` cortar.
+- Antes de carregar (`!ready`) o subtítulo não aparece (como hoje); com 0 colaboradores mostra
+  "0 colaboradores · 0 pendências".
 
 **SearchField** (busca por nome): rótulo **visível** "Buscar colaborador" acima do campo
 (`TextField` §7.1), `input type="search"` com placeholder "Nome", ícone `Search` 20 px à
@@ -609,13 +757,44 @@ Resultado num parágrafo `aria-live="polite"` ("4 colaboradores encontrados com 
 quando há busca, oculto sem busca). Sem resultado: `EmptyState` compacto "Ninguém encontrado com
 “xyz”." + "Limpar busca".
 
-**Filtro rápido** (recomendado para SC-001, também no cliente): rótulo "Situação" + grupo de
-chips (§4.2 `chip`) `role="radiogroup"` com `role="radio"`/`aria-checked` e setas do teclado:
-"Todos (12)" · "Sem marcação (2)" · "Com pendência (3)". Selecionado = `primary-soft` + borda
-`primary` + ícone `Check` 16 px (forma além da cor). Chips e não `SegmentedControl` porque os
-rótulos com número não cabem em 3 colunas a 360 px — os chips quebram em linha. `?situacao=` na
-URL. Opção com 0 continua visível com "(0)". < 1024: busca e chips empilhados; ≥ 1024: lado a
-lado (50/50).
+**Filtro rápido** (recomendado para SC-001, também no cliente): rótulo visível "Situação"
+(`text-label`, `id` ligado por `aria-labelledby`) + **`SegmentedControl` com contagem** (§4.3,
+variante `count`) — **uma linha só, 3 partes iguais, sem quebra e sem rolagem horizontal**, em
+qualquer largura ≥ 320 px. Substitui os chips (que quebravam em 2 linhas, ~96 px, a 375 px).
+
+```
+┌ trilho bg-surface-2 rounded-control p-1 (52 px de altura, largura total) ──────────┐
+│ ┌──── 12 ────┐    2           3                                                   │
+│ │   Todos    │ Sem marcação  Com pendência                                        │
+│ └────────────┘                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────┘
+  selecionado = "pastilha" branca elevada         não selecionado = sem fundo, texto muted
+```
+
+- Trilho: `grid grid-cols-3 gap-1 rounded-control bg-surface-2 p-1` (largura total da coluna).
+  A 375 px: 343 − 8 (p-1) − 8 (2 × gap) = **109 px por parte**.
+- Parte (`label` com `input type="radio"` nativo invisível por cima, como no §4.3): `relative flex
+  min-h-touch min-w-0 cursor-pointer flex-col items-center justify-center rounded-[9px] px-1 py-1
+  text-center` — alvo de toque = parte inteira (≥ 109 × 44 px).
+- Conteúdo empilhado em 2 linhas **dentro** da parte (o grupo continua numa linha):
+  contagem em cima `text-body font-bold leading-5 tabular-nums` (até "120" ≈ 30 px) e rótulo
+  embaixo `text-caption font-semibold leading-4 whitespace-nowrap truncate` ("Com pendência" ≈ 84 px
+  a 12 px; cabe nos 101 px úteis). Rótulos completos: "Todos" · "Sem marcação" · "Com pendência"
+  (sem encurtar). Opção com 0 continua visível com "0".
+- Não selecionada: sem fundo, `text-muted` (#44586c sobre #eaf0f5 ≈ 6,3:1), `hover:bg-surface/60`.
+- Selecionada: `bg-surface shadow-sm ring-1 ring-border` + contagem e rótulo `text-text`
+  `font-bold` (rótulo 700 × 600). **Sem ícone `Check`**: a seleção é indicada por forma (pastilha
+  elevada com borda e sombra) + peso, não só por cor.
+- Foco: `has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2
+  has-[:focus-visible]:outline-focus` (anel visível na parte inteira).
+- A11y: rádios nativos dão `role="radio"`, "1 de 3" e setas/Home/End; nome acessível pelo
+  `aria-label` do `input` = chave existente `equipes:view.chips.*` ("Sem marcação (2)"); os dois
+  `span` visuais ficam `aria-hidden`. Trocar a opção não move o foco nem a rolagem.
+- `?situacao=` na URL (com `replace`). Sem animação (troca instantânea; nada a respeitar em
+  `prefers-reduced-motion`).
+- Altura total do filtro: rótulo 20 + 6 + trilho 52 = **~78 px** (antes ~122 px com rótulo).
+- Mesma versão em todas as larguras: < 1024 busca e filtro empilhados; ≥ 1024 lado a lado (50/50),
+  o trilho ocupa a coluna inteira.
 
 Ordem da lista: por nome (API). O próprio gerente aparece com "(você)".
 
@@ -664,7 +843,7 @@ Linha-link de ≥ 64 px dentro de um cartão-lista (`ul.card`, separador entre i
 ```
 < 1024   [Avatar 40] Nome (você)                         [›]
                      Cargo · Gerente
-                     [Selo situação] [Hourglass 1 pendência]
+                     [TimerOff Sem ponto] [CalendarClock 5 pendências]   ← 1 linha, nunca quebra
 ≥ 1024   [Avatar] Nome / Cargo · Gerente | Situação de hoje | Pendências | ›
          (cabeçalho visual "Colaborador · Situação de hoje · Pendências" aria-hidden)
 ```
@@ -672,10 +851,74 @@ Linha-link de ≥ 64 px dentro de um cartão-lista (`ul.card`, separador entre i
 - Nome `body` 650; cargo `caption text-muted`; "Gerente" (quando `isManager`) vem depois do
   cargo como texto `caption` com `ShieldCheck` 14 px `success` — não é um terceiro selo.
 - Situação: `DaySituationBadge` (§12.6). Pendências: selo [`Hourglass` N pendência(s) ·
-  `warning`] só quando > 0; com 0, ≥ 1024 mostra "—" `text-subtle` com texto oculto
+  `warning`] para `pendingPunches > 0` e selo [`CalendarClock` N dias com pendência · `danger`]
+  para `pendingDays > 0`; com os dois em 0, ≥ 1024 mostra "—" `text-subtle` com texto oculto
   "sem pendências"; < 1024 não mostra nada.
 - `punchesToday` vai na legenda em `working`/`complete`: "Atendente · 2 marcações hoje".
 - Nome acessível: "Bia Souza, Atendente, Em jornada, 1 pendência" (`aria-label` no link).
+  Continua **completo** em todas as larguras, com os textos longos atuais ("Não registra ponto",
+  "5 dias com pendência", "3 pendências"), mesmo quando a linha mostra rótulos curtos.
+
+#### Linha de selos < 1024: nunca quebra (revisão)
+
+Coluna de texto ≈ 229 px no celular de 375 px (cartão com margem de 16 px, `pl-4`, avatar 40,
+`gap-3`, chevron 20, `pr-3`). Fonte do selo: `caption` 13 px 650 (Plus Jakarta Sans), que é o
+mínimo e não diminui.
+
+1. **No máximo 2 selos visíveis**: situação + **um** selo de pendência.
+   - `pendingDays > 0` → selo de dias (`CalendarClock` · `danger`). Ele já inclui os dias
+     aguardando aprovação (`DayIssues.Classify`), então o selo de marcações (`Hourglass`) **não
+     aparece** < 1024 nesse caso (continua no `aria-label` e na coluna ≥ 1024). Não há "+1".
+   - `pendingDays = 0` e `pendingPunches > 0` → selo de marcações (`Hourglass` · `warning`).
+2. **Rótulos curtos só < 1024** (ícone de forma própria + cor + texto: nunca só cor):
+
+   | Selo | Rótulo curto (< 1024) | Rótulo longo (≥ 1024 e `aria-label`) |
+   |---|---|---|
+   | `working` | Em jornada | Em jornada |
+   | `missing` | Não marcou | Sem marcação |
+   | `complete` | Completo | Completo |
+   | `dayOff` | Folga | Folga |
+   | `noPunch` | Sem ponto | Não registra ponto |
+   | dias com pendência | 5 pendências / 1 pendência | 5 dias com pendência |
+   | marcações aguardando | 3 a aprovar (acima de 99: "99+ a aprovar") | 3 pendências |
+
+   `pendingDays` cabe em 2 dígitos (janela de 30 dias); só `pendingPunches` pode ter 3, por isso
+   o teto "99+".
+3. **Selo compacto < 1024**: `h-6 rounded-sm px-1.5 gap-1`, ícone 14 px traço 2,25,
+   `whitespace-nowrap`. ≥ 1024 volta a `px-2` e ao rótulo longo.
+4. **Ordem e quem cede**: situação primeiro, pendência depois. Linha de selos
+   `flex flex-nowrap items-center gap-1.5 min-w-0 overflow-hidden`. Selo de pendência
+   `shrink-0` (nunca corta: é o dado de ação). Selo de situação `min-w-0` com o texto em
+   `truncate` só como rede de segurança (fonte de sistema mais larga, zoom de texto): o ícone fica
+   inteiro e o texto completo está no `aria-label`.
+5. **Pior caso medido** (estimativa 13 px 650): "Não marcou" ≈ 100 px + 6 + "30 pendências"
+   ≈ 115 px = **≈ 221 px ≤ 229**. "Não registra ponto" + "5 dias com pendência" (≈ 302 px) é o caso
+   que quebrava; agora "Sem ponto" ≈ 93 + 6 + "5 pendências" ≈ 107 = ≈ 206 px.
+6. **≥ 1024 (grade) fica como está**: coluna "Situação de hoje" com o rótulo longo e coluna
+   "Pendências" em `flex-col` com os dois selos longos (`Hourglass` e `CalendarClock`) quando
+   existirem.
+
+`DaySituationBadge` ganha a prop `compact?: boolean` (padrão `false`): com `compact`, < 1024 usa
+`px-1.5`, `min-w-0` e o rótulo curto (`truncate`); ≥ 1024 mostra o rótulo longo com `px-2`. Só a
+`CollaboratorRow` usa `compact`; os demais usos (§12.6) não mudam.
+
+Chaves i18n novas (as atuais ficam para o `aria-label` e o ≥ 1024):
+
+| Chave | pt-BR |
+|---|---|
+| `equipes:situationShort.working` | Em jornada |
+| `equipes:situationShort.missing` | Não marcou |
+| `equipes:situationShort.complete` | Completo |
+| `equipes:situationShort.dayOff` | Folga |
+| `equipes:situationShort.noPunch` | Sem ponto |
+| `equipes:row.pendingDaysShort_zero` | {{count}} pendências |
+| `equipes:row.pendingDaysShort_one` | {{count}} pendência |
+| `equipes:row.pendingDaysShort_other` | {{count}} pendências |
+| `equipes:row.awaitingShort_zero` | {{value}} a aprovar |
+| `equipes:row.awaitingShort_one` | {{value}} a aprovar |
+| `equipes:row.awaitingShort_other` | {{value}} a aprovar |
+
+`awaitingShort` recebe `count` (plural) e `value` (`count > 99 ? "99+" : String(count)`).
 - Estados: hover `surface-2`; pressionado `surface-3`; foco anel em volta da linha (recuo
   −3 px para não ser cortado pelo cartão); carregando = skeleton de linha; colaborador
   `noPunch` usa o mesmo layout (nunca cinza "desabilitado": a linha continua clicável — US5-5).
@@ -971,6 +1214,75 @@ Props: `canManage: boolean` (é o responsável), `variant?: "inline" | "button"`
 
 Sempre `<a>` (navega), nunca `button`. Offline: continua visível (a página de plano explica a
 falta de conexão). Do link até o upgrade concluído: cartão → "Confirmar" = 3 toques (SC-003).
+
+### 13.3.1 Aviso "sem equipes no plano" como toast no rodapé (TeamsView, adendo)
+
+Substitui o par "Seu plano não permite criar equipes." + `UpgradeLink` que ficava à direita do
+cabeçalho do resumo "Todos os colaboradores" (`TeamsView`, `allCollaborators && teamsNotAllowed`).
+O cabeçalho fica só com `h2` + subtítulo; no Grátis não há ação à direita.
+
+- **Componente**: toast do **sonner** (sem aviso fixo próprio). `toast.info(..., { id:
+  "plan-no-teams", duration: Infinity, closeButton: true, action: <UpgradeLink canManage /> })` —
+  `id` fixo evita duplicar ao voltar à aba; `action` como ReactNode mantém o `<a>` de §13.3.
+- **Posição** (rodapé, sem cobrir ações fixas):
+  - < 1024 px: segundo `<Toaster id="footer">` (montado no `AppShell`, só < 1024),
+    `position="bottom-center"`, `mobileOffset={{ bottom: "calc(var(--pt-tabbar-h) +
+    env(safe-area-inset-bottom) + 8px)" }}` — fica **acima da BottomNav**, largura da tela − 16 px.
+    O toast é emitido com `toasterId: "footer"`. Enquanto visível, a lista do painel ganha
+    `pb-24` para a última `CollaboratorRow` não ficar escondida atrás dele.
+  - ≥ 1024 px: o Toaster global (`bottom-right`, §8.3), sem `toasterId`. Ao cruzar o breakpoint o
+    toast é reemitido no Toaster certo (mesmo `id`).
+  - Os toasts transitórios continuam `top-center` no celular (§8.3) — não disputam o rodapé.
+- **Conteúdo**: variante `info` (faixa `primary` + ícone `Info`; é limite do plano, não erro).
+  Título `plano:limit.noTeamsTitle` "Seu plano não permite criar equipes"; descrição
+  `caption` "A partir do plano Equipe, você cria até 5 equipes e escolhe gerentes."; ação
+  `UpgradeLink` `inline` "Fazer upgrade" (`CircleArrowUp`) → `/company/plan`; botão `X` 44 px.
+- **Quem/quando**: só o **responsável** (`isOwner`), com `teamsNotAllowed`, na visão "Todos os
+  colaboradores", depois do carregamento (`ready`), sem `TeamsMigrationNotice` visível. Gerentes
+  e membros não veem (não há o que fazer). Offline: aparece igual (§13.3).
+- **Ciclo**: `toast.dismiss("plan-no-teams")` ao sair da visão/aba/rota (cleanup do efeito) — o
+  toast não acompanha o usuário por outras telas. Fechar no `X` (ou deslizar) ou tocar "Fazer
+  upgrade" grava `sessionStorage["pontua:hint:planNoTeams:<companyId>"] = "1"` e o toast **não
+  reaparece na sessão** para aquela empresa; nova sessão (aba/app reaberto) mostra de novo.
+  Atenção: o `onDismiss` do sonner também pode disparar no dismiss programático — só gravar a
+  marca quando o fechamento veio do usuário.
+- **Acessibilidade**: anúncio pela região `aria-live="polite"` do sonner (não `alert`; não rouba
+  o foco). Rótulo do `X`: `closeButtonAriaLabel` "Fechar aviso" (i18n `comum:closeNotice`; no
+  Toaster `footer` e no toast). Link e `X` alcançáveis por Tab, foco visível `focus` 2 px,
+  ambos 44 × 44 px; sem animação de entrada com `prefers-reduced-motion`. Contraste do título
+  e da descrição ≥ 4.5:1 sobre `surface`.
+- **Fora do escopo** (mantidos): o aviso dentro do `EmptyState` da lista de equipes (§12.3) e o
+  de `/company/teams` (`TeamsPage`) — ali o aviso **é** o conteúdo do estado vazio/da página,
+  não polui cabeçalho; trocar por toast esconderia a explicação.
+
+### 13.3.2 Aviso "não registra ponto" como toast no rodapé (CollaboratorPunchesPage, adendo)
+
+Substitui o `div role="note"` (`bg-exempt-soft` + `TimerOff`) logo abaixo do `PageHeader` em
+`/teams/:teamId/members/:memberId`. O selo "Não registra ponto" do cabeçalho continua; o toast
+explica a data e o que a lista mostra. Mesmo mecanismo de §13.3.1 (posição, ciclo, a11y,
+`pb-24 lg:pb-0` no contêiner raiz da página enquanto visível); só muda o que segue:
+
+- **Hook genérico**: extrair de `usePlanNoTeamsToast` um `useFooterToast({ id, show, hintKey,
+  title, description, variant?, icon?, className?, action? })` (troca de `toasterId` no breakpoint,
+  `duration: Infinity`, `closeButton`, dismiss no cleanup, `sessionStorage` "1" só quando o
+  usuário fecha, guarda `closedByCode`) que devolve `visible`. `usePlanNoTeamsToast` vira um
+  invólucro fino dele; o novo aviso usa `useMemberNoPunchToast(member, since, companyId)`.
+- **Id**: fixo `"member-no-punch"` (só há uma tela de colaborador por vez). A dependência do
+  efeito inclui `memberId` + `since`: trocar de colaborador na mesma rota dispensa e reemite.
+- **Visual**: tom **exempt**, não `info` — coerente com o selo e o `DaysOffCard`. Toast padrão
+  (`toast(...)`) com `icon: <TimerOff className="size-5" aria-hidden />` e `className:
+  "pt-toast-exempt"` (CSS como `pt-toast-offline`: faixa esquerda e ícone em `--pt-exempt`, 6,66:1
+  sobre `surface`). Sem botão de ação (não há o que fazer aqui); sem `pt-toast-stacked`.
+- **Quando**: `member` carregado e `!recordsToday` (mesma condição do aviso atual), para qualquer
+  visualizador (gerente ou responsável), inclusive em si mesmo. Some ao sair da rota, ao trocar de
+  colaborador ou se `recordsToday` virar `true`.
+- **sessionStorage**: `pontua:hint:memberNoPunch:<companyId>:<memberId>:<since ?? "none">` — fechar
+  vale para aquele colaborador e aquela data; nova mudança de cargo/jornada mostra de novo.
+- **i18n** (`equipes:collaborator.noPunchToast.*`, novas): `titleSince` "{{name}} não registra ponto
+  desde {{date}}" · `title` "{{name}} não registra ponto" · `description` "Cargo {{position}}. As
+  marcações de antes disso continuam abaixo." (`date` com `formatYmdNumeric`, `name` = primeiro
+  nome). Remover `equipes:collaborator.noPunchSince` e `equipes:collaborator.noPunch` (sem `<strong>`:
+  o título do toast já é 650).
 
 ### 13.4 PlanLimitError
 
@@ -3612,7 +3924,8 @@ inteiro, separadas por divisor).
 | **Linha com ação própria** (ex.: linha + botão "Remover") | a ação fica num `icon`/`sm` 44 à direita, com 8 px de folga até a área da linha; a linha não pode "engolir" o toque perto do botão | igual |
 | **Abas (`HomeTabs`)** | altura **48** (`h-tabs`), largura igual por aba, sem gap (peça única) | 48, largura pelo texto |
 | **Controle segmentado / `BillingPeriodToggle`** | segmento ≥ 44 de altura (contêiner 52 com `p-1`), largura igual; sem gap extra (peça única) | igual, largura do contêiner limitada |
-| **Chips de filtro** (`SituationChips`, atalhos de período, dias da semana) | altura **44**, padding 14–16 px, **gap 8** (hoje 6 px nos dias da semana e no filtro de situação) | igual |
+| **Chips de filtro** (atalhos de período, dias da semana) | altura **44**, padding 14–16 px, **gap 8** (hoje 6 px nos dias da semana) | igual |
+| **Filtro de situação do painel** (`SituationChips` → `SegmentedControl` variante `count`, §12.3) | trilho 52 px, partes iguais ≥ 44 px de altura, gap 4 | igual |
 | **Chip removível** (selecionados no `MemberPickerModal`) | chip 44 de altura, `X` como `icon` 44 colado à direita dentro do chip; gap 8 entre chips | igual |
 | **BottomNav** | 64 + safe-area; cada destino `flex-1` × 64; ícone 24, rótulo `caption`; `active:bg-pressed` **novo** (hoje sem resposta ao toque) | não existe |
 | **SideNav** | não existe | itens 48 empilhados (gap 4 permitido: linhas de largura total); `hover:bg-surface-2` + `active:bg-pressed` |
@@ -3629,7 +3942,7 @@ inteiro, separadas por divisor).
 | **Toast** | fechar 44 × 44 (já) + `active:bg-pressed` **novo**; **ação no toast** (quando existir): botão `sm` 44 `tertiary`, à direita do texto, gap 8 até o fechar; **toda ação de toast também tem outro caminho na tela** (o toast some sozinho) | igual |
 | **`UpdatePrompt`** | botões `sm` 44 com gap 8 (já) | igual |
 | **Paginação / "Carregar mais"** (não existe hoje; regra para quando existir) | "Carregar mais" = `secondary md` 48 de largura total no fim da lista; setas de página = `icon` 44 com gap 8 e rótulo "Página 2 de 5" entre elas | botão de largura automática centrado |
-| **`PeriodFilter`** | setas `icon` 44 (ícone 24) com **gap 8** (hoje 4); pílula "Período personalizado" + `X`: dois alvos 44 com **gap 8** dentro do mesmo fundo `primary-soft` | igual |
+| **`PeriodFilter`** | setas `icon` 44 (ícone 24) com **gap 8** (hoje 4); no personalizado a data vira pílula `primary-soft` com borda + `X` 44 na mesma linha, sem `flex-wrap` (§4.1) | igual |
 | **Botão de ponto (`PunchButton`)** | 184 (sem mudança) | 216 |
 | **Cartão-opção** (`WelcomePage`, `ContractPlanPage`, `PaymentMethodPicker`, `SavedCardOption`) | cartão inteiro é o alvo, ≥ 72 px, `active:bg-pressed` **novo** | `hover:bg-surface-2` |
 
@@ -4175,3 +4488,172 @@ Namespace novo `justificativa` (compartilhado entre Histórico, Pontos do colabo
    rádio, contador 500, 400/403/rede no `Notice`, 409 chama `onConflict`), `DayCard` (etiquetas por
    status e ordem com "Sem marcação", botões por condição e desabilitados offline), painel (item do
    pedido, aprovar/recusar, contador) e axe sem violação em cada um.
+
+---
+
+## 23. Justificar dia em página própria (substitui o `JustifyDayModal`)
+
+Pedido do usuário: "não use modal, abra uma rota para isso". Segue a regra da §20 ("formulários
+como páginas", feature 009): **o corpo é o mesmo** do `JustifyDayModal` (§22.2) — campos, ordem,
+textos, validações, mensagens de erro e toasts; muda só a **moldura**. Como o `FormPageLayout` da
+§20.1 ainda não existe no código, a moldura é a que as páginas de formulário **já usam hoje**
+(`PositionEditorPage`, `PunchDetailPage`): `PageHeader` com `backTo`/`backLabel` + corpo em card +
+`FormActionBar aboveTabBar` (§21.5); origem por `location.state.from` validada com
+`isInternalPath` (padrão do `PunchDetailPage`). Direção **Expediente**, sem token, cor, ícone ou
+dependência nova.
+
+Fora do escopo: `RemoveJustificationModal` (cancelar pedido / remover justificativa) e
+`RejectJustificationModal` continuam modais — são confirmações simples, que a §20 (FR-014) mantém
+em `ConfirmModal`.
+
+### 23.1 Rotas (`frontend/src/routes/paths.ts`)
+
+| Origem | `ROUTE_PATTERNS` | Construtor `paths` | Quem | Modo (§22.1) |
+|---|---|---|---|---|
+| Histórico (`HistoryPage`) | `justifyDay: "/history/days/:date/justify"` | `justifyDay(date)` → `/history/days/2026-12-17/justify` | o próprio colaborador | `request` (dono: `direct`) |
+| Pontos do colaborador (`CollaboratorPunchesPage`) | `collaboratorJustifyDay: "/teams/:teamId/members/:memberId/days/:date/justify"` | `collaboratorJustifyDay(teamId, memberId, date)` (`teamId` aceita `QUERY_VALUES.noTeam`, como `collaboratorPunches`) | responsável/gerente que supervisiona | `direct`, com `memberName` |
+
+- `:date` é `yyyy-MM-dd` (o mesmo valor de `DayRecord.date`), escapado por `seg()`.
+- As duas rotas ficam **abaixo** da tela de origem (`isPathUnder`), então a SideNav/BottomNav
+  continuam marcando "Histórico" / "Equipes" sem regra nova.
+- Mesma guarda de papel da rota de origem (a do `collaboratorPunches` para a segunda). Uma página
+  só, `pages/JustifyDayPage.tsx`, carregada por `lazyPage`, registrada nas duas rotas; o modo sai
+  da rota (+ `isOwner` no histórico).
+- Sem endereço antigo a redirecionar (`legacy.ts` não muda).
+
+### 23.2 Como se chega e como se volta
+
+- **Ida.** O botão "Justificar" do `DayCard` continua o mesmo (rótulo, `aria-label`
+  `actions.justifyOn`, desabilitado offline, mesmas condições de §22.3c). A página de origem troca
+  `openJustify(date)` por
+  `navigate(paths.justifyDay(date), { state: { from: location.pathname + location.search } })`
+  (ou `collaboratorJustifyDay(...)`). O `search` leva **período, filtro de situação, mês/intervalo**
+  (`period`, `filter`, `month`, `start`, `end`…) sem que a página de justificativa precise conhecê-los.
+- **Volta (enviar com sucesso, "Cancelar", link de volta, 409).** Com `state.from` válido e
+  entrada anterior no histórico (`location.key !== "default"`): `navigate(-1)` — a origem volta com
+  os mesmos filtros e a mesma rolagem, e o botão "voltar" do navegador não reabre o formulário. Sem
+  `state.from` (link direto, recarga): `navigate(origemNatural, { replace: true })`, onde
+  `origemNatural` = `paths.history()` ou `paths.collaboratorPunches(teamId, memberId)`.
+- O link de volta do `PageHeader` é `<a href={from ?? origemNatural}>` (abre em nova aba) com
+  `onClick` que faz o mesmo que "Cancelar".
+- **Dados na volta.** Antes de voltar, a página chama os mesmos refrescos de hoje
+  (`refreshAfterJustification`): histórico → período + `loadPendingDays` (`PunchContext`);
+  colaborador → período, `loadCollaborators` e `refreshCount` (`ApprovalContext`). Se esses
+  recarregamentos forem estado local da origem, ela os refaz ao remontar (já acontece com a troca
+  de rota) — não passar dados por `state`.
+
+### 23.3 Layout
+
+```
+< 1024 (AppShell: TopBar + BottomNav continuam)      ≥ 1024 (SideNav à esquerda)
+┌──────────────────────────────┐                     ┌──────────┬──────────────────────────────┐
+│ ‹ Histórico                  │ ← link 44 px        │ SideNav  │ ‹ Bia Souza                  │
+│ Justificar quarta, 17 de     │ ← h1 title-lg       │ Equipes● │ Justificar quarta, 17 de     │
+│ dezembro                     │   (quebra livre)    │          │ dezembro                     │
+│ Escolha o motivo. O pedido…  │ ← subtitle          │          │ Bia Souza · o dia fica…      │
+│ ┌──────────────────────────┐ │                     │          │ ┌──────── card 560 px ─────┐ │
+│ │ [Notice danger] (erro)   │ │                     │          │ │ Tipo                     │ │
+│ │ Tipo                     │ │                     │          │ │ ( ) Dispensa      64 px  │ │
+│ │ ( ) Dispensa        64 px │ │                     │          │ │ ( ) Feriado              │ │
+│ │ ( ) Feriado              │ │                     │          │ │ ( ) Justificativa médica │ │
+│ │ ( ) Justif. médica       │ │                     │          │ │ Observação (opcional)    │ │
+│ │ Observação (opcional)    │ │                     │          │ │ [textarea 3 l.]   0/500  │ │
+│ │ [textarea 3 linhas] 0/500│ │                     │          │ │ [Notice info] efeito     │ │
+│ │ [Notice info] efeito     │ │                     │          │ └──────────────────────────┘ │
+│ └──────────────────────────┘ │                     │          │        [Cancelar] [Justificar dia] │
+├──────────────────────────────┤ ← FormActionBar     │          │   (em linha, à direita do card)    │
+│ [Cancelar] [ Enviar pedido ] │   sticky, 48 px     └──────────┴──────────────────────────────┘
+├──────────────────────────────┤
+│ BottomNav                    │
+└──────────────────────────────┘
+```
+
+- **Cabeçalho** (`PageHeader`): `backTo` = origem; `backLabel` = "Histórico" (`historico:title`) ou
+  o **nome do colaborador** (origem do gestor). `title` = `justificativa:modal.title` com
+  `formatYmdLong` em minúscula inicial (igual ao modal: "Justificar quarta, 17 de dezembro").
+  `subtitle` = a descrição do modal (`descriptionRequest` / `descriptionDirectMember` com `<strong>`
+  / `descriptionDirectSelf`). `documentTitle` = `justificativa:modal.title` com `formatYmdShort`
+  → aba "Justificar 17/12 · Pontua".
+- **Corpo**: coluna `max-w-form` (560 px) alinhada à esquerda, como o `PageHeader`; o `<form id="justify-day-form" noValidate>`
+  dentro de um card (`surface`, borda `separator`, `rounded-lg`, padding 16 / 24 ≥ 1024), blocos
+  com 16 px entre si. Conteúdo **idêntico** ao §22.2: `Notice` de erro no topo, `fieldset` "Tipo"
+  com os 3 rádios grandes (`min-h-16`, ícone em círculo, nome + dica), `TextArea` "Observação"
+  opcional (3 linhas, contador /500, placeholder e ajuda por modo), `Notice info` do efeito. No
+  celular a `TextArea` ganha `enterKeyHint="done"` (a barra some com o teclado aberto, §21.5).
+- **Barra de ações**: `FormActionBar aboveTabBar` (a BottomNav continua, como no
+  `PositionEditorPage`; quando o `FormPageLayout` com `hideBottomNav` da §20.2 existir, esta página
+  migra junto). Ordem no DOM: `secondary` "Cancelar" (`comum:cancel`) e depois a primária
+  `type="submit" form="justify-day-form"` — "Enviar pedido" (`request`) ou "Justificar dia"
+  (`direct`). `< 1024`: lado a lado, 48 px, primária em cima se quebrar. `≥ 1024`: em linha à direita,
+  logo abaixo do card (mesma largura de 560 px).
+
+### 23.4 Estados
+
+O cabeçalho (link de volta + `h1`) aparece em todos os estados.
+
+| Estado | Quando | Corpo | Barra |
+|---|---|---|---|
+| **Carregando** | só na rota do gestor, enquanto busca o colaborador (nome, `joinedAt`, permissão de análise) pela mesma fonte do `CollaboratorPunchesPage`; `h1` já com a data | `LoadingState` (§10.1) com a forma do formulário (3 linhas de 64 px + textarea) após 300 ms; `aria-busy` | "Cancelar" ativo; primária `aria-disabled` |
+| **Data inválida** | `:date` não passa em `isValidYmd` | `EmptyState` (§10.2), ícone `CalendarX2` 40 em círculo `primary-soft`, título `justificativa:page.invalidDay` + botão `secondary` "Voltar para {origem}" | sem barra |
+| **Colaborador não encontrado** | `memberId` inexistente/de outra empresa | `EmptyState` com o **mesmo texto** que o `CollaboratorPunchesPage` usa hoje para o caso + "Voltar para Equipes" | sem barra |
+| **Ação indisponível** | regra conhecida no cliente: empresa bloqueada → `BlockedReason` (o mesmo da origem); histórico fora da janela (`!isInManualWindow`) ou futuro → `Notice warning` `page.outOfWindow`; gestor sem permissão de análise (`!canReview`, ex.: o próprio dia do gerente) → `Notice warning` com `modal.errorForbidden`; dia antes da entrada (`date < joinedYmd`) → `Notice warning` `page.beforeJoined` | Notice no lugar do formulário (o formulário **não** aparece) | só `secondary` "Voltar para {origem}" |
+| **Pronto** | — | formulário vazio (nenhum rádio marcado) | "Cancelar" · primária |
+| **Sem conexão** (formulário na tela) | `useConnectivity().isOnline === false` | campos editáveis; nada se perde | primária `aria-disabled` + `note` `comum:availableOnline` ("Disponível com conexão") ligado por `aria-describedby`; ao reconectar, volta sozinha. Se o envio começar e cair a rede: `Notice danger` `CloudOff` `modal.errorNetwork` (igual ao modal) |
+| **Sem conexão sem dados** | rota do gestor aberta offline sem cache | `ErrorState` (§10.3) "Não foi possível carregar" + "Tentar de novo" | sem barra |
+| **Enviando** | após `submit` válido | rádios e `TextArea` `readOnly`/`disabled`, `aria-busy` no `form` | primária em gerúndio ("Enviando…" / "Salvando…") com `LoaderCircle`; "Cancelar" e o link de volta `aria-disabled` |
+| **Erro de validação** | sem tipo | `p` de erro sob a legenda, bordas `danger`, foco no 1º rádio (igual ao modal) | normal |
+| **Erro do servidor** | 400 (campo → erro no campo e foco nele; sem campo → `Notice` `mensagem` ou `modal.errorInvalid`), 403 (`modal.errorForbidden`), rede/5xx (`modal.errorNetwork`) | `Notice danger role="alert"` no topo do card, recebe o foco | primária volta ao normal |
+| **409 (já justificado)** | outra pessoa registrou antes | — | `notifyWarning(toast.conflict, toast.conflictText)`, refresca e volta à origem (§23.2) |
+| **Sucesso** | 201 | — | toast **igual ao de hoje**, disparado antes de voltar: `pending` → "Pedido enviado" / "{tipo} · {dd/MM} — aguardando aprovação."; `approved` → "Dia justificado" / "{tipo} · {dd/MM}". Refresca e volta à origem |
+
+Sem confirmação de "descartar alterações" (o modal também não tinha). Recarregar mostra o
+formulário vazio.
+
+### 23.5 Foco, título e acessibilidade
+
+- **Foco inicial**: o `h1` (`tabIndex=-1`, o `PageHeader` já faz a cada troca de rota — padrão da
+  §20.1). Muda em relação ao modal, que focava o 1º rádio: o leitor de tela ouve primeiro **qual
+  dia** está sendo justificado; o 1º `Tab` (depois do link de volta) chega aos rádios.
+- **`document.title`**: "Justificar 17/12 · Pontua" (§23.3).
+- Ao voltar à origem, o foco vai ao `h1` da origem (padrão de rota). O toast (`sonner`, região
+  viva) anuncia o resultado.
+- Rádios nativos dentro de `fieldset/legend`; alvos ≥ 44 px (rádio 64 px, link de volta 44 px,
+  botões 48 px); `scroll-padding-bottom` da §21.0 mantém o campo focado acima da barra; contraste
+  e foco visível sem mudança.
+
+### 23.6 Textos pt-BR (`frontend/src/i18n/justificativa.pt-BR.json`)
+
+Todas as chaves de `modal.*`, `types.*`, `typeHints.*` e `toast.*` continuam **com o mesmo nome e o
+mesmo texto** (o prefixo `modal` fica, para não mexer em testes e traduções; renomear é opcional e
+não muda texto). Novas:
+
+```json
+"page": {
+  "invalidDay": "Não encontramos este dia.",
+  "outOfWindow": "Este dia está fora do período em que dá para justificar.",
+  "beforeJoined": "{{name}} ainda não fazia parte da empresa neste dia."
+}
+```
+
+Reaproveitadas de outros namespaces: `comum:cancel` ("Cancelar"), `comum:availableOnline`
+("Disponível com conexão"), `historico:title` ("Histórico", rótulo do link de volta), `equipes:title`
+(fallback "Equipes").
+
+### 23.7 Inventário de implementação (para o `react-developer`)
+
+1. `routes/paths.ts` — `ROUTE_PATTERNS.justifyDay` e `.collaboratorJustifyDay` + construtores
+   `paths.justifyDay(date)` e `paths.collaboratorJustifyDay(teamId, memberId, date)`.
+2. `routes.tsx` — as duas rotas com `page(JustifyDayPage)`, sob as mesmas guardas das origens.
+3. **Novo** `pages/JustifyDayPage.tsx` — corpo extraído do `JustifyDayModal` (de preferência num
+   `components/JustifyDayForm.tsx` sem moldura) + `PageHeader` + card + `FormActionBar aboveTabBar`;
+   estados da §23.4; leitura de `state.from` com `isInternalPath`.
+4. `pages/HistoryPage.tsx` e `pages/CollaboratorPunchesPage.tsx` — remover `justifyDate`,
+   `justifyOpen`, `justifyKey` e o `<LazyJustifyDayModal>`; `onJustify` passa a navegar (§23.2).
+5. `components/lazyModals.ts` — remover `LazyJustifyDayModal`; apagar `components/JustifyDayModal.tsx`
+   depois da extração.
+6. `i18n/justificativa.pt-BR.json` — bloco `page` (§23.6).
+7. **Testes** (Vitest + vitest-axe): página nos dois modos (textos, `h1` com a data e foco nele,
+   `document.title`), data inválida, fora da janela, antes da entrada, sem permissão, offline com
+   "Disponível com conexão", erro sem tipo, 400/403/rede, 409 (toast + volta), sucesso (toast +
+   volta preservando `?period&filter`), e os testes das duas origens trocando "abre o modal" por
+   "navega para a rota". Axe sem violação.

@@ -2,6 +2,9 @@ import type { ReactElement } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TeamsView } from "../TeamsView";
+import { FooterToaster } from "../Toaster";
+import { DESKTOP_QUERY } from "../../hooks/useMediaQuery";
+import { setMatchMedia } from "../../test/matchMedia";
 import CollaboratorPunchesPage from "../../pages/CollaboratorPunchesPage";
 import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { emptyResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
@@ -13,6 +16,7 @@ import {
   companySummary,
   memberInfo,
   myAccessInfo,
+  planSummary,
   renderRouteReady,
   seedSession,
 } from "../../test/renderWithProviders";
@@ -73,6 +77,7 @@ const setup = async (
   routes: MockRoute[] = [],
   initialEntry = paths.appTeams(),
   extraRoutes: Array<{ path: string; element: ReactElement }> = [],
+  ui: ReactElement = <TeamsView />,
 ) => {
   seedSession();
   const myAccess = myAccessInfo(access);
@@ -95,11 +100,25 @@ const setup = async (
       response: jsonResponse([status({ memberId: 40, name: "Paula Dias", pendingPunches: 1 })]),
     },
   ]);
-  const view = await renderRouteReady(<TeamsView />, { path: ROUTE_PATTERNS.app, initialEntry, extraRoutes });
+  const view = await renderRouteReady(ui, { path: ROUTE_PATTERNS.app, initialEntry, extraRoutes });
   return { api, view, user: userEvent.setup() };
 };
 
 const location = () => screen.getByTestId("location").textContent ?? "";
+
+/**
+ * Subtítulo do resumo (§12.3): uma linha só com pessoas · pendências (aria-hidden) e o texto
+ * completo, com "sem marcação hoje", para o leitor de tela (sr-only) no mesmo `p`.
+ */
+const expectSubtitle = async (full: string, short: string) => {
+  const accessible = await screen.findByText(full);
+  expect(accessible).toHaveClass("sr-only");
+  const paragraph = accessible.parentElement as HTMLElement;
+  expect(paragraph.tagName).toBe("P");
+  expect(paragraph).toHaveClass("truncate");
+  const visible = within(paragraph).getByText(short);
+  expect(visible).toHaveAttribute("aria-hidden", "true");
+};
 
 /** Aba "Equipes" com a equipe aberta (`/app/teams?team=…`). */
 const teamHref = (team: string | number) => paths.appTeams({ [QUERY.team]: team });
@@ -131,7 +150,8 @@ describe("TeamsView", () => {
     const heading = await screen.findByRole("heading", { level: 2, name: "Loja Centro" });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(location()).toBe(teamHref(3));
-    expect(await screen.findByText("5 colaboradores · 1 sem marcação hoje · 1 pendência")).toBeInTheDocument();
+    // O total soma os dias com pendência (nenhum aqui); marcações aguardando aprovação não entram
+    await expectSubtitle("5 colaboradores · 1 sem marcação hoje · 0 pendências", "5 colaboradores · 0 pendências");
 
     await user.click(screen.getByRole("button", { name: "Equipes" }));
     const card = await screen.findByRole("link", { name: /^Loja Centro:/ });
@@ -212,7 +232,7 @@ describe("TeamsView", () => {
     const rows = within(list).getAllByRole("link");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveAttribute("href", paths.collaboratorPunches(QUERY_VALUES.noTeam, 40));
-    expect(await screen.findByText("1 colaborador · 0 sem marcação hoje · 1 pendência")).toBeInTheDocument();
+    await expectSubtitle("1 colaborador · 0 sem marcação hoje · 0 pendências", "1 colaborador · 0 pendências");
     // Abrir direto não rouba o foco
     expect(heading).not.toHaveFocus();
     expect(screen.queryByRole("heading", { level: 2, name: "Sem equipe" })).not.toBeInTheDocument();
@@ -280,7 +300,7 @@ describe("TeamsView", () => {
     expect(screen.queryByRole("link", { name: "Todas as equipes" })).not.toBeInTheDocument();
   });
 
-  it("busca por nome sem acento e filtra pela situação (chips)", async () => {
+  it("busca por nome sem acento e filtra pela situação (segmentado com contagem)", async () => {
     const { user } = await setup(SINGLE_MANAGER);
     const list = await screen.findByRole("list", { name: "Loja Centro" });
 
@@ -291,10 +311,20 @@ describe("TeamsView", () => {
     expect(location()).toContain(`${QUERY.q}=joao`);
 
     await user.click(screen.getByRole("button", { name: "Limpar busca" }));
+    // Grupo rotulado pelo "Situação" visível; 3 rádios nativos, sem ícone Check
+    const group = screen.getByRole("radiogroup", { name: "Situação" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    expect(group.querySelector("svg")).toBeNull();
     const missing = screen.getByRole("radio", { name: "Sem marcação (1)" });
-    expect(screen.getByRole("radio", { name: "Todos (5)" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Todos (5)" })).toBeChecked();
+    // Contagem em cima e rótulo embaixo, ambos só visuais
+    const missingPart = missing.closest("label");
+    expect(missingPart).not.toBeNull();
+    const spans = Array.from(missingPart?.querySelectorAll("span") ?? []);
+    expect(spans.map((span) => span.textContent)).toEqual(["1", "Sem marcação"]);
+    spans.forEach((span) => expect(span).toHaveAttribute("aria-hidden", "true"));
     await user.click(missing);
-    expect(missing).toHaveAttribute("aria-checked", "true");
+    expect(missing).toBeChecked();
     expect(location()).toContain(`${QUERY.status}=no-punch`);
     await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(1));
     expect(within(list).getByText("Diego Ramos")).toBeInTheDocument();
@@ -303,6 +333,21 @@ describe("TeamsView", () => {
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("radio", { name: "Com pendência (1)" })).toHaveFocus();
     await waitFor(() => expect(within(list).getByText("Bia Souza")).toBeInTheDocument());
+  });
+
+  it("o total de pendências do resumo soma os dias com pendência dos colaboradores (5 + 2 = 7)", async () => {
+    await setup(SINGLE_MANAGER, [
+      {
+        method: "GET",
+        url: "/api/companies/3/teams/3/collaborators",
+        response: jsonResponse([
+          status({ pendingPunches: 3, pendingDays: 5 }),
+          status({ memberId: 22, name: "Diego Ramos", position: "Padeiro", daySituation: "complete", pendingPunches: 0, pendingDays: 2 }),
+        ]),
+      },
+    ]);
+
+    await expectSubtitle("2 colaboradores · 0 sem marcação hoje · 7 pendências", "2 colaboradores · 7 pendências");
   });
 
   it("dias com pendência: indicação na linha, filtro \"Com pendência\" e link filtrado para as marcações (feature 011), sem violações", async () => {
@@ -396,5 +441,141 @@ describe("TeamsView", () => {
     await user.click(retry);
     expect(await screen.findByRole("link", { name: /^Loja Centro:/ })).toBeInTheDocument();
     expect(api.requestsTo("/api/companies/3/teams/overview", "GET")).toHaveLength(2);
+  });
+
+  describe("plano sem equipes: toast no rodapé (components.md §13.3.1)", () => {
+    const FREE = planSummary({
+      code: "free",
+      name: "Grátis",
+      limits: { maxTeams: 0, maxMembers: 10 },
+      usage: { members: 1, reservedSeats: 0, teams: 0 },
+    });
+    const HINT_KEY = "pontua:hint:planNoTeams:3";
+    const TITLE = "Seu plano não permite criar equipes";
+
+    // O sonner chama `setPointerCapture` no pointerdown do toast; o jsdom não implementa
+    const hadPointerCapture = "setPointerCapture" in Element.prototype;
+    beforeEach(() => {
+      if (!hadPointerCapture) {
+        Object.defineProperty(Element.prototype, "setPointerCapture", { configurable: true, writable: true, value: () => undefined });
+      }
+    });
+    afterEach(() => {
+      if (!hadPointerCapture) Reflect.deleteProperty(Element.prototype, "setPointerCapture");
+    });
+
+    /** Empresa no Grátis, sem equipes (visão "Todos os colaboradores"), com o Toaster do rodapé */
+    const setupFree = (
+      access: Partial<MyAccessInfo> = OWNER,
+      extraRoutes: Array<{ path: string; element: ReactElement }> = [],
+    ) =>
+      setup(
+        access,
+        [
+          overviewRoute([UNASSIGNED]),
+          {
+            method: "GET",
+            url: "/api/companies/3",
+            response: jsonResponse(companyInfo({ myAccess: myAccessInfo(access), plan: FREE })),
+          },
+        ],
+        paths.appTeams(),
+        extraRoutes,
+        <>
+          <FooterToaster />
+          <TeamsView />
+        </>,
+      );
+
+    const footerRegion = () => screen.getByRole("region", { name: /^Avisos/ });
+    const findToast = async () => {
+      const title = await screen.findByText(TITLE);
+      return title.closest("[data-sonner-toast]") as HTMLElement;
+    };
+
+    it("celular: toast info no Toaster do rodapé com descrição, \"Fazer upgrade\" e fechar; cabeçalho sem o aviso, sem violações", async () => {
+      const { view } = await setupFree();
+
+      const heading = await screen.findByRole("heading", { level: 2, name: "Colaboradores" });
+      const item = await findToast();
+      expect(footerRegion()).toContainElement(item);
+      expect(item).toHaveAttribute("data-type", "info");
+      expect(within(item).getByText("A partir do plano Equipe, você cria até 5 equipes e escolhe gerentes.")).toBeInTheDocument();
+      // "Fazer upgrade" com aparência de botão, abaixo do texto (na descrição, não no slot `action`)
+      const upgrade = within(item).getByRole("link", { name: "Fazer upgrade" });
+      expect(upgrade).toHaveAttribute("href", paths.plan());
+      expect(upgrade).toHaveClass("w-full", "lg:w-auto");
+      expect(upgrade.closest("[data-description]")).not.toBeNull();
+      expect(item.querySelector("[data-button]")).toBeNull();
+      expect(within(item).getByRole("button", { name: "Fechar aviso" })).toBeInTheDocument();
+      // O aviso saiu do cabeçalho; sem "Criar equipes" no Grátis
+      expect(screen.queryByText("Seu plano não permite criar equipes.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Criar equipes" })).not.toBeInTheDocument();
+      // Folga no fim do painel para a última linha não ficar atrás do toast
+      expect(heading.closest(".pb-24")).not.toBeNull();
+      expect(sessionStorage.getItem(HINT_KEY)).toBeNull();
+      expect(await axeInAct(view.container)).toHaveNoViolations();
+    });
+
+    it("desktop: toast no Toaster global (bottom-right), não no do rodapé", async () => {
+      setMatchMedia((query) => query === DESKTOP_QUERY);
+      await setupFree();
+
+      const item = await findToast();
+      expect(screen.getByRole("region", { name: /^Notificações/ })).toContainElement(item);
+      expect(footerRegion()).not.toContainElement(item);
+    });
+
+    it("fechar no X grava a marca da sessão e o toast não volta", async () => {
+      const { user } = await setupFree();
+
+      const item = await findToast();
+      await user.click(within(item).getByRole("button", { name: "Fechar aviso" }));
+
+      await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+      expect(sessionStorage.getItem(HINT_KEY)).toBe("1");
+      expect(screen.getByRole("heading", { level: 2, name: "Colaboradores" }).closest(".pb-24")).toBeNull();
+    });
+
+    it("tocar \"Fazer upgrade\" também grava a marca da sessão", async () => {
+      const { user } = await setupFree(OWNER, [{ path: ROUTE_PATTERNS.plan, element: <p>Página do plano</p> }]);
+
+      const item = await findToast();
+      await user.click(within(item).getByRole("link", { name: "Fazer upgrade" }));
+
+      expect(await screen.findByText("Página do plano")).toBeInTheDocument();
+      expect(sessionStorage.getItem(HINT_KEY)).toBe("1");
+      await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+    });
+
+    it("sair da visão dispensa o toast sem gravar a marca (fechado pelo código)", async () => {
+      const { user } = await setupFree(OWNER, [
+        { path: ROUTE_PATTERNS.collaboratorPunches, element: <p>Pontos do colaborador</p> },
+      ]);
+
+      await findToast();
+      const list = await screen.findByRole("list", { name: "Colaboradores" });
+      await user.click(within(list).getByRole("link", { name: /^Paula Dias/ }));
+
+      expect(await screen.findByText("Pontos do colaborador")).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+      expect(sessionStorage.getItem(HINT_KEY)).toBeNull();
+    });
+
+    it("não aparece quando já foi fechado na sessão", async () => {
+      sessionStorage.setItem(HINT_KEY, "1");
+      await setupFree();
+
+      expect(await screen.findByRole("list", { name: "Colaboradores" })).toBeInTheDocument();
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+    });
+
+    it("não aparece com o aviso de migração visível", async () => {
+      await setupFree({ teamsMigrationNotice: true });
+
+      expect(await screen.findByRole("region", { name: "Os gestores por cargo foram substituídos por equipes." })).toBeInTheDocument();
+      expect(await screen.findByRole("list", { name: "Colaboradores" })).toBeInTheDocument();
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+    });
   });
 });

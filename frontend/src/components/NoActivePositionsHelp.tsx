@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
+import "../i18n/gestao";
 import { useRole } from "../hooks/useRole";
 import { paths } from "../routes/paths";
 

@@ -148,8 +148,9 @@ public class TeamOverviewService : ITeamOverviewService
         if (!day.IsWorkDay)
             return DaySituations.DAY_OFF;
         if (EffectivePunches(day) == 0)
-            // Falta abonada por justificativa aprovada (012): não é "sem marcação"; conta como folga do dia.
-            return day.IsJustified ? DaySituations.DAY_OFF : DaySituations.MISSING;
+            // Falta abonada por justificativa aprovada de dia inteiro (012): não é "sem marcação"; conta como folga do
+            // dia. A parcial (013) não abona a falta: continua "sem marcação".
+            return day.IsJustified && !day.Justification!.IsPartial ? DaySituations.DAY_OFF : DaySituations.MISSING;
         return AllPeriodsCovered(day) ? DaySituations.COMPLETE : DaySituations.WORKING;
     }
 

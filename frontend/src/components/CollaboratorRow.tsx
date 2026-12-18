@@ -17,6 +17,9 @@ export interface CollaboratorRowProps {
 }
 
 /** Grade das colunas ≥ 1024 (a mesma do cabeçalho visual da lista). */
+/** Selo de pendência: 24 px, ícone 14 px, nunca quebra nem cede espaço. */
+const BADGE = "h-6 w-fit shrink-0 items-center gap-1 rounded-sm text-caption font-semibold whitespace-nowrap";
+
 export const COLLABORATOR_GRID = "lg:grid lg:grid-cols-[40px_minmax(0,1fr)_minmax(0,13rem)_minmax(0,9rem)_20px] lg:items-center";
 
 /**
@@ -34,6 +37,23 @@ export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorR
   // Feature 011 (FR-009): dias com pendência nos últimos 30 dias (sem dado antigo → 0)
   const hasPendingDays = item.pendingDays > 0;
   const pendingDays = t("equipes:row.pendingDays", { count: item.pendingDays });
+  // < 1024 só um selo de pendência: dias (já incluem os aguardando aprovação) ou, sem dias, marcações
+  const mobilePending = hasPendingDays
+    ? {
+        icon: CalendarClock,
+        tone: "bg-danger-soft text-danger",
+        text: t("equipes:row.pendingDaysShort", { count: item.pendingDays }),
+      }
+    : item.pendingPunches > 0
+      ? {
+          icon: Hourglass,
+          tone: "bg-warning-soft text-warning",
+          text: t("equipes:row.awaitingShort", {
+            count: item.pendingPunches,
+            value: item.pendingPunches > 99 ? "99+" : String(item.pendingPunches),
+          }),
+        }
+      : null;
 
   const label = [
     item.name,
@@ -77,20 +97,33 @@ export const CollaboratorRow = ({ item, href, isSelf, className }: CollaboratorR
             {showPunches && ` · ${punches}`}
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-1.5 lg:contents">
-          <span className="lg:flex">
-            <DaySituationBadge situation={item.daySituation} />
+        {/* < 1024: uma linha só, no máximo 2 selos curtos (§12.5 "nunca quebra"); ≥ 1024: colunas da grade */}
+        <span
+          data-testid="collaborator-badges"
+          className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden lg:contents"
+        >
+          <span className="flex min-w-0">
+            <DaySituationBadge situation={item.daySituation} compact />
           </span>
-          <span className="flex flex-wrap items-center gap-1.5 lg:flex-col lg:items-start lg:gap-1">
+          <span className="flex shrink-0 flex-nowrap items-center gap-1 lg:flex-col lg:items-start">
+            {mobilePending && (
+              <span
+                data-testid="collaborator-pending-short"
+                className={cn(BADGE, "inline-flex px-1.5 lg:hidden", mobilePending.tone)}
+              >
+                <mobilePending.icon className="size-3.5 shrink-0" strokeWidth={2.25} />
+                {mobilePending.text}
+              </span>
+            )}
             {item.pendingPunches > 0 && (
-              <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-warning-soft px-2 text-caption font-semibold whitespace-nowrap text-warning">
-                <Hourglass className="size-3.5" strokeWidth={2.25} />
+              <span className={cn(BADGE, "hidden px-2 lg:inline-flex", "bg-warning-soft text-warning")}>
+                <Hourglass className="size-3.5 shrink-0" strokeWidth={2.25} />
                 {pending}
               </span>
             )}
             {hasPendingDays && (
-              <span className="inline-flex h-6 w-fit items-center gap-1 rounded-sm bg-danger-soft px-2 text-caption font-semibold whitespace-nowrap text-danger">
-                <CalendarClock className="size-3.5" strokeWidth={2.25} />
+              <span className={cn(BADGE, "hidden px-2 lg:inline-flex", "bg-danger-soft text-danger")}>
+                <CalendarClock className="size-3.5 shrink-0" strokeWidth={2.25} />
                 {pendingDays}
               </span>
             )}

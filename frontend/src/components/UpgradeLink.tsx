@@ -18,6 +18,8 @@ export interface UpgradeLinkProps {
   align?: "start" | "end";
   className?: string;
   id?: string;
+  /** Clique no link (ex.: marcar como visto o toast que o contém — §13.3.1); continua navegando */
+  onClick?: () => void;
 }
 
 /**
@@ -25,7 +27,14 @@ export interface UpgradeLinkProps {
  * link "Fazer upgrade" para `/company/plan` (sempre `<a>`, nunca `button`); os demais, o texto
  * "Fale com o responsável…" (não é link).
  */
-export const UpgradeLink = ({ canManage, variant = "inline", align = "start", className, id }: UpgradeLinkProps) => {
+export const UpgradeLink = ({
+  canManage,
+  variant = "inline",
+  align = "start",
+  className,
+  id,
+  onClick,
+}: UpgradeLinkProps) => {
   const { t } = useTranslation();
 
   if (!canManage) {
@@ -44,6 +53,7 @@ export const UpgradeLink = ({ canManage, variant = "inline", align = "start", cl
       <Link
         id={id}
         to={PLAN_ROUTE}
+        onClick={onClick}
         className={buttonClasses({ className: cn("w-full lg:w-auto lg:self-start", className) })}
       >
         <CircleArrowUp aria-hidden="true" className="size-5" />
@@ -56,6 +66,7 @@ export const UpgradeLink = ({ canManage, variant = "inline", align = "start", cl
     <Link
       id={id}
       to={PLAN_ROUTE}
+      onClick={onClick}
       className={cn(
         "inline-flex min-h-touch items-center gap-1.5 self-start rounded-sm text-body-sm font-[650] text-primary underline underline-offset-2 active:bg-primary-soft",
         align === "end" && "lg:self-end",

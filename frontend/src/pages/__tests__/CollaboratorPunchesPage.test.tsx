@@ -1,7 +1,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement, ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import CollaboratorPunchesPage from "../CollaboratorPunchesPage";
 import { AppShell } from "../../components/AppShell";
+import { FooterToaster } from "../../components/Toaster";
+import { DESKTOP_QUERY } from "../../hooks/useMediaQuery";
+import { setMatchMedia } from "../../test/matchMedia";
 import { QUERY, QUERY_VALUES, ROUTE_PATTERNS, paths } from "../../routes/paths";
 import { errorResponse, jsonResponse, mockFetch } from "../../test/fetchMock";
 import type { MockRoute, RecordedRequest } from "../../test/fetchMock";
@@ -93,7 +98,19 @@ interface SetupOptions {
   daysFor?: (filter: string, request: RecordedRequest) => DayRecord[];
   /** Renderiza dentro da casca (navegação) */
   shell?: boolean;
+  /** Monta o Toaster do rodapé (celular) e um conteúdo extra antes da tela */
+  footer?: boolean;
+  before?: ReactNode;
+  /** Rotas de destino (ex.: a página de justificativa) */
+  extraRoutes?: Array<{ path: string; element: ReactElement }>;
 }
+
+/** Destino de navegação: mostra a origem recebida em `state.from`. */
+const StateProbe = () => {
+  const { state } = useLocation();
+  const from = typeof state === "object" && state !== null && "from" in state ? String(state.from) : "";
+  return <span data-testid="state-from">{from}</span>;
+};
 
 const setup = async ({
   access = MANAGER,
@@ -103,6 +120,9 @@ const setup = async ({
   routes = [],
   daysFor = (filter) => (filter === "manual" ? [] : [dayWith(pendingExit())]),
   shell = false,
+  footer = false,
+  before = null,
+  extraRoutes,
 }: SetupOptions = {}) => {
   seedSession();
   const myAccess = myAccessInfo(access);
@@ -131,10 +151,16 @@ const setup = async ({
     <AppShell>
       <CollaboratorPunchesPage />
     </AppShell>
+  ) : footer ? (
+    <>
+      <FooterToaster />
+      {before}
+      <CollaboratorPunchesPage />
+    </>
   ) : (
     <CollaboratorPunchesPage />
   );
-  const view = await renderRouteReady(page, { path: ROUTE, initialEntry });
+  const view = await renderRouteReady(page, { path: ROUTE, initialEntry, extraRoutes });
   await screen.findByRole("heading", { level: 1, name: new RegExp(`^${member.name}`) });
   return { api, view, user: userEvent.setup() };
 };
@@ -250,6 +276,21 @@ describe("CollaboratorPunchesPage", () => {
     );
   });
 
+  it("dia sem pendência com até 4 horários: fichas estáticas numa linha (components.md §3.3a), sem violações", async () => {
+    const exit = punch({ punchId: 901, memberId: 21, periodName: "Saída", localTime: "18:02", workDate: YESTERDAY });
+    const { view, user } = await setup({ daysFor: (filter) => (filter === "manual" ? [] : [dayWith(exit)]) });
+
+    const day = await screen.findByRole("article", { name: formatYmdShort(YESTERDAY) });
+    const header = within(day).queryByRole("button", { expanded: false });
+    if (header) await user.click(header);
+    const list = within(day).getByRole("list", { name: "Marcações do dia" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(list).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(list).getByText("Saída, previsto 18:00, marcado às 18:02")).toHaveClass("sr-only");
+    expect(await axeInAct(view.container)).toHaveNoViolations();
+  });
+
   it("409 ao aprovar: avisa que já foi decidida e recarrega a lista", async () => {
     const { api, user } = await setup({
       routes: [
@@ -299,22 +340,127 @@ describe("CollaboratorPunchesPage", () => {
     expect(screen.queryByRole("button", { name: /^Aprovar/ })).not.toBeInTheDocument();
   });
 
-  it("colaborador que hoje não registra ponto: aviso no topo com a data e o cargo", async () => {
-    await setup({
-      member: bia({
+  describe("não registra ponto: toast no rodapé (components.md §13.3.2)", () => {
+    const HINT_KEY = `pontua:hint:memberNoPunch:3:21:${YESTERDAY}`;
+    const TITLE = /^Bia não registra ponto desde \d{2}\/\d{2}\/\d{4}$/;
+    const DESCRIPTION = "Cargo Diretoria. As marcações de antes disso continuam abaixo.";
+
+    // O sonner chama `setPointerCapture` no pointerdown do toast; o jsdom não implementa
+    const hadPointerCapture = "setPointerCapture" in Element.prototype;
+    beforeEach(() => {
+      if (!hadPointerCapture) {
+        Object.defineProperty(Element.prototype, "setPointerCapture", { configurable: true, writable: true, value: () => undefined });
+      }
+    });
+    afterEach(() => {
+      if (!hadPointerCapture) Reflect.deleteProperty(Element.prototype, "setPointerCapture");
+    });
+
+    const exemptBia = () =>
+      bia({
         position: { positionId: 9, name: "Diretoria" },
         positionHistory: [
           { positionId: 4, name: "Atendente", effectiveFrom: "2026-11-03" },
           { positionId: 9, name: "Diretoria", effectiveFrom: YESTERDAY },
         ],
         currentSchedule: { scheduleId: 5, mode: "weekly", effectiveFrom: "2026-01-01", recordsPunches: false, weeklyMinutes: 0, days: [] },
-      }),
-      collaborators: [collaborator({ recordsPunches: false, daySituation: "noPunch", pendingPunches: 0 })],
+      });
+    const exemptStatus = collaborator({ recordsPunches: false, daySituation: "noPunch", pendingPunches: 0 });
+
+    const setupNoPunch = (options: SetupOptions = {}) =>
+      setup({ member: exemptBia(), collaborators: [exemptStatus], footer: true, ...options });
+
+    const footerRegion = () => screen.getByRole("region", { name: /^Avisos/ });
+    const findToast = async (title: RegExp = TITLE) =>
+      (await screen.findByText(title)).closest("[data-sonner-toast]") as HTMLElement;
+    const root = () => screen.getByRole("heading", { level: 1, name: "Bia Souza" }).closest(".pb-24");
+
+    it("celular: toast exempt no Toaster do rodapé com a data e o cargo, sem o aviso no topo, sem violações", async () => {
+      const { view } = await setupNoPunch();
+
+      const item = await findToast();
+      expect(footerRegion()).toContainElement(item);
+      expect(item).toHaveClass("pt-toast-exempt");
+      expect(item).not.toHaveAttribute("data-type", "info");
+      expect(within(item).getByText(DESCRIPTION)).toBeInTheDocument();
+      expect(within(item).getByRole("button", { name: "Fechar aviso" })).toBeInTheDocument();
+      expect(item.querySelector("[data-button]")).toBeNull();
+      expect(screen.queryByRole("note")).not.toBeInTheDocument();
+      // O selo do cabeçalho continua
+      expect(screen.getAllByText("Não registra ponto").length).toBeGreaterThan(0);
+      // Folga no fim da página para a lista não ficar atrás do toast
+      expect(root()).not.toBeNull();
+      expect(sessionStorage.getItem(HINT_KEY)).toBeNull();
+      expect(await axeInAct(view.container)).toHaveNoViolations();
     });
 
-    const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent(/Bia não registra ponto desde \d{2}\/\d{2}\/\d{4} \(cargo Diretoria\)/);
-    expect(screen.getAllByText("Não registra ponto").length).toBeGreaterThan(0);
+    it("desktop: toast no Toaster global, não no do rodapé", async () => {
+      setMatchMedia((query) => query === DESKTOP_QUERY);
+      await setupNoPunch();
+
+      const item = await findToast();
+      expect(screen.getByRole("region", { name: /^Notificações/ })).toContainElement(item);
+      expect(footerRegion()).not.toContainElement(item);
+    });
+
+    it("fechar no X grava a marca da sessão e o toast some", async () => {
+      const { user } = await setupNoPunch();
+
+      const item = await findToast();
+      await user.click(within(item).getByRole("button", { name: "Fechar aviso" }));
+
+      await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+      expect(sessionStorage.getItem(HINT_KEY)).toBe("1");
+      expect(root()).toBeNull();
+    });
+
+    it("não volta quando já foi fechado na sessão para o colaborador e a data", async () => {
+      sessionStorage.setItem(HINT_KEY, "1");
+      await setupNoPunch();
+
+      expect(await screen.findByRole("button", { name: /^Aprovar Saída/ })).toBeInTheDocument();
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+      expect(root()).toBeNull();
+    });
+
+    it("trocar de colaborador na mesma rota dispensa e reemite (sem gravar a marca)", async () => {
+      const caio = memberInfo({
+        memberId: 22,
+        userId: 41,
+        name: "Caio Lima",
+        email: "caio@ex.com",
+        isOwner: false,
+        teams: [{ teamId: 3, name: "Loja Centro" }],
+        position: { positionId: 9, name: "Diretoria" },
+        positionHistory: [],
+        scheduleHistory: [],
+        currentSchedule: { scheduleId: 5, mode: "weekly", effectiveFrom: "2026-01-01", recordsPunches: false, weeklyMinutes: 0, days: [] },
+      });
+      const { user } = await setupNoPunch({
+        collaborators: [exemptStatus, collaborator({ ...exemptStatus, memberId: 22, name: "Caio Lima" })],
+        before: <Link to={paths.collaboratorPunches(3, 22)}>Abrir Caio</Link>,
+        routes: [
+          { method: "GET", url: "/api/companies/3/members/22", response: jsonResponse(caio) },
+          { method: "GET", url: "/api/companies/3/members/22/punches", response: jsonResponse([]) },
+          { method: "GET", url: "/api/companies/3/members/22/summary", response: jsonResponse(hoursSummary()) },
+        ],
+      });
+
+      await findToast();
+      await user.click(screen.getByRole("link", { name: "Abrir Caio" }));
+
+      const item = await findToast(/^Caio não registra ponto desde 01\/01\/2026$/);
+      expect(footerRegion()).toContainElement(item);
+      await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+      expect(sessionStorage.getItem(HINT_KEY)).toBeNull();
+    });
+
+    it("quem registra ponto não vê o toast", async () => {
+      await setup({ footer: true });
+
+      expect(await screen.findByRole("button", { name: /^Aprovar Saída/ })).toBeInTheDocument();
+      expect(screen.queryByText(/não registra ponto/)).not.toBeInTheDocument();
+    });
   });
 
   it.each([
@@ -369,70 +515,24 @@ describe("CollaboratorPunchesPage — justificativa (feature 012)", () => {
   const missingDay = (justification: DayJustification | null = null): DayRecord =>
     dayRecord({ date: YESTERDAY, issue: justification?.status === "approved" ? null : "missing", justification });
 
-  it("gerente justifica direto um dia sem marcação: modal 'direct', POST do membro, toast e recarga", async () => {
-    let justified = false;
-    const created = dayJustification({
-      memberId: 21,
-      type: "dayOff",
-      status: "approved",
-      createdBy: { memberId: 30, name: "Carlos Mendes" },
-    });
-    const { api, view, user } = await setup({
-      daysFor: () => [missingDay(justified ? created : null)],
-      routes: [
-        {
-          method: "POST",
-          url: "/api/companies/3/members/21/justifications",
-          response: () => {
-            justified = true;
-            return jsonResponse(created, { status: 201 });
-          },
-        },
-      ],
+  it("'Justificar' navega para a página própria levando a origem com os filtros em state.from (§23.2)", async () => {
+    const origin = paths.collaboratorPunches(3, 21, { [QUERY.filter]: "issues" });
+    const { view, user } = await setup({
+      initialEntry: origin,
+      daysFor: () => [missingDay()],
+      extraRoutes: [{ path: ROUTE_PATTERNS.collaboratorJustifyDay, element: <StateProbe /> }],
     });
 
     const justify = await screen.findByRole("button", { name: /^Justificar o dia/ });
     expect(justify).toBeEnabled();
     expect(await axeInAct(view.container)).toHaveNoViolations();
-    const requestsBefore = punchRequests(api).length;
 
     await user.click(justify);
-    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
-    expect(within(dialog).getByText("Bia Souza")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: /Dispensa/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Justificar dia" }));
 
-    expect(await screen.findByText("Dia justificado")).toBeInTheDocument();
-    expect(api.requestsTo("/api/companies/3/members/21/justifications", "POST")[0]?.body).toEqual({
-      date: YESTERDAY,
-      type: "dayOff",
-      note: null,
-    });
-    await waitFor(() => expect(punchRequests(api).length).toBeGreaterThan(requestsBefore));
-    expect(await screen.findAllByText("Aprovada")).not.toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /^Justificar o dia/ })).not.toBeInTheDocument();
-  });
-
-  it("409 ao justificar: fecha, avisa e recarrega", async () => {
-    const { api, user } = await setup({
-      daysFor: () => [missingDay()],
-      routes: [
-        {
-          method: "POST",
-          url: "/api/companies/3/members/21/justifications",
-          response: errorResponse(409, "Já existe justificativa para o dia."),
-        },
-      ],
-    });
-    await user.click(await screen.findByRole("button", { name: /^Justificar o dia/ }));
-    const dialog = await screen.findByRole("dialog", { name: /^Justificar / });
-    const requestsBefore = punchRequests(api).length;
-    await user.click(within(dialog).getByRole("radio", { name: /Feriado/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Justificar dia" }));
-
-    expect(await screen.findByText("Este dia já tem uma justificativa")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Justificar / })).not.toBeInTheDocument());
-    await waitFor(() => expect(punchRequests(api).length).toBeGreaterThan(requestsBefore));
+    await waitFor(() => expect(location()).toBe(paths.collaboratorJustifyDay(3, 21, YESTERDAY)));
+    expect(screen.getByTestId("state-from")).toHaveTextContent(origin);
+    // Sem modal: o formulário é uma rota
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("remover justificativa aprovada pede confirmação e chama DELETE", async () => {
