@@ -127,25 +127,41 @@ export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
         ];
 
   return (
-    <div className={cn("flex min-h-control items-center gap-2", className)}>
-      <Button
-        variant="icon"
-        aria-label={t("comum:period.previous")}
-        onClick={filter.previousMonth}
-        icon={<ChevronLeft aria-hidden="true" className="size-6" />}
-      />
-      <p aria-live="polite" className="min-w-0 flex-1 text-center text-title-sm text-text tabular">
-        {filter.label}
-      </p>
-      <Button
-        variant="icon"
-        aria-label={t("comum:period.next")}
-        onClick={filter.nextMonth}
-        disabled={!filter.canGoNext}
-        icon={<ChevronRight aria-hidden="true" className="size-6" />}
-      />
+    // Quebra de linha: o grupo "‹ rótulo ›" tem base mínima para o intervalo caber; sem
+    // espaço, a pílula/"Avançado" desce para a linha de baixo (bug do celular de 360 px).
+    <div
+      data-testid="period-filter"
+      className={cn("flex min-h-control flex-wrap items-center gap-2", className)}
+    >
+      <div
+        className={cn(
+          "flex min-h-control min-w-0 flex-1 items-center gap-2",
+          filter.isRange ? "basis-[17rem]" : "basis-[12rem]",
+        )}
+      >
+        <Button
+          variant="icon"
+          aria-label={t("comum:period.previous")}
+          onClick={filter.previousMonth}
+          icon={<ChevronLeft aria-hidden="true" className="size-6" />}
+        />
+        {/* `wrap-normal` anula o `overflow-wrap: anywhere` global: só quebra nos espaços */}
+        <p
+          aria-live="polite"
+          className="min-w-0 flex-1 text-center text-title-sm text-balance wrap-normal text-text tabular"
+        >
+          {filter.label}
+        </p>
+        <Button
+          variant="icon"
+          aria-label={t("comum:period.next")}
+          onClick={filter.nextMonth}
+          disabled={!filter.canGoNext}
+          icon={<ChevronRight aria-hidden="true" className="size-6" />}
+        />
+      </div>
       {filter.isRange ? (
-        <span className="flex items-center gap-2 rounded-control bg-primary-soft text-primary">
+        <span className="mx-auto flex flex-none items-center gap-2 rounded-control bg-primary-soft text-primary">
           <button
             type="button"
             onClick={openModal}
@@ -167,7 +183,7 @@ export const PeriodFilter = ({ filter, className }: PeriodFilterProps) => {
           variant="tertiary"
           onClick={openModal}
           icon={<SlidersHorizontal aria-hidden="true" className="size-5" />}
-          className="min-w-touch px-2"
+          className="mx-auto min-w-touch flex-none px-2"
         >
           <span className="sr-only min-[400px]:not-sr-only">{t("comum:period.advanced")}</span>
         </Button>
