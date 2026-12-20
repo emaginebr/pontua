@@ -143,6 +143,12 @@ describe("paths (contracts/ui-routes.md §1)", () => {
       invitations: paths.invitations(),
       invitationNew: paths.invitationNew(),
       settings: paths.settings(),
+      holidays: paths.holidays(2027),
+      holidayNew: paths.holidayNew({ year: 2027, regionId: 2 }),
+      holidayEdit: paths.holidayEdit(9),
+      regions: paths.regions(),
+      regionNew: paths.regionNew({ returnTo: QUERY_VALUES.returnHoliday }),
+      regionEdit: paths.regionEdit(1),
     };
     for (const key of Object.keys(ROUTE_PATTERNS) as Array<keyof typeof ROUTE_PATTERNS>) {
       expect(typeof (paths as Record<string, unknown>)[key]).toBe("function");
@@ -152,6 +158,19 @@ describe("paths (contracts/ui-routes.md §1)", () => {
     // `/app/:tab?` também casa com a tela inicial sem aba
     expect(matchPath(ROUTE_PATTERNS.app, paths.app())?.params.tab).toBeUndefined();
     expect(matchPath(ROUTE_PATTERNS.app, paths.appTeams())?.params.tab).toBe(APP_TAB_TEAMS);
+  });
+
+  it("feriados e regiões (014): ano só quando informado; pré-preenchimento e volta", () => {
+    expect(paths.holidays()).toBe("/company/holidays");
+    expect(paths.holidays(2027)).toBe("/company/holidays?year=2027");
+    expect(paths.holidayNew({ year: 2026, date: "2026-03-19", teamId: 4 })).toBe(
+      "/company/holidays/new?year=2026&date=2026-03-19&teamId=4",
+    );
+    expect(paths.holidayEdit(9)).toBe("/company/holidays/9/edit");
+    expect(paths.holidayEdit(9, 2027)).toBe("/company/holidays/9/edit?year=2027");
+    expect(paths.regionNew()).toBe("/company/regions/new");
+    expect(paths.regionNew({ returnTo: QUERY_VALUES.returnHoliday })).toBe("/company/regions/new?returnTo=holiday");
+    expect(paths.regionEdit(3)).toBe("/company/regions/3/edit");
   });
 
   it("isPathUnder confere o prefixo por segmento", () => {

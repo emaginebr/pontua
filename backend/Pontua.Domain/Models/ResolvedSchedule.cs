@@ -27,13 +27,38 @@ public sealed class ResolvedSchedule
     public bool RecordsPunches { get; init; } = true;
     public bool IsWorkDay { get; init; }
 
-    /// <summary>Carga diária prevista; 0 em dia não útil.</summary>
+    /// <summary>
+    /// Carga diária prevista; 0 em dia não útil pela jornada. Em feriado (<see cref="Holiday"/>) é preservada: é a
+    /// carga que o dia teria, abonada no saldo semanal (014, R-02).
+    /// </summary>
     public int DailyMinutes { get; init; }
 
     public int WeeklyMinutes { get; init; }
 
     /// <summary>Períodos do dia, ordenados por sequência; vazio em dia não útil.</summary>
     public IReadOnlyList<ResolvedPeriod> Periods { get; init; } = Array.Empty<ResolvedPeriod>();
+
+    /// <summary>
+    /// Feriado que vale para o membro no dia (014, R-01) ou nulo. Com feriado o dia não é útil
+    /// (<see cref="IsWorkDay"/> = <c>false</c>, sem períodos) e <see cref="DailyMinutes"/> mantém a carga da jornada.
+    /// </summary>
+    public HolidayRef? Holiday { get; init; }
+
+    /// <summary>Cópia com o feriado aplicado: dia não útil, sem períodos, mesma carga diária.</summary>
+    public ResolvedSchedule WithHoliday(HolidayRef holiday) => new()
+    {
+        Date = Date,
+        ScheduleId = ScheduleId,
+        PositionId = PositionId,
+        IsMemberSchedule = IsMemberSchedule,
+        Mode = Mode,
+        RecordsPunches = RecordsPunches,
+        IsWorkDay = false,
+        DailyMinutes = DailyMinutes,
+        WeeklyMinutes = WeeklyMinutes,
+        Periods = Array.Empty<ResolvedPeriod>(),
+        Holiday = holiday
+    };
 }
 
 public sealed record ResolvedPeriod(int Sequence, string Name, TimeOnly? ExpectedTime);

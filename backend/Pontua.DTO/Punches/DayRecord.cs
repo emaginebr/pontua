@@ -51,6 +51,13 @@ public class DayRecord
     /// </summary>
     [JsonPropertyName("justification")]
     public Pontua.DTO.Justifications.DayJustificationInfo? Justification { get; set; }
+
+    /// <summary>
+    /// Feriado que vale para o membro no dia (014) ou <c>null</c>. Com feriado o dia não é útil
+    /// (<c>isWorkDay=false</c>, <c>expectedMinutes=0</c>) e não tem pendência, salvo marcação aguardando aprovação.
+    /// </summary>
+    [JsonPropertyName("holiday")]
+    public Pontua.DTO.Holidays.DayHolidayInfo? Holiday { get; set; }
 }
 
 /// <summary>Período previsto do dia com a marcação efetiva associada (nula se ainda não marcado).</summary>

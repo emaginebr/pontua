@@ -78,6 +78,12 @@ internal sealed class TeamStore
             .ReturnsAsync((long teamId) => ActiveManagers.Where(l => l.TeamId == teamId).ToList());
         Mock.Setup(r => r.ListCollaboratorLinksOfMembersAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync((IEnumerable<long> ids) => ActiveCollaborators.Where(l => ids.Contains(l.MemberId)).ToList());
+        Mock.Setup(r => r.ListCollaboratorHistoryOfMembersAsync(It.IsAny<IEnumerable<long>>(), It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+            .ReturnsAsync((IEnumerable<long> ids, DateTime fromUtc, DateTime toUtc) => Collaborators
+                .Where(l => ids.Contains(l.MemberId) && Team(l.TeamId) is { IsDeleted: false }
+                    && l.AddedAt < toUtc && (l.RemovedAt == null || l.RemovedAt >= fromUtc))
+                .Select(l => { l.Team = Team(l.TeamId); return l; })
+                .ToList());
         Mock.Setup(r => r.ListManagerLinksOfMembersAsync(It.IsAny<IEnumerable<long>>()))
             .ReturnsAsync((IEnumerable<long> ids) => ActiveManagers.Where(l => ids.Contains(l.MemberId)).ToList());
         Mock.Setup(r => r.ListUnassignedActiveMembersAsync(It.IsAny<long>()))

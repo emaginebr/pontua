@@ -400,7 +400,9 @@ public class MemberService : IMemberService
         MemberTeams teams,
         DateOnly today)
     {
-        var resolved = _scheduleResolver.Resolve(member.MemberId, today, versions.MemberPositions, versions.Schedules);
+        // Só a jornada vigente (id e se é própria) é exibida: o feriado (014) não muda a jornada, só o dia — as
+        // versões daqui não carregam calendário (sem consulta extra) e o resolver devolve a mesma jornada.
+        var resolved = _scheduleResolver.Resolve(member.MemberId, today, versions.MemberPositions, versions.Schedules, versions.Holidays);
         var schedule = resolved == null ? null : versions.Schedules.FirstOrDefault(s => s.ScheduleId == resolved.ScheduleId);
         var position = currentPositions.GetValueOrDefault(member.MemberId);
 

@@ -151,7 +151,8 @@ public class ApprovalServiceTests
             _clock.Object,
             new ReviewInsertInfoValidator(),
             NullLogger<ApprovalService>.Instance,
-            _justifications);
+            _justifications,
+            NoHolidays.Loader);
     }
 
     private void AddMember(long memberId, long userId, string name, long positionId, Dictionary<long, Position> positions)

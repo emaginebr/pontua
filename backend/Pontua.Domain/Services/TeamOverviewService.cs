@@ -27,6 +27,8 @@ public class TeamOverviewService : ITeamOverviewService
     private readonly ICompanyClock _companyClock;
     private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
+    private readonly IHolidayCalendarLoader _holidayLoader;
+
     public TeamOverviewService(
         ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
         IMemberRepository<Member, MemberPosition> memberRepository,
@@ -36,8 +38,10 @@ public class TeamOverviewService : ITeamOverviewService
         ICompanyAccessPolicy accessPolicy,
         IScheduleResolver scheduleResolver,
         ICompanyClock companyClock,
-        IDayJustificationRepository<DayJustification> justificationRepository)
+        IDayJustificationRepository<DayJustification> justificationRepository,
+        IHolidayCalendarLoader holidayLoader)
     {
+        _holidayLoader = holidayLoader;
         _teamRepository = teamRepository;
         _memberRepository = memberRepository;
         _scheduleRepository = scheduleRepository;
@@ -139,7 +143,8 @@ public class TeamOverviewService : ITeamOverviewService
     /// não é dia útil; <c>missing</c> se dia útil sem marcações efetivas; <c>complete</c> se todos os períodos
     /// previstos do dia estão cobertos por marcações efetivas (válidas, aprovadas ou pendentes); senão
     /// <c>working</c>. Diferente de <see cref="DayEvaluation.Incomplete"/> (só válidas e aprovadas), as pendentes
-    /// contam aqui. Dia útil sem marcações mas com justificativa aprovada (012) é <c>dayOff</c>.
+    /// contam aqui. Dia útil sem marcações mas com justificativa aprovada (012) é <c>dayOff</c>; feriado (014) não é
+    /// dia útil, logo <c>dayOff</c>.
     /// </summary>
     public static string SituationOf(DayEvaluation day)
     {
@@ -217,8 +222,11 @@ public class TeamOverviewService : ITeamOverviewService
 
         var window = DayIssueClassifier.Window(today);
         var start = withPendingDays ? window.Start : today;
-        var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, ids);
-        var schedules = _scheduleResolver.ResolveRange(ids, start, today, versions.MemberPositions, versions.Schedules);
+        // Feriados (014) no mesmo lote: feriado é dia não útil → dayOff hoje e sem pendência na janela.
+        var versions = await ScheduleVersions.LoadAsync(
+            _memberRepository, _scheduleRepository, ids, HolidayWindow.For(_holidayLoader, company, start, today));
+        var schedules = _scheduleResolver.ResolveRange(
+            ids, start, today, versions.MemberPositions, versions.Schedules, versions.Holidays);
         var punches = (await _punchRepository.ListByCompanyAsync(companyId, start, today, ids))
             .GroupBy(p => (p.MemberId, p.WorkDate))
             .ToDictionary(g => g.Key, g => g.ToList());

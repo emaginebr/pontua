@@ -101,6 +101,7 @@
     }
   },
   "equipes": {
+    "updated": "Equipe atualizada",
     "picker": {
       "includeTitle": "Incluir colaboradores",
       "managerTitle": "Designar gerente",
@@ -136,6 +137,19 @@
       "renameDescription": "O novo nome aparece para todos os colaboradores e gerentes.",
       "name": "Nome da equipe",
       "save": "Salvar nome",
+      "editTitle": "Editar equipe",
+      "editDescription": "O nome aparece para os colaboradores e gerentes. A região define os feriados regionais da equipe.",
+      "region": "Região",
+      "regionOptional": "(opcional)",
+      "noRegion": "Sem região",
+      "regionsLoading": "Carregando regiões…",
+      "regionHelp": "Os feriados desta região passam a valer para os colaboradores da equipe.",
+      "manageRegions": "Gerenciar regiões",
+      "regionsError": "Não foi possível carregar as regiões.",
+      "retry": "Tentar de novo",
+      "noRegions": "Nenhuma região cadastrada.",
+      "createRegion": "Cadastrar região",
+      "saveEdit": "Salvar",
       "errors": {
         "required": "Dê um nome à equipe.",
         "length": "O nome pode ter no máximo {{max}} caracteres.",

@@ -119,6 +119,17 @@ public class TeamRepository : ITeamRepository<Team, TeamMember, TeamManager>
             .ToListAsync();
     }
 
+    public Task<List<TeamMember>> ListCollaboratorHistoryOfMembersAsync(IEnumerable<long> memberIds, DateTime fromUtc, DateTime toUtc)
+    {
+        var ids = memberIds.Distinct().ToList();
+        return _context.TeamMembers.AsNoTracking().Include(tm => tm.Team)
+            .Where(tm => ids.Contains(tm.MemberId)
+                && tm.Team!.DeletedAt == null
+                && tm.AddedAt < toUtc
+                && (tm.RemovedAt == null || tm.RemovedAt >= fromUtc))
+            .ToListAsync();
+    }
+
     public Task<List<TeamManager>> ListManagerLinksOfMembersAsync(IEnumerable<long> memberIds)
     {
         var ids = memberIds.Distinct().ToList();

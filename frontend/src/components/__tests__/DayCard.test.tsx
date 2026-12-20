@@ -600,3 +600,60 @@ describe("DayCard — justificativa do dia (feature 012, components.md §22.3)",
     expect(screen.getByRole("button", { expanded: true })).toBeInTheDocument();
   });
 });
+
+describe("DayCard — feriado (feature 014, components.md §24.8)", () => {
+  const HOLIDAY = { name: "Dia Nacional de Zumbi e da Consciência Negra", scope: "company" as const };
+  /** Feriado como a API devolve: `isWorkDay` false, previsto 0, sem pendência. */
+  const holidayDay = (overrides: Partial<DayRecord> = {}): DayRecord =>
+    dayRecord({ isWorkDay: false, expectedMinutes: 0, periods: [], punches: [], issue: null, holiday: HOLIDAY, ...overrides });
+
+  it("feriado sem marcação não entra no agrupamento das folgas: item próprio de 1 dia", () => {
+    const days = [
+      dayRecord({ date: "2026-11-22", isWorkDay: false, expectedMinutes: 0, periods: [], punches: [] }),
+      holidayDay({ date: "2026-11-20" }),
+      dayRecord({ date: "2026-11-19", isWorkDay: false, expectedMinutes: 0, periods: [], punches: [] }),
+      dayRecord({ date: "2026-11-18", isWorkDay: false, expectedMinutes: 0, periods: [], punches: [] }),
+    ];
+    const items = groupDays(days, "2026-11-28");
+    expect(items).toEqual([
+      { kind: "off", noPunch: false, days: [days[0]] },
+      { kind: "off", noPunch: false, holiday: true, days: [days[1]] },
+      { kind: "off", noPunch: false, days: [days[2], days[3]] },
+    ]);
+  });
+
+  it("cartão do feriado sem marcação: data + 'Feriado · {nome}', sem 'Folga' nem ações, sem violações", async () => {
+    const day = holidayDay({ date: "2026-11-20" });
+    const { container } = render(<DaysOffCard days={[day]} />);
+
+    const card = screen.getByRole("article", { name: daysOffLabel([day]) });
+    expect(within(card).getByRole("heading", { level: 2 })).toHaveTextContent(daysOffLabel([day]));
+    expect(within(card).getByText(`Feriado · ${HOLIDAY.name}`)).toBeInTheDocument();
+    expect(within(card).queryByText("Folga")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("feriado com marcação: DayCard normal com a etiqueta antes das demais", async () => {
+    const worked = punch({ punchId: 801, localTime: "09:00", status: "pending", pendingReason: "manual", workDate: YESTERDAY });
+    const { container } = render(
+      <DayCard
+        day={holidayDay({ hasPending: true, punches: [worked], justification: dayJustification() })}
+        today={TODAY}
+        timeZone={TIME_ZONE}
+      />,
+    );
+
+    const card = screen.getByRole("article");
+    const header = within(card).getAllByRole("button")[0] ?? card;
+    const tags = Array.from(header.querySelectorAll("span.rounded-sm")).map((tag) => tag.textContent ?? "");
+    expect(tags[0]).toBe(`Feriado · ${HOLIDAY.name}`);
+    expect(tags.length).toBeGreaterThan(1);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("dia sem feriado não mostra a etiqueta", () => {
+    renderCard(today([5, null, null, null], [original]));
+    expect(screen.queryByText(/^Feriado ·/)).not.toBeInTheDocument();
+  });
+});

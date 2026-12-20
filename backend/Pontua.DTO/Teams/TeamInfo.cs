@@ -19,6 +19,10 @@ public class TeamInfo
     [JsonPropertyName("managers")]
     public List<TeamManagerRef> Managers { get; set; } = new();
 
+    /// <summary>Região da equipe (014) ou <c>null</c>.</summary>
+    [JsonPropertyName("region")]
+    public Pontua.DTO.Regions.RegionRef? Region { get; set; }
+
     [JsonPropertyName("createdAt")]
     public DateTime CreatedAt { get; set; }
 }

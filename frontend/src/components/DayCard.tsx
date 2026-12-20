@@ -11,6 +11,7 @@ import {
   CircleX,
   Clock,
   CloudOff,
+  Flag,
   Hourglass,
   PenLine,
   Plus,
@@ -125,6 +126,20 @@ const Tag = ({ icon, tone, children }: { icon?: ReactNode; tone: TagTone; childr
     {children}
   </span>
 );
+
+/**
+ * Etiqueta "Feriado · {nome}" (feature 014, components.md §24.8): tom `success` com `Flag`; quebra
+ * linha em nomes longos (não trunca), por isso não usa a `Tag` de altura fixa.
+ */
+export const HolidayTag = ({ name }: { name: string }) => {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex min-h-6 items-start gap-1 self-start rounded-sm bg-success-soft px-2 py-0.5 text-caption font-semibold text-success">
+      <Flag aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{t("historico:day.holiday", { name })}</span>
+    </span>
+  );
+};
 
 /** Até quantas linhas o corpo vira uma faixa de fichas (components.md §3.3a). */
 const COMPACT_MAX_ROWS = 4;
@@ -449,6 +464,7 @@ export const DayCard = ({
           </span>
           {isToday && <Tag tone="primary">{t("historico:day.today")}</Tag>}
         </span>
+        {day.holiday && <HolidayTag name={day.holiday.name} />}
         {justificationTags}
         {noPunchDay && <DaySituationBadge situation="noPunch" />}
         {missing && (
@@ -692,6 +708,18 @@ export interface DaysOffCardProps {
 export const DaysOffCard = ({ days, noPunch = false }: DaysOffCardProps) => {
   const { t } = useTranslation();
   const label = daysOffLabel(days);
+  // Feature 014 (§24.8): feriado sem marcação é sempre um item de 1 dia (`groupDays` não o agrupa)
+  const holiday = !noPunch && days.length === 1 ? (days[0]?.holiday ?? null) : null;
+  if (holiday)
+    return (
+      <article
+        aria-label={label}
+        className="flex min-h-14 flex-col justify-center gap-1 rounded-card border border-separator bg-surface px-4 py-2.5 shadow-sm"
+      >
+        <h2 className="text-body font-semibold text-muted">{label}</h2>
+        <HolidayTag name={holiday.name} />
+      </article>
+    );
   return (
     <article
       aria-label={label}

@@ -5,8 +5,10 @@ using Pontua.Domain.Interfaces;
 using Pontua.Domain.Models;
 using Pontua.Domain.Validators;
 using Pontua.DTO.Positions;
+using Pontua.DTO.Regions;
 using Pontua.DTO.Teams;
 using Pontua.Infra.Interfaces.Repository;
+using ValidationException = Pontua.Domain.Exceptions.ValidationException;
 
 namespace Pontua.Domain.Services;
 
@@ -22,6 +24,7 @@ public class TeamService : ITeamService
     public const string INACTIVE_COLLABORATOR_MESSAGE = "Não é possível incluir um membro inativo na equipe.";
     public const string INACTIVE_MANAGER_MESSAGE = "Não é possível designar um membro inativo como gerente.";
     public const string ALREADY_COLLABORATOR_MESSAGE = "O membro já é colaborador desta equipe.";
+    public const string REGION_NOT_FOUND_MESSAGE = "Região não encontrada nesta empresa.";
     public const string ALREADY_MANAGER_MESSAGE = "O membro já é gerente desta equipe.";
 
     private readonly ITeamRepository<Team, TeamMember, TeamManager> _teamRepository;
@@ -40,6 +43,8 @@ public class TeamService : ITeamService
     private readonly IValidator<TeamManagerAddInfo> _managerValidator;
     private readonly ILogger<TeamService> _logger;
 
+    private readonly IRegionRepository<Region> _regionRepository;
+
     public TeamService(
         ITeamRepository<Team, TeamMember, TeamManager> teamRepository,
         IMemberRepository<Member, MemberPosition> memberRepository,
@@ -55,8 +60,10 @@ public class TeamService : ITeamService
         IValidator<TeamUpdateInfo> updateValidator,
         IValidator<TeamMembersAddInfo> membersValidator,
         IValidator<TeamManagerAddInfo> managerValidator,
-        ILogger<TeamService> logger)
+        ILogger<TeamService> logger,
+        IRegionRepository<Region> regionRepository)
     {
+        _regionRepository = regionRepository;
         _teamRepository = teamRepository;
         _memberRepository = memberRepository;
         _invitationRepository = invitationRepository;
@@ -182,7 +189,14 @@ public class TeamService : ITeamService
         if (await _teamRepository.ExistsNameAsync(companyId, name, team.TeamId))
             throw new ConflictException(DUPLICATE_NAME_MESSAGE);
 
+        // Região (014): opcional; ausente = não muda; null = tira; id de outra empresa = 400.
+        if (info.HasRegionId && info.RegionId != null
+            && await _regionRepository.GetByIdAsync(companyId, info.RegionId.Value) == null)
+            throw new ValidationException("regionId", REGION_NOT_FOUND_MESSAGE);
+
         team.Name = name;
+        if (info.HasRegionId)
+            team.RegionId = info.RegionId;
         team.UpdatedAt = _clock.UtcNow;
         try
         {
@@ -330,6 +344,16 @@ public class TeamService : ITeamService
 
     // ---------- Auxiliares ----------
 
+    /// <summary>Regiões das equipes (014) em uma consulta; nenhuma consulta se nenhuma equipe tiver região.</summary>
+    private async Task<Dictionary<long, RegionRef>> RegionRefsAsync(IEnumerable<Team> teams)
+    {
+        var ids = teams.Where(t => t.RegionId != null).Select(t => t.RegionId!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<long, RegionRef>();
+        return (await _regionRepository.ListByIdsAsync(ids))
+            .ToDictionary(r => r.RegionId, r => new RegionRef { RegionId = r.RegionId, Name = r.Name });
+    }
+
     private async Task<List<TeamInfo>> ToInfosAsync(long companyId, List<Team> teams)
     {
         if (teams.Count == 0)
@@ -343,6 +367,7 @@ public class TeamService : ITeamService
             .GroupBy(l => l.TeamId)
             .ToDictionary(g => g.Key, g => g.Select(l => l.MemberId).Distinct().ToList());
         var names = await MemberNamesAsync(companyId);
+        var regions = await RegionRefsAsync(teams);
 
         return teams
             .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -353,6 +378,7 @@ public class TeamService : ITeamService
                 Name = t.Name,
                 Collaborators = collaborators.GetValueOrDefault(t.TeamId),
                 Managers = ManagerRefs(managers.GetValueOrDefault(t.TeamId), names),
+                Region = t.RegionId == null ? null : regions.GetValueOrDefault(t.RegionId.Value),
                 CreatedAt = t.CreatedAt
             })
             .ToList();
@@ -385,10 +411,13 @@ public class TeamService : ITeamService
 
         string NameOf(long memberId) => members.GetValueOrDefault(memberId)?.User?.Name ?? string.Empty;
 
+        var regions = await RegionRefsAsync(new[] { team });
+
         return new TeamDetail
         {
             TeamId = team.TeamId,
             Name = team.Name,
+            Region = team.RegionId == null ? null : regions.GetValueOrDefault(team.RegionId.Value),
             Managers = managers
                 .Select(l => new TeamManagerInfo
                 {

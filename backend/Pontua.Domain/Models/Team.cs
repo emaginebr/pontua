@@ -14,6 +14,9 @@ public class Team
     public DateTime? DeletedAt { get; set; }
     public long? DeletedByUserId { get; set; }
 
+    /// <summary>Região da equipe (014), usada pelos feriados regionais; nula = sem região.</summary>
+    public long? RegionId { get; set; }
+
     public bool IsDeleted => DeletedAt != null;
 
     /// <summary>Exclusão lógica (irreversível). Idempotente.</summary>

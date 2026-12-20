@@ -234,7 +234,11 @@ export const TeamProvider = ({ children }: { children: ReactNode }) => {
         setError(null);
         const team = await teamService.rename(requireCompany(), teamId, data);
         setTeams((previous) => previous.map((item) => (item.teamId === teamId ? team : item)).sort(byName));
-        setSelected((previous) => (previous?.teamId === teamId ? { ...previous, name: team.name } : previous));
+        setSelected((previous) =>
+          previous?.teamId === teamId
+            ? { ...previous, name: team.name, region: team.region !== undefined ? team.region : previous.region }
+            : previous,
+        );
         return team;
       } catch (err) {
         return handleError(err);

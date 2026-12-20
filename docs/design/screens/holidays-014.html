@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feriados e regiões (feature 014) · Mockups Pontua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* ---- Só deste mockup (feature 014). Nenhum token novo: tudo vem de tokens.css (components.md §24.0) ---- */
+  .hwrap { max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
+  /* YearStepper — §24.2 (mesma barra do PeriodFilter §4.1, sem filtro avançado) */
+  .ystep { display: flex; align-items: center; gap: 4px; min-height: 48px; background: var(--pt-surface); border: 1px solid var(--pt-separator); border-radius: var(--pt-radius-md); padding: 2px; }
+  .ystep .lbl { flex: 1; text-align: center; font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+  .ystep .iconbtn[aria-disabled="true"] { color: var(--pt-text-disabled); cursor: not-allowed; }
+  /* HolidayRow — §24.3 */
+  .hrow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 4px 10px 16px; }
+  .hrow .hd { width: 56px; flex: none; display: flex; flex-direction: column; line-height: 1.15; }
+  .hrow .hd .d { font-weight: 750; font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hrow .hd .w { font-size: .8125rem; color: var(--pt-text-muted); font-weight: 550; }
+  .hrow.past .hd .d { color: var(--pt-text-muted); font-weight: 650; }
+  .hrow .nm { font-weight: 650; font-size: 1rem; line-height: 1.375rem; overflow-wrap: anywhere; }
+  .hrow .sc { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: .875rem; color: var(--pt-text-muted); line-height: 1.25rem; }
+  .hrow .sc .ic { width: 16px; height: 16px; }
+  .hrow .nat { color: var(--pt-text-muted); }
+  .bg-next { background: var(--pt-primary-soft); color: var(--pt-primary); }
+  /* Etiqueta "Feriado · {nome}" no DayCard — §24.7 (tom success, quebra linha) */
+  .bg-holiday { background: var(--pt-success-soft); color: var(--pt-success); height: auto; min-height: var(--pt-badge-h); white-space: normal; padding-top: 2px; padding-bottom: 2px; text-align: left; }
+  .htags { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
+  .day.hol .day-h { cursor: default; }
+  .day.hol .dt { color: var(--pt-text-muted); font-weight: 600; }
+  /* Região na lista e no detalhe de equipe — §24.6 */
+  .rg { display: inline-flex; align-items: center; gap: 4px; }
+  .rg .ic { width: 14px; height: 14px; }
+  .tile-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--pt-primary-soft); color: var(--pt-primary); display: grid; place-items: center; flex: none; }
+  .rodl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; padding: 12px 14px; border-radius: var(--pt-radius-md); background: var(--pt-surface-2); font-size: .9375rem; }
+  .rodl dt { color: var(--pt-text-muted); font-weight: 600; }
+  .rodl dd { font-weight: 600; }
+  .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header><img src="../assets/logo.png" alt="Pontua"><div><h1>Feriados e regiões (feature 014)</h1><p class="lead">Telas do responsável para feriados da empresa (nacionais, regionais e por equipe) e regiões; campo Região na equipe; etiqueta "Feriado · {nome}" no <code>DayCard</code>. Especificação em <a href="../components.md#24-feriados-e-regiões--feature-014">components.md §24</a>. Nenhum token novo, nenhuma cor nova; 2 ícones lucide novos (MapPin, CalendarPlus).</p></div></header>
+  <nav class="docnav" aria-label="Telas"><a href="index.html">Índice</a><a href="teams.html">Equipes</a><a href="history.html">Histórico</a><a href="justify-012.html">Justificativa (012)</a><a href="holidays-014.html" aria-current="page">Feriados (014)</a></nav>
+
+  <section class="variant" data-tpl="t-hub" data-sizes="360x980,1280x820">
+    <h2>1. Hub Empresa — entradas "Feriados" e "Regiões" (só o responsável)</h2>
+    <p>Dois atalhos novos logo depois de "Equipes", no mesmo formato (ícone em quadrado <code>primary-soft</code>, título, texto, chevron). Gerente e colaborador não veem.</p>
+  </section>
+  <section class="variant" data-tpl="t-list" data-sizes="360x1240,1280x980">
+    <h2>2. Feriados — lista do ano</h2>
+    <p>Seletor de ano (anterior/próximo; padrão = ano corrente, guardado em <code>?year=</code>). Botão "Adicionar feriados nacionais de 2026" (secundário) acima da lista. Cada item: data curta + dia da semana, nome, abrangência com ícone (Empresa inteira / Região X / Equipe Y) e "Nacional" em texto discreto. Datas passadas em cinza; o próximo feriado do ano corrente ganha "Próximo". Ação por item no botão "…" (44 px).</p>
+  </section>
+  <section class="variant" data-tpl="t-imported" data-sizes="360x780">
+    <h2>3. Resultado da importação — feriados adicionados</h2>
+    <p>Toast <code>success</code>. Quando parte já existia, a descrição diz quantos já estavam na lista. A lista recarrega.</p>
+  </section>
+  <section class="variant" data-tpl="t-nonew" data-sizes="360x780">
+    <h2>4. Resultado da importação — nenhum feriado novo</h2>
+    <p>Toast <code>info</code> (não é erro). Durante o pedido o botão mostra "Adicionando…" com spinner e fica <code>aria-disabled</code>.</p>
+  </section>
+  <section class="variant" data-tpl="t-empty" data-sizes="360x780,1280x760">
+    <h2>5. Feriados — ano sem feriados</h2>
+    <p><code>EmptyState</code> com a importação como ação principal e "Novo feriado" como secundária. O botão de importação acima da lista não aparece (sem duplicar).</p>
+  </section>
+  <section class="variant" data-tpl="t-loading" data-sizes="360x700">
+    <h2>6. Carregando e erro</h2>
+    <p>À esquerda o esqueleto (após 300 ms, <code>aria-busy</code>); seletor de ano e "Novo feriado" já visíveis. Falha: <code>ErrorState</code> com "Tentar de novo".</p>
+  </section>
+  <section class="variant" data-tpl="t-offline" data-sizes="360x900">
+    <h2>7. Sem rede com a lista já carregada</h2>
+    <p>A lista continua visível; "Novo feriado", "Adicionar feriados nacionais" e "…" ficam <code>aria-disabled</code> (focáveis) com a legenda "Disponível com conexão". Sem lista carregada e sem rede: <code>ErrorState</code> de rede.</p>
+  </section>
+  <section class="variant" data-tpl="t-actions" data-sizes="360x780">
+    <h2>8. Ações do feriado</h2>
+    <p>Folha (mesmo padrão das ações da equipe): "Renomear" abre a página do formulário em modo renomear; "Remover" abre a confirmação.</p>
+  </section>
+  <section class="variant" data-tpl="t-remove" data-sizes="360x780">
+    <h2>9. Confirmação "Remover feriado?"</h2>
+    <p><code>ConfirmModal variant="danger"</code>, foco inicial em "Voltar". Sucesso: toast "Feriado removido".</p>
+  </section>
+  <section class="variant" data-tpl="t-form-region" data-sizes="360x1080,1280x900">
+    <h2>10. Novo feriado — abrangência Região</h2>
+    <p>Página de formulário (<code>FormActionBar</code>). Data, Nome (80, contador) e "Vale para" em <code>SegmentedControl</code> Empresa | Região | Equipe. Com Região, aparece o <code>Select</code> da região; se a região escolhida não tem equipe, aviso <code>warning</code> explica que o feriado ainda não vale para ninguém.</p>
+  </section>
+  <section class="variant" data-tpl="t-form-noregion" data-sizes="360x980">
+    <h2>11. Novo feriado — Região sem regiões cadastradas</h2>
+    <p>No lugar do select, aviso <code>info</code> com o atalho "Cadastrar região" (vai para a página da região e volta para este formulário com a região escolhida e a data e o nome preservados). "Cadastrar feriado" fica <code>aria-disabled</code> com a nota.</p>
+  </section>
+  <section class="variant" data-tpl="t-form-409" data-sizes="360x1000">
+    <h2>12. Novo feriado — 409 (mesma data e abrangência) e campo vazio</h2>
+    <p>O 409 vira erro no campo Data (foco nele). Sem equipe escolhida: erro abaixo do select. Falha de rede/400/403 genérico: <code>Notice danger role="alert"</code> no topo do cartão, dados preservados.</p>
+  </section>
+  <section class="variant" data-tpl="t-form-rename" data-sizes="360x860">
+    <h2>13. Renomear feriado</h2>
+    <p>Mesma página em modo renomear: data e abrangência só leitura (resumo), nome editável. A API só renomeia; a dica diz como mudar data ou abrangência.</p>
+  </section>
+  <section class="variant" data-tpl="t-regions" data-sizes="360x900,1280x820">
+    <h2>14. Regiões</h2>
+    <p>Lista com nome e contagem "N equipes · N feriados". Criar e renomear em página própria (§24.5 justifica). Dica no fim aponta onde definir a região da equipe.</p>
+  </section>
+  <section class="variant" data-tpl="t-region-actions" data-sizes="360x780">
+    <h2>15. Ações da região em uso — excluir bloqueado e explicado</h2>
+    <p>"Excluir" fica <code>aria-disabled</code> (continua focável, lido pelo leitor de tela) com o motivo visível logo abaixo. Região sem uso: "Excluir" ativo → confirmação.</p>
+  </section>
+  <section class="variant" data-tpl="t-regions-empty" data-sizes="360x700">
+    <h2>16. Regiões — nenhuma cadastrada</h2>
+  </section>
+  <section class="variant" data-tpl="t-region-form" data-sizes="360x760">
+    <h2>17. Nova região (vinda do formulário de feriado) com 409</h2>
+    <p>Um campo só. Vinda do feriado, a voltar leva para "Novo feriado" e o botão diz "Criar e voltar ao feriado".</p>
+  </section>
+  <section class="variant" data-tpl="t-teams" data-sizes="360x860,1280x780">
+    <h2>18. Equipes — região na lista e no detalhe</h2>
+    <p>Na lista do responsável a região entra no começo da linha de apoio, com <code>MapPin</code>. Equipe sem região: nada a mais.</p>
+  </section>
+  <section class="variant" data-tpl="t-team-edit" data-sizes="360x860">
+    <h2>19. "Editar equipe" — nome e região</h2>
+    <p>O antigo "Renomear equipe" (<code>TeamFormModal</code> modo <code>rename</code>) vira "Editar equipe" com o select "Região" (primeira opção "Sem região"). Criar equipe não muda.</p>
+  </section>
+  <section class="variant" data-tpl="t-history" data-sizes="360x1180,1280x1000">
+    <h2>20. Histórico — dias de feriado</h2>
+    <p>Feriado sem marcação: cartão próprio, não agrupado com as folgas, com a etiqueta "Feriado · {nome}" (ícone <code>Flag</code>, tom <code>success</code>, quebra linha em nomes longos). Feriado com marcação aguardando aprovação: <code>DayCard</code> normal com a etiqueta antes das demais. Feriado com justificativa da 012: as duas etiquetas.</p>
+  </section>
+</div>
+
+<!-- ===================== 1. Hub ===================== -->
+<template id="t-hub" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div class="page-head"><div><h1>Empresa</h1><p class="sub">Padaria Sol</p></div></div>
+  <div class="l2">
+    <section class="stack-sm" aria-labelledby="hub-c"><h2 class="t" id="hub-c">Configurar</h2>
+    <ul class="card list">
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="briefcase"></i></span><span class="grow"><span class="b" style="display:block">Cargos</span><span class="sm muted">Jornadas, períodos e cargas</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="user-plus"></i></span><span class="grow"><span class="b" style="display:block">Convites</span><span class="sm muted">Gerar, compartilhar e revogar links</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Membros</span><span class="sm muted">Cargos, equipes e papéis</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="users"></i></span><span class="grow"><span class="b" style="display:block">Equipes</span><span class="sm muted">Colaboradores e gerentes de cada equipe</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow demo-focus" href="#"><span class="tile-ic"><i data-i="flag"></i></span><span class="grow"><span class="b" style="display:block">Feriados</span><span class="sm muted">Nacionais, regionais e por equipe</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="map-pin"></i></span><span class="grow"><span class="b" style="display:block">Regiões</span><span class="sm muted">Cidades ou filiais das equipes</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="credit-card"></i></span><span class="grow"><span class="b" style="display:block">Plano</span><span class="sm muted">Equipe · mensal</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+      <li><a class="lrow" href="#"><span class="tile-ic"><i data-i="settings-2"></i></span><span class="grow"><span class="b" style="display:block">Configurações</span><span class="sm muted">Dados, fuso, limites e transferência</span></span><i data-i="chevron-right" class="chev"></i></a></li>
+    </ul></section>
+    <section class="card pad stack"><h2 class="t">Informações</h2><dl class="dl"><dt>Fuso horário</dt><dd>Horário de Brasília</dd><dt>Seu papel</dt><dd>Responsável</dd></dl></section>
+  </div>
+</template>
+
+<!-- ===================== 2. Lista ===================== -->
+<template id="t-list" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Empresa</a>
+  <div class="page-head"><div><h1>Feriados</h1><p class="sub">Dias sem trabalho para toda a empresa, uma região ou uma equipe</p></div><button class="btn btn-primary btn-sm"><i data-i="plus" class="s16"></i>Novo feriado</button></div></div>
+  <div class="hwrap">
+    <div class="ystep" role="group" aria-label="Ano"><button class="iconbtn" aria-label="Ano anterior, 2025"><i data-i="chevron-left"></i></button><span class="lbl" aria-live="polite">2026</span><button class="iconbtn" aria-label="Próximo ano, 2027"><i data-i="chevron-right"></i></button></div>
+    <button class="btn btn-secondary btn-block"><i data-i="calendar-plus"></i>Adicionar feriados nacionais de 2026</button>
+    <ul class="card list" aria-label="Feriados de 2026">
+      <li class="hrow past"><span class="hd"><span class="d">1 jan</span><span class="w">qui</span></span><span class="grow"><span class="nm" style="display:block">Confraternização Universal</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-label="Ações de Confraternização Universal, 1 de janeiro"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow past"><span class="hd"><span class="d">16 fev</span><span class="w">seg</span></span><span class="grow"><span class="nm" style="display:block">Carnaval</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-label="Ações de Carnaval, 16 de fevereiro"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow past"><span class="hd"><span class="d">19 mar</span><span class="w">qui</span></span><span class="grow"><span class="nm" style="display:block">São José</span><span class="sc"><i data-i="map-pin"></i>Região Fortaleza</span></span><button class="iconbtn" aria-label="Ações de São José, 19 de março"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow past"><span class="hd"><span class="d">8 set</span><span class="w">ter</span></span><span class="grow"><span class="nm" style="display:block">Aniversário da Loja Centro</span><span class="sc"><i data-i="users"></i>Equipe Loja Centro</span></span><button class="iconbtn" aria-label="Ações de Aniversário da Loja Centro, 8 de setembro"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="hd"><span class="d">20 nov</span><span class="w">sex</span></span><span class="grow"><span class="nm" style="display:block">Dia Nacional de Zumbi e da Consciência Negra</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-label="Ações de Dia Nacional de Zumbi e da Consciência Negra, 20 de novembro"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="hd"><span class="d">25 dez</span><span class="w">sex</span></span><span class="grow"><span class="nm" style="display:block">Natal <span class="badge bg-next" style="vertical-align:2px">Próximo</span></span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn demo-focus" aria-label="Ações de Natal, 25 de dezembro"><i data-i="ellipsis"></i></button></li>
+    </ul>
+    <p class="cap muted">6 feriados em 2026 · os removidos voltam se você adicionar os nacionais de novo.</p>
+  </div>
+</template>
+
+<!-- ===================== 3/4. Toasts ===================== -->
+<template id="t-imported" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-toast="success|12 feriados adicionados|2 já estavam na lista.">
+  <div class="page-head"><div><h1>Feriados</h1></div></div>
+  <div class="hwrap">
+    <div class="ystep" role="group" aria-label="Ano"><button class="iconbtn" aria-label="Ano anterior, 2026"><i data-i="chevron-left"></i></button><span class="lbl" aria-live="polite">2027</span><button class="iconbtn" aria-label="Próximo ano, 2028"><i data-i="chevron-right"></i></button></div>
+    <button class="btn btn-secondary btn-block"><i data-i="calendar-plus"></i>Adicionar feriados nacionais de 2027</button>
+    <ul class="card list" aria-label="Feriados de 2027">
+      <li class="hrow"><span class="hd"><span class="d">1 jan</span><span class="w">sex</span></span><span class="grow"><span class="nm" style="display:block">Confraternização Universal</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-label="Ações de Confraternização Universal, 1 de janeiro"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="hd"><span class="d">8 fev</span><span class="w">seg</span></span><span class="grow"><span class="nm" style="display:block">Carnaval</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-label="Ações de Carnaval, 8 de fevereiro"><i data-i="ellipsis"></i></button></li>
+    </ul>
+  </div>
+</template>
+<template id="t-nonew" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-toast="info|Nenhum feriado novo|Os feriados nacionais de 2026 já estão na lista.">
+  <div class="page-head"><div><h1>Feriados</h1></div></div>
+  <div class="hwrap">
+    <div class="ystep" role="group" aria-label="Ano"><button class="iconbtn" aria-label="Ano anterior, 2025"><i data-i="chevron-left"></i></button><span class="lbl" aria-live="polite">2026</span><button class="iconbtn" aria-label="Próximo ano, 2027"><i data-i="chevron-right"></i></button></div>
+    <button class="btn btn-secondary btn-block" aria-disabled="true"><i data-i="loader-circle" class="spin"></i>Adicionando…</button>
+  </div>
+</template>
+
+<!-- ===================== 5. Vazio ===================== -->
+<template id="t-empty" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Empresa</a>
+  <div class="page-head"><div><h1>Feriados</h1><p class="sub">Dias sem trabalho para toda a empresa, uma região ou uma equipe</p></div><button class="btn btn-primary btn-sm"><i data-i="plus" class="s16"></i>Novo feriado</button></div></div>
+  <div class="hwrap">
+    <div class="ystep" role="group" aria-label="Ano"><button class="iconbtn" aria-label="Ano anterior, 2026"><i data-i="chevron-left"></i></button><span class="lbl" aria-live="polite">2027</span><button class="iconbtn" aria-label="Próximo ano, 2028"><i data-i="chevron-right"></i></button></div>
+    <div class="card empty"><span class="circ"><i data-i="flag" class="s40"></i></span><h3>Nenhum feriado em 2027</h3><p>Adicione os feriados nacionais de uma vez e depois cadastre os da sua cidade ou de cada equipe.</p>
+      <div class="stack-sm" style="width:100%;max-width:340px;margin-top:8px"><button class="btn btn-primary btn-block"><i data-i="calendar-plus"></i>Adicionar feriados nacionais de 2027</button><button class="btn btn-secondary btn-block"><i data-i="plus"></i>Novo feriado</button></div></div>
+  </div>
+</template>
+
+<!-- ===================== 6. Carregando / erro ===================== -->
+<template id="t-loading" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3">
+  <div class="page-head"><div><h1>Feriados</h1></div><button class="btn btn-primary btn-sm"><i data-i="plus" class="s16"></i>Novo feriado</button></div>
+  <div class="hwrap">
+    <div class="ystep" role="group" aria-label="Ano"><button class="iconbtn" aria-label="Ano anterior, 2025"><i data-i="chevron-left"></i></button><span class="lbl">2026</span><button class="iconbtn" aria-label="Próximo ano, 2027"><i data-i="chevron-right"></i></button></div>
+    <ul class="card list" aria-busy="true" aria-label="Carregando feriados">
+      <li class="hrow"><span class="hd"><span class="sk" style="width:44px"></span></span><span class="grow stack-sm"><span class="sk" style="width:70%"></span><span class="sk" style="width:45%;height:12px"></span></span></li>
+      <li class="hrow"><span class="hd"><span class="sk" style="width:44px"></span></span><span class="grow stack-sm"><span class="sk" style="width:55%"></span><span class="sk" style="width:40%;height:12px"></span></span></li>
+    </ul>
+    <div class="card empty err"><span class="circ"><i data-i="circle-alert" class="s40"></i></span><h3>Não foi possível carregar os feriados</h3><p>Algo deu errado. Tente de novo.</p><button class="btn btn-secondary"><i data-i="refresh-cw"></i>Tentar de novo</button></div>
+  </div>
+</template>
+
+<!-- ===================== 7. Sem rede ===================== -->
+<template id="t-offline" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-offline="1">
+  <div class="page-head"><div><h1>Feriados</h1></div><button class="btn btn-primary btn-sm" aria-disabled="true" style="opacity:.5"><i data-i="plus" class="s16"></i>Novo feriado</button></div>
+  <div class="hwrap">
+    <div class="ystep" role="group" aria-label="Ano"><button class="iconbtn" aria-label="Ano anterior, 2025"><i data-i="chevron-left"></i></button><span class="lbl">2026</span><button class="iconbtn" aria-label="Próximo ano, 2027"><i data-i="chevron-right"></i></button></div>
+    <div class="stack-sm" style="gap:4px"><button class="btn btn-secondary btn-block" aria-disabled="true" aria-describedby="off-n" style="opacity:.5"><i data-i="calendar-plus"></i>Adicionar feriados nacionais de 2026</button><p class="cap muted" id="off-n" style="text-align:center">Disponível com conexão</p></div>
+    <ul class="card list" aria-label="Feriados de 2026">
+      <li class="hrow"><span class="hd"><span class="d">20 nov</span><span class="w">sex</span></span><span class="grow"><span class="nm" style="display:block">Dia Nacional de Zumbi e da Consciência Negra</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-disabled="true" aria-label="Ações de Dia Nacional de Zumbi e da Consciência Negra, 20 de novembro (disponível com conexão)" style="opacity:.5"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="hd"><span class="d">25 dez</span><span class="w">sex</span></span><span class="grow"><span class="nm" style="display:block">Natal</span><span class="sc"><i data-i="building-2"></i>Empresa inteira<span aria-hidden="true">·</span><span class="nat">Nacional</span></span></span><button class="iconbtn" aria-disabled="true" aria-label="Ações de Natal, 25 de dezembro (disponível com conexão)" style="opacity:.5"><i data-i="ellipsis"></i></button></li>
+    </ul>
+  </div>
+</template>
+
+<!-- ===================== 8. Ações ===================== -->
+<template id="t-actions" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-overlay="o-actions">
+  <div class="page-head"><div><h1>Feriados</h1></div></div>
+</template>
+<template id="o-actions">
+  <div class="sheet-h"><div class="grow" style="padding-top:8px"><h2 id="{T}" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Natal</h2><p class="sm muted">sex, 25 dez · Empresa inteira</p></div><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <ul class="menu-list">
+    <li><button><i data-i="pencil"></i><span class="grow">Renomear</span><i data-i="chevron-right" class="s16 muted"></i></button></li>
+    <li><button class="danger"><i data-i="trash-2"></i><span class="grow">Remover</span></button></li>
+  </ul>
+</template>
+
+<!-- ===================== 9. Remover ===================== -->
+<template id="t-remove" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-overlay="o-remove">
+  <div class="page-head"><div><h1>Feriados</h1></div></div>
+</template>
+<template id="o-remove">
+  <div class="sheet-h"><h2 id="{T}">Remover feriado?</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm"><strong>São José</strong> (qui, 19 mar) deixa de ser feriado para a região Fortaleza. Se a data já passou, as horas desse dia são recalculadas para quem estava nas equipes da região.</p>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block demo-focus">Voltar</button><button class="btn btn-danger btn-block"><i data-i="trash-2"></i>Remover feriado</button></div>
+</template>
+
+<!-- ===================== 10. Form região ===================== -->
+<template id="t-form-region" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Feriados</a><h1 tabindex="-1">Novo feriado</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-h1" novalidate aria-labelledby="h-h1"><span class="sr" id="h-h1">Novo feriado</span>
+        <div class="field"><label for="hd1">Data</label><input class="input" id="hd1" type="date" value="2026-03-19"></div>
+        <div class="field"><label for="hn1">Nome</label><input class="input" id="hn1" value="São José" maxlength="80" aria-describedby="hn1-c"><div class="row between"><span></span><span class="cap muted" id="hn1-c">8/80</span></div></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="lbl" id="hs1" style="margin-bottom:6px">Vale para</legend>
+          <div class="seg" role="radiogroup" aria-labelledby="hs1"><label><input type="radio" name="hs1">Empresa</label><label class="on"><input type="radio" name="hs1" checked>Região</label><label><input type="radio" name="hs1">Equipe</label></div>
+        </fieldset>
+        <div class="field"><label for="hr1">Região</label><select class="input" id="hr1" aria-describedby="hr1-h"><option>Curitiba</option><option selected>Fortaleza</option><option>Recife</option></select><p class="help" id="hr1-h">Vale para quem estiver, na data, numa equipe desta região.</p></div>
+        <div class="notice n-warning" role="status"><i data-i="triangle-alert"></i><span>Nenhuma equipe está na região <strong>Fortaleza</strong>. O feriado só vale depois que você definir a região de uma equipe. <a href="#">Ir para Equipes</a></span></div>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-h1"><i data-i="check"></i>Cadastrar feriado</button></div></div>
+  </div>
+</template>
+
+<!-- ===================== 11. Sem regiões ===================== -->
+<template id="t-form-noregion" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Feriados</a><h1 tabindex="-1">Novo feriado</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-h2" novalidate aria-labelledby="h-h2"><span class="sr" id="h-h2">Novo feriado</span>
+        <div class="field"><label for="hd2">Data</label><input class="input" id="hd2" type="date" value="2026-03-19"></div>
+        <div class="field"><label for="hn2">Nome</label><input class="input" id="hn2" value="São José" maxlength="80"><div class="row between"><span></span><span class="cap muted">8/80</span></div></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="lbl" id="hs2" style="margin-bottom:6px">Vale para</legend>
+          <div class="seg" role="radiogroup" aria-labelledby="hs2"><label><input type="radio" name="hs2">Empresa</label><label class="on"><input type="radio" name="hs2" checked>Região</label><label><input type="radio" name="hs2">Equipe</label></div>
+        </fieldset>
+        <div class="notice n-info" role="status"><i data-i="map-pin"></i><span><strong>Nenhuma região cadastrada.</strong> Regiões agrupam as equipes de uma mesma cidade ou filial.<span class="acts" style="display:flex"><a class="btn btn-secondary btn-sm demo-focus" href="#"><i data-i="plus" class="s16"></i>Cadastrar região</a></span></span></div>
+      </form>
+    </div>
+    <div class="fp-foot"><p class="note" id="n-h2">Cadastre uma região ou escolha outra abrangência.</p><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" aria-disabled="true" aria-describedby="n-h2" style="opacity:.5"><i data-i="check"></i>Cadastrar feriado</button></div></div>
+  </div>
+</template>
+
+<!-- ===================== 12. 409 ===================== -->
+<template id="t-form-409" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Feriados</a><h1 tabindex="-1">Novo feriado</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-h3" novalidate aria-labelledby="h-h3"><span class="sr" id="h-h3">Novo feriado</span>
+        <div class="field invalid"><label for="hd3">Data</label><input class="input demo-focus" id="hd3" type="date" value="2026-12-25" aria-invalid="true" aria-describedby="hd3-e"><p class="err" id="hd3-e"><i data-i="circle-alert" class="s16"></i>Já existe um feriado em 25/12/2026 para a empresa inteira.</p></div>
+        <div class="field"><label for="hn3">Nome</label><input class="input" id="hn3" value="Natal" maxlength="80"><div class="row between"><span></span><span class="cap muted">5/80</span></div></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="lbl" id="hs3" style="margin-bottom:6px">Vale para</legend>
+          <div class="seg" role="radiogroup" aria-labelledby="hs3"><label class="on"><input type="radio" name="hs3" checked>Empresa</label><label><input type="radio" name="hs3">Região</label><label><input type="radio" name="hs3">Equipe</label></div>
+        </fieldset>
+        <p class="help" style="margin-top:-8px">Vale para todos os colaboradores da empresa.</p>
+      </form>
+      <p class="cap muted" style="margin-top:16px">Outro exemplo — Equipe sem escolha:</p>
+      <div class="fp-card" style="margin-top:8px">
+        <div class="field invalid"><label for="ht4">Equipe</label><select class="input" id="ht4" aria-invalid="true" aria-describedby="ht4-e"><option selected>Escolha uma equipe</option><option>Loja Centro</option><option>Produção</option></select><p class="err" id="ht4-e"><i data-i="circle-alert" class="s16"></i>Escolha a equipe.</p></div>
+      </div>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-h3"><i data-i="check"></i>Cadastrar feriado</button></div></div>
+  </div>
+</template>
+
+<!-- ===================== 13. Renomear ===================== -->
+<template id="t-form-rename" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Feriados</a><h1 tabindex="-1">Renomear feriado</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-h5" novalidate aria-labelledby="h-h5"><span class="sr" id="h-h5">Renomear feriado</span>
+        <dl class="rodl"><dt>Data</dt><dd>quinta, 19 de março de 2026</dd><dt>Vale para</dt><dd>Região Fortaleza</dd></dl>
+        <p class="help" style="margin-top:-4px">Para mudar a data ou a abrangência, remova este feriado e cadastre outro.</p>
+        <div class="field"><label for="hn5">Nome</label><input class="input" id="hn5" value="Dia de São José" maxlength="80"><div class="row between"><span></span><span class="cap muted">15/80</span></div></div>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-h5"><i data-i="check"></i>Salvar nome</button></div></div>
+  </div>
+</template>
+
+<!-- ===================== 14. Regiões ===================== -->
+<template id="t-regions" data-nav="empresa" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Empresa</a>
+  <div class="page-head"><div><h1>Regiões</h1><p class="sub">Agrupe as equipes de uma cidade ou filial para os feriados regionais</p></div><button class="btn btn-primary btn-sm"><i data-i="plus" class="s16"></i>Nova região</button></div></div>
+  <div class="hwrap">
+    <ul class="card list" aria-label="Regiões">
+      <li class="hrow"><span class="tile-ic"><i data-i="map-pin"></i></span><span class="grow"><span class="nm" style="display:block">Curitiba</span><span class="sc">2 equipes · 1 feriado</span></span><button class="iconbtn" aria-label="Ações da região Curitiba"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="tile-ic"><i data-i="map-pin"></i></span><span class="grow"><span class="nm" style="display:block">Fortaleza</span><span class="sc">Nenhuma equipe · 1 feriado</span></span><button class="iconbtn" aria-label="Ações da região Fortaleza"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="tile-ic"><i data-i="map-pin"></i></span><span class="grow"><span class="nm" style="display:block">Recife</span><span class="sc">Nenhuma equipe · nenhum feriado</span></span><button class="iconbtn" aria-label="Ações da região Recife"><i data-i="ellipsis"></i></button></li>
+    </ul>
+    <p class="cap muted">A região de cada equipe é definida em <a href="#">Equipes</a> › equipe › Editar equipe.</p>
+  </div>
+</template>
+<template id="t-region-actions" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-overlay="o-region-actions">
+  <div class="page-head"><div><h1>Regiões</h1></div></div>
+</template>
+<template id="o-region-actions">
+  <div class="sheet-h"><div class="grow" style="padding-top:8px"><h2 id="{T}" style="font-size:1.25rem;line-height:1.75rem;font-weight:700">Curitiba</h2><p class="sm muted">2 equipes · 1 feriado</p></div><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <ul class="menu-list">
+    <li><button><i data-i="pencil"></i><span class="grow">Renomear</span><i data-i="chevron-right" class="s16 muted"></i></button></li>
+    <li><button aria-disabled="true" aria-describedby="why-r" class="demo-focus"><i data-i="lock"></i><span class="grow">Excluir<span class="why" id="why-r">Em uso por 2 equipes e 1 feriado. Tire a região das equipes e remova os feriados dela antes de excluir.</span></span></button></li>
+  </ul>
+</template>
+<template id="t-regions-empty" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3">
+  <div class="page-head"><div><h1>Regiões</h1></div><button class="btn btn-primary btn-sm"><i data-i="plus" class="s16"></i>Nova região</button></div>
+  <div class="card empty"><span class="circ"><i data-i="map-pin" class="s40"></i></span><h3>Nenhuma região cadastrada</h3><p>Regiões servem para feriados que valem só numa cidade ou filial. Depois de criar, defina a região de cada equipe.</p><button class="btn btn-secondary"><i data-i="plus"></i>Nova região</button></div>
+</template>
+<template id="t-region-form" data-nav="empresa" data-role="owner" data-home="inicio" data-pending="3" data-form="1">
+  <div class="fp form">
+    <header class="fp-head"><a class="back" href="#"><i data-i="chevron-left"></i><span class="sr">Voltar para </span>Novo feriado</a><h1 tabindex="-1">Nova região</h1></header>
+    <div class="fp-body">
+      <form class="fp-card" id="f-r1" novalidate aria-labelledby="h-r1"><span class="sr" id="h-r1">Nova região</span>
+        <div class="field invalid"><label for="rn1">Nome da região</label><input class="input demo-focus" id="rn1" value="Curitiba" maxlength="80" placeholder="Ex.: Curitiba, Filial Recife" aria-invalid="true" aria-describedby="rn1-e rn1-c"><div class="row between" style="align-items:flex-start"><p class="err" id="rn1-e"><i data-i="circle-alert" class="s16"></i>Já existe uma região com este nome.</p><span class="cap muted" id="rn1-c">8/80</span></div></div>
+        <p class="help">Depois, defina a região das equipes em Equipes › Editar equipe.</p>
+      </form>
+    </div>
+    <div class="fp-foot"><div class="acts"><button class="btn btn-tertiary">Cancelar</button><button class="btn btn-primary pri" form="f-r1"><i data-i="check"></i>Criar e voltar ao feriado</button></div></div>
+  </div>
+</template>
+
+<!-- ===================== 18. Equipes ===================== -->
+<template id="t-teams" data-nav="equipes" data-role="owner" data-home="inicio" data-teamsnav="1" data-pending="3">
+  <div class="page-head"><div><h1>Equipes</h1><p class="sub">3 equipes</p></div><button class="btn btn-primary btn-sm"><i data-i="plus" class="s16"></i>Nova equipe</button></div>
+  <div class="l2">
+    <ul class="card list" aria-label="Equipes">
+      <li class="hrow"><span class="grow"><span class="nm" style="display:block">Loja Centro</span><span class="sc"><span class="rg"><i data-i="map-pin"></i>Curitiba</span><span aria-hidden="true">·</span>8 colaboradores · Carla Mendes</span></span><button class="iconbtn" aria-label="Ações da equipe Loja Centro"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="grow"><span class="nm" style="display:block">Produção</span><span class="sc"><span class="rg"><i data-i="map-pin"></i>Curitiba</span><span aria-hidden="true">·</span>5 colaboradores · Roberto Alves</span></span><button class="iconbtn" aria-label="Ações da equipe Produção"><i data-i="ellipsis"></i></button></li>
+      <li class="hrow"><span class="grow"><span class="nm" style="display:block">Entregas</span><span class="sc">3 colaboradores · Davi Rocha</span></span><button class="iconbtn" aria-label="Ações da equipe Entregas"><i data-i="ellipsis"></i></button></li>
+    </ul>
+    <section class="card pad stack-sm" aria-label="Detalhe da equipe (cabeçalho)">
+      <a class="back" href="#"><i data-i="chevron-left"></i>Equipes</a>
+      <div class="page-head"><div><h1>Loja Centro</h1><p class="sub">8 colaboradores · 1 gerente · <span class="rg"><i data-i="map-pin"></i>Região Curitiba</span></p></div><button class="btn btn-secondary btn-sm"><i data-i="ellipsis" class="s16"></i>Ações</button></div>
+    </section>
+  </div>
+</template>
+<template id="t-team-edit" data-nav="equipes" data-role="owner" data-home="inicio" data-pending="3" data-overlay="o-team-edit">
+  <div class="page-head"><div><h1>Loja Centro</h1></div></div>
+</template>
+<template id="o-team-edit">
+  <div class="sheet-h"><h2 id="{T}">Editar equipe</h2><button class="iconbtn" aria-label="Fechar"><i data-i="x"></i></button></div>
+  <p class="sm muted" style="margin-top:-8px">O nome aparece para os colaboradores e gerentes. A região define os feriados regionais da equipe.</p>
+  <div class="field"><label for="te1">Nome da equipe</label><input class="input" id="te1" value="Loja Centro" maxlength="80"><div class="row between"><span></span><span class="cap muted">11/80</span></div></div>
+  <div class="field"><label for="te2">Região <span class="opt">(opcional)</span></label><select class="input demo-focus" id="te2" aria-describedby="te2-h"><option>Sem região</option><option selected>Curitiba</option><option>Fortaleza</option><option>Recife</option></select><p class="help" id="te2-h">Os feriados desta região passam a valer para os colaboradores da equipe. <a href="#">Gerenciar regiões</a></p></div>
+  <div class="sheet-f"><button class="btn btn-secondary btn-block">Cancelar</button><button class="btn btn-primary btn-block"><i data-i="check"></i>Salvar</button></div>
+</template>
+
+<!-- ===================== 20. Histórico ===================== -->
+<template id="t-history" data-nav="historico" data-role="member" data-pending="0">
+  <div class="page-head"><div><h1>Histórico</h1><p class="sub">Suas marcações e horas</p></div></div>
+  <div class="pfilter"><button class="iconbtn" aria-label="Mês anterior"><i data-i="chevron-left"></i></button><span class="lbl">Novembro de 2026</span><button class="iconbtn" aria-label="Próximo mês"><i data-i="chevron-right"></i></button></div>
+  <div class="hwrap" style="margin-top:12px">
+    <!-- Dia normal -->
+    <article class="card day"><button class="day-h" aria-expanded="false"><span class="dt">seg, 23 nov</span><span class="sum"><span class="tnum">08:48 / 08:48</span><span class="muted">00:00</span></span><i data-i="chevron-down" class="s16 muted"></i></button></article>
+    <!-- Folgas agrupadas -->
+    <article class="card day off"><div class="day-h"><span class="dt">dom, 22 nov · sáb, 21 nov</span><span class="sum muted">Folga</span></div></article>
+    <!-- Feriado sem marcação: cartão próprio -->
+    <article class="card day hol" aria-label="sex, 20 nov"><h2 style="font-size:inherit;font-weight:inherit"><span class="day-h"><span class="stack" style="gap:4px"><span class="dt">sex, 20 nov</span><span class="htags"><span class="badge bg-holiday"><i data-i="flag"></i>Feriado · Dia Nacional de Zumbi e da Consciência Negra</span></span></span></span></h2></article>
+    <!-- Feriado com marcação aguardando aprovação -->
+    <article class="card day"><button class="day-h" aria-expanded="false"><span class="stack" style="gap:4px"><span class="dt">dom, 15 nov</span><span class="htags"><span class="badge bg-holiday"><i data-i="flag"></i>Feriado · Proclamação da República</span><span class="badge bg-pending"><i data-i="hourglass"></i>1 pendente</span></span></span><span class="sum"><span class="tnum">04:00 / 00:00</span><span class="muted">+04:00</span></span><i data-i="chevron-down" class="s16 muted"></i></button></article>
+    <!-- Feriado + justificativa 012 -->
+    <article class="card day"><button class="day-h" aria-expanded="false"><span class="stack" style="gap:4px"><span class="dt">seg, 2 nov</span><span class="htags"><span class="badge bg-holiday"><i data-i="flag"></i>Feriado · Finados</span><span class="badge bg-next"><i data-i="door-open"></i>Dispensa</span></span></span><i data-i="chevron-down" class="s16 muted" style="margin-left:auto"></i></button></article>
+  </div>
+</template>
+
+<script src="mockup.js"></script>
+</body>
+</html>

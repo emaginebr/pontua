@@ -6,6 +6,7 @@ import {
   Ellipsis,
   History,
   Lock,
+  MapPin,
   Pencil,
   ShieldCheck,
   ShieldPlus,
@@ -276,9 +277,20 @@ const TeamDetailPage = () => {
     <>
       <PageHeader
         title={team.name}
-        subtitle={`${t("equipes:collaborators", { count: team.collaborators.length })} · ${t("equipes:managers", {
-          count: team.managers.length,
-        })}`}
+        subtitle={
+          <>
+            {`${t("equipes:collaborators", { count: team.collaborators.length })} · ${t("equipes:managers", {
+              count: team.managers.length,
+            })}`}
+            {team.region && (
+              <>
+                {" · "}
+                <MapPin aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px]" />
+                {t("equipes:regionName", { name: team.region.name })}
+              </>
+            )}
+          </>
+        }
         backTo={paths.teams()}
         actions={
           isOwner ? (
@@ -682,7 +694,7 @@ const TeamDetailPage = () => {
                   }}
                   icon={<Pencil aria-hidden="true" className="size-5" />}
                 >
-                  {t("equipes:actions.rename")}
+                  {t("equipes:actions.edit")}
                 </Button>
                 <Button
                   variant="danger-ghost"
@@ -704,9 +716,11 @@ const TeamDetailPage = () => {
             onOpenChange={setRenameOpen}
             mode="rename"
             initialName={team.name}
-            onSubmit={async (name) => {
-              await rename(team.teamId, { name });
-              notifySuccess(t("equipes:renamed", { name }));
+            initialRegionId={team.region?.regionId ?? null}
+            onSubmit={async ({ name, regionId }) => {
+              // "Editar equipe" (014): `regionId` só vai quando mudou (ausente = não muda)
+              await rename(team.teamId, regionId === undefined ? { name } : { name, regionId });
+              notifySuccess(t("equipes:updated"));
             }}
           />
           <LazyDeleteTeamModal

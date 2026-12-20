@@ -114,6 +114,18 @@ describe("TeamDetailPage", () => {
     expect(await axeInAct(view.container)).toHaveNoViolations();
   });
 
+  it("equipe com região (014): subtítulo mostra 'Região {nome}'", async () => {
+    await setup([
+      {
+        method: "GET",
+        url: "/api/companies/3/teams/3",
+        response: jsonResponse({ ...DETAIL, region: { regionId: 1, name: "Curitiba" } }),
+      },
+    ]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Loja Centro" })).toBeInTheDocument();
+    expect(screen.getByText(/2 colaboradores · 1 gerente · Região Curitiba/)).toBeInTheDocument();
+  });
+
   it("inclui colaboradores pelo MemberPickerModal (seleção múltipla)", async () => {
     const { api, user } = await setup([
       {

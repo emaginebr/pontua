@@ -135,19 +135,20 @@ public class DayJustificationServiceTests
             _clock.Object,
             new DayJustificationInsertInfoValidator(),
             new ReviewInsertInfoValidator(),
-            NullLogger<DayJustificationService>.Instance);
+            NullLogger<DayJustificationService>.Instance,
+            NoHolidays.Loader);
 
         var users = new Mock<IUserRepository<User>>();
         users.Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<long>>())).ReturnsAsync(new List<User>());
         _approvals = new ApprovalService(
             _punches.Object, _members.Object, _schedules.Object, _teams.Object, _companies.Object, users.Object,
             new Mock<IUnitOfWork>().Object, policy, new ScheduleResolver(), _companyClock, _clock.Object,
-            new ReviewInsertInfoValidator(), NullLogger<ApprovalService>.Instance, _justifications);
+            new ReviewInsertInfoValidator(), NullLogger<ApprovalService>.Instance, _justifications, NoHolidays.Loader);
         _history = new PunchService(
             _punches.Object, _members.Object, _schedules.Object, _companies.Object, users.Object,
             new Mock<INsrAllocator>().Object, new Mock<IUnitOfWork>().Object, policy, new ScheduleResolver(), _companyClock,
             _clock.Object, new OfflinePunchBatchInfoValidator(), new ManualPunchInsertInfoValidator(),
-            new Mock<ISubscriptionService>().Object, NullLogger<PunchService>.Instance, _justifications);
+            new Mock<ISubscriptionService>().Object, NullLogger<PunchService>.Instance, _justifications, NoHolidays.Loader);
     }
 
     private void AddMember(long memberId, long userId, string name, long positionId, Dictionary<long, Position> positions)

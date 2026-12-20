@@ -24,6 +24,7 @@ public class DayJustificationService : IDayJustificationService
     public const string DUPLICATE_MESSAGE = "Já existe uma justificativa aguardando ou aprovada para este dia.";
     public const string OUTSIDE_MEMBERSHIP_MESSAGE = "A data está fora do período em que o colaborador esteve ativo.";
     public const string NOT_WORK_DAY_MESSAGE = "Este dia não é de trabalho na jornada do colaborador.";
+    public const string HOLIDAY_MESSAGE = "Este dia é feriado para o colaborador.";
     public const string OWN_JUSTIFICATION_MESSAGE =
         "Gerentes não podem justificar nem analisar os próprios dias. Peça a justificativa pelo seu histórico; ela é analisada pelo responsável ou por outro gerente da equipe.";
     public const string CANCEL_FORBIDDEN_MESSAGE = "Você não pode remover esta justificativa.";
@@ -40,6 +41,8 @@ public class DayJustificationService : IDayJustificationService
     private readonly IValidator<ReviewInsertInfo> _reviewValidator;
     private readonly ILogger<DayJustificationService> _logger;
 
+    private readonly IHolidayCalendarLoader _holidayLoader;
+
     public DayJustificationService(
         IDayJustificationRepository<DayJustification> justificationRepository,
         IMemberRepository<Member, MemberPosition> memberRepository,
@@ -51,8 +54,10 @@ public class DayJustificationService : IDayJustificationService
         IClock clock,
         IValidator<DayJustificationInsertInfo> insertValidator,
         IValidator<ReviewInsertInfo> reviewValidator,
-        ILogger<DayJustificationService> logger)
+        ILogger<DayJustificationService> logger,
+        IHolidayCalendarLoader holidayLoader)
     {
+        _holidayLoader = holidayLoader;
         _justificationRepository = justificationRepository;
         _memberRepository = memberRepository;
         _scheduleRepository = scheduleRepository;
@@ -151,8 +156,12 @@ public class DayJustificationService : IDayJustificationService
             throw new ValidationException("date", OUTSIDE_MEMBERSHIP_MESSAGE);
 
         // Dia de trabalho da jornada resolvida, com cargo que registra ponto (FR-010).
-        var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, new[] { memberId });
-        var schedule = _scheduleResolver.Resolve(memberId, date, versions.MemberPositions, versions.Schedules);
+        // Feriado (014) já abona o dia: não há o que justificar.
+        var versions = await ScheduleVersions.LoadAsync(
+            _memberRepository, _scheduleRepository, new[] { memberId }, HolidayWindow.For(_holidayLoader, company, date, date));
+        var schedule = _scheduleResolver.Resolve(memberId, date, versions.MemberPositions, versions.Schedules, versions.Holidays);
+        if (schedule?.Holiday != null)
+            throw new ValidationException("date", HOLIDAY_MESSAGE);
         if (schedule is not { IsWorkDay: true, RecordsPunches: true })
             throw new ValidationException("date", NOT_WORK_DAY_MESSAGE);
 
