@@ -19,10 +19,11 @@ public class ScheduleResolver : IScheduleResolver
         long memberId,
         DateOnly date,
         IEnumerable<MemberPosition> memberPositions,
-        IEnumerable<Schedule> schedules)
+        IEnumerable<Schedule> schedules,
+        HolidayCalendar? holidays = null)
     {
         var index = new VersionIndex(memberPositions, schedules);
-        return index.Resolve(memberId, date);
+        return ApplyHoliday(index.Resolve(memberId, date), memberId, date, holidays);
     }
 
     public IReadOnlyDictionary<long, IReadOnlyDictionary<DateOnly, ResolvedSchedule?>> ResolveRange(
@@ -30,7 +31,8 @@ public class ScheduleResolver : IScheduleResolver
         DateOnly start,
         DateOnly end,
         IEnumerable<MemberPosition> memberPositions,
-        IEnumerable<Schedule> schedules)
+        IEnumerable<Schedule> schedules,
+        HolidayCalendar? holidays = null)
     {
         if (end < start)
             throw new ArgumentException("A data final deve ser maior ou igual à inicial.", nameof(end));
@@ -41,10 +43,22 @@ public class ScheduleResolver : IScheduleResolver
         {
             var days = new Dictionary<DateOnly, ResolvedSchedule?>();
             for (var day = start; day <= end; day = day.AddDays(1))
-                days[day] = index.Resolve(memberId, day);
+                days[day] = ApplyHoliday(index.Resolve(memberId, day), memberId, day, holidays);
             result[memberId] = days;
         }
         return result;
+    }
+
+    /// <summary>
+    /// Feriado (014, R-01): só em jornada de cargo que registra ponto — sem jornada ou cargo sem ponto, o dia já não é
+    /// útil e continua igual. Vale também em dia de folga pela jornada (carga 0), só para exibir o nome.
+    /// </summary>
+    private static ResolvedSchedule? ApplyHoliday(ResolvedSchedule? schedule, long memberId, DateOnly date, HolidayCalendar? holidays)
+    {
+        if (schedule is not { RecordsPunches: true } || holidays == null || holidays.IsEmpty)
+            return schedule;
+        var holiday = holidays.For(memberId, date);
+        return holiday == null ? schedule : schedule.WithHoliday(holiday);
     }
 
     /// <summary>Versões agrupadas por dono e ordenadas por vigência decrescente, para busca rápida por data.</summary>

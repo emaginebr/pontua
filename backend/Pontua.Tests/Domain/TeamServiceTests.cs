@@ -55,6 +55,7 @@ public class TeamServiceTests
     private readonly List<Member> _memberStore = new();
     private readonly List<MemberPosition> _positionHistory = new();
     private readonly TeamStore _teams;
+    private readonly HolidayStore _regions = new();
     private readonly TeamService _sut;
 
     public TeamServiceTests()
@@ -116,7 +117,8 @@ public class TeamServiceTests
             new TeamUpdateInfoValidator(),
             new TeamMembersAddInfoValidator(),
             new TeamManagerAddInfoValidator(),
-            NullLogger<TeamService>.Instance);
+            NullLogger<TeamService>.Instance,
+            _regions.RegionRepository);
     }
 
     private void AddMember(long memberId, long userId, string name, MemberStatus status = MemberStatus.Active)

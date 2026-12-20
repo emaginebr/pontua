@@ -72,6 +72,8 @@ public static class Startup
         services.AddScoped<IInvitationRepository<Invitation>, InvitationRepository>();
         services.AddScoped<IPunchRepository<Punch, PunchStatusChange>, PunchRepository>();
         services.AddScoped<IDayJustificationRepository<DayJustification>, DayJustificationRepository>();
+        services.AddScoped<IRegionRepository<Region>, RegionRepository>();     // 014
+        services.AddScoped<IHolidayRepository<Holiday>, HolidayRepository>();  // 014
         services.AddScoped<ISubscriptionRepository<CompanySubscription, PlanChange>, SubscriptionRepository>();
         services.AddScoped<IBillingRepository<CompanyBillingProfile, Payment, PaymentWebhookEvent, CompanySavedCard, PaymentReconciliationRun>, BillingRepository>(); // 005
         services.AddScoped<IEmailVerificationRepository<EmailVerification>, EmailVerificationRepository>(); // 007
@@ -113,6 +115,9 @@ public static class Startup
         services.AddScoped<IDayJustificationService, DayJustificationService>(); // 012
         services.AddScoped<ITeamService, TeamService>();            // 003: US2 e US3 (equipes, colaboradores, gerentes)
         services.AddScoped<ITeamOverviewService, TeamOverviewService>(); // 003: US4 (visão de equipes)
+        services.AddScoped<IHolidayCalendarLoader, HolidayCalendarLoader>(); // 014: feriados na resolução da jornada
+        services.AddScoped<IHolidayService, HolidayService>();       // 014: US1/US2
+        services.AddScoped<IRegionService, RegionService>();         // 014: US3
         services.AddScoped<ISubscriptionService, SubscriptionService>(); // 004: planos de assinatura
         // 008: o SubscriptionService aplica o cartão aprovado pelo ponto único, que depende dele (ciclo) → fábrica.
         services.AddScoped<Func<IPaymentEventService>>(sp => () => sp.GetRequiredService<IPaymentEventService>());

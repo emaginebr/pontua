@@ -121,3 +121,19 @@ describe("CompanyPage — renovação a vencer (005, US2)", () => {
     expect(screen.queryByRole("link", { name: /^Pagar a renovação/ })).not.toBeInTheDocument();
   });
 });
+
+describe("CompanyPage — atalhos de feriados (014)", () => {
+  it("responsável vê Feriados e Regiões logo depois de Equipes", async () => {
+    await setup(planSummary({ ...TEAM, billingPeriod: "monthly" }));
+
+    const holidays = screen.getByRole("link", { name: /^Feriados/ });
+    const regions = screen.getByRole("link", { name: /^Regiões/ });
+    expect(holidays).toHaveAttribute("href", paths.holidays());
+    expect(holidays).toHaveTextContent("Nacionais, regionais e por equipe");
+    expect(regions).toHaveAttribute("href", paths.regions());
+    const names = screen.getAllByRole("link").map((link) => link.textContent ?? "");
+    const teamsIndex = names.findIndex((name) => name.startsWith("Equipes"));
+    expect(names[teamsIndex + 1]).toMatch(/^Feriados/);
+    expect(names[teamsIndex + 2]).toMatch(/^Regiões/);
+  });
+});

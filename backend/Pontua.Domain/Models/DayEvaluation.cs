@@ -41,6 +41,12 @@ public sealed class DayEvaluation
     /// <summary>Previsto abonado pela justificativa aprovada (carga diária que deixou de contar; 0 sem abono).</summary>
     public int JustifiedMinutes { get; init; }
 
+    /// <summary>
+    /// Feriado do dia para o membro (014) ou nulo. Dia não útil, previsto 0, nunca <see cref="Missing"/> nem
+    /// <see cref="Incomplete"/>; a carga diária da jornada vai para <see cref="JustifiedMinutes"/> (abono semanal).
+    /// </summary>
+    public HolidayRef? Holiday { get; init; }
+
     public bool IsJustified => Justification is { Status: Enums.JustificationStatus.Approved };
 
     /// <summary>Todas as marcações do dia (todos os status), por horário, com o período associado.</summary>

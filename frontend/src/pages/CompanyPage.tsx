@@ -1,7 +1,18 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BriefcaseBusiness, CalendarClock, ChevronRight, CreditCard, Settings, UserPlus, Users, UsersRound } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  CalendarClock,
+  ChevronRight,
+  CreditCard,
+  Flag,
+  MapPin,
+  Settings,
+  UserPlus,
+  Users,
+  UsersRound,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { buttonClasses } from "../components/buttonStyles";
 import { Notice } from "../components/Notice";
@@ -19,7 +30,7 @@ import { formatCents, isCompanyBlocked, planOf } from "../utils/plan";
 import { findBrazilTimeZone } from "../utils/timeZones";
 
 interface Shortcut {
-  key: "positions" | "invitations" | "members" | "teams" | "plan" | "settings";
+  key: "positions" | "invitations" | "members" | "teams" | "holidays" | "regions" | "plan" | "settings";
   to: string;
   icon: LucideIcon;
   /** `owner` = só responsável; `supervisor` = responsável ou gerente de equipe; `all` = todo membro */
@@ -31,6 +42,9 @@ const SHORTCUTS: Shortcut[] = [
   { key: "invitations", to: paths.invitations(), icon: UserPlus, role: "owner" },
   { key: "members", to: paths.members(), icon: Users, role: "supervisor" },
   { key: "teams", to: paths.teams(), icon: UsersRound, role: "supervisor" },
+  // Feature 014 (components.md §24.2): feriados e regiões, só o responsável
+  { key: "holidays", to: paths.holidays(), icon: Flag, role: "owner" },
+  { key: "regions", to: paths.regions(), icon: MapPin, role: "owner" },
   // Feature 004: entre "Convites" (ou "Equipes") e "Configurações", para todos
   { key: "plan", to: paths.plan(), icon: CreditCard, role: "all" },
   { key: "settings", to: paths.settings(), icon: Settings, role: "owner" },

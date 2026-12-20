@@ -395,6 +395,8 @@
       "pending_other": "{{count}} pendentes",
       "inProgress": "em andamento",
       "dayOff": "Folga",
+      "holiday": "Feriado · {{name}}",
+      "holidayAria": "Feriado: {{name}}",
       "noPunches": "Nenhuma marcação neste dia.",
       "notPunched": "não marcada",
       "punchesLabel": "Marcações do dia",
@@ -701,6 +703,14 @@
         "teams": {
           "title": "Equipes",
           "text": "Colaboradores e gerentes de cada equipe"
+        },
+        "holidays": {
+          "title": "Feriados",
+          "text": "Nacionais, regionais e por equipe"
+        },
+        "regions": {
+          "title": "Regiões",
+          "text": "Cidades ou filiais das equipes"
         },
         "plan": {
           "title": "Plano",
@@ -1189,8 +1199,10 @@
       "title": "Ações",
       "label": "Ações da equipe {{name}}",
       "rename": "Renomear",
+      "edit": "Editar equipe",
       "delete": "Excluir equipe"
     },
+    "regionName": "Região {{name}}",
     "form": {
       "create": "Criar equipe"
     },

@@ -73,8 +73,13 @@ public static class PunchMapper
             .Select(e => ToInfo(e.Punch, e.Period?.Name, timeZoneId, companyClock,
                 reviews != null && reviews.TryGetValue(e.Punch.PunchId, out var review) ? review : null))
             .ToList(),
-        Justification = justification
+        Justification = justification,
+        Holiday = ToDayHoliday(evaluation.Holiday)
     };
+
+    /// <summary>Feriado do dia (014) → <c>{ name, scope }</c>; nulo sem feriado.</summary>
+    public static Pontua.DTO.Holidays.DayHolidayInfo? ToDayHoliday(HolidayRef? holiday) =>
+        holiday == null ? null : new Pontua.DTO.Holidays.DayHolidayInfo { Name = holiday.Name, Scope = ApiText.Of(holiday.Scope) };
 
     /// <summary>
     /// Última análise (mudança para <c>Approved</c> ou <c>Rejected</c>) de cada marcação, a partir do histórico.

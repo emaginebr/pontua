@@ -47,6 +47,12 @@ public interface ITeamRepository<TTeam, TTeamMember, TTeamManager>
     /// <summary>Vínculos ativos de colaborador dos membros informados, com a equipe (só equipes ativas).</summary>
     Task<List<TTeamMember>> ListCollaboratorLinksOfMembersAsync(IEnumerable<long> memberIds);
 
+    /// <summary>
+    /// Vínculos de colaborador (ativos e encerrados) dos membros informados que se sobrepõem ao intervalo UTC
+    /// <c>[fromUtc, toUtc)</c>, com a equipe — só equipes não excluídas. Base do calendário de feriados (014, R-03).
+    /// </summary>
+    Task<List<TTeamMember>> ListCollaboratorHistoryOfMembersAsync(IEnumerable<long> memberIds, DateTime fromUtc, DateTime toUtc);
+
     /// <summary>Gerências ativas dos membros informados, com a equipe (só equipes ativas).</summary>
     Task<List<TTeamManager>> ListManagerLinksOfMembersAsync(IEnumerable<long> memberIds);
 

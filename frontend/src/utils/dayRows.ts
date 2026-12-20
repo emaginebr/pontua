@@ -197,12 +197,19 @@ export const daysOffLabel = (days: DayRecord[]): string => {
 export type DayListItem =
   | { kind: "day"; day: DayRecord }
   /** Folgas seguidas, ou (`noPunch`) dias seguidos em que o cargo não registra ponto */
-  | { kind: "off"; days: DayRecord[]; noPunch: boolean };
+  | {
+      kind: "off";
+      days: DayRecord[];
+      noPunch: boolean;
+      /** Feriado sem marcação (feature 014, §24.8): item próprio de 1 dia, nunca agrupado */
+      holiday?: boolean;
+    };
 
 /**
  * Dias do mais recente para o mais antigo, sem datas futuras; folgas seguidas sem marcação viram
  * um único item ("dom, 23 nov · sáb, 22 nov — Folga", mockup history.html). Dias seguidos sem
- * ponto (feature 003) viram um item "Não registra ponto" separado das folgas.
+ * ponto (feature 003) viram um item "Não registra ponto" separado das folgas. Feriado sem
+ * marcação (feature 014) vira um item `off` de 1 dia com `holiday`, sem agrupar.
  */
 export const groupDays = (days: DayRecord[], today: string): DayListItem[] => {
   const sorted = days.filter((day) => day.date <= today).sort((a, b) => b.date.localeCompare(a.date));
@@ -215,7 +222,12 @@ export const groupDays = (days: DayRecord[], today: string): DayListItem[] => {
       items.push({ kind: "day", day });
       return;
     }
-    if (last?.kind === "off" && last.noPunch === quietNoPunch) {
+    // Feriado sem marcação (014): cartão próprio com o nome, fora do agrupamento de folgas
+    if (quietOff && day.holiday) {
+      items.push({ kind: "off", days: [day], noPunch: false, holiday: true });
+      return;
+    }
+    if (last?.kind === "off" && !last.holiday && last.noPunch === quietNoPunch) {
       last.days.push(day);
       return;
     }

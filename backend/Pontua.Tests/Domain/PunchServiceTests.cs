@@ -31,8 +31,11 @@ public class PunchServiceTests
     private const long MEMBER = 12;
     private const long OTHER_MEMBER = 16;
     private const long POSITION = 40;
+    private const long OTHER_COMPANY_ID = 4;
 
     private readonly Pontua.Tests.Domain.Support.JustificationStore _justifications = new();
+    private readonly Pontua.Tests.Domain.Support.HolidayStore _holidays = new();
+    private readonly Pontua.Tests.Domain.Support.TeamStore _teams = new();
     private readonly Mock<IPunchRepository<Punch, PunchStatusChange>> _punches = new();
     private readonly Mock<IMemberRepository<Member, MemberPosition>> _members = new();
     private readonly Mock<IScheduleRepository<Schedule>> _schedules = new();
@@ -141,7 +144,8 @@ public class PunchServiceTests
             new ManualPunchInsertInfoValidator(),
             _subscriptions.Object,
             NullLogger<PunchService>.Instance,
-            _justifications);
+            _justifications,
+            _holidays.CreateLoader(_teams.Object, new CompanyClock(_clock.Object)));
     }
 
     private static void SetPunchId(Punch punch, long id) =>
@@ -630,7 +634,8 @@ public class PunchServiceTests
         AddPunch(WEDNESDAY, 17, 30);
         AddPunch(new DateOnly(2026, 11, 26), 8, 0, PunchKind.Offline, PunchStatus.Pending, Guid.NewGuid());
         var summaryService = new SummaryService(_punches.Object, _members.Object, _schedules.Object, _companies.Object,
-            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object), _justifications);
+            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object), _justifications,
+            _holidays.CreateLoader(_teams.Object, new CompanyClock(_clock.Object)));
 
         var summary = await summaryService.GetMySummaryAsync(COMPANY, OWNER_USER,
             new DateRangeQuery { Start = "2026-11-23", End = "2026-11-29" });
@@ -650,7 +655,8 @@ public class PunchServiceTests
 
     private SummaryService CreateSummaryService() =>
         new(_punches.Object, _members.Object, _schedules.Object, _companies.Object,
-            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object), _justifications);
+            _access.Object, new ScheduleResolver(), new CompanyClock(_clock.Object), _justifications,
+            _holidays.CreateLoader(_teams.Object, new CompanyClock(_clock.Object)));
 
     [Fact]
     public async Task SummaryService_ShouldUseWeeklyLoad_WhenWholeWeekIsPastAndMemberWasActiveEveryDay()
@@ -660,6 +666,59 @@ public class PunchServiceTests
 
         summary.Weeks.Should().ContainSingle().Which.ExpectedMinutes.Should().Be(2400);
         summary.Totals.ExpectedMinutes.Should().Be(2400);
+    }
+
+    // ---------- Feriados (014) ----------
+
+    [Fact]
+    public async Task PunchAsync_ShouldBePendingOutsideWorkday_WhenTodayIsHoliday()
+    {
+        _holidays.AddCompanyHoliday(COMPANY, WEDNESDAY, "Feriado");
+
+        var info = await _sut.PunchAsync(COMPANY, OWNER_USER);
+
+        info.Status.Should().Be("pending");
+        info.PendingReason.Should().Be("outsideWorkday");
+        info.CountsAsWorked.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetMyDaysAsync_ShouldShowHolidayAsNonWorkDayWithoutIssue()
+    {
+        _holidays.AddCompanyHoliday(COMPANY, new DateOnly(2026, 11, 20), "Consciência Negra");
+        _holidays.AddCompanyHoliday(OTHER_COMPANY_ID, new DateOnly(2026, 11, 19), "De outra empresa");
+
+        var days = await _sut.GetMyDaysAsync(COMPANY, OWNER_USER, new DateRangeQuery { Month = "2026-11" });
+
+        var holiday = days.Single(d => d.Date == new DateOnly(2026, 11, 20));
+        holiday.Holiday.Should().BeEquivalentTo(new Pontua.DTO.Holidays.DayHolidayInfo { Name = "Consciência Negra", Scope = "company" });
+        holiday.IsWorkDay.Should().BeFalse();
+        holiday.ExpectedMinutes.Should().Be(0);
+        holiday.Periods.Should().BeEmpty();
+        holiday.Issue.Should().BeNull();
+        days.Single(d => d.Date == new DateOnly(2026, 11, 19)).Holiday.Should().BeNull();
+        days.Where(d => d.Date != new DateOnly(2026, 11, 20)).Should().OnlyContain(d => d.Holiday == null);
+        _holidays.ListCalls.Should().Be(1, "os feriados do intervalo vêm numa consulta só");
+    }
+
+    [Fact]
+    public async Task SummaryService_ShouldNotDiscountHolidayFromWeek()
+    {
+        _holidays.AddCompanyHoliday(COMPANY, new DateOnly(2026, 11, 20), "Consciência Negra"); // sexta
+        foreach (var day in Enumerable.Range(16, 4).Select(d => new DateOnly(2026, 11, d)))
+        {
+            AddPunch(day, 8, 0);
+            AddPunch(day, 12, 0);
+            AddPunch(day, 13, 0);
+            AddPunch(day, 17, 0);
+        }
+
+        var summary = await CreateSummaryService().GetMySummaryAsync(COMPANY, OWNER_USER,
+            new DateRangeQuery { Start = "2026-11-16", End = "2026-11-22" });
+
+        summary.Weeks.Single().ExpectedMinutes.Should().Be(2400 - 480);
+        summary.Weeks.Single().WorkedMinutes.Should().Be(4 * 480);
+        summary.Totals.BalanceMinutes.Should().Be(0, "SC-004");
     }
 
     [Fact]

@@ -595,6 +595,87 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("email_verifications", (string)null);
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.Holiday", b =>
+                {
+                    b.Property<long>("HolidayId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("holiday_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("HolidayId"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CreatedByMemberId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_member_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NationalKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("national_key");
+
+                    b.Property<long?>("RegionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("region_id");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer")
+                        .HasColumnName("scope");
+
+                    b.Property<long?>("TeamId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("HolidayId")
+                        .HasName("holidays_pkey");
+
+                    b.HasIndex("CreatedByMemberId")
+                        .HasDatabaseName("ix_holidays_created_by_member_id");
+
+                    b.HasIndex("RegionId")
+                        .HasDatabaseName("ix_holidays_region_id");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("ix_holidays_team_id");
+
+                    b.HasIndex("CompanyId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_holidays_company_date")
+                        .HasFilter("scope = 1");
+
+                    b.HasIndex("CompanyId", "Date", "RegionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_holidays_region_date")
+                        .HasFilter("scope = 2");
+
+                    b.HasIndex("CompanyId", "Date", "TeamId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_holidays_team_date")
+                        .HasFilter("scope = 3");
+
+                    b.ToTable("holidays", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_holidays_scope", "(scope = 1 AND region_id IS NULL AND team_id IS NULL) OR (scope = 2 AND region_id IS NOT NULL AND team_id IS NULL) OR (scope = 3 AND region_id IS NULL AND team_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.Invitation", b =>
                 {
                     b.Property<long>("InvitationId")
@@ -1397,6 +1478,46 @@ namespace Pontua.Infra.Migrations
                     b.ToTable("punch_status_changes", (string)null);
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.Region", b =>
+                {
+                    b.Property<long>("RegionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("region_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("RegionId"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.HasKey("RegionId")
+                        .HasName("regions_pkey");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_regions_company_id");
+
+                    b.ToTable("regions", (string)null);
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.Schedule", b =>
                 {
                     b.Property<long>("ScheduleId")
@@ -1594,6 +1715,10 @@ namespace Pontua.Infra.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("name");
 
+                    b.Property<long?>("RegionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("region_id");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp without time zone")
@@ -1611,6 +1736,9 @@ namespace Pontua.Infra.Migrations
 
                     b.HasIndex("DeletedByUserId")
                         .HasDatabaseName("ix_teams_deleted_by_user_id");
+
+                    b.HasIndex("RegionId")
+                        .HasDatabaseName("ix_teams_region_id");
 
                     b.ToTable("teams", (string)null);
                 });
@@ -1926,6 +2054,35 @@ namespace Pontua.Infra.Migrations
                         .HasConstraintName("fk_user_email_verification");
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.Holiday", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .IsRequired()
+                        .HasConstraintName("fk_company_holiday");
+
+                    b.HasOne("Pontua.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByMemberId")
+                        .IsRequired()
+                        .HasConstraintName("fk_member_holiday_created");
+
+                    b.HasOne("Pontua.Domain.Models.Region", "Region")
+                        .WithMany()
+                        .HasForeignKey("RegionId")
+                        .HasConstraintName("fk_region_holiday");
+
+                    b.HasOne("Pontua.Domain.Models.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .HasConstraintName("fk_team_holiday");
+
+                    b.Navigation("Region");
+
+                    b.Navigation("Team");
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.Invitation", b =>
                 {
                     b.HasOne("Pontua.Domain.Models.Company", null)
@@ -2089,6 +2246,15 @@ namespace Pontua.Infra.Migrations
                         .HasConstraintName("fk_punch_punch_status_change");
                 });
 
+            modelBuilder.Entity("Pontua.Domain.Models.Region", b =>
+                {
+                    b.HasOne("Pontua.Domain.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .IsRequired()
+                        .HasConstraintName("fk_company_region");
+                });
+
             modelBuilder.Entity("Pontua.Domain.Models.Schedule", b =>
                 {
                     b.HasOne("Pontua.Domain.Models.Company", null)
@@ -2150,6 +2316,11 @@ namespace Pontua.Infra.Migrations
                         .WithMany()
                         .HasForeignKey("DeletedByUserId")
                         .HasConstraintName("fk_user_team_deleted");
+
+                    b.HasOne("Pontua.Domain.Models.Region", null)
+                        .WithMany()
+                        .HasForeignKey("RegionId")
+                        .HasConstraintName("fk_region_team");
                 });
 
             modelBuilder.Entity("Pontua.Domain.Models.TeamManager", b =>

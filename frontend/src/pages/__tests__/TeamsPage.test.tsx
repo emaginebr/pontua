@@ -207,3 +207,64 @@ describe("TeamsPage", () => {
     expect(screen.queryByRole("button", { name: /^Ações da equipe/ })).not.toBeInTheDocument();
   });
 });
+
+describe("TeamsPage — região da equipe (014, components.md §24.6)", () => {
+  const REGIONS = [
+    { regionId: 2, name: "Recife", teamCount: 0, holidayCount: 0 },
+    { regionId: 1, name: "Curitiba", teamCount: 1, holidayCount: 1 },
+  ];
+
+  it("linha de apoio mostra a região antes dos colaboradores", async () => {
+    await setup([], {}, [team({ region: { regionId: 1, name: "Curitiba" } })]);
+    const link = await screen.findByRole("link", { name: /^Loja Centro/ });
+    expect(link).toHaveTextContent(/Curitiba · /);
+  });
+
+  it("'Editar equipe' troca a região e manda só o regionId alterado; sem violações", async () => {
+    const { api, user } = await setup([
+      { method: "GET", url: "/api/companies/3/regions", response: jsonResponse(REGIONS) },
+      {
+        method: "PUT",
+        url: "/api/companies/3/teams/3",
+        response: jsonResponse(team({ region: { regionId: 1, name: "Curitiba" } })),
+      },
+    ]);
+    await user.click(await screen.findByRole("button", { name: "Ações da equipe Loja Centro" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ações da equipe Loja Centro" });
+    await user.click(within(sheet).getByRole("button", { name: /Editar equipe/ }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Editar equipe" });
+    const select = await within(dialog).findByRole("combobox", { name: /Região/ });
+    await waitFor(() => expect(select).not.toBeDisabled());
+    const options = within(select)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toEqual(["Sem região", "Curitiba", "Recife"]);
+    expect(await axeInAct(dialog)).toHaveNoViolations();
+
+    await user.selectOptions(select, "1");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => expect(api.requestsTo("/api/companies/3/teams/3", "PUT")).toHaveLength(1));
+    expect(api.requestsTo("/api/companies/3/teams/3", "PUT")[0]?.body).toEqual({ name: "Loja Centro", regionId: 1 });
+    expect(await screen.findByText("Equipe atualizada")).toBeInTheDocument();
+  });
+
+  it("sem mudar a região, o PUT não leva regionId", async () => {
+    const { api, user } = await setup([
+      { method: "GET", url: "/api/companies/3/regions", response: jsonResponse(REGIONS) },
+      { method: "PUT", url: "/api/companies/3/teams/3", response: jsonResponse(team({ name: "Loja Sul" })) },
+    ]);
+    await user.click(await screen.findByRole("button", { name: "Ações da equipe Loja Centro" }));
+    const sheet = await screen.findByRole("dialog", { name: "Ações da equipe Loja Centro" });
+    await user.click(within(sheet).getByRole("button", { name: /Editar equipe/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar equipe" });
+    const field = within(dialog).getByLabelText("Nome da equipe");
+    await user.clear(field);
+    await user.type(field, "Loja Sul");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => expect(api.requestsTo("/api/companies/3/teams/3", "PUT")).toHaveLength(1));
+    expect(api.requestsTo("/api/companies/3/teams/3", "PUT")[0]?.body).toEqual({ name: "Loja Sul" });
+  });
+});

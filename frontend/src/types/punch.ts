@@ -1,4 +1,5 @@
 /** Tipos de marcação de ponto (API › Punches). */
+import type { DayHoliday } from "./holiday";
 import type { DayJustification } from "./justification";
 
 export type PunchKind = "normal" | "manual" | "offline";
@@ -89,6 +90,11 @@ export interface DayRecord {
    * `rejected`; `null` sem justificativa. Ausente em dado antigo do cache.
    */
   justification?: DayJustification | null;
+  /**
+   * Feriado que vale para o membro no dia (feature 014): com ele o servidor já manda
+   * `isWorkDay=false` e previsto 0. `null` sem feriado; ausente em dado antigo do cache.
+   */
+  holiday?: DayHoliday | null;
 }
 
 /** Motivo de um dia com pendência (feature 011). */

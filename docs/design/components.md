@@ -4657,3 +4657,405 @@ Reaproveitadas de outros namespaces: `comum:cancel` ("Cancelar"), `comum:availab
    "Disponível com conexão", erro sem tipo, 400/403/rede, 409 (toast + volta), sucesso (toast +
    volta preservando `?period&filter`), e os testes das duas origens trocando "abre o modal" por
    "navega para a rota". Axe sem violação.
+
+## 24. Feriados e regiões — feature 014
+
+Mockup: [`screens/holidays-014.html`](screens/holidays-014.html) (360 e 1280 px). Contrato:
+`specs/014-feriados-empresa/contracts/api.md`. **Nenhum token novo, nenhuma cor nova.** Ícones
+lucide novos: `MapPin` (região) e `CalendarPlus` (importar nacionais). Reusa
+`Flag` (já usado pelo tipo "Feriado" da justificativa, §22) como ícone do feriado.
+
+Regras gerais (valem para todas as telas desta seção):
+
+- Gestão é **só do responsável** (`isOwner`). Rotas novas ficam sob `RequireRole owner` (como
+  `/company/positions`); gerente/colaborador que abrir o endereço cai no mesmo "sem permissão" das
+  demais telas do dono. O feriado aparece para **todos** no `DayCard` (§24.8).
+- **Fora do precache** (`vite.config.ts`, `globIgnores`/regex como na §23): `HolidaysPage`,
+  `HolidayFormPage`, `RegionsPage`, `RegionFormPage`, o service/context/hook de feriados e regiões e
+  `i18n/feriados.pt-BR.json`. Chunk ausente sem rede → `FeriadosUnavailable` (cópia de
+  `JustifyDayUnavailable`: `PageHeader` com o título da rota + `ErrorState` `erros:rede` + "Tentar
+  de novo" recarrega). O que a casca precisa (etiqueta do `DayCard`, região no `TeamCard`, atalhos
+  do hub) fica em `pt-BR.json`.
+- Sem cache offline de leitura: essas telas só leem com conexão. Com a tela **já carregada** e a
+  rede caindo, a lista continua visível e toda ação fica `aria-disabled` (focável) com a legenda
+  `comum:availableOnline` ("Disponível com conexão") — mesmo padrão dos cargos.
+- Alvos ≥ 44 px; nada depende de hover; textos de estado sempre visíveis (cor nunca sozinha).
+
+### 24.1 Rotas (`routes/paths.ts`)
+
+| Padrão | Construtor | Tela |
+|---|---|---|
+| `/company/holidays` | `paths.holidays(year?)` → `?year=2027` só quando ≠ ano corrente | `HolidaysPage` |
+| `/company/holidays/new` | `paths.holidayNew({ year?, date?, regionId?, teamId? })` | `HolidayFormPage` (criar) |
+| `/company/holidays/:holidayId/edit` | `paths.holidayEdit(id)` | `HolidayFormPage` (renomear) |
+| `/company/regions` | `paths.regions()` | `RegionsPage` |
+| `/company/regions/new` | `paths.regionNew({ returnTo? })` (`returnTo=holiday`) | `RegionFormPage` (criar) |
+| `/company/regions/:regionId/edit` | `paths.regionEdit(id)` | `RegionFormPage` (renomear) |
+
+`?year` inválido (não inteiro, fora de 2000–2100) → ano corrente, sem erro. "Ano corrente" é o ano
+de hoje no **fuso da empresa** (`activeCompany.timeZone`).
+
+### 24.2 Hub Empresa (`CompanyPage` — mockup 1)
+
+Dois itens novos em `SHORTCUTS`, **logo depois de `teams`**, `role: "owner"`:
+
+| key | to | ícone | título | texto |
+|---|---|---|---|---|
+| `holidays` | `paths.holidays()` | `Flag` | Feriados | Nacionais, regionais e por equipe |
+| `regions` | `paths.regions()` | `MapPin` | Regiões | Cidades ou filiais das equipes |
+
+Mesmo item visual dos atalhos atuais (quadrado `primary-soft` 40 px, título, texto, chevron).
+
+### 24.3 `HolidaysPage` — lista do ano (mockups 2–9)
+
+Estrutura de cima para baixo:
+
+1. `PageHeader` title "Feriados", `backTo={paths.company()}` backLabel "Empresa", `actions` =
+   `Button variant="primary" size="sm"` com `Plus` "Novo feriado" → `paths.holidayNew({ year })`.
+   < 1024 px o botão fica no `actions` também (cabe; o título é curto).
+2. **Seletor de ano** — mesma barra do `PeriodFilter` (§4.1), versão só ano (componente novo
+   `components/YearStepper.tsx`, barra de 48 px com borda `separator` e fundo `surface`): `IconButton ChevronLeft` 44 px `aria-label="Ano anterior, {ano-1}"` · rótulo central
+   `text-title-sm tnum` "2026" com `aria-live="polite"` · `ChevronRight` `aria-label="Próximo ano,
+   {ano+1}"`. Sem limite de navegação além de 2000–2100 (botão `disabled` na borda). Troca de ano
+   atualiza `?year` com `replace` e recarrega.
+3. **Importar nacionais** (só quando a lista do ano tem ≥ 1 item; vazio usa o `EmptyState`):
+   `Button variant="secondary" fullWidth` (≥ 1024: largura do conteúdo, alinhado à esquerda) com
+   `CalendarPlus` "Adicionar feriados nacionais de {ano}". Durante o pedido: `loading` com
+   "Adicionando…", `aria-disabled`. Resultado (sonner, `utils/notify`):
+   - `added > 0` → `notifySuccess("{n} feriados adicionados" | "1 feriado adicionado",
+     skipped > 0 ? "{skipped} já estavam na lista." : undefined)`;
+   - `added = 0` → `notifyInfo("Nenhum feriado novo", "Os feriados nacionais de {ano} já estão na lista.")`;
+   - erro → `notifyError(toErrorMessage(err))`. Sucesso recarrega a lista do ano.
+4. **Lista** — card único `rounded-card border border-separator bg-surface shadow-sm` com `<ul
+   aria-label="Feriados de {ano}">` e `divide-y divide-separator`. Ordem por `date` asc (empate:
+   empresa, região, equipe, depois nome). Cada `<li>` (min-h 64 px, `px-4 py-3`, `flex gap-3`):
+   - **Bloco da data** à esquerda, coluna de 56 px: "20 nov" `text-body font-bold tnum
+     whitespace-nowrap` (= `formatYmdRange(date, date)`) sobre "sex" `text-caption text-muted` (dia
+     da semana curto, sem ponto — a parte antes da vírgula de `formatYmdShort`).
+   - **Texto** (`grow min-w-0`): nome `font-semibold` (quebra linha, sem truncar); linha de apoio
+     `text-caption text-muted` com o **ícone da abrangência** 14 px + texto: `Building2` "Empresa
+     inteira" · `MapPin` "Região {nome}" · `Users` "Equipe {nome}". Se `national`, depois de
+     " · " o texto "Nacional" (mesma cor muted — marca discreta, sem badge colorido).
+   - **Estado temporal**: data < hoje → bloco da data em `text-muted font-semibold` (não usa cor
+     sozinha: a data já está escrita). O **próximo** feriado (primeiro com `date ≥ hoje`, só no ano corrente) ganha
+     `Badge` `primary-soft` "Próximo" ao lado do nome.
+   - **Ações**: `IconButton` 44 px `Ellipsis`, `aria-label="Ações de {nome}, {data curta}"` (`formatYmdShort`; o mockup mostra a data por extenso, vale o texto daqui)
+     (sem rede: sufixo " (disponível com conexão)" e `aria-disabled`). Abre a folha de ações
+     (`Modal` no padrão das ações da equipe em `TeamsPage`): título = nome do feriado, descrição =
+     data longa + abrangência; itens "Renomear" (`Pencil`, com `ChevronRight`) → `paths.holidayEdit(id)` e "Remover"
+     (`Trash2`, danger) → `ConfirmModal`.
+   - Abaixo do card: `text-caption text-muted` "{n} feriados em {ano} · os removidos voltam se
+     você adicionar os nacionais de novo." (`feriados:count` + `countHint`).
+5. **Remover** — `ConfirmModal variant="danger"` title "Remover feriado?" description "**{nome}**
+   ({data curta}) deixa de ser feriado para {alvo}. Se a data já passou, as horas desse dia são
+   recalculadas." — {alvo} = `feriados:scopeTarget.*` ("a empresa inteira" / "a região X" / "a
+   equipe Y"). confirm "Remover feriado" / loading "Removendo…" / cancel "Voltar".
+   Sucesso: fecha, `notifySuccess("Feriado removido")`, recarrega. 404 → toast info "Esse feriado
+   já tinha sido removido." + recarrega.
+
+Estados:
+
+| Estado | Quando | O que aparece |
+|---|---|---|
+| Carregando | 1ª carga do ano | `PageHeader` + seletor visíveis; `LoadingState lines={5} label="Carregando feriados"` após 300 ms, `aria-busy` |
+| Erro | falha da carga | `ErrorState` + "Tentar de novo" (seletor continua ativo) |
+| Vazio | ano sem feriados | `EmptyState` ícone `Flag`, título "Nenhum feriado em {ano}", descrição "Adicione os feriados nacionais de uma vez e depois cadastre os da sua cidade ou de cada equipe.", `action` = coluna (máx. 340 px) com `Button primary fullWidth` `CalendarPlus` "Adicionar feriados nacionais de {ano}" + `Button secondary fullWidth` `Plus` "Novo feriado"; `actionClassName="self-stretch lg:self-center"` |
+| Sem rede | lista já carregada | lista visível; "Novo feriado", importar e "…" `aria-disabled` + legenda "Disponível com conexão" sob o botão de importar; toque mostra `notifyOffline` |
+| Sem rede | sem lista | `ErrorState message={t("erros:rede")}` |
+
+### 24.4 `HolidayFormPage` — criar e renomear (mockups 10–13)
+
+Moldura igual à `JustifyDayPage` (§23): `PageHeader` (`backTo={paths.holidays(year)}`, backLabel
+"Feriados") + card `rounded-card ... p-4 lg:p-6` com `<form noValidate>` + `FormActionBar
+aboveTabBar` ("Cancelar" `tertiary` volta; primária "Cadastrar feriado" / "Salvar nome"). Largura
+máx. `--pt-form-max`.
+
+**Criar** (título "Novo feriado"):
+
+1. **Data** — `TextField type="date"` obrigatório; valor inicial `?date` (ou o rascunho) ou vazio;
+   sem `min`/`max`. Sem texto de ajuda.
+2. **Nome** — `TextField` `maxLength={80}`, contador "n/80" alinhado à direita (`tnum`), obrigatório,
+   `trim`.
+3. **Vale para** — `fieldset` com `legend` "Vale para" + `SegmentedControl` (3 opções):
+   `company` "Empresa" · `region` "Região" · `team` "Equipe". Padrão `company` (ou o que vier em
+   `?regionId`/`?teamId`). Abaixo, ajuda dinâmica `text-caption text-muted`:
+   - Empresa: "Vale para todos os colaboradores da empresa."
+   - Região: `Select` "Região" (opções = regiões em ordem alfabética, primeira opção vazia
+     "Escolha a região") + ajuda "Vale para quem estiver, na data, numa equipe desta região." Se a
+     região escolhida tem `teamCount = 0` → `Notice variant="warning"` (`TriangleAlert`) "Nenhuma
+     equipe está na região **{região}**. O feriado só vale depois que você definir a região de uma
+     equipe." + link "Ir para Equipes" (`paths.teams()`).
+   - Equipe: `Select` "Equipe" (equipes ativas em ordem alfabética, com o nome da região entre
+     parênteses quando houver) + ajuda "Vale só para quem estiver nesta equipe na data."
+   - **Sem regiões cadastradas** (opção Região escolhida, lista vazia): no lugar do `Select`,
+     `Notice variant="info"` (ícone `MapPin`) "**Nenhuma região cadastrada.** Regiões agrupam as
+     equipes de uma mesma cidade ou filial." + link-botão `secondary sm` `Plus` "Cadastrar região" →
+     `paths.regionNew({ returnTo: "holiday" })`, guardando data, nome e "Região" em
+     `sessionStorage` `pontua:holidayDraft` (lido e apagado na volta; a região criada já vem
+     escolhida via `?regionId`). Primária fica `aria-disabled` com a nota do `FormActionBar`
+     "Cadastre uma região ou escolha outra abrangência."
+   - Sem equipes (opção Equipe, lista vazia): `Notice info` "Nenhuma equipe cadastrada." + link
+     "Ir para Equipes".
+4. Ao trocar de abrangência, o `Select` da outra some e seu valor é descartado.
+
+Validação no envio (foco no primeiro inválido, erros sob o campo com `CircleAlert`):
+data vazia "Informe a data."; nome vazio "Informe o nome do feriado."; região/equipe vazia
+"Escolha a região." / "Escolha a equipe.".
+
+Respostas da API:
+
+| Resposta | Comportamento |
+|---|---|
+| 201 | `notifySuccess("Feriado cadastrado", "{nome} · {data curta}")`; volta para `paths.holidays(ano da data)` |
+| 400 | mensagens por campo quando a API indicar o campo; senão `Notice danger role="alert"` no topo do card com a mensagem |
+| 409 | erro **no campo Data**: "Já existe um feriado em {dd/mm/aaaa} para {alvo}." ({alvo} como em "Remover") + foco na data |
+| 403 / rede | `Notice danger role="alert"` no topo do card ("Sem conexão. Seus dados continuam aqui; tente de novo."); dados preservados |
+
+**Renomear** (título "Renomear feriado"; a API só renomeia): no topo do card um resumo só leitura
+(`dl` em 2 linhas sobre `surface-2`: "Data" → `formatYmdLong` em minúscula + " de {ano}" ("quinta-feira, 19 de março de 2026"); "Vale para" → `feriados:scope.*`), depois só o campo
+**Nome**. Ajuda abaixo do resumo: "Para mudar a data ou a abrangência, remova este feriado e
+cadastre outro." Sucesso: `notifySuccess("Feriado renomeado")` e volta. 404 → `EmptyState`
+"Feriado não encontrado" + "Voltar para Feriados". Carregando: `LoadingState lines={3}`.
+
+### 24.5 `RegionsPage` e `RegionFormPage` (mockups 14–17)
+
+**Decisão: criar/renomear em página própria**, não inline. Motivos: (1) é a regra da §20 ("formulários
+como páginas", feature 009) e o padrão de cargos; (2) o fluxo "Cadastrar região" a partir do
+formulário de feriado precisa de uma rota para ir e voltar com o rascunho; (3) edição inline numa
+lista de toque cria alvos pequenos, perde o foco e complica erro 409 com leitor de tela.
+
+`RegionsPage`:
+
+- `PageHeader` "Regiões", subtítulo "Agrupe as equipes de uma cidade ou filial para os feriados
+  regionais", `backTo` Empresa,
+  `actions` = `Button primary sm` `Plus` "Nova região".
+- Lista no mesmo card dos feriados; item: ícone `MapPin` em quadrado `primary-soft` 40 px, nome
+  `font-semibold`, apoio `text-caption text-muted` "{n} equipes · {n} feriados" (plurais; zero =
+  "Nenhuma equipe" / "nenhum feriado"), `IconButton Ellipsis` `aria-label="Ações da região {nome}"`.
+- Folha de ações: "Renomear" → `paths.regionEdit(id)`; "Excluir" (danger).
+  - **Em uso** (`teamCount > 0 || holidayCount > 0`): "Excluir" `aria-disabled` com o motivo
+    **visível** logo abaixo do rótulo (mesmo `.why` das ações da equipe): "Em uso por {n} equipes e
+    {n} feriados. Tire a região das equipes e remova os feriados dela antes de excluir."
+    (omitindo a parte zerada).
+  - Sem uso: `ConfirmModal danger` "Excluir região?" / "{nome} sai da lista de regiões." /
+    "Excluir região". 409 (corrida) → `notifyWarning` com a mensagem da API + recarrega.
+- Dica no fim (`text-caption text-muted`): "A região de cada equipe é definida em Equipes › equipe ›
+  Editar equipe." com "Equipes" como link (`paths.teams()`).
+- Vazio: `EmptyState` `MapPin` "Nenhuma região cadastrada", descrição "Regiões servem para feriados que valem
+  só numa cidade ou filial. Depois de criar, defina a região de cada equipe.", ação `secondary` `Plus`
+  "Nova região". Carregando/erro/sem rede: como §24.3.
+
+`RegionFormPage` (título "Nova região" / "Renomear região"): um campo **"Nome da região"** (80,
+contador, obrigatório; placeholder "Ex.: Curitiba, Filial Recife") e a ajuda "Depois, defina a
+região das equipes em Equipes › Editar equipe." (só no criar). Primária "Criar região" / "Salvar nome"; com
+`returnTo=holiday` a primária diz "Criar e voltar ao feriado" e o `backTo`/backLabel é "Novo feriado" (`paths.holidayNew()`). 409 → erro no campo "Já existe uma região com este nome." Sucesso: `notifySuccess("Região
+criada" | "Região renomeada")` e volta (com `returnTo=holiday` → `paths.holidayNew({ regionId })`).
+
+### 24.6 Região na equipe (mockups 18–19)
+
+- **`TeamFormModal`, modo `rename`** passa a ser "Editar equipe" (título `equipes:form.editTitle`,
+  descrição "O nome aparece para os colaboradores e gerentes. A região define os feriados regionais
+  da equipe."), com um `Select` **"Região (opcional)"** abaixo do nome: primeira opção "Sem região"
+  (`null`), depois as regiões em ordem alfabética; ajuda "Os feriados desta região passam a valer
+  para os colaboradores da equipe." + link "Gerenciar regiões" (`paths.regions()`, fecha o modal).
+  Regiões carregam ao abrir: carregando → select `disabled` com a opção "Carregando regiões…";
+  erro → no lugar do select, `text-caption text-danger` "Não foi possível carregar as regiões." +
+  `Button tertiary sm` "Tentar de novo" (salvar continua possível, sem mandar `regionId`); lista
+  vazia → no lugar do select, `text-caption text-muted` "Nenhuma região cadastrada." + link
+  "Cadastrar região" (`paths.regionNew()`). `onSubmit(name, regionId)`; o `PUT teams/{id}` envia
+  `regionId` só se mudou (`null` tira). Primária "Salvar". O item "Renomear" das folhas de ações
+  (`TeamsPage` e `TeamDetailPage`) vira **"Editar equipe"** (`Pencil`). Modo `create` não muda.
+  Toast de sucesso: "Equipe atualizada".
+- **`TeamsPage`** (lista do responsável, `<li>` atual): com `team.region`, a linha de apoio
+  `text-body-sm text-muted` começa com `MapPin` 14 px + "{região}" + " · " antes de
+  "{n} colaboradores · {gerentes}". Sem região, nada muda.
+- **`TeamDetailPage`**: `PageHeader subtitle` vira `ReactNode`: o texto atual + " · " +
+  `MapPin` 14 px inline + "Região {nome}" quando houver.
+- `TeamCard`/`TeamsView` (visão de hoje) e painel: **sem região** (o `TeamOverview` não a traz).
+- Nenhum outro lugar mostra região (painel, colaborador) — evita ruído.
+
+### 24.7 Textos pt-BR (chaves sugeridas)
+
+`i18n/pt-BR.json` (casca, precache):
+
+```json
+"empresa": { "hub": { "shortcuts": {
+  "holidays": { "title": "Feriados", "text": "Nacionais, regionais e por equipe" },
+  "regions": { "title": "Regiões", "text": "Cidades ou filiais das equipes" } } } },
+"historico": { "day": { "holiday": "Feriado · {{name}}", "holidayAria": "Feriado: {{name}}" } },
+"equipes": { "regionName": "Região {{name}}", "actions": { "edit": "Editar equipe" } }
+```
+
+`i18n/gestao.pt-BR.json` (já fora do precache com o `TeamFormModal`), dentro de `equipes`:
+
+```json
+"form": {
+  "editTitle": "Editar equipe",
+  "editDescription": "O nome aparece para os colaboradores e gerentes. A região define os feriados regionais da equipe.",
+  "region": "Região", "regionOptional": "(opcional)", "noRegion": "Sem região",
+  "regionsLoading": "Carregando regiões…",
+  "regionHelp": "Os feriados desta região passam a valer para os colaboradores da equipe.",
+  "manageRegions": "Gerenciar regiões",
+  "regionsError": "Não foi possível carregar as regiões.", "retry": "Tentar de novo",
+  "noRegions": "Nenhuma região cadastrada.", "createRegion": "Cadastrar região",
+  "saveEdit": "Salvar"
+},
+"updated": "Equipe atualizada"
+```
+
+`i18n/feriados.pt-BR.json` (namespace `feriados`, fora do precache, registrado por
+`i18n/feriados.ts` no molde de `justificativa.ts`):
+
+```json
+{
+  "title": "Feriados",
+  "subtitle": "Dias sem trabalho para toda a empresa, uma região ou uma equipe",
+  "back": "Empresa",
+  "new": "Novo feriado",
+  "year": { "label": "Ano", "prev": "Ano anterior, {{year}}", "next": "Próximo ano, {{year}}", "list": "Feriados de {{year}}" },
+  "import": {
+    "button": "Adicionar feriados nacionais de {{year}}", "loading": "Adicionando…",
+    "added_one": "1 feriado adicionado", "added_other": "{{count}} feriados adicionados",
+    "skipped_one": "1 já estava na lista.", "skipped_other": "{{count}} já estavam na lista.",
+    "none": "Nenhum feriado novo", "noneText": "Os feriados nacionais de {{year}} já estão na lista."
+  },
+  "scope": { "company": "Empresa inteira", "region": "Região {{name}}", "team": "Equipe {{name}}" },
+  "scopeTarget": { "company": "a empresa inteira", "region": "a região {{name}}", "team": "a equipe {{name}}" },
+  "national": "Nacional",
+  "next": "Próximo",
+  "count_one": "1 feriado em {{year}}", "count_other": "{{count}} feriados em {{year}}",
+  "countHint": "os removidos voltam se você adicionar os nacionais de novo.",
+  "actions": {
+    "label": "Ações de {{name}}, {{date}}", "offline": "{{label}} (disponível com conexão)",
+    "rename": "Renomear", "remove": "Remover"
+  },
+  "remove": {
+    "title": "Remover feriado?",
+    "text": "<strong>{{name}}</strong> ({{date}}) deixa de ser feriado para {{target}}. Se a data já passou, as horas desse dia são recalculadas.",
+    "confirm": "Remover feriado", "loading": "Removendo…", "cancel": "Voltar",
+    "done": "Feriado removido", "gone": "Esse feriado já tinha sido removido."
+  },
+  "loading": "Carregando feriados",
+  "loadError": "Não foi possível carregar os feriados",
+  "empty": {
+    "title": "Nenhum feriado em {{year}}",
+    "text": "Adicione os feriados nacionais de uma vez e depois cadastre os da sua cidade ou de cada equipe."
+  },
+  "unavailable": "Feriados e regiões só abrem com conexão.",
+  "form": {
+    "createTitle": "Novo feriado", "renameTitle": "Renomear feriado",
+    "date": "Data", "name": "Nome", "namePlaceholder": "Ex.: Aniversário da cidade",
+    "scope": "Vale para",
+    "scopeOptions": { "company": "Empresa", "region": "Região", "team": "Equipe" },
+    "scopeHelp": {
+      "company": "Vale para todos os colaboradores da empresa.",
+      "region": "Vale para quem estiver, na data, numa equipe desta região.",
+      "team": "Vale só para quem estiver nesta equipe na data."
+    },
+    "region": "Região", "regionPlaceholder": "Escolha a região",
+    "team": "Equipe", "teamPlaceholder": "Escolha a equipe", "teamWithRegion": "{{team}} ({{region}})",
+    "regionNoTeams": "Nenhuma equipe está na região <strong>{{name}}</strong>. O feriado só vale depois que você definir a região de uma equipe.",
+    "goTeams": "Ir para Equipes",
+    "noRegions": "<strong>Nenhuma região cadastrada.</strong> Regiões agrupam as equipes de uma mesma cidade ou filial.",
+    "createRegion": "Cadastrar região",
+    "pickRegionNote": "Cadastre uma região ou escolha outra abrangência.",
+    "noTeams": "Nenhuma equipe cadastrada.",
+    "summaryDate": "Data", "summaryScope": "Vale para",
+    "renameHint": "Para mudar a data ou a abrangência, remova este feriado e cadastre outro.",
+    "submitCreate": "Cadastrar feriado", "submitRename": "Salvar nome", "saving": "Salvando…", "cancel": "Cancelar",
+    "errors": {
+      "date": "Informe a data.", "name": "Informe o nome do feriado.",
+      "region": "Escolha a região.", "team": "Escolha a equipe.",
+      "duplicate": "Já existe um feriado em {{date}} para {{target}}.",
+      "network": "Sem conexão. Seus dados continuam aqui; tente de novo quando a internet voltar.",
+      "forbidden": "Só o responsável pela empresa pode gerenciar feriados."
+    },
+    "created": "Feriado cadastrado", "createdText": "{{name}} · {{date}}", "renamed": "Feriado renomeado",
+    "notFound": "Feriado não encontrado", "backToList": "Voltar para Feriados"
+  },
+  "regions": {
+    "title": "Regiões",
+    "subtitle": "Agrupe as equipes de uma cidade ou filial para os feriados regionais",
+    "new": "Nova região", "list": "Regiões", "loading": "Carregando regiões",
+    "loadError": "Não foi possível carregar as regiões",
+    "teams_zero": "Nenhuma equipe", "teams_one": "1 equipe", "teams_other": "{{count}} equipes",
+    "holidays_zero": "nenhum feriado", "holidays_one": "1 feriado", "holidays_other": "{{count}} feriados",
+    "usageJoin": "{{teams}} · {{holidays}}",
+    "actions": "Ações da região {{name}}", "rename": "Renomear", "delete": "Excluir",
+    "inUse": "Em uso por {{usage}}. Tire a região das equipes e remova os feriados dela antes de excluir.",
+    "inUseTeams_one": "1 equipe", "inUseTeams_other": "{{count}} equipes",
+    "inUseHolidays_one": "1 feriado", "inUseHolidays_other": "{{count}} feriados",
+    "and": "{{a}} e {{b}}",
+    "deleteTitle": "Excluir região?", "deleteText": "<strong>{{name}}</strong> sai da lista de regiões.",
+    "deleteConfirm": "Excluir região", "deleteLoading": "Excluindo…", "deleted": "Região excluída",
+    "inUseConflict": "Região em uso",
+    "hint": "A região de cada equipe é definida em <link>Equipes</link> › equipe › Editar equipe.",
+    "empty": {
+      "title": "Nenhuma região cadastrada",
+      "text": "Regiões servem para feriados que valem só numa cidade ou filial. Depois de criar, defina a região de cada equipe."
+    },
+    "form": {
+      "createTitle": "Nova região", "renameTitle": "Renomear região",
+      "name": "Nome da região", "namePlaceholder": "Ex.: Curitiba, Filial Recife",
+      "help": "Depois, defina a região das equipes em Equipes › Editar equipe.",
+      "submitCreate": "Criar região", "submitReturn": "Criar e voltar ao feriado", "submitRename": "Salvar nome",
+      "nameRequired": "Informe o nome da região.",
+      "duplicate": "Já existe uma região com este nome.",
+      "created": "Região criada", "renamed": "Região renomeada"
+    }
+  }
+}
+```
+
+Textos com `<strong>`/`<link>` usam `Trans` (como as descrições da §22). `regions.inUse`: `usage` =
+`inUseTeams_*` e/ou `inUseHolidays_*`, unidos por `and` quando os dois são > 0 ("2 equipes e 1
+feriado"; só "1 feriado" quando não há equipe).
+
+### 24.8 Feriado no `DayCard` e nas telas de dia (mockup 20)
+
+`DayRecord.holiday: { name, scope } | null`. Com feriado o servidor já manda `isWorkDay=false`,
+previsto 0 e sem `issue` "Sem marcação".
+
+- **Etiqueta** `Tag tone="success"` com `Flag` 14 px: "Feriado · {nome}" (`historico:day.holiday`),
+  quebra linha em nomes longos (não truncar). Posição: **primeira** etiqueta abaixo da data, antes
+  das da justificativa (§22.3) e de "Incompleto"/"N pendentes"; "Hoje" continua ao lado da data.
+  Contraste: `success` sobre `success-soft` já aprovado AA no §12.6.
+- **Feriado sem marcação** (`isQuietDayOff(day)` true por causa do feriado): **não** entra no
+  agrupamento de folgas do `groupDays`. Novo item `{ kind: "holiday", day }` (ou `off` com 1 dia e
+  `holiday`) → `DaysOffCard`-like de 1 linha: "sex, 20 nov" + etiqueta "Feriado · {nome}" à
+  abaixo da data, sem chevron, sem coluna de horas, sem "Incluir marcação" (cartão não
+  expansível, `<article aria-label="{data}">` com `<h2>`). Data em `text-muted font-semibold`
+  como as folgas.
+- **Feriado com marcação** (alguém trabalhou): `DayCard` normal + etiqueta; as horas contam como
+  extra conforme o servidor (o cartão só exibe o que vem).
+- **Feriado + justificativa (012)** em dia sem trabalho: as duas etiquetas convivem (feriado
+  primeiro). O botão "Justificar" não aparece (`canJustifyDay` já exige dia de trabalho).
+- `aria-label` do cabeçalho do dia inclui "Feriado: {nome}" (`historico:day.holidayAria`).
+- **Painel/equipes**: o servidor já traz `daySituation = "dayOff"` para quem está em feriado sem
+  marcação; o `CollaboratorRow` mostra "Folga" como hoje. **Não** adicionar o nome do feriado no
+  painel nesta feature (sem campo no contrato `CollaboratorStatus`).
+- `CollaboratorPunchesPage` e `ArchivedPositionView` usam o mesmo `DayCard`/`groupDays` — recebem
+  a mudança de graça.
+
+### 24.9 Inventário para o `react-developer`
+
+| Arquivo | Mudança |
+|---|---|
+| `types/holiday.ts` (novo) | `HolidayScope = "company"\|"region"\|"team"`; `Holiday { holidayId, date, name, scope, national, region: {id,name}\|null, team: {id,name}\|null }`; `Region { regionId, name, teamCount, holidayCount }`; `NationalImportResult { added, skipped }` (nomes do contrato) |
+| `types/punch.ts` / `team.ts` | `DayRecord.holiday`; `TeamInfo.region`, `TeamDetail.region` |
+| `Services/holidayService.ts`, `regionService.ts` + context/hook (react-architecture) | listar por ano, criar, renomear, remover, importar; regiões CRUD; fora do precache |
+| `routes/paths.ts`, `routes.tsx` | §24.1; páginas `lazy` com fallback `FeriadosUnavailable`, `RequireRole owner` |
+| `vite.config.ts` | ignorar no precache os arquivos da tabela "Fora do precache" (§24) |
+| `pages/CompanyPage.tsx` | 2 `SHORTCUTS` (§24.2) |
+| `pages/HolidaysPage.tsx` (novo) | §24.3 |
+| `pages/HolidayFormPage.tsx` (novo) | §24.4 (rascunho em `sessionStorage` `pontua:holidayDraft`) |
+| `pages/RegionsPage.tsx`, `pages/RegionFormPage.tsx` (novos) | §24.5 |
+| `components/YearStepper.tsx` (novo) ou `PeriodFilter` modo ano | §24.3 item 2 |
+| `components/FeriadosUnavailable.tsx` (novo) | cópia de `JustifyDayUnavailable` |
+| `components/TeamFormModal.tsx` | modo `rename` → "Editar equipe" com `Select` Região (§24.6) |
+| `pages/TeamsPage.tsx` | item "Editar equipe"; `onSubmit` com `regionId`; `MapPin` + região na linha de apoio |
+| `pages/TeamDetailPage.tsx` | item "Editar equipe"; `onSubmit` com `regionId`; subtítulo com região |
+| `components/DayCard.tsx` | `Tag success Flag` "Feriado · {nome}" primeiro; cartão de feriado sem marcação |
+| `utils/dayRows.ts` | `groupDays` não agrupa feriado com folgas; item próprio |
+| `i18n/pt-BR.json`, `i18n/feriados.pt-BR.json`, `i18n/feriados.ts` | §24.7 |
+| Testes | lista (ordem, nacional, próximo), import (2 toasts), vazio, sem rede (aria-disabled), form (escopos, sem regiões, 409 no campo Data), regiões (bloqueio em uso), `TeamFormModal` região, `DayCard` etiqueta + `groupDays`; axe sem violação |

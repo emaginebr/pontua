@@ -43,6 +43,7 @@ public class ApprovalService : IApprovalService
     private readonly IValidator<ReviewInsertInfo> _reviewValidator;
     private readonly ILogger<ApprovalService> _logger;
     private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
+    private readonly IHolidayCalendarLoader _holidayLoader;
 
     public ApprovalService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
@@ -58,8 +59,10 @@ public class ApprovalService : IApprovalService
         IClock clock,
         IValidator<ReviewInsertInfo> reviewValidator,
         ILogger<ApprovalService> logger,
-        IDayJustificationRepository<DayJustification> justificationRepository)
+        IDayJustificationRepository<DayJustification> justificationRepository,
+        IHolidayCalendarLoader holidayLoader)
     {
+        _holidayLoader = holidayLoader;
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
         _scheduleRepository = scheduleRepository;
@@ -117,9 +120,11 @@ public class ApprovalService : IApprovalService
             return new List<PendingPanelDay>();
         var memberIds = members.Select(m => m.MemberId).ToList();
 
-        // 2) Versões de cargo e jornada, em lote.
-        var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, memberIds);
-        var schedules = _scheduleResolver.ResolveRange(memberIds, range.Start, range.End, versions.MemberPositions, versions.Schedules);
+        // 2) Versões de cargo e jornada e feriados (014), em lote.
+        var versions = await ScheduleVersions.LoadAsync(
+            _memberRepository, _scheduleRepository, memberIds, HolidayWindow.For(_holidayLoader, company, range));
+        var schedules = _scheduleResolver.ResolveRange(
+            memberIds, range.Start, range.End, versions.MemberPositions, versions.Schedules, versions.Holidays);
         var positionHistory = versions.MemberPositions
             .GroupBy(mp => mp.MemberId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(mp => mp.EffectiveFrom).ToList());
@@ -248,7 +253,7 @@ public class ApprovalService : IApprovalService
 
         var reviewer = await _userRepository.GetByIdAsync(userId);
         var periodNames = await MemberDays.PeriodNamesAsync(
-            _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, punch.MemberId, new[] { punch });
+            _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, _holidayLoader, company, punch.MemberId, new[] { punch });
         return PunchMapper.ToInfo(
             punch,
             periodNames.GetValueOrDefault(punch.PunchId),

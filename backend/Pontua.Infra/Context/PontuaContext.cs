@@ -44,6 +44,17 @@ public class PontuaContext : DbContext
     /// </summary>
     public const string DAY_JUSTIFICATIONS_MEMBER_ACTIVE_INDEX = "ix_day_justifications_member_active";
     public const string DAY_JUSTIFICATIONS_PARTIAL_RANGE_CHECK = "ck_day_justifications_partial_range";
+    /// <summary>
+    /// Índice único <c>(company_id, lower(name))</c> das regiões (014). Criado por SQL na migration
+    /// <c>AddCompanyHolidays</c> (o EF não modela índice por expressão).
+    /// </summary>
+    public const string REGIONS_COMPANY_NAME_INDEX = "ix_regions_company_name";
+    /// <summary>Coerência entre abrangência, região e equipe do feriado (014).</summary>
+    public const string HOLIDAYS_SCOPE_CHECK = "ck_holidays_scope";
+    /// <summary>Índices únicos parciais por abrangência: um feriado por data e abrangência (014, FR-002).</summary>
+    public const string HOLIDAYS_COMPANY_DATE_INDEX = "ix_holidays_company_date";
+    public const string HOLIDAYS_REGION_DATE_INDEX = "ix_holidays_region_date";
+    public const string HOLIDAYS_TEAM_DATE_INDEX = "ix_holidays_team_date";
     public const string INVITATIONS_MAX_USES_CHECK = "invitations_max_uses_ck";
     public const string COMPANY_SUBSCRIPTIONS_COMPANY_INDEX = "ix_company_subscriptions_company_id";
 
@@ -88,6 +99,8 @@ public class PontuaContext : DbContext
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Punch> Punches => Set<Punch>();
     public DbSet<DayJustification> DayJustifications => Set<DayJustification>();
+    public DbSet<Region> Regions => Set<Region>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<PunchStatusChange> PunchStatusChanges => Set<PunchStatusChange>();
     public DbSet<CompanySubscription> CompanySubscriptions => Set<CompanySubscription>();
     public DbSet<PlanChange> PlanChanges => Set<PlanChange>();
@@ -124,6 +137,7 @@ public class PontuaContext : DbContext
         ConfigureInvitations(modelBuilder);
         ConfigurePunches(modelBuilder);
         ConfigureDayJustifications(modelBuilder);
+        ConfigureHolidays(modelBuilder);
         ConfigurePunchStatusChanges(modelBuilder);
         ConfigureSubscriptions(modelBuilder);
         ConfigurePayments(modelBuilder);
@@ -366,6 +380,7 @@ public class PontuaContext : DbContext
             entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.DeletedByUserId).HasColumnName("deleted_by_user_id");
             entity.Ignore(e => e.IsDeleted);
+            entity.Property(e => e.RegionId).HasColumnName("region_id"); // 014
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
                 .HasConstraintName("fk_company_team").OnDelete(DeleteBehavior.ClientSetNull);
@@ -378,6 +393,9 @@ public class PontuaContext : DbContext
             entity.HasIndex(e => e.CompanyId).HasDatabaseName("ix_teams_company_id");
             entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("ix_teams_created_by_user_id");
             entity.HasIndex(e => e.DeletedByUserId).HasDatabaseName("ix_teams_deleted_by_user_id");
+            entity.HasOne<Region>().WithMany().HasForeignKey(e => e.RegionId)
+                .HasConstraintName("fk_region_team").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasIndex(e => e.RegionId).HasDatabaseName("ix_teams_region_id");
         });
 
         modelBuilder.Entity<TeamMember>(entity =>
@@ -525,6 +543,70 @@ public class PontuaContext : DbContext
             entity.HasIndex(e => new { e.CompanyId, e.WorkDate }).HasDatabaseName("ix_day_justifications_company_work_date");
             entity.HasIndex(e => e.CreatedByMemberId).HasDatabaseName("ix_day_justifications_created_by_member_id");
             entity.HasIndex(e => e.ReviewedByMemberId).HasDatabaseName("ix_day_justifications_reviewed_by_member_id");
+        });
+    }
+
+    /// <summary>
+    /// Regiões e feriados da empresa (014, data-model.md). Abrangência como <c>integer</c>; check de coerência
+    /// abrangência × região × equipe e índices únicos parciais por abrangência (FR-002). Remoção física.
+    /// </summary>
+    private static void ConfigureHolidays(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Region>(entity =>
+        {
+            entity.ToTable("regions");
+            entity.HasKey(e => e.RegionId).HasName("regions_pkey");
+            entity.Property(e => e.RegionId).HasColumnName("region_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(Region.NAME_MAX_LENGTH).IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql(UTC_NOW_SQL);
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(UTC_NOW_SQL);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_region").OnDelete(DeleteBehavior.ClientSetNull);
+
+            // ix_regions_company_name (único, (company_id, lower(name))) é criado por SQL na migration.
+            entity.HasIndex(e => e.CompanyId).HasDatabaseName("ix_regions_company_id");
+        });
+
+        modelBuilder.Entity<Holiday>(entity =>
+        {
+            entity.ToTable("holidays", table =>
+                table.HasCheckConstraint(HOLIDAYS_SCOPE_CHECK,
+                    "(scope = 1 AND region_id IS NULL AND team_id IS NULL)"
+                    + " OR (scope = 2 AND region_id IS NOT NULL AND team_id IS NULL)"
+                    + " OR (scope = 3 AND region_id IS NULL AND team_id IS NOT NULL)"));
+            entity.HasKey(e => e.HolidayId).HasName("holidays_pkey");
+            entity.Property(e => e.HolidayId).HasColumnName("holiday_id").UseIdentityByDefaultColumn();
+            entity.Property(e => e.CompanyId).HasColumnName("company_id");
+            entity.Property(e => e.Date).HasColumnName("date").HasColumnType("date");
+            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(Holiday.NAME_MAX_LENGTH).IsRequired();
+            entity.Property(e => e.Scope).HasColumnName("scope").HasConversion<int>();
+            entity.Property(e => e.RegionId).HasColumnName("region_id");
+            entity.Property(e => e.TeamId).HasColumnName("team_id");
+            entity.Property(e => e.NationalKey).HasColumnName("national_key").HasMaxLength(Holiday.NATIONAL_KEY_MAX_LENGTH);
+            entity.Property(e => e.CreatedByMemberId).HasColumnName("created_by_member_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Ignore(e => e.IsNational);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId)
+                .HasConstraintName("fk_company_holiday").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(e => e.Region).WithMany().HasForeignKey(e => e.RegionId)
+                .HasConstraintName("fk_region_holiday").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(e => e.Team).WithMany().HasForeignKey(e => e.TeamId)
+                .HasConstraintName("fk_team_holiday").OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<Member>().WithMany().HasForeignKey(e => e.CreatedByMemberId)
+                .HasConstraintName("fk_member_holiday_created").OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasIndex(e => new { e.CompanyId, e.Date }).IsUnique()
+                .HasFilter("scope = 1").HasDatabaseName(HOLIDAYS_COMPANY_DATE_INDEX);
+            entity.HasIndex(e => new { e.CompanyId, e.Date, e.RegionId }).IsUnique()
+                .HasFilter("scope = 2").HasDatabaseName(HOLIDAYS_REGION_DATE_INDEX);
+            entity.HasIndex(e => new { e.CompanyId, e.Date, e.TeamId }).IsUnique()
+                .HasFilter("scope = 3").HasDatabaseName(HOLIDAYS_TEAM_DATE_INDEX);
+            entity.HasIndex(e => e.RegionId).HasDatabaseName("ix_holidays_region_id");
+            entity.HasIndex(e => e.TeamId).HasDatabaseName("ix_holidays_team_id");
+            entity.HasIndex(e => e.CreatedByMemberId).HasDatabaseName("ix_holidays_created_by_member_id");
         });
     }
 

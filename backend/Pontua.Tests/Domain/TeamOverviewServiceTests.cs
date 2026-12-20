@@ -63,6 +63,7 @@ public class TeamOverviewServiceTests
     private readonly List<Punch> _store = new();
     private readonly TeamStore _teams;
     private readonly JustificationStore _justifications = new();
+    private readonly HolidayStore _holidays = new();
     private readonly CompanyClock _companyClock;
     private long _lastNsr;
 
@@ -150,7 +151,8 @@ public class TeamOverviewServiceTests
             accessPolicy,
             new ScheduleResolver(),
             _companyClock,
-            _justifications);
+            _justifications,
+            _holidays.CreateLoader(_teams.Object, _companyClock));
     }
 
     private void AddMember(long memberId, long userId, string name, Position? position, MemberStatus status = MemberStatus.Active)
@@ -470,7 +472,8 @@ public class TeamOverviewServiceTests
         new ManualPunchInsertInfoValidator(),
         new Mock<ISubscriptionService>().Object,
         NullLogger<PunchService>.Instance,
-        _justifications);
+        _justifications,
+        _holidays.CreateLoader(_teams.Object, _companyClock));
 
     private static DateRangeQuery WindowQuery()
     {
@@ -505,6 +508,45 @@ public class TeamOverviewServiceTests
 
         status.PendingDays.Should().Be(2);
         status.PendingPunches.Should().Be(1);
+    }
+
+    // ---------- Feriados (014) ----------
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldReportDayOffAndNotCountMissing_WhenTodayIsHoliday()
+    {
+        _holidays.AddCompanyHoliday(COMPANY, TODAY, "Feriado da empresa");
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+        bia.DaySituation.Should().Be(DaySituations.DAY_OFF, "feriado sem marcação não é missing");
+
+        var overview = await _sut.GetOverviewAsync(COMPANY, ANA_USER);
+        overview.Should().OnlyContain(o => o.MissingToday == 0);
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldApplyTeamHoliday_OnlyToThatTeam()
+    {
+        foreach (var link in _teams.Collaborators)
+            link.AddedAt = NOW.AddDays(-30);
+        _holidays.AddTeamHoliday(COMPANY, TODAY, "Recesso do Suporte", SUPORTE);
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+        bia.DaySituation.Should().Be(DaySituations.DAY_OFF);
+
+        var beto = (await _sut.GetUnassignedAsync(COMPANY, ANA_USER)).Single(c => c.Name == "Beto Dias");
+        beto.DaySituation.Should().Be(DaySituations.MISSING, "sem equipe não recebe feriado de equipe");
+    }
+
+    [Fact]
+    public async Task GetCollaboratorsAsync_ShouldNotCountHolidayInPendingDays()
+    {
+        _memberStore.Single(m => m.MemberId == BIA).ActiveSince = TODAY.AddDays(-3);
+        _holidays.AddCompanyHoliday(COMPANY, TODAY.AddDays(-2), "Feriado");
+
+        var bia = (await _sut.GetCollaboratorsAsync(COMPANY, ANA_USER, SUPORTE)).Single(c => c.MemberId == BIA);
+
+        bia.PendingDays.Should().Be(1, "segunda é feriado; só a terça fica sem marcação");
     }
 
     [Fact]

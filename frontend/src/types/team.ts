@@ -1,4 +1,5 @@
 /** Tipos de equipe (API › Teams, feature 003-equipes-gerentes). */
+import type { RegionRef } from "./holiday";
 import type { PositionRef } from "./position";
 
 /** Referência curta a uma equipe (`MyAccessInfo.managedTeams`, `MemberInfo.teams`). */
@@ -22,6 +23,8 @@ export interface TeamInfo {
   managers: TeamManagerRef[];
   /** ISO UTC */
   createdAt: string;
+  /** Região da equipe (feature 014); ausente em dado antigo do cache */
+  region?: RegionRef | null;
 }
 
 /** Gerente no detalhe da equipe. */
@@ -56,6 +59,8 @@ export interface TeamDetail {
   name: string;
   managers: TeamManagerInfo[];
   collaborators: TeamCollaboratorInfo[];
+  /** Região da equipe (feature 014); ausente em dado antigo do cache */
+  region?: RegionRef | null;
 }
 
 /** Membro elegível para inclusão na equipe (`GET .../teams/{teamId}/candidates`). */
@@ -106,6 +111,10 @@ export interface CollaboratorStatus {
 /** `POST .../teams` e `PUT .../teams/{teamId}` */
 export interface TeamInput {
   name: string;
+  /**
+   * Só no `PUT` (feature 014): região da equipe ou `null` para tirar. Ausente = não muda.
+   */
+  regionId?: number | null;
 }
 
 /** `POST .../teams/{teamId}/members` (1–50 membros) */

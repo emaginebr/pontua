@@ -24,6 +24,8 @@ public class SummaryService : ISummaryService
     private readonly ICompanyClock _companyClock;
     private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
+    private readonly IHolidayCalendarLoader _holidayLoader;
+
     public SummaryService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
         IMemberRepository<Member, MemberPosition> memberRepository,
@@ -32,8 +34,10 @@ public class SummaryService : ISummaryService
         ICompanyAccessPolicy accessPolicy,
         IScheduleResolver scheduleResolver,
         ICompanyClock companyClock,
-        IDayJustificationRepository<DayJustification> justificationRepository)
+        IDayJustificationRepository<DayJustification> justificationRepository,
+        IHolidayCalendarLoader holidayLoader)
     {
+        _holidayLoader = holidayLoader;
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
         _scheduleRepository = scheduleRepository;
@@ -69,7 +73,7 @@ public class SummaryService : ISummaryService
         // Previsto só nos dias até hoje em que o membro estava ativo (R-09, atualização).
         var (days, punches) = await MemberDays.EvaluateAsync(
             _memberRepository, _scheduleRepository, _punchRepository, _justificationRepository, _scheduleResolver,
-            company.CompanyId, memberId, range,
+            _holidayLoader, company, memberId, range,
             MemberActivity.ExpectedCounts(member, today, company.TimeZone, _companyClock));
         return Summarize(range, days, punches);
     }

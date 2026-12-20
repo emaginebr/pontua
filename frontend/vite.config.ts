@@ -49,6 +49,10 @@ const ONLINE_ONLY_PAGES: RegExp[] = [
   /\/src\/components\/(NewInvitationModal|MemberPickerModal|RemoveJustificationModal|RejectJustificationModal|TeamFormModal|PositionArchiveModals|ChangePositionModal|ManualPunchModal|DeleteTeamModal|ScheduleEditor)\.tsx$/,
   // 012: serviço de justificativa (só com conexão), por `Services/loadJustificationService.ts`
   /\/src\/Services\/justificationService\.ts$/,
+  // 014 (components.md §24): feriados e regiões só com conexão. As telas levam junto o serviço, os
+  // providers locais (`HolidayProvider`/`RegionProvider`, fora do `main.tsx`), os hooks e os textos
+  // `i18n/feriados` — nada disso é importado pela casca. Sem o chunk, `FeriadosUnavailable`.
+  /\/src\/pages\/(HolidaysPage|HolidayFormPage|RegionsPage|RegionFormPage)\.tsx$/,
   // Textos só das ações de gestão/convite com conexão (`i18n/gestao.ts`, importado só pelos modais
   // acima, pelo aceite de convite e pelo cadastro) saem sozinhos pelo `onlineOnlyChunksPlugin`
 ];

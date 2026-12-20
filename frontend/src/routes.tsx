@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import type { ComponentType, LazyExoticComponent } from "react";
 import type { RouteObject } from "react-router-dom";
+import { FeriadosUnavailable } from "./components/FeriadosUnavailable";
 import { JustifyDayUnavailable } from "./components/JustifyDayUnavailable";
 import { LoadingState } from "./components/LoadingState";
 import { PlanPageUnavailable } from "./components/PlanPageUnavailable";
@@ -149,6 +150,34 @@ const JustifyDayPage = lazy(async () => {
     return { default: JustifyDayUnavailable };
   }
 });
+/**
+ * Feriados e regiões (feature 014, components.md §24): chunks **fora do precache**
+ * (`vite.config.ts`, `ONLINE_ONLY_PAGES`) com os textos `feriados`, o serviço e os providers
+ * locais. Falhou o download: com conexão, recarrega uma vez (deploy novo); sem conexão (ou na
+ * segunda falha), aviso offline da área com "Tentar de novo".
+ */
+const lazyFeriados = (
+  load: () => Promise<{ default: ComponentType }>,
+  area: "holidays" | "regions",
+): LazyExoticComponent<ComponentType> =>
+  lazy(async () => {
+    try {
+      const module = await load();
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      return module;
+    } catch {
+      if (navigator.onLine && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+        window.location.reload();
+        return new Promise<never>(() => undefined);
+      }
+      return { default: () => <FeriadosUnavailable area={area} /> };
+    }
+  });
+const HolidaysPage = lazyFeriados(() => import("./pages/HolidaysPage"), "holidays");
+const HolidayFormPage = lazyFeriados(() => import("./pages/HolidayFormPage"), "holidays");
+const RegionsPage = lazyFeriados(() => import("./pages/RegionsPage"), "regions");
+const RegionFormPage = lazyFeriados(() => import("./pages/RegionFormPage"), "regions");
 const PositionsPage = lazyPage(() => import("./pages/PositionsPage"));
 const PunchDetailPage = lazyPage(() => import("./pages/PunchDetailPage"));
 const WelcomePage = lazyPage(() => import("./pages/WelcomePage"));
@@ -292,6 +321,13 @@ export const routes: RouteObject[] = [
               { path: R.position, element: page(PositionEditorPage) },
               { path: R.invitations, element: page(InvitationsPage) },
               { path: R.settings, element: page(CompanySettingsPage) },
+              // Feature 014 (components.md §24): feriados e regiões, só o responsável
+              { path: R.holidays, element: page(HolidaysPage) },
+              { path: R.holidayNew, element: page(HolidayFormPage) },
+              { path: R.holidayEdit, element: page(HolidayFormPage) },
+              { path: R.regions, element: page(RegionsPage) },
+              { path: R.regionNew, element: page(RegionFormPage) },
+              { path: R.regionEdit, element: page(RegionFormPage) },
             ],
           },
         ],

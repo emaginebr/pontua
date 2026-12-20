@@ -10,6 +10,8 @@ using Pontua.Domain.Validators;
 using Pontua.DTO.Punches;
 using Pontua.Infra.Interfaces.Repository;
 
+using Pontua.Tests.Domain.Support;
+
 namespace Pontua.Tests.Domain;
 
 /// <summary>Marcações manuais e cancelamento (US5: FR-018 a FR-020, R-11).</summary>
@@ -130,7 +132,8 @@ public class ManualPunchTests
             new ManualPunchInsertInfoValidator(),
             new Mock<ISubscriptionService>().Object,
             NullLogger<PunchService>.Instance,
-            new Pontua.Tests.Domain.Support.JustificationStore());
+            new Pontua.Tests.Domain.Support.JustificationStore(),
+            NoHolidays.Loader);
     }
 
     private static void SetPunchId(Punch punch, long id) =>

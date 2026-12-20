@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Ellipsis, LayoutGrid, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
+import { ChevronRight, Ellipsis, LayoutGrid, MapPin, Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -11,6 +11,7 @@ import { PageHeader } from "../components/PageHeader";
 import { PlanUsage } from "../components/PlanUsage";
 import { StaleDataNotice } from "../components/StaleDataNotice";
 import { LazyDeleteTeamModal, LazyTeamFormModal } from "../components/lazyModals";
+import type { TeamFormValues } from "../components/TeamFormModal";
 import { UpgradeLink } from "../components/UpgradeLink";
 import { useCompany } from "../hooks/useCompany";
 import { useConnectivity } from "../hooks/useConnectivity";
@@ -62,15 +63,16 @@ const TeamsPage = () => {
     setFormOpen(true);
   };
 
-  const submitForm = async (name: string) => {
+  const submitForm = async ({ name, regionId }: TeamFormValues) => {
     if (!form) return;
     if (form.mode === "create") {
       await create({ name });
       notifySuccess(t("equipes:created", { name }));
       void reloadActiveCompany();
     } else {
-      await rename(form.team.teamId, { name });
-      notifySuccess(t("equipes:renamed", { name }));
+      // "Editar equipe" (014): `regionId` só vai quando mudou (ausente = não muda)
+      await rename(form.team.teamId, regionId === undefined ? { name } : { name, regionId });
+      notifySuccess(t("equipes:updated"));
     }
   };
 
@@ -192,6 +194,13 @@ const TeamsPage = () => {
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-title-sm break-words">{team.name}</span>
                     <span className="text-body-sm text-muted">
+                      {team.region && (
+                        <>
+                          <MapPin aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px]" />
+                          {team.region.name}
+                          {" · "}
+                        </>
+                      )}
                       {t("equipes:collaborators", { count: team.collaborators })}
                       {managers ? ` · ${managers}` : ""}
                     </span>
@@ -237,7 +246,7 @@ const TeamsPage = () => {
                 onClick={() => openForm({ mode: "rename", team: actionsFor })}
                 icon={<Pencil aria-hidden="true" className="size-5" />}
               >
-                {t("equipes:actions.rename")}
+                {t("equipes:actions.edit")}
               </Button>
               <Button
                 variant="danger-ghost"
@@ -263,6 +272,7 @@ const TeamsPage = () => {
           onOpenChange={setFormOpen}
           mode={form.mode}
           initialName={form.mode === "rename" ? form.team.name : ""}
+          initialRegionId={form.mode === "rename" ? (form.team.region?.regionId ?? null) : null}
           onSubmit={submitForm}
         />
       )}

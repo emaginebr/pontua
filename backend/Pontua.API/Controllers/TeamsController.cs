@@ -124,8 +124,8 @@ public class TeamsController : ControllerBase
         catch (Exception ex) { return StatusCode(500, ex.Message); }
     }
 
-    /// <summary>Renomeia a equipe (só o responsável).</summary>
-    /// <response code="400">Nome vazio ou com mais de 80 caracteres.</response>
+    /// <summary>Renomeia a equipe e, com <c>regionId</c> no corpo, define ou tira a região (014). Só o responsável.</summary>
+    /// <response code="400">Nome vazio ou com mais de 80 caracteres, ou região que não é da empresa.</response>
     /// <response code="403">Não é o responsável.</response>
     /// <response code="404">Equipe inexistente ou excluída.</response>
     /// <response code="409">Nome já usado por outra equipe da empresa.</response>

@@ -27,6 +27,7 @@ public static class DayEvaluator
     /// <param name="justification">
     /// Justificativa ativa do membro no dia (012, R-01), ou nula. Aprovada de dia inteiro: previsto 0, sem <c>missing</c>/<c>incomplete</c>,
     /// horas trabalhadas intactas. Aprovada parcial (013): previsto reduzido pela duração (mín. 0), <c>missing</c>/<c>incomplete</c> mantidos. Aguardando: <c>hasPending</c>. Recusadas/canceladas são ignoradas.
+    /// Em feriado (<see cref="ResolvedSchedule.Holiday"/>, 014) o feriado prevalece: previsto 0, abono = carga diária da jornada.
     /// </param>
     public static DayEvaluation Evaluate(
         DateOnly date,
@@ -91,6 +92,17 @@ public static class DayEvaluator
         var expected = countsExpected && recordsPunches ? WorkHoursCalculator.ExpectedMinutes(schedule) : 0;
         var abated = !approved ? 0 : active!.IsPartial ? Math.Min(active.PartialMinutes!.Value, expected) : expected;
 
+        // Feriado (014, R-02): o resolver já tornou o dia não útil (previsto 0, sem missing). A carga diária da jornada
+        // vai para o abono, que desconta da carga semanal; prevalece sobre a justificativa (conta uma vez só) e tira o
+        // incomplete. Marcações continuam contando como trabalhadas e as pendentes mantêm hasPending.
+        var holiday = recordsPunches ? schedule?.Holiday : null;
+        if (holiday != null)
+        {
+            expected = 0;
+            abated = countsExpected ? schedule!.DailyMinutes : 0;
+            justified = true;
+        }
+
         return new DayEvaluation
         {
             Date = date,
@@ -98,13 +110,14 @@ public static class DayEvaluator
             IsWorkDay = isWorkDay,
             RecordsPunches = recordsPunches,
             CountsExpected = countsExpected,
-            ExpectedMinutes = expected - abated,
+            ExpectedMinutes = Math.Max(0, expected - abated),
             JustifiedMinutes = abated,
             WorkedMinutes = worked,
             Incomplete = incomplete && !justified,
             Missing = isWorkDay && countsExpected && effective.Count == 0 && !justified,
             HasPending = ordered.Any(p => p.Status == PunchStatus.Pending) || active is { Status: JustificationStatus.Pending },
             Justification = active,
+            Holiday = holiday,
             Punches = evaluated,
             Periods = slots
         };

@@ -11,6 +11,10 @@ public class TeamDetail
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Região da equipe (014) ou <c>null</c>.</summary>
+    [JsonPropertyName("region")]
+    public Pontua.DTO.Regions.RegionRef? Region { get; set; }
+
     [JsonPropertyName("managers")]
     public List<TeamManagerInfo> Managers { get; set; } = new();
 

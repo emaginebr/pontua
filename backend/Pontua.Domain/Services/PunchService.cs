@@ -55,6 +55,8 @@ public class PunchService : IPunchService
     private readonly ILogger<PunchService> _logger;
     private readonly IDayJustificationRepository<DayJustification> _justificationRepository;
 
+    private readonly IHolidayCalendarLoader _holidayLoader;
+
     public PunchService(
         IPunchRepository<Punch, PunchStatusChange> punchRepository,
         IMemberRepository<Member, MemberPosition> memberRepository,
@@ -71,8 +73,10 @@ public class PunchService : IPunchService
         IValidator<ManualPunchInsertInfo> manualValidator,
         ISubscriptionService subscriptionService,
         ILogger<PunchService> logger,
-        IDayJustificationRepository<DayJustification> justificationRepository)
+        IDayJustificationRepository<DayJustification> justificationRepository,
+        IHolidayCalendarLoader holidayLoader)
     {
+        _holidayLoader = holidayLoader;
         _punchRepository = punchRepository;
         _memberRepository = memberRepository;
         _scheduleRepository = scheduleRepository;
@@ -100,8 +104,10 @@ public class PunchService : IPunchService
         var now = _clock.UtcNow;
         var workDate = _companyClock.LocalDate(now, company.TimeZone);
 
-        var versions = await ScheduleVersions.LoadAsync(_memberRepository, _scheduleRepository, new[] { memberId });
-        var schedule = _scheduleResolver.Resolve(memberId, workDate, versions.MemberPositions, versions.Schedules);
+        // Feriado do membro hoje (014): o dia não é útil e a marcação fica pendente (fora do dia útil).
+        var versions = await ScheduleVersions.LoadAsync(
+            _memberRepository, _scheduleRepository, new[] { memberId }, HolidayWindow.For(_holidayLoader, company, workDate, workDate));
+        var schedule = _scheduleResolver.Resolve(memberId, workDate, versions.MemberPositions, versions.Schedules, versions.Holidays);
         // Cargo sem ponto (R-03 da 003): 422.
         if (schedule is { RecordsPunches: false })
             throw new BusinessRuleException(NO_PUNCH_MESSAGE);
@@ -185,7 +191,7 @@ public class PunchService : IPunchService
             "Sincronização offline do membro {MemberId} na empresa {CompanyId}: {Total} itens, {Created} gravados.",
             memberId, companyId, outcomes.Count, created);
 
-        var periodNames = await PeriodNamesAsync(memberId, outcomes.Where(o => o.Punch != null).Select(o => o.Punch!).ToList());
+        var periodNames = await PeriodNamesAsync(company, memberId, outcomes.Where(o => o.Punch != null).Select(o => o.Punch!).ToList());
         return new OfflineSyncResult
         {
             Items = outcomes.Select(o => new OfflineSyncItemResult
@@ -280,7 +286,7 @@ public class PunchService : IPunchService
             "Marcação manual {PunchId} (NSR {Nsr}) registrada pelo membro {MemberId} na empresa {CompanyId} para {WorkDate}: {Status}; corrige {ReplacesPunchId}; correções canceladas: {AutoCancelled}.",
             punch.PunchId, punch.Nsr, memberId, companyId, workDate, punch.Status, punch.ReplacesPunchId, autoCancelled);
 
-        var periodNames = await PeriodNamesAsync(memberId, new[] { punch });
+        var periodNames = await PeriodNamesAsync(company, memberId, new[] { punch });
         return PunchMapper.ToInfo(punch, periodNames.GetValueOrDefault(punch.PunchId), company.TimeZone, _companyClock);
     }
 
@@ -352,7 +358,7 @@ public class PunchService : IPunchService
             ?? throw new NotFoundException(PUNCH_NOT_FOUND_MESSAGE);
         await _accessPolicy.RequireSelfOrSuperviseAsync(access, punch.MemberId);
 
-        var periodNames = await PeriodNamesAsync(punch.MemberId, new[] { punch });
+        var periodNames = await PeriodNamesAsync(company, punch.MemberId, new[] { punch });
         var history = await _punchRepository.ListStatusHistoryAsync(punch.PunchId);
         var userNames = await UserNamesAsync(history.Select(c => c.ChangedByUserId));
 
@@ -451,7 +457,7 @@ public class PunchService : IPunchService
         // Previsto só nos dias até hoje em que o membro estava ativo (R-09, atualização).
         var (days, punches) = await MemberDays.EvaluateAsync(
             _memberRepository, _scheduleRepository, _punchRepository, _justificationRepository, _scheduleResolver,
-            companyId, memberId, range,
+            _holidayLoader, company, memberId, range,
             MemberActivity.ExpectedCounts(member, today, company.TimeZone, _companyClock));
 
         // Filtro de situação (US5 da 003): pendentes = dia com marcação pendente; manuais = dia com marcação manual;
@@ -493,8 +499,9 @@ public class PunchService : IPunchService
     }
 
     /// <summary>Período calculado (R-07) de cada marcação informada, avaliando os dias delas.</summary>
-    private Task<Dictionary<long, string?>> PeriodNamesAsync(long memberId, IReadOnlyCollection<Punch> punches) =>
-        MemberDays.PeriodNamesAsync(_memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, memberId, punches);
+    private Task<Dictionary<long, string?>> PeriodNamesAsync(Company company, long memberId, IReadOnlyCollection<Punch> punches) =>
+        MemberDays.PeriodNamesAsync(
+            _memberRepository, _scheduleRepository, _punchRepository, _scheduleResolver, _holidayLoader, company, memberId, punches);
 
     private async Task<IReadOnlyDictionary<long, string>> UserNamesAsync(IEnumerable<long> userIds)
     {

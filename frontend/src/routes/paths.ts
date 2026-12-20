@@ -24,6 +24,11 @@ export const QUERY = {
   month: "month",
   start: "start",
   end: "end",
+  /** Feriados (feature 014): ano da lista, região/equipe pré-escolhidas e a volta da região */
+  year: "year",
+  regionId: "regionId",
+  teamId: "teamId",
+  returnTo: "returnTo",
 } as const;
 
 /** Valores fixos dos parâmetros de query. */
@@ -42,6 +47,8 @@ export const QUERY_VALUES = {
   archived: "archived",
   /** Equipe "sem equipe" (`team=no-team` e segmento de `/teams/:teamId/...`) */
   noTeam: "no-team",
+  /** `returnTo=holiday`: "Nova região" aberta do formulário de feriado volta para ele */
+  returnHoliday: "holiday",
 } as const;
 
 /** Segmento da aba "Equipes" em `/app/:tab?` (research R-04). */
@@ -106,6 +113,12 @@ export const ROUTE_PATTERNS = {
   invitations: "/company/invitations",
   invitationNew: "/company/invitations/new",
   settings: "/company/settings",
+  holidays: "/company/holidays",
+  holidayNew: "/company/holidays/new",
+  holidayEdit: "/company/holidays/:holidayId/edit",
+  regions: "/company/regions",
+  regionNew: "/company/regions/new",
+  regionEdit: "/company/regions/:regionId/edit",
 } as const;
 
 /** Monta `path?query`, omitindo valores vazios (e o `?` quando não sobra nada). */
@@ -128,6 +141,14 @@ const MEMBERS = P.members;
 const TEAMS = P.teams;
 const POSITIONS = P.positions;
 const INVITATIONS = P.invitations;
+
+/** Pré-preenchimento do "Novo feriado" (components.md §24.1). */
+export interface HolidayNewQuery extends QueryParams {
+  year?: number | null;
+  date?: string | null;
+  regionId?: number | null;
+  teamId?: number | null;
+}
 
 export interface PlanChangeQuery extends QueryParams {
   plan: string;
@@ -192,6 +213,23 @@ export const paths = {
   invitations: (query?: QueryParams): string => withQuery(INVITATIONS, query),
   invitationNew: (query?: QueryParams): string => withQuery(P.invitationNew, query),
   settings: (): string => P.settings,
+  /**
+   * Feriados do ano (feature 014, components.md §24.1). Passe `year` só quando ≠ ano corrente da
+   * empresa (`?year=` fica fora do endereço do ano atual).
+   */
+  holidays: (year?: number | null): string => withQuery(P.holidays, { [QUERY.year]: year }),
+  holidayNew: (query?: HolidayNewQuery): string => withQuery(P.holidayNew, query),
+  /**
+   * Renomear feriado. A API não tem `GET holidays/{id}`: a tela acha o feriado na lista do ano, por
+   * isso o `year` da lista de origem vai junto (`?year=`; ausente = ano corrente).
+   */
+  holidayEdit: (holidayId: string | number, year?: number | null): string =>
+    withQuery(`${P.holidays}/${seg(holidayId)}/edit`, { [QUERY.year]: year }),
+  regions: (): string => P.regions,
+  /** `returnTo=holiday` (`QUERY_VALUES.returnHoliday`): volta ao "Novo feriado" com a região criada */
+  regionNew: (query?: { returnTo?: string | null }): string =>
+    withQuery(P.regionNew, { [QUERY.returnTo]: query?.returnTo }),
+  regionEdit: (regionId: string | number): string => `${P.regions}/${seg(regionId)}/edit`,
 } as const;
 
 /** `pathname` é `base` ou fica abaixo dele (`base/...`). */
